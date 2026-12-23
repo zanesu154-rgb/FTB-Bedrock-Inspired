@@ -14,8 +14,9 @@ it("saves recipes with their names in one step, and copies them with texts of th
   useEditor.setState({ config, lang: sampleLang, projectId: null, campaignId: "trail", chapterId: config.campaigns[0].chapters[0].id, pageId: page.id,
     history: [{ config, lang: sampleLang }], historyIndex: 0 });
   const key = "tzgq.campaign.trail.quest.ready.recipe.x";
-  const recipe: Recipe = { id: "one", station: "furnace", inputs: [{ items: [{ itemId: "minecraft:raw_iron" }], textKey: key }, null], output: { items: [{ itemId: "minecraft:iron_ingot" }] } };
-  state().setRecipes("ready", [recipe], { en_US: { [key]: "Ore" } });
+  const textKey = "tzgq.campaign.trail.quest.ready.recipe.text";
+  const recipe: Recipe = { id: "one", station: "furnace", textKey, inputs: [{ items: [{ itemId: "minecraft:raw_iron" }], textKey: key }, null], output: { items: [{ itemId: "minecraft:iron_ingot" }] } };
+  state().setRecipes("ready", [recipe], { en_US: { [key]: "Ore", [textKey]: "Smelt" } });
   expect(quests()[0].recipes).toEqual([recipe]);
   expect(state().lang.en_US[key]).toBe("Ore");
   state().undo();
@@ -29,6 +30,9 @@ it("saves recipes with their names in one step, and copies them with texts of th
   const copied = quests()[1].recipes![0].inputs[0]!.textKey!;
   expect(copied).not.toBe(key);
   expect(state().lang.en_US[copied]).toBe("Ore");
+
+  expect(quests()[1].recipes![0].textKey).not.toBe(textKey);
+  expect(state().lang.en_US[quests()[1].recipes![0].textKey!]).toBe("Smelt");
 
   // Removing the recipe takes its unused text along.
   state().setRecipes("ready", [], {});

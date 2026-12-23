@@ -2183,6 +2183,8 @@
   "ui.recipe.chooseWays": "Choisissez-en plusieurs pour les afficher à tour de rôle : {max} au plus, avec la même station et la même quantité.",
   "ui.recipe.selectAll": "Tout sélectionner",
   "ui.recipe.potion": "Potion",
+  "ui.recipe.text": "Texte sous l’image",
+  "ui.recipe.textHint": "Laissez vide pour lister les matériaux. Deux lignes au plus.",
   "ui.recipe.stop": "Terminé",
   "ui.recipe.name": "Nom affiché",
   "ui.recipe.changeItem": "Changer l’objet, le nombre ou les alternatives",

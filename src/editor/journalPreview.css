@@ -260,9 +260,9 @@
 .journal-state {
   position: absolute;
   left: 9px;
-  top: 2px;
-  width: 8px;
-  height: 8px;
+  top: 1px;
+  width: 9px;
+  height: 9px;
 }
 .journal-name {
   display: -webkit-box;
@@ -664,7 +664,6 @@
 .journal-info .journal-highlight { left: 1px; top: 0; width: 88px; height: 11px; }
 .journal-info[aria-pressed=true] .journal-arrow { opacity: 1; }
 .journal-group button[data-journal-add] { position: relative; justify-content: flex-start; align-items: flex-start; padding: 1px 0 0 19px; color: var(--muted-ink); }
-.journal-group button[data-journal-add] .journal-state { top: 1px; width: 9px; height: 9px; }
 .journal-group button[data-journal-add] .journal-name { flex: none; width: var(--journal-wrap-quest); height: 10px; white-space: nowrap; }
 .journal-divider { color: var(--muted-ink); }
 .journal-filters button[data-journal-tab] { position: absolute; top: 0; height: var(--journal-filter-h); }

@@ -14,7 +14,8 @@ import { PreviewScroll } from "./PreviewScroll";
 import { chapterAvailable, thresholdMet } from "../schema/dependencies";
 import { closedRoutes, exclusivePeers, type ClosedRoutes } from "../schema/exclusive";
 import { questVisibility } from "./visibility";
-import { useAnimatedEntityIcon, useAnimatedIconSequence } from "./entityArtMotion";
+import { useAnimatedEntityIcon, useAnimatedIconSequence, useIconFrame } from "./entityArtMotion";
+import { LayeredPicture } from "./RecipePicture";
 import { frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
@@ -113,6 +114,10 @@ const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (k
 }));
 editTextures.set("textures/tzgq/icon_lock", { url: publicUrl("template/Quests_RP/textures/tzgq/icon_lock.png"), pixels: [24, 22] });
 editTextures.set("textures/tzgq/secret_mark", { url: publicUrl("template/Quests_RP/textures/tzgq/secret_mark.png"), pixels: [10, 14] });
+// The chapter list is drawn before the pack of a newly opened page is ready.
+for (const [name, pixels] of [["sidebar_current", [8, 8]], ["sidebar_group_open", [8, 8]], ["sidebar_group_closed", [8, 8]], ["sidebar_new", [32, 30]]] as const) {
+  editTextures.set(`textures/tzgq/${name}`, { url: publicUrl(`template/Quests_RP/textures/tzgq/${name}.png`), pixels: [...pixels] });
+}
 editTextures.set("textures/tzgq/question_icon", { url: publicUrl("template/Quests_RP/textures/tzgq/question_icon.png"), pixels: [64, 64] });
 
 type PreviewInputs = Pick<ReturnType<typeof useEditor.getState>,
@@ -2109,6 +2114,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
       ...(about ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.floor(rect.height / (10 * fontScale) + 0.01), overflow: "hidden" } : {}),
     }}>{label && <McText text={label} />}</div>}
+    {/^recipe_\d+$/.test(name) ? <RecipePictures control={control} scene={scene} /> : null}
     {canScroll ? <div className="preview-scroll-extent" style={{
       position: "relative", height: scene.pageSize.height, pointerEvents: "none",
       width: horizontal ? scene.pageSize.width : Math.min(rect.width, scene.pageSize.width),
@@ -2124,7 +2130,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         </div>;
       })}
       {drawChildren(moving, rect, scene, slot)}
-    </div> : name === "page_layer" && scene.editor ? null : drawChildren(control, rect, scene, slot)}
+    </div> : name === "page_layer" && scene.editor ? null : drawChildren(/^recipe_\d+$/.test(name)
+      ? { ...control, controls: control.controls?.filter(group => !isRecipePicture(group)) } : control, rect, scene, slot)}
     {boardList}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
 
@@ -2155,6 +2162,21 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       <span>{uiText("ui.phoneViewWidthWidth").replace("{width}", String(rect.width))}</span>
     </div>
   </Fragment>;
+}
+
+const isRecipePicture = (group: Record<string, UiControl>) => Object.entries(group).some(([key, child]) => child.type === "image" && /^(?:picture|item_)/.test(key));
+
+/** The station and its items as one picture; see LayeredPicture. */
+function RecipePictures({ control, scene }: { control: UiControl; scene: Scene }) {
+  const animate = useEditor(state => state.animateIconSequences);
+  const pictures = control.controls?.filter(isRecipePicture).flatMap(group => Object.values(group)) ?? [];
+  const frame = useIconFrame(animate && pictures.some(child => flipBook(child)));
+  return <LayeredPicture width={Number(control.size?.[0])} height={Number(control.size?.[1])} layers={pictures.map(child => {
+    const url = child.texture && (scene.textures.get(child.texture)?.url ?? vanillaTextureUrl(child.texture));
+    const flip = flipBook(child);
+    return { url: url || "", x: Number(child.offset?.[0] ?? 0), y: Number(child.offset?.[1] ?? 0), width: Number(child.size?.[0]), height: Number(child.size?.[1]),
+      ...(flip ? { crop: { x: frame % flip.count * flip.size, size: flip.size } } : {}) };
+  })} />;
 }
 
 /**

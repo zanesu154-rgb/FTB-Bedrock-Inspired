@@ -19,15 +19,18 @@ export function recipeTitle(recipe: Recipe, locale: SiteLocale, name: CellName) 
   return recipe.output?.textKey || recipe.output?.items[0].potion ? message(locale, "ui.recipe.titleItem", { station: title, item: name(recipe.output) }) : title;
 }
 
-/** The materials line. What does not fit in two lines is left out, ending in "…". */
-export function recipeMaterialsText(recipe: Recipe, locale: SiteLocale, name: CellName) {
+/** The line under the picture: the author's own text, or the materials. What does not fit in two lines is cut, ending in "…". */
+export function recipeMaterialsText(recipe: Recipe, locale: SiteLocale, name: CellName, own?: string) {
   const separator = message(locale, "validation.separator");
   const width = RECIPE_WIDTH / MATERIAL_SCALE;
   const fits = (text: string) => wrapTooltipText(text, width).split("\n").length <= MATERIAL_LINES;
-  const entries = recipeMaterials(recipe).map(({ cell, count, varies }) =>
-    `${varies ? message(locale, "ui.recipe.orSimilar", { item: name(cell) }) : name(cell)} ×${count}`);
-  let shown = entries.length;
-  const text = () => entries.slice(0, shown).join(separator) + (shown < entries.length ? "…" : "");
-  while (shown > 1 && !fits(text())) shown--;
-  return text();
+  const fit = (parts: string[], glue: string) => {
+    let shown = parts.length;
+    const text = () => parts.slice(0, shown).join(glue).trimEnd() + (shown < parts.length ? "…" : "");
+    while (shown > 1 && !fits(text())) shown--;
+    return text();
+  };
+  if (own?.trim()) return fit([...own.trim().replace(/\s*[\r\n]+\s*/g, " ")], "");
+  return fit(recipeMaterials(recipe).map(({ cell, count, varies }) =>
+    `${varies ? message(locale, "ui.recipe.orSimilar", { item: name(cell) }) : name(cell)} ×${count}`), separator);
 }

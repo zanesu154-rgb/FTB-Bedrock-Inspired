@@ -2183,6 +2183,8 @@
 "ui.recipe.chooseWays","ui","Pick several and they are shown in turn: up to {max}, with the same station and result count.","複数選ぶと順番に表示されます。最大 {max} 通りで、作業ブロックと完成数が同じものに限ります。","pending","","","","","可以选多种，会轮流显示。最多 {max} 种，且工作站和产出数量要相同。","sha256:af8125076accd395fc23110a140c2bc48bad58e4011be0b7a775d416a5f54449"
 "ui.recipe.selectAll","ui","Select all","すべて選択","pending","","","","","全选","sha256:da06485155b06f91e828d738481bcf3b90779097929ae25b56be6e651a11dbc6"
 "ui.recipe.potion","ui","Potion","ポーションの種類","pending","","","","","药水种类","sha256:d1d241286dc9c8f8c050bae7fbd7d6aef9ce00f627511b78096e2fbe91d83088"
+"ui.recipe.text","ui","Text under the picture","図の下の文字","pending","","","","","图下文字","sha256:85ad99b98be75d01b2af703f1e639d17df0b01cdde665ee34137e9717ddb1191"
+"ui.recipe.textHint","ui","Leave empty to list the materials. At most two lines are shown.","空欄なら材料を自動で表示します。最大 2 行です。","pending","","","","","留空时自动列出材料。最多显示两行。","sha256:25a71dd4d617bb437a3c597935e656c39a6221e5c14356eb4c7a1f224e24fa63"
 "ui.recipe.stop","ui","Done","完了","pending","","","","","完成","sha256:4a46a7f14e0f80be9819b0bb5932897a31d2d5a6281f34d76138578505753e2d"
 "ui.recipe.name","ui","Display name","表示名","pending","","","","","显示名称","sha256:f65d7715f5c7e553b0cff24466022dfb0f2b1dacc6c2f9876510371c83737fca"
 "ui.recipe.changeItem","ui","Change item, count or alternatives","アイテム・個数・代替品を変更","pending","","","","","更换物品、数量或可替换物品","sha256:81cc906aba1b001441709659e07dc8f324668ce314d0f84896193aa59f348746"

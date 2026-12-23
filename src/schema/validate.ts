@@ -36,7 +36,7 @@ import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTo
 import { toolWarnings } from "./useOnBlock";
 import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type Quest, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
-import { cellAt, missingCells, questCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeCells, recipeWays, withoutRecipes } from "./recipe";
+import { cellAt, missingCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeCells, recipeTextKeys, recipeWays, withoutRecipes } from "./recipe";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
 import { bountyArtConfig, boardSlots, BOARD_LIMIT, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
@@ -1105,7 +1105,7 @@ function referencedKeys(config: QuestConfig, lang: LangPack): string[] {
     for (const quest of campaign.quests) {
       keys.push(quest.titleKey, quest.descriptionKey);
       for (const condition of quest.conditions) if (condition.textKey) keys.push(condition.textKey);
-      for (const cell of questCells(quest)) if (cell.textKey) keys.push(cell.textKey);
+      keys.push(...recipeTextKeys(quest));
       for (const reward of quest.rewards) {
         if (reward.textKey) keys.push(reward.textKey);
         if (reward.type === "random") {

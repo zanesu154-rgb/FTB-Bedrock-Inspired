@@ -76,6 +76,7 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
     change(station === "crafting" && grids[recipe.id] && recipe.station !== station ? withWays(next, grids[recipe.id]) : next);
   };
   const cell = selected === undefined || !recipe ? null : cellAt(shown, selected);
+  const text = recipe.textKey && (names[recipe.textKey] ?? resolveProjectText(lang, locale, recipe.textKey).value);
   const slotLabel = (slot: CellSlot) => slot === "output" ? uiText("ui.recipe.output") : uiText("ui.recipe.input").replace("{n}", String(slot + 1));
   const press = (slot: CellSlot) => {
     const current = cellAt(shown, slot);
@@ -98,17 +99,17 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
   };
   const submit = () => {
     const strings: Record<string, Record<string, string>> = {};
-    const settle = (entry: RecipeCell | null) => {
+    const settle = <T extends { textKey?: string } | null>(entry: T): T => {
       if (!entry?.textKey) return entry;
       const { textKey, ...rest } = entry;
       const value = names[textKey];
       const elsewhere = Object.entries(lang).some(([id, table]) => (value === undefined || id !== locale) && !blankText(table[textKey]));
-      if (blankText(value) && !elsewhere) return rest;
+      if (blankText(value) && !elsewhere) return rest as T;
       if (value !== undefined) (strings[locale] ??= {})[textKey] = value.trim();
       return entry;
     };
     save(recipes.filter(entry => recipeCells(entry).length)
-      .map(entry => withWays({ ...entry, output: settle(entry.output) }, recipeWays(entry).map(inputs => inputs.map(settle)))), strings as LangPack);
+      .map(settle).map(entry => withWays({ ...entry, output: settle(entry.output) }, recipeWays(entry).map(inputs => inputs.map(settle)))), strings as LangPack);
     onClose();
   };
   const target = picking === undefined ? null : cellAt(shown, picking);
@@ -146,8 +147,17 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
             {entry ? <CellArt cell={entry} frames={frames} /> : null}
           </button>}
         </RecipePicture>
-        <p className="recipe-materials">{recipeMaterialsText(shown, locale, entry => cellName(entry, names))}</p>
+        <p className="recipe-materials">{recipeMaterialsText(shown, locale, entry => cellName(entry, names), text)}</p>
       </div>
+      <label className="field">{uiText("ui.recipe.text")}
+        <input data-recipe-text key={recipe.id} value={recipe.textKey ? names[recipe.textKey] ?? lang[locale]?.[recipe.textKey] ?? "" : ""}
+          placeholder={recipe.textKey && names[recipe.textKey] === undefined && text || recipeMaterialsText(shown, locale, entry => cellName(entry, names))}
+          onChange={event => {
+            const textKey = recipe.textKey ?? newKey();
+            setNames({ ...names, [textKey]: event.target.value });
+            if (!recipe.textKey) change({ ...recipe, textKey });
+          }} />
+        <small className="field-hint">{uiText("ui.recipe.textHint")}</small></label>
       <div className="recipe-ways" role="group" aria-label={uiText("ui.recipe.ways")}>
         {ways.length > 1 && <>
           <span>{uiText("ui.recipe.ways")}</span>
@@ -209,7 +219,7 @@ export function RecipeList({ owner }: { owner: RecipeOwner }) {
   const recipes = owner.quest.recipes ?? [];
   const [open, setOpen] = useState<number | "new">();
   const cellName = useCellName();
-  const { locale } = useEditor();
+  const { lang, locale } = useEditor();
   const save = (next: Recipe[]) => owner.save(next, {});
   const move = (index: number, by: number) => {
     const list = [...recipes];
@@ -222,7 +232,7 @@ export function RecipeList({ owner }: { owner: RecipeOwner }) {
       <button type="button" className="recipe-open" onClick={() => setOpen(i)}>
         <span className="recipe-row-art"><CellArt cell={recipe.output} /></span>
         <span><strong>{recipe.output ? cellName(recipe.output) : uiText("ui.recipe.number").replace("{n}", String(i + 1))}</strong>
-          <small>{uiText("ui.recipe.station." + recipe.station)}{" · "}{recipeMaterialsText(recipe, locale, cell => cellName(cell))}</small></span>
+          <small>{uiText("ui.recipe.station." + recipe.station)}{" · "}{recipeMaterialsText(recipe, locale, cell => cellName(cell), recipe.textKey && resolveProjectText(lang, locale, recipe.textKey).value)}</small></span>
       </button>
       <button type="button" className="ghost" disabled={!i} aria-label={uiText("ui.moveUp")} title={uiText("ui.moveUp")} onClick={() => move(i, -1)}>↑</button>
       <button type="button" className="ghost" disabled={i === recipes.length - 1} aria-label={uiText("ui.moveDown")} title={uiText("ui.moveDown")} onClick={() => move(i, 1)}>↓</button>

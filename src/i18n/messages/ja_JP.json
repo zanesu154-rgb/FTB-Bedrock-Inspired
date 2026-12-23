@@ -2183,6 +2183,8 @@
   "ui.recipe.chooseWays": "複数選ぶと順番に表示されます。最大 {max} 通りで、作業ブロックと完成数が同じものに限ります。",
   "ui.recipe.selectAll": "すべて選択",
   "ui.recipe.potion": "ポーションの種類",
+  "ui.recipe.text": "図の下の文字",
+  "ui.recipe.textHint": "空欄なら材料を自動で表示します。最大 2 行です。",
   "ui.recipe.stop": "完了",
   "ui.recipe.name": "表示名",
   "ui.recipe.changeItem": "アイテム・個数・代替品を変更",

@@ -1,7 +1,7 @@
 import type { LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import type { QuestConfig, Reward } from "../schema/quest";
-import { questCells } from "../schema/recipe";
+import { recipeTextKeys } from "../schema/recipe";
 
 export type CaptionParts = {
   type: "ui.packName" | "ui.campaign" | "ui.group" | "ui.chapter" | "ui.page" | "ui.quest" | "ui.bounty";
@@ -38,7 +38,7 @@ export function languageCaption(config: QuestConfig, lang: LangPack, locale: str
       if (quest.titleKey === key) return { type: "ui.quest", name, field: "ui.title" };
       if (quest.descriptionKey === key) return { type: "ui.quest", name, field: "ui.description" };
       if (quest.conditions.some(condition => condition.textKey === key)) return { type: "ui.quest", name, field: "ui.conditions" };
-      if (questCells(quest).some(cell => cell.textKey === key)) return { type: "ui.quest", name, field: "ui.recipes" };
+      if (recipeTextKeys(quest).includes(key)) return { type: "ui.quest", name, field: "ui.recipes" };
       if (quest.rewards.some(reward => rewardMatches(reward, key))) return { type: "ui.quest", name, field: "ui.rewards" };
     }
   }
@@ -49,7 +49,7 @@ export function languageCaption(config: QuestConfig, lang: LangPack, locale: str
       if (bounty.titleKey === key) return { type: "ui.bounty", name, field: "ui.title" };
       if (bounty.descriptionKey === key) return { type: "ui.bounty", name, field: "ui.description" };
       if (bounty.conditions.some(condition => condition.textKey === key)) return { type: "ui.bounty", name, field: "ui.conditions" };
-      if (questCells(bounty).some(cell => cell.textKey === key)) return { type: "ui.bounty", name, field: "ui.recipes" };
+      if (recipeTextKeys(bounty).includes(key)) return { type: "ui.bounty", name, field: "ui.recipes" };
       if (bounty.rewards.some(reward => rewardMatches(reward, key))) return { type: "ui.bounty", name, field: "ui.rewards" };
     }
   }

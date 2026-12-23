@@ -49,7 +49,7 @@ import { conditionSummary, listSummary, resourceName, rewardSummary } from "./ed
 import { Dependencies } from "./editor/forms/Dependencies";
 import { exclusivePeers } from "./schema/exclusive";
 import { ExclusiveGroup } from "./editor/forms/ExclusiveGroup";
-import { Appearance, IconGrid, IconUpload, missingIconWarning, shapeLabels, singleIconError } from "./editor/forms/Appearance";
+import { Appearance, IconField, IconGrid, IconUpload, missingIconWarning, shapeLabels } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { RecipeList, useQuestRecipes } from "./editor/RecipeDialog";
@@ -89,7 +89,6 @@ import { nextPackVersion, type PackKind } from "./export/packIdentity";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
 import { dependencyWarning, exportGate, validate, type Issue } from "./schema/validate";
 import { questDepMode, questShape, type Campaign, type Chapter, type ChapterGroup, type Quest } from "./schema/quest";
-import { editorIconChoices } from "./skin/itemArt";
 import { skinView } from "./skin/vanilla-icons";
 import { selectedIds, useEditor, projectUpdates } from "./store/editorStore";
 import { newIdentity } from "./store/progressMode";
@@ -1597,10 +1596,9 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
       </label>
       <button disabled={!chapter.color} onClick={() => state.updateChapter(chapter.id, { color: undefined })}>{uiText("ui.reset")}</button>
     </div>}
-    <Field label={uiText("ui.chapterIcon")} list="icon-options" value={chapter.icon} key={`chapter-icon-${campaign.id}-${chapter.id}`}
-      liveWarning={text => missingIconWarning(text, skinView(state.skinId, Object.keys(state.iconUrls)).icons, chapter.id, true)}
-      validate={singleIconError} onCommit={icon => state.setChapterIcon(chapter.id, icon)}
-      hint={uiText("ui.shownInTheInGameChapterList")} />
+    <IconField key={`chapter-icon-${campaign.id}-${chapter.id}`} label={uiText("ui.chapterIcon")} hint={uiText("ui.shownInTheInGameChapterList")}
+      value={chapter.icon} onCommit={icon => state.setChapterIcon(chapter.id, icon)}
+      liveWarning={text => missingIconWarning(text, skinView(state.skinId, Object.keys(state.iconUrls)).icons, chapter.id, true)} />
     <label className="field">{uiText("ui.group")}
       <MiddleSelect aria-label={uiText("ui.group")} value={chapter.group ?? ""} onChange={event => {
         const value = event.target.value;
@@ -1635,7 +1633,6 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
       onChange={completionSound => state.updateChapter(chapter.id, { completionSound })} />
     <LockedProgressField level="chapter" value={chapter.lockedProgress} campaign={campaign} chapter={chapter} />
     <ChapterBackgroundCard key={chapter.id} chapterId={chapter.id} value={chapter.background} />
-    <IconOptions />
   </>;
   if (selection?.kind === "campaign") return <>
     <p className="pack-label">{uiText("ui.campaign2")}</p>
@@ -2014,16 +2011,6 @@ export function SkinPanel() {
       </section>
       <ProjectSounds />
     </div>
-  );
-}
-
-function IconOptions() {
-  const release = useReleaseArt();
-  const icons = useMemo(() => [...new Set([...editorIconChoices(), ...releaseItemIconIds(release)])], [release]);
-  return (
-    <datalist id="icon-options">
-      {icons.map((icon) => <option key={icon} value={icon} />)}
-    </datalist>
   );
 }
 

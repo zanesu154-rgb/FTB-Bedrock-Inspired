@@ -78,6 +78,10 @@ export function recipeCells(recipe: Recipe): RecipeCell[] {
   return [...recipeWays(recipe).flat(), recipe.output].filter(cell => cell !== null);
 }
 
+/** Everything in the recipes that has a text of its own. */
+export const recipeTextKeys = (quest: Pick<Quest, "recipes">) =>
+  (quest.recipes ?? []).flatMap(recipe => [recipe, ...recipeCells(recipe)]).flatMap(entry => entry.textKey ?? []);
+
 export const questCells = (quest: Pick<Quest, "recipes">) => (quest.recipes ?? []).flatMap(recipeCells);
 /** The cells drawn when nothing rotates. */
 export const shownCells = (quest: Pick<Quest, "recipes">) => (quest.recipes ?? []).flatMap(recipe => recipeCells(singleWay(recipe, 0)));

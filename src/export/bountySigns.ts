@@ -78,7 +78,7 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
   const slot = position + 1, sign = 20 + slot, status = metadataStart + position, offer = status + BOUNTY_SLOT_LIMIT;
   const { x, y } = layout.at(position);
   const threshold = slotThresholds(board)[position - board.slots];
-  const plank = (left: number) => image(assets + "hanging_sign_oak_no_chains", left, 6 * s, 14 * s, 10 * s, 2);
+  const plank = (left: number, overlap = 0) => image(assets + "hanging_sign_oak_no_chains", left, 6 * s, 14 * s + overlap, 10 * s, 2);
   const backing = (left: number) => image(assets + "hanging_sign_oak_backing", left, 0, 16 * s, 16 * s);
   const backingTexture = `((${NORMALIZED_HOVER} - '_no_chains') + '_backing')`;
   const badgeSize = 8 * font;
@@ -100,7 +100,8 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
   return panel({ ...box(x, y, layout.width, layout.height), layer: 1, controls: [
     { backing: texture(sign, backing(0), backingTexture, "_no_chains") },
     { backing_right: texture(sign, backing(14 * s), backingTexture, "_no_chains") },
-    { sign: texture(sign, plank(s), NORMALIZED_HOVER, "_no_chains") },
+    // The left plank runs under the right one: where the seam falls between two pixels, the dark backing would show.
+    { sign: texture(sign, plank(s, 1), NORMALIZED_HOVER, "_no_chains") },
     { sign_right: texture(sign, plank(15 * s), NORMALIZED_HOVER, "_no_chains") },
     { offer_icon: texture(8 + slot, image("textures/tzgq/start_concealed_hidden", icon.x, icon.y, icon.size, icon.size, 4)) },
     ...["red", "orange"].map(urgency => ({ [`urg_${urgency}`]: keyed(slot,
@@ -146,12 +147,12 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
   const cost = board.reroll?.cost;
   const inset = 5, textWidth = side.width - 2 * inset;
   const dark = inks.dark;
-  // Planks keep their proportions; the last one is cut to the space left.
+  // Planks keep their proportions and run one unit under the next; the last one is cut to the space left.
   const plankHeight = side.width * 10 / 14;
   const planks = Array.from({ length: Math.ceil(side.height / plankHeight) }, (_, i): Group =>
   {
     const part = Math.min(1, (side.height - i * plankHeight) / plankHeight);
-    return { [`plank_${i}`]: { ...image(assets + "hanging_sign_oak_no_chains", 0, i * plankHeight, side.width, plankHeight * part, 1),
+    return { [`plank_${i}`]: { ...image(assets + "hanging_sign_oak_no_chains", 0, i * plankHeight, side.width, part < 1 ? plankHeight * part : Math.min(plankHeight + 1, side.height - i * plankHeight), 1),
       ...(part < 1 ? { uv: [0, 0], uv_size: [14, Math.max(1, Math.round(10 * part))] } : {}) } };
   });
   const edge = (x: number, y: number, w: number, h: number): UiControl => ({ ...image(shade, x, y, w, h, 2), alpha: 0.5 });

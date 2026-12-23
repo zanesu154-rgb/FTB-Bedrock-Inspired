@@ -83,13 +83,37 @@ function picture(url: string) {
 
 /** Item art is 64 pixels for 16 units. */
 const DETAIL = 4;
+export type PictureLayer = { url: string; x: number; y: number; width: number; height: number; crop?: { x: number; size: number } };
 
 /**
- * A recipe to look at. The station and its items are painted into one bitmap: as separate images the browser rounds
- * each to whole screen pixels by itself, and at some zoom levels the items sit a pixel beside their slots.
+ * Several textures painted into one bitmap. As separate images the browser rounds each to whole screen pixels by
+ * itself, and at some zoom levels the items sit a pixel beside their slots.
  */
-export function RecipeCanvas({ recipe }: { recipe: Recipe }) {
+export function LayeredPicture({ width, height, layers }: { width: number; height: number; layers: PictureLayer[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const drawn = JSON.stringify(layers);
+  useEffect(() => {
+    let current = true;
+    const parts = JSON.parse(drawn) as PictureLayer[];
+    void Promise.all(parts.map(({ url }) => url ? picture(url).catch(() => undefined) : undefined)).then(images => {
+      const context = canvas.current?.getContext("2d");
+      if (!current || !context) return;
+      context.imageSmoothingEnabled = false;
+      context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+      images.forEach((image, i) => {
+        const { x, y, width, height, crop } = parts[i];
+        const place = [x * DETAIL, y * DETAIL, width * DETAIL, height * DETAIL] as const;
+        if (image && crop) context.drawImage(image, crop.x, 0, crop.size, crop.size, ...place);
+        else if (image) context.drawImage(image, ...place);
+      });
+    });
+    return () => { current = false; };
+  }, [drawn]);
+  return <canvas ref={canvas} className="recipe-art" data-recipe-canvas="" width={width * DETAIL} height={height * DETAIL} style={{ width, height }} />;
+}
+
+/** A recipe to look at, for the journal. */
+export function RecipeCanvas({ recipe }: { recipe: Recipe }) {
   const describe = useItemDescription();
   const release = useReleaseArt();
   const animate = useEditor(state => state.animateIconSequences);
@@ -103,26 +127,11 @@ export function RecipeCanvas({ recipe }: { recipe: Recipe }) {
     return places.map(at => ({ at, cell, frames }));
   });
   const frame = useIconFrame(animate && items.some(item => item.frames.length > 1));
-  const drawn = JSON.stringify(items.map(({ at, frames }) => [at, frames.length ? frames[frame % frames.length] : ""]));
-  useEffect(() => {
-    let current = true;
-    const station = publicUrl(`template/Quests_RP/textures/tzgq/recipe/${art}.png`);
-    const icons = JSON.parse(drawn) as [[number, number], string][];
-    void Promise.all([station, ...icons.map(([, url]) => url)].map(url => url ? picture(url).catch(() => undefined) : undefined)).then(([base, ...images]) => {
-      const context = canvas.current?.getContext("2d");
-      if (!current || !context) return;
-      context.imageSmoothingEnabled = false;
-      context.clearRect(0, 0, context.canvas.width, context.canvas.height);
-      if (base) context.drawImage(base, 0, 0, size[0] * DETAIL, size[1] * DETAIL);
-      images.forEach((image, i) => {
-        const [[x, y]] = icons[i];
-        if (image) context.drawImage(image, x * DETAIL, y * DETAIL, 16 * DETAIL, 16 * DETAIL);
-      });
-    });
-    return () => { current = false; };
-  }, [art, size, drawn]);
   return <div className="recipe-picture" data-recipe-station={recipe.station} style={{ width: size[0], height: size[1] }}>
-    <canvas ref={canvas} className="recipe-art" width={size[0] * DETAIL} height={size[1] * DETAIL} />
+    <LayeredPicture width={size[0]} height={size[1]} layers={[
+      { url: publicUrl(`template/Quests_RP/textures/tzgq/recipe/${art}.png`), x: 0, y: 0, width: size[0], height: size[1] },
+      ...items.map(({ at: [x, y], frames }) => ({ url: frames.length ? frames[frame % frames.length] : "", x, y, width: 16, height: 16 })),
+    ]} />
     {items.map(({ at: [x, y], cell }, i) => cell?.count && cell.count > 1
       ? <span key={i} className="recipe-cell-art" style={{ left: x, top: y, width: 16, height: 16 }}><b className="recipe-count">{cell.count}</b></span> : null)}
   </div>;
