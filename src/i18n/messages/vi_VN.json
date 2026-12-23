@@ -2208,5 +2208,20 @@
   "ui.link.deleted": "Đã xóa cả {count} liên kết. Bạn có thể hoàn tác.",
   "validation.link.orphan": "Nhiệm vụ {id} có liên kết đến trang {page} không tồn tại.",
   "validation.link.duplicate": "Nhiệm vụ {id} xuất hiện hai lần trên trang {page}. Hãy xóa liên kết thừa.",
-  "validation.link.alwaysDone": "Liên kết đến {id} sẽ ở trạng thái đã hoàn thành ngay khi xuất hiện, vì chương này chỉ mở sau nhiệm vụ đó."
+  "validation.link.alwaysDone": "Liên kết đến {id} sẽ ở trạng thái đã hoàn thành ngay khi xuất hiện, vì chương này chỉ mở sau nhiệm vụ đó.",
+  "ui.energy.title": "Năng lượng của máy gần đó",
+  "ui.energy.help": "Cần UtilityCraft. Cứ 3 giây kiểm tra xem gần đó có một máy đủ năng lượng hay không. Không cộng dồn nhiều máy và không tiêu hao năng lượng.",
+  "ui.energy.text": "{name} trong phạm vi {radius} khối chứa ít nhất {amount} DE",
+  "ui.energy.target": "Mục tiêu",
+  "ui.energy.any": "Máy hoặc pin bất kỳ",
+  "ui.energy.battery": "Pin",
+  "ui.energy.machine": "Máy",
+  "ui.energy.generator": "Máy phát điện",
+  "ui.energy.block": "Khối cụ thể",
+  "ui.energy.creative": "UtilityCraft xếp pin sáng tạo vào máy phát điện, không phải pin.",
+  "ui.energy.amount": "Năng lượng (DE)",
+  "ui.energy.amountHint": "Có thể nhập 64K, 1.5M hoặc 2G. Đừng vượt quá sức chứa của máy, ví dụ máy nghiền chứa tối đa 64K.",
+  "ui.energy.amountError": "Nhập số nguyên từ 1 đến 1P. Có thể dùng K, M, G, T, ví dụ 64K.",
+  "ui.energy.radius": "Phạm vi (2–16 khối)",
+  "ui.energy.pack": "Chưa nhập UtilityCraft. Nếu thế giới không có addon này, điều kiện không thể hoàn thành."
 }

@@ -20,6 +20,7 @@ export function usedImportedResources(config: QuestConfig, resources?: ImportedR
       for (const condition of quest.conditions) {
         if (condition.type === "collect" || condition.type === "use_item") add(condition.itemId);
         if (condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block") add(condition.blockId);
+        if (condition.type === "nearby_energy" && condition.blockId) add(condition.blockId);
         if (((condition.type === "kill" || condition.type === "tame" || condition.type === "breed") || condition.type === "interact_entity") && condition.entityId) add(entityReleaseKey(condition.entityId));
         // Alternatives from a main pack also make that pack a dependency.
         const kind = anyOfKind(condition);

@@ -11,6 +11,7 @@
   "Quests_BP/scripts/conditions/poll.js",
   "Quests_BP/scripts/conditions/pollCore.js",
   "Quests_BP/scripts/conditions/nearbyBlock.js",
+  "Quests_BP/scripts/conditions/nearbyEnergy.js",
   "Quests_BP/scripts/conditions/structures.js",
   "Quests_BP/scripts/config/index.js",
   "Quests_BP/scripts/config/quests_config.js",

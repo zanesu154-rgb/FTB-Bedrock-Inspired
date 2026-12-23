@@ -14,7 +14,7 @@ type Draft = { family?: ItemFamily; members: string[] };
 
 function primaryOf(entry: AnyOfCondition) {
   return entry.type === "collect" || entry.type === "use_item" ? entry.itemId
-    : entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block" ? entry.blockId : entry.entityId ?? "";
+    : entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block" || entry.type === "nearby_energy" ? entry.blockId ?? "" : entry.entityId ?? "";
 }
 
 /** Applies a draft: keeps the current primary id when it is still a member. */

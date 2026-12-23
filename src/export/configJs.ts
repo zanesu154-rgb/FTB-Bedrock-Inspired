@@ -111,6 +111,12 @@ function canonCondition(condition: Condition): unknown {
       if (condition.dimensionId) base.dimensionId = condition.dimensionId;
     }
     base.count = condition.count;
+  } else if (condition.type === "nearby_energy") {
+    if (condition.blockId) base.blockId = condition.blockId;
+    else base.target = condition.target;
+    base.amount = condition.amount;
+    base.radius = condition.radius;
+    if (condition.dimensionId) base.dimensionId = condition.dimensionId;
   } else if (condition.type === "interact_entity") {
     base.entityId = condition.entityId;
     base.count = condition.count;

@@ -2208,5 +2208,20 @@
   "ui.link.deleted": "{count} liens ont aussi été supprimés. Vous pouvez annuler.",
   "validation.link.orphan": "La quête {id} a un lien vers la page {page}, qui n’existe pas.",
   "validation.link.duplicate": "La quête {id} apparaît deux fois sur la page {page}. Supprimez le lien en trop.",
-  "validation.link.alwaysDone": "Le lien vers {id} sera déjà terminé à son apparition, car ce chapitre ne se débloque qu’après cette quête."
+  "validation.link.alwaysDone": "Le lien vers {id} sera déjà terminé à son apparition, car ce chapitre ne se débloque qu’après cette quête.",
+  "ui.energy.title": "Énergie d’une machine proche",
+  "ui.energy.help": "Nécessite UtilityCraft. Vérifie toutes les 3 secondes si une machine proche contient assez d’énergie. Les machines ne s’additionnent pas et rien n’est consommé.",
+  "ui.energy.text": "{name} à moins de {radius} blocs avec au moins {amount} DE",
+  "ui.energy.target": "Cible",
+  "ui.energy.any": "Toute machine ou batterie",
+  "ui.energy.battery": "Batterie",
+  "ui.energy.machine": "Machine",
+  "ui.energy.generator": "Générateur",
+  "ui.energy.block": "Bloc précis",
+  "ui.energy.creative": "UtilityCraft classe la batterie créative parmi les générateurs, pas les batteries.",
+  "ui.energy.amount": "Énergie (DE)",
+  "ui.energy.amountHint": "Vous pouvez saisir 64K, 1.5M ou 2G. Ne dépassez pas la capacité de la machine : un broyeur contient 64K.",
+  "ui.energy.amountError": "Saisissez un nombre entier de 1 à 1P. K, M, G et T sont acceptés, par exemple 64K.",
+  "ui.energy.radius": "Portée (2–16 blocs)",
+  "ui.energy.pack": "UtilityCraft n’est pas importé. Sans lui dans le monde, cette condition est impossible à remplir."
 }

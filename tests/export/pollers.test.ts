@@ -72,3 +72,17 @@ it.each([
     ...(ruins ? [structures + ":60"] : []),
   ]);
 });
+
+it("ships the energy poller only for books that use it", async () => {
+  const energy = root + "conditions/nearbyEnergy.js";
+  const build = async (used: boolean) => {
+    const config = loadSampleConfig();
+    if (used) config.campaigns[0].quests[0].conditions.push({ id: "power", type: "nearby_energy", target: "battery", amount: 64000, radius: 8 });
+    return (await buildPackFiles({ config, ...context(), template: loadTemplate(), identity: newIdentity(), loadFrame: loadPublicFrame, confirmOverLimit: true })).files;
+  };
+  expect((await build(false)).has(energy)).toBe(false);
+  const files = await build(true);
+  expect(files.has(energy)).toBe(true);
+  expect(files.has(nearby)).toBe(false);
+  expect(new TextDecoder().decode(files.get(generated))).toContain('registerPoller("nearby_energy", startEnergy)');
+});

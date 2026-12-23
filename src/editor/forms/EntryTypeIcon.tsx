@@ -15,6 +15,7 @@ const fallbackSymbols = {
   "minecraft:netherrack": "◈",
   "minecraft:grass_block": "♧",
   "minecraft:elytra": "▲",
+  "minecraft:redstone": "⚡",
   "minecraft:compass": "⌖",
   "minecraft:command_block": "⌘",
   "minecraft:name_tag": "⚑",
