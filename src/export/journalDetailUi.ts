@@ -13,6 +13,7 @@ import { inkColor, JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
+import { recipeRows } from "./recipeUi";
 import { textWidth } from "./tooltipText";
 type Group = Record<string, UiControl>;
 type Length = number | string;
@@ -240,6 +241,8 @@ function quantity(x: number, y: number, text: string): UiControl {
 // Numbers and section titles use font scale 1: the bitmap font only keeps even
 // stroke widths at whole-number scales (0.8 drew "1/1" with uneven "1"s).
 const HEADING_SCALE = 1;
+// The scroll bar takes 2 units of the page.
+const BODY_WIDTH = JOURNAL_RIGHT_CONTENT.width - 2;
 // A slot-bound label has no text when the layout is measured, so "default"
 // width collapses to 0; callers pass the widest text the amount can show. The
 // label keeps its own collection_panel: a stack_panel between a bound label and
@@ -330,6 +333,7 @@ export function journalDetails(
           ...label("tzgq.ui.bounty_extra_" + (offer.noDeath ? offer.timeLimitMinutes ? "both" : "no_death" : "timed"), box(0, 0, full, "default")),
           color: [0.7, 0.12, 0.1] as [number, number, number],
         }         }] : []),
+        ...recipeRows(quest, id, BODY_WIDTH, { textures, strips, animations }, ink),
         // Gates need a collection panel as their direct parent, so each line sits in a panel of its own.
         ...(rivals ? [{ route_pick: { ...panel, ...box(0, 0, full, "100%cm"), controls: [
           { text: gate("|pick|", d + 4, { ...label(prefix + ".route", box(0, 0, full, "default")), color: [168 / 255, 106 / 255, 0] as [number, number, number] }) },

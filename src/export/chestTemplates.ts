@@ -33,7 +33,8 @@ export function factorChestDetails(groups: Group[]): Group {
     function visit(group: Group) {
       for (const [name, control] of Object.entries(group)) {
         control.controls?.forEach(visit);
-        if (!names.test(name)) continue;
+        // Each quest with recipes scrolls content of its own, which must stay a plain control name.
+        if (!names.test(name) || category === "desc" && JSON.stringify(control).includes("chest.detail_recipes_")) continue;
         const key = signature(control as Json);
         const matches = candidates.get(key) ?? [];
         matches.push({ group, name, control });
@@ -112,6 +113,12 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
         if (target === "chest.journal_rows") {
           if (!document.journal_rows) throw Error(uiText("error.chestTemplates.72", { p0: target }));
           output.journal_rows = expand(document.journal_rows, variables, stack);
+          continue;
+        }
+        if (typeof target === "string" && target.startsWith("chest.detail_recipes_")) {
+          const content = document[target.slice(6)] as UiControl | undefined;
+          if (!content) throw Error(uiText("error.chestTemplates.72", { p0: target }));
+          for (const group of content.controls ?? []) Object.assign(output, expand(group, variables, stack));
           continue;
         }
         if (target === "chest.detail_desc_content") {

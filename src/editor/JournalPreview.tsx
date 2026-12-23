@@ -1,6 +1,7 @@
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { QuestState } from "../export/contract";
+import { CellArt, RecipePicture } from "./RecipePicture";
 import { DetailEditor, type DetailTarget, type JournalFields } from "./DetailEditor";
 import { conditionArt, rewardArt, rewardCountText } from "../export/detailUi";
 import {
@@ -533,6 +534,17 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
     </div>
     <div className="journal-scroll">
       <div className="journal-description"><span><McText text={text(quest.descriptionKey)} /></span>{fields?.description}</div>
+      {quest.recipes?.map((recipe, index) => {
+        // Names come from the generated texts, like the conditions below.
+        const line = (part: string) => { const key = `tzgq.detail.${detailId}.recipe.${index}.${part}`; const value = text(key); return value === key ? "" : value; };
+        return <div key={recipe.id} className="journal-recipe" data-journal-recipe={index}>
+          <p><McText text={line("title")} /></p>
+          <RecipePicture recipe={recipe}>{(slot, cell, style, place) => cell && <span key={`${slot}_${place}`} className="recipe-cell-art" style={style}><CellArt cell={cell} /></span>}</RecipePicture>
+          <p className="journal-recipe-materials"><McText text={line("materials")} /></p>
+          {fields?.recipe(index)}
+        </div>;
+      })}
+      {fields?.addRecipe}
       {board?.note(quest.id) && <div className="journal-bounty-note">{text(board.note(quest.id)!)}</div>}
       {routeText && <div className={routeState === "closed" ? "journal-bounty-note" : "journal-route-note"} data-journal-route={routeState}>{routeText}</div>}
       {showRelated && <button className="journal-action" onClick={showRelated}>{label("related")}</button>}

@@ -36,6 +36,7 @@ import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTo
 import { toolWarnings } from "./useOnBlock";
 import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type Quest, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
+import { cellAt, missingCells, questCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, recipeCells, withoutRecipes } from "./recipe";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
 import { bountyArtConfig, boardSlots, BOARD_LIMIT, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
@@ -150,7 +151,7 @@ export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
     const requirements = ctx.requirements ?? (ctx.importedResources && chapterRequirements(config, ctx.importedResources));
     if (requirements) issues.push(...addonHints(config, ctx, requirements));
   } else if (ctx.importedResources) {
-    const used = usedImportedResources(bountyArtConfig(config), ctx.importedResources, ctx.uploadedIconIds);
+    const used = usedImportedResources(withoutRecipes(bountyArtConfig(config)), ctx.importedResources, ctx.uploadedIconIds);
     const warning = dependencyWarning(requiredMainPacks(used.values()), ctx.siteLocale ?? "zh_CN");
     if (warning) issues.push({ code: "addons.incomplete", severity: "warning", message: warning });
   }
@@ -472,6 +473,26 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
               loc: { ...qloc, field: `${collection}.${index}.${field}` } });
           }
         }
+      }
+      if ((quest.recipes?.length ?? 0) > RECIPE_LIMIT) push({ severity: "error", code: "recipe.limit",
+        message: message(site, "validation.recipe.limit", { id: quest.id, count: quest.recipes!.length, max: RECIPE_LIMIT }), loc: { ...qloc, field: "recipes" } });
+      for (const [index, recipe] of quest.recipes?.entries() ?? []) {
+        const loc = { ...qloc, field: `recipes.${index}` };
+        const n = index + 1;
+        const missing = missingCells(recipe);
+        if (missing.some(slot => slot !== "output")) push({ severity: "error", code: "recipe.input", message: message(site, "validation.recipe.input", { id: quest.id, n }), loc });
+        if (missing.includes("output")) push({ severity: "error", code: "recipe.output", message: message(site, "validation.recipe.output", { id: quest.id, n }), loc });
+        for (const cell of recipeCells(recipe)) {
+          if (cell.items.length > RECIPE_CELL_LIMIT) push({ severity: "error", code: "recipe.items",
+            message: message(site, "validation.recipe.items", { id: quest.id, n, count: cell.items.length, max: RECIPE_CELL_LIMIT }), loc });
+          const { itemId } = cell.items[0];
+          // The result is only drawn, so it needs no name.
+          if (cell !== cellAt(recipe, "output") && !cell.textKey && !detailName(itemId, "item", ctx.itemNames)) push({ severity: "warning", code: "detail.name",
+            message: message(site, "validation.questP0HasNoDisplayNameForP1", { p0: quest.id, p1: itemId }), loc });
+        }
+      }
+      for (const id of dupes((quest.recipes ?? []).map(recipe => recipe.id))) {
+        push({ severity: "error", code: "id.duplicate", message: message(site, "validation.recipe.duplicate", { id }), loc: qloc });
       }
       if (quest.conditions.length === 0) {
         push({ severity: "error", code: "condition.empty", message: message(site, "validation.questP0HasNoConditions", { p0: quest.id }), loc: { ...qloc, field: "conditions" } });
@@ -1081,6 +1102,7 @@ function referencedKeys(config: QuestConfig, lang: LangPack): string[] {
     for (const quest of campaign.quests) {
       keys.push(quest.titleKey, quest.descriptionKey);
       for (const condition of quest.conditions) if (condition.textKey) keys.push(condition.textKey);
+      for (const cell of questCells(quest)) if (cell.textKey) keys.push(cell.textKey);
       for (const reward of quest.rewards) {
         if (reward.textKey) keys.push(reward.textKey);
         if (reward.type === "random") {

@@ -7,6 +7,7 @@ import { skinView } from "../skin/vanilla-icons";
 import { getReleaseArt, loadPackReleaseIcons } from "../editor/releaseArt";
 import type { ImportedResources } from "../editor/mainPack";
 import { bountyArtConfig } from "../schema/bounty";
+import { withoutRecipes } from "../schema/recipe";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
 import { addonLabels } from "../export/chapterRequirements";
 import { MiB, type Files, type Meta } from "./api";
@@ -26,7 +27,7 @@ export async function prepare(
   const s = useEditor.getState();
   const files: Files = {};
   const importedResources = copy ? s.importedResources : withoutIcons(s.importedResources);
-  const used = usedImportedResources(bountyArtConfig(s.config), importedResources, s.uploadedIconIds);
+  const used = usedImportedResources(withoutRecipes(bountyArtConfig(s.config)), importedResources, s.uploadedIconIds);
   const addons = addonLabels(requiredMainPacks(used.values()));
   if (type === "template" || backup) {
     const catalog = s.packCatalog;

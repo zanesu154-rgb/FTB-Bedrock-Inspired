@@ -35,7 +35,7 @@ import { canRecord, readHistory } from "./repairProject";
 import { legacyLayers, loadOrKeep } from "../schema/migrate";
 import { pageEdges } from "../schema/edges";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
-import { usesStructures, isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig } from "../schema/quest";
+import { usesStructures, isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig, type Recipe, type RecipeCell } from "../schema/quest";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
 import { backgroundFileError, backgroundTotalBytes, backgroundTotalError, usedBackgroundIds } from "../export/background";
 import { pngSize } from "../editor/nineSlice";
@@ -186,6 +186,8 @@ type EditorState = {
   setWaypoint: (edgeIndex: number, waypointIndex: number, x: number, y: number) => void;
   resizeSelectedNodes: (steps: number, now?: number) => boolean;
   updateQuest: (id: string, patch: Partial<Quest>, initialResource?: boolean) => Promise<void>;
+  /** Saves a quest's recipes together with their display names. */
+  setRecipes: (id: string, recipes: Recipe[], strings: LangPack) => void;
   setBounties: (boards: NonNullable<QuestConfig["bounties"]>, strings?: LangPack) => void;
   deleteSelection: () => void;
   applyTranslations: (expected: Pick<EditorState, "projectId" | "config" | "lang">, lang: LangPack) => Promise<void>;
@@ -590,6 +592,10 @@ export const useEditor = create<EditorState>((set, get) => {
             const textKey = conditionTextKey(state.campaignId, id, entry.id);
             return { ...entry, textKey: copyText(entry.textKey, textKey) };
           }),
+          ...(node.recipes ? { recipes: node.recipes.map((recipe, index) => {
+            const cell = (entry: RecipeCell | null, slot: string) => entry?.textKey ? { ...entry, textKey: copyKey(entry.textKey, `_recipe${index}_${slot}`) } : entry;
+            return { ...recipe, inputs: recipe.inputs.map((entry, i) => cell(entry, String(i))), output: cell(recipe.output, "output") };
+          }) } : {}),
           rewards: node.rewards.map((entry, index) => {
             const suffix = `_r${index}`;
             const reward = copyReward(entry, suffix);
@@ -1221,7 +1227,7 @@ export const useEditor = create<EditorState>((set, get) => {
           return;
         }
       }
-      commit(config, patch.conditions || patch.rewards ? removeUnusedText({ ...current, lang }, config) : lang, extra);
+      commit(config, patch.conditions || patch.rewards || "recipes" in patch ? removeUnusedText({ ...current, lang }, config) : lang, extra);
     },
     deleteSelection() {
       const state = get();
@@ -1256,10 +1262,13 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!boards.length && !previous) return;
       const next = boards.length ? { ...config, bounties: boards } : config;
       const lang = removeUnusedText(state, next);
-      if (!strings) return commit(next, lang);
-      const merged = { ...lang };
-      for (const [locale, values] of Object.entries(strings)) merged[locale] = { ...lang[locale], ...values };
-      commit(next, merged);
+      commit(next, mergeText(lang, strings));
+    },
+    setRecipes(id, recipes, strings) {
+      const state = get();
+      const config = mapQuests(state.config, state.campaignId, ({ recipes: previous, ...quest }) =>
+        quest.id !== id ? { ...quest, ...(previous ? { recipes: previous } : {}) } : { ...quest, ...(recipes.length ? { recipes } : {}) });
+      commit(config, mergeText(removeUnusedText(state, config), strings));
     },
     async applyTranslations(expected, lang) {
       const state = get();
@@ -2145,6 +2154,13 @@ function defaultLocales(locale: SiteLocale) {
 }
 
 // Only prune keys whose final reference was removed, preserving unrelated imported strings.
+function mergeText(lang: LangPack, strings?: LangPack): LangPack {
+  if (!strings) return lang;
+  const merged = { ...lang };
+  for (const [locale, values] of Object.entries(strings)) merged[locale] = { ...lang[locale], ...values };
+  return merged;
+}
+
 function removeUnusedText(state: EditorState, config: QuestConfig): LangPack {
   const remaining = new Set(projectKeys(config, state.lang));
   const removed = projectKeys(state.config, state.lang).filter(key => !remaining.has(key));

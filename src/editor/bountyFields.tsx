@@ -199,9 +199,9 @@ export function moveBounty(offer: Bounty, target: string) {
   selectBounty({ kind: "bounty", id: offer.id }, boardId);
 }
 
-export function changeBoard(patch: Partial<BountyBoard>) {
+export function changeBoard(patch: Partial<BountyBoard>, strings?: LangPack) {
   const board = currentBoard();
-  if (board) saveBoard({ ...board, ...patch });
+  if (board) saveBoard({ ...board, ...patch }, strings);
 }
 
 export function Numeric({ label, value, min = 0, max = 2147483647, step = 1, onChange }: {

@@ -263,6 +263,25 @@ const rewardV2 = z.discriminatedUnion("type", [
   }
 });
 
+export const recipeStations = ["crafting", "furnace", "blast_furnace", "smoker", "smithing", "anvil", "grindstone", "brewing", "cartography"] as const;
+const recipeCell = z.object({
+  /** Several items can stand in for each other; their icons rotate. */
+  items: z.array(z.object({ itemId: resourceId }).strict()).min(1),
+  count: z.number().int().min(1).max(64).optional(),
+  textKey: langKey.optional(),
+}).strict();
+/** Shown to players only: it never makes anything craftable (docs/spec/recipe-display.md). */
+const recipe = z.object({
+  id: configId, station: z.enum(recipeStations),
+  /** One entry per input of the station (src/schema/recipe.ts). */
+  inputs: z.array(recipeCell.nullable()), output: recipeCell.nullable(),
+  shapeless: z.literal(true).optional(),
+}).strict();
+export type RecipeStation = (typeof recipeStations)[number];
+export type RecipeCell = z.infer<typeof recipeCell>;
+export type Recipe = z.infer<typeof recipe>;
+const recipes = z.array(recipe).min(1).optional();
+
 const quest = z
   .object({
     id: configId,
@@ -409,6 +428,7 @@ const questV2 = quest.extend({
   lockedProgress,
   /** Quests of a campaign sharing this id: only one of them can be completed (docs/spec/exclusive-quests.md). */
   exclusiveGroup: configId.optional(),
+  recipes,
 })
   .superRefine((value, ctx) => {
     if ((value.depMode === "count") !== (value.depCount !== undefined)) {
@@ -431,6 +451,7 @@ const bountySchema = z.object({
   reputation: nonNegativeInt.default(1),
   failReputation: nonNegativeInt.optional(), abandonReputation: nonNegativeInt.optional(),
   timeLimitMinutes: bountyMinutes.optional(), noDeath: z.boolean().optional(), wanted: z.boolean().optional(),
+  recipes,
   /** The bounty can only be drawn once this quest is complete. */
   requires: z.object({ questId: configId }).strict().optional(),
 }).strict();

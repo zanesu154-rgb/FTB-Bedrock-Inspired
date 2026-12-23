@@ -27,7 +27,9 @@ import { releaseIdFor, resolveForeground, VANILLA_ICONS } from "../skin/vanilla-
 import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
 import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
 import { JOURNAL_BOOK } from "./journal";
-import type { Bounty } from "../schema/quest";
+import { recipeMaterialsText, recipeTitle } from "./recipeText";
+import { recipeContentName } from "./recipeUi";
+import type { Bounty, RecipeCell } from "../schema/quest";
 
 export const DETAIL_PIN_SLOT = 38;
 export const DETAIL_SLOTS = DETAIL_PIN_SLOT + 1;
@@ -875,17 +877,22 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
         }],
       }) },
     ] : []),
+    // The line between goals and rewards goes on between the description and the recipes.
+    ...(quest.recipes ? [{ recipe_divider: {
+      ...box(175, 102, 1, 93), type: "image", texture: skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE,
+      alpha: skin === "btb" ? 0.25 : 0.28, layer: 1, keep_ratio: false,
+    } }] : []),
     { description_scroll: {
       ...box(9, 104, 332, 88), type: "panel", layer: 2, clips_children: true,
       controls: [{
         "scroll@common.scrolling_panel": {
           ...box(0, 0, "100%", "100%"),
           $show_background: false,
-          $scrolling_content: `chest.${DETAIL_DESC_CONTENT}`,
+          $scrolling_content: `chest.${quest.recipes ? recipeContentName(id) : DETAIL_DESC_CONTENT}`,
           $scrolling_content_anchor_from: "top_left",
           $scrolling_content_anchor_to: "top_left",
           $allow_scrolling_even_when_content_fits: false,
-          $desc_text: quest.descriptionKey,
+          ...(quest.recipes ? {} : { $desc_text: quest.descriptionKey }),
           $scroll_size: [5, "100%"],
           $scroll_size_touch: [5, "100%"],
           $scroll_bar_left_padding_size: [2, 0],
@@ -1202,6 +1209,15 @@ export function detailLanguage(quests: { id: string; quest: Quest; rivals?: Ques
           if (key) strings[key] = text;
         }
         strings[`${prefix}.condition.${i}`] = conditionWithWhen(text, entry, target ?? locale, itemNames, !!custom);
+      });
+      quest.recipes?.forEach((recipe, i) => {
+        const name = (cell: RecipeCell) => {
+          const itemId = cell.items[0].itemId;
+          return ((cell.textKey && strings[cell.textKey]?.trim() ? format(cell.textKey, []) : undefined)
+            ?? detailName(itemId, "item", itemNames)?.[index] ?? itemId).replace(/[\r\n]+/g, " ");
+        };
+        strings[`${prefix}.recipe.${i}.title`] = recipeTitle(recipe, target ?? locale, name);
+        strings[`${prefix}.recipe.${i}.materials`] = recipeMaterialsText(recipe, target ?? locale, name);
       });
       // With a rarity only the keyword takes its colour (docs/spec/ftb-parity.md §5): the item or loot table
       // name, the XP amount, or the whole text when it is the author's own. The rarity code follows any

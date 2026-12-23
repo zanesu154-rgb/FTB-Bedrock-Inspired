@@ -8,6 +8,7 @@ import { editorIconUrl, shownIcon } from "../skin/itemArt";
 import type { Condition, Quest, QuestConfig } from "../schema/quest";
 import { bountyArtConfig } from "../schema/bounty";
 import { carouselMembers, questCarousel } from "../schema/anyOf";
+import { questCells } from "../schema/recipe";
 import { conditionIconItem } from "../schema/conditionArt";
 import { bundleIcons, carouselReleaseIds, isReleasePng, nodeReleaseKey, usedVanillaIcons } from "../export/releaseIcons";
 import { useEffect, useSyncExternalStore } from "react";
@@ -201,6 +202,7 @@ export async function loadPackReleaseIcons(project: QuestConfig, uploadedIds?: R
   const independentIcons = new Set(config.campaigns.flatMap(campaign => [
     ...campaign.chapters.map(chapter => chapter.icon),
     ...campaign.quests.flatMap(quest => [quest.icon,
+      ...questCells(quest).map(cell => cell.items[0].itemId),
       ...quest.rewards.flatMap(reward => reward.type === "item" ? [reward.itemId] : []),
       ...quest.conditions.flatMap(condition => condition.type === "collect" ? [condition.itemId] : [])]),
   ]));
