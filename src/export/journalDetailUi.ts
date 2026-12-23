@@ -4,7 +4,7 @@ import { bountyMetadataStart } from "./bountyUi";
 import type { LangPack } from "../schema/lang";
 import {
   conditionArt, detailConfirmation, detailMarker, detailRewardDialogs,
-  DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_PROGRESS_START,
+  DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_ROW, entrySlot,
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
   VANILLA_TOOLTIP,
 } from "./detailUi";
@@ -300,24 +300,24 @@ export function journalDetails(
     const body = "journal_body_" + id.replaceAll("-", "_");
     const rewards: Group[] = [];
     quest.rewards.slice(0, DETAIL_LIMIT).forEach((reward, i) => {
-      const x = i * 22;
+      const x = i % DETAIL_ROW * 22, y = Math.floor(i / DETAIL_ROW) * 22;
       const key = prefix + ".reward." + i;
       const count = slotCount(rewardCountText(reward));
       const hint = reward.type === "choice" ? "choose" : lotteryAnimated(reward) ? "lottery" : "claim";
       rewards.push(
-        { ["reward_slot_" + i]: image("slot", box(x, 0, 18, 18)) },
-        { ["reward_icon_" + i]: icon(rewardArt(reward, textures), box(x + 2, 2, 14, 14)) },
-        { ["reward_claimable_" + i]: gate("|show_claimable|", d + 11 + i, {
-          ...image("badge_claimable", box(x + 12, 12, 7, 7)), layer: 12,
+        { ["reward_slot_" + i]: image("slot", box(x, y, 18, 18)) },
+        { ["reward_icon_" + i]: icon(rewardArt(reward, textures), box(x + 2, y + 2, 14, 14)) },
+        { ["reward_claimable_" + i]: gate("|show_claimable|", d + entrySlot("reward", i), {
+          ...image("badge_claimable", box(x + 12, y + 12, 7, 7)), layer: 12,
         }) },
-        { ["reward_done_" + i]: gate("|show_claimed|", d + 11 + i, {
-          ...image("badge_done", box(x + 12, 12, 7, 7)), layer: 12,
+        { ["reward_done_" + i]: gate("|show_claimed|", d + entrySlot("reward", i), {
+          ...image("badge_done", box(x + 12, y + 12, 7, 7)), layer: 12,
         }) },
-        { ["reward_target_" + i]: tooltipButton(d + 23 + i, x, 0, key, "tzgq.ui.detail_click_" + hint,
+        { ["reward_target_" + i]: tooltipButton(d + entrySlot("claim", i), x, y, key, "tzgq.ui.detail_click_" + hint,
           language, undefined, viewport, rewardTooltipExtra(reward, key), "|show_hint|") },
       );
       // Claimable and claimed slots use a status badge; the count stays in the hover text.
-      if (count !== undefined) rewards.push({ ["reward_count_" + i]: gate("|show_qty|", d + 11 + i, quantity(x, 0, count)) });
+      if (count !== undefined) rewards.push({ ["reward_count_" + i]: gate("|show_qty|", d + entrySlot("reward", i), quantity(x, y, count)) });
     });
 
     // Auto-height text plus fixed-size entry rows scroll together. The title
@@ -345,7 +345,7 @@ export function journalDetails(
         { tasks: heading("journal_tasks", slotCountLabel(d + 37, {}, HEADING_SCALE, "right").controls![0].text,
           numberWidth(`${quest.conditions.length}/${quest.conditions.length}`)) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
-          const status = d + 5 + i;
+          const status = d + entrySlot("condition", i);
           const single = entry.type !== "scoreboard" && (!("count" in entry) || (entry.count ?? 1) === 1);
           const bar = "journal_progress_" + (single ? "one_" : "") + i;
           definitions[bar] ??= progressBar(status, single);
@@ -363,7 +363,7 @@ export function journalDetails(
               { name: { ...label(prefix + ".condition." + i, box(22, 0, "100% - 24px", 11), 1),
                 anchor_from: "top_left", anchor_to: "top_left" } },
               { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
-              { count: gate("|show_count|", status, slotCountLabel(d + DETAIL_PROGRESS_START + i, box(22, 12, countWidth, 9), HEADING_SCALE)) },
+              { count: gate("|show_count|", status, slotCountLabel(d + entrySlot("progress", i), box(22, 12, countWidth, 9), HEADING_SCALE)) },
               { completed: gate("|show_done|", status, {
                 ...label("tzgq.ui.journal_done", box(22, 12, 40, 10), 1),
                 color: [91 / 255, 140 / 255, 58 / 255],
@@ -371,7 +371,7 @@ export function journalDetails(
               // Count ends at x 44; the bar starts 3px later. y 15 centres the 3px bar on the label.
               { ["bar@chest." + bar]: gate("|show_bar|", status, box(22 + countWidth + 3, 15, 60, 3)) },
               // Second line, right of the count and bar (they end by x 113 for counts up to 64/64).
-              { action: gate("|show_action|", status, action(d + 17 + i, "journal_" + caption, {
+              { action: gate("|show_action|", status, action(d + entrySlot("submit", i), "journal_" + caption, {
                 ...box(-1, 0, 38, 11), anchor_from: "bottom_right", anchor_to: "bottom_right",
               })) },
             ],
@@ -381,7 +381,7 @@ export function journalDetails(
           numberWidth(String(quest.rewards.length))) },
         // Same 2-unit gap below the heading as condition slots (which sit at y 2 in their row).
         { items_gap: { type: "panel", size: ["100%", 2] } },
-        { items: { ...panel, ...box(0, 0, full, 23), controls: rewards } },
+        { items: { ...panel, ...box(0, 0, full, quest.rewards.length > DETAIL_ROW ? 45 : 23), controls: rewards } },
       ],
     };
 
@@ -408,7 +408,7 @@ export function journalDetails(
   }
   controls.push({ journal_shared: sharedControls(d, pages.some(page => page.flow), board) });
   if (board) {
-    const m = bountyMetadataStart(d);
+    const m = bountyMetadataStart(d, pages[0].detailSlots);
     // The dots end right before the value. Its width is only known in game, so the
     // script reports it in six-unit cells (m + 15) and one line per width is gated.
     const line = (key: string, y: number, rest: Group[], suffix: Group[] = []): UiControl => ({

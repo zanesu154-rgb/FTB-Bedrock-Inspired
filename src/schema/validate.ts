@@ -16,7 +16,7 @@ export { teamPropertyKey, soloPropertyKey } from "./propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
 import { isConditionTextKey } from "./conditionText";
 import type { ImportedResources, ItemNames, PackReference } from "../editor/mainPack";
-import { DESCRIPTION_LIMIT, DETAIL_LIMIT, detailName } from "../export/detailUi";
+import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName, detailSlotCount } from "../export/detailUi";
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
 import { namedPageKey } from "../export/pageTitles";
 import { JOURNAL_FLOW } from "../export/journal";
@@ -260,6 +260,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
 
   const book = projectBook(config.campaigns, ctx.bookTarget, ctx.skin.id);
   const canvas = canvasViewport(book, ctx.skin.id);
+  const detailSlots = detailSlotCount(config);
+  // Without its extra detail slots the page would fit, so say where they come from.
+  const wideNote = (slots: number) => detailSlots > DETAIL_SLOTS && slots - (detailSlots - DETAIL_SLOTS) <= CONTAINER_SLOTS
+    ? message(site, "validation.wideDetailSlots", { slots: detailSlots - DETAIL_SLOTS }) : "";
   // A manually forced zoom can crop a valid project; report that in the simulator.
   const overflows = canvasOverflows(book, book.chapterCount).filter(({ scale }) => scale === 1);
   if (ctx.skin.id !== "journal" && overflows.length) push({ severity: "warning", code: "layout.canvasfit",
@@ -833,9 +837,9 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         }
         // Journal rows can paginate, but flow nodes share one container per page.
         if (ctx.skin.id === "journal" && config.journalFlowchart !== false) {
-          const slots = containerSlots(onPage.length, !!config.bounties?.length);
+          const slots = containerSlots(onPage.length, !!config.bounties?.length, detailSlots);
           if (slots > CONTAINER_SLOTS) push({ severity: "error", code: "budget.slots",
-            message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slots }), loc: ploc });
+            message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slots }) + wideNote(slots), loc: ploc });
         }
         if (ctx.skin.id !== "journal") {
           const bounds = pageContentBounds(onPage, drawn, ctx.edgeWidth ?? STROKE);
@@ -879,9 +883,9 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           }
           const chrome = 4 + (pageIndex > 0 ? 1 : 0) + (pageIndex < chapter.pages.length - 1 ? 1 : 0);
           const actionSlots = sidebarEntries(campaign.chapters, campaign.chapterGroups).length + onPage.length + chrome;
-          const slotCount = containerSlots(actionSlots + drawn.length, !!config.bounties?.length);
+          const slotCount = containerSlots(actionSlots + drawn.length, !!config.bounties?.length, detailSlots);
           if (slotCount > CONTAINER_SLOTS) {
-            push({ severity: "error", code: "budget.slots", message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slotCount }), loc: ploc });
+            push({ severity: "error", code: "budget.slots", message: message(site, "validation.chapterP0PageP1RequiresP2ContainerSlots", { p0: chapter.id, p1: page.id, p2: slotCount }) + wideNote(slotCount), loc: ploc });
           }
           if (actionSlots > BUTTON_WARN) {
             push({ severity: "warning", code: "budget.buttons", message: message(site, "validation.pageP0HasManyButtonsCheckTheLimit", { p0: page.id }), loc: ploc });

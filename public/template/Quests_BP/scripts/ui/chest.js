@@ -749,6 +749,11 @@ function navigateToQuest(view, questId, snapshot = snapshotFor(view)) {
   return true;
 }
 
+// A short quest clears what a longer one before it left in the slots for entries 7-12.
+function fillDetail(detail) {
+  while (detail.slots.length < modalStart - detail.start) detail.slots.push(undefined);
+}
+
 // @exclusive-begin
 /** "Choose only one" until a route is taken, "another route was chosen" on what that closed. */
 function routeTag(quest, record, snapshot) {
@@ -806,6 +811,7 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
       ? { text: "|enabled|related|", action: { kind: "related" } } : undefined;
   }
 // @journal-end
+  fillDetail(detail);
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
 // @journal-begin
@@ -1251,6 +1257,7 @@ function drawBountyDetail(view, board, slot, offer, force = false) {
     }
   }
 // @journal-end
+  fillDetail(detail);
   detail.slots.forEach((entry, index) => syncSlot(container, detail.start + index, entry));
 // @journal-begin
   if (!def.journal)

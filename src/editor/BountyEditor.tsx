@@ -154,9 +154,9 @@ function OfferEditor({ board, offer }: { board: BountyBoard; offer: Bounty }) {
       {!journal && <label><input type="checkbox" checked={!!offer.wanted} onChange={e => change({ wanted: e.target.checked })} /> {uiText("ui.wanted")}</label>}
     </div>
     <h3>{uiText("ui.conditions")}</h3>
-    <Conditions quest={quest} advanced onChange={entries} onConditionText={conditionText} limit={6} />
+    <Conditions quest={quest} advanced onChange={entries} onConditionText={conditionText} />
     <h3>{uiText("ui.rewards")}</h3>
-    <Rewards quest={quest} advanced onChange={entries} namespace={namespace} limit={6} />
+    <Rewards quest={quest} advanced onChange={entries} namespace={namespace} />
     {!only && <button type="button" className="danger" onClick={() => removeBounty(offer.id)}>{uiText("ui.removeBounty")}</button>}
   </div>;
 }

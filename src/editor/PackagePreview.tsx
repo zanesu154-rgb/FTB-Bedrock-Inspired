@@ -51,7 +51,7 @@ import { buildPackFiles } from "../export/mcaddon";
 import { CLIENT_BUILD, fetchAsset, loadTemplate, verifyBuild } from "../export/loadTemplate";
 import { conditionProgressText, EntryPlus } from "./EntryVisuals";
 import { LOTTERY_SPIN_TICKS, lotteryAnimated, lotteryDistance, lotteryFrame, lotteryTag, type LotteryPhase } from "../export/lottery";
-import { DETAIL_NEXT_SLOT, DETAIL_PIN_SLOT, DETAIL_PREV_SLOT, DETAIL_PROGRESS_START, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
+import { DETAIL_NEXT_SLOT, DETAIL_PIN_SLOT, DETAIL_PREV_SLOT, entrySlot, claimIndex, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailMarker, OVERLAY_TEXTURE, VANILLA_TOOLTIP } from "../export/detailUi";
 import { ACTIVE, CLAIMABLE, COMPLETE, PIN_START, dependencyState, LOCKED, type QuestState } from "../export/contract";
 import { effectiveLockedProgress } from "../schema/lockedProgress";
 import { modalStatusSlot, nodeStatusSlot, NODE_FRAME_TEXTURE, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "../export/statusBadge";
@@ -63,7 +63,7 @@ import { gameLocales } from "../export/gameLanguages";
 import { parseLang } from "../schema/lang";
 import { McText, stripFormatting } from "./mcText";
 import { useEditor } from "../store/editorStore";
-import { DetailEditor, editorRowShift } from "./DetailEditor";
+import { DetailEditor, editorEntryShift } from "./DetailEditor";
 import { newIdentity } from "../store/progressMode";
 import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
 import { UiTexture, type Texture } from "./UiTexture";
@@ -560,7 +560,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     campaignId: campaign.id, campaignTitleKey: campaign.titleKey, chapterId: chapter.id, chapterTitleKey: chapter.titleKey,
     chapterTitles: Object.fromEntries(campaign.chapters.map(entry => [entry.id, entry.titleKey])), edges: [],
     groupTitles: Object.fromEntries((campaign.chapterGroups ?? []).map(group => [group.id, group.titleKey])),
-    details: undefined, detailStart: undefined,
+    details: undefined, detailStart: undefined, detailSlots: undefined,
   } : undefined;
   const page = editPage ?? artifactPage;
   const activeDetail = !bountyOpen && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && (skinId === "journal" || quest.chapterId === state.chapterId));
@@ -844,7 +844,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     };
     if (paperBoard && board) {
       slots.length = 0;
-      const m = bountyMetadataStart(d);
+      const m = bountyMetadataStart(d, page.detailSlots);
       let cells = "";
       const value = (i: number, n: number | string) => {
         cells += "|w" + i + ":" + Math.min(11, Math.ceil(textWidth(String(n)) / 6)) + "|";
@@ -903,7 +903,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       addData(m + 15, cells);
     } else if (bountyOpen && board) {
       slots.length = 0;
-      const metadata = bountyMetadataStart(d);
+      const metadata = bountyMetadataStart(d, page.detailSlots);
       for (let index = 0; index < Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board)); index++) {
         const entry = bounty.slots[index];
         const locked = index >= bounty.capacity;
@@ -984,11 +984,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         addData(d + 4, `|choice:${choicePreview}|`);
         quest.conditions.forEach((entry, i) => {
           const complete = visual === "claimable" || visual === "complete";
-          addData(d + 5 + i, complete ? "|done|" : "|incomplete|");
-          addData(d + DETAIL_PROGRESS_START + i, conditionProgressText(entry, complete));
+          addData(d + entrySlot("condition", i), complete ? "|done|" : "|incomplete|");
+          addData(d + entrySlot("progress", i), conditionProgressText(entry, complete));
         });
         quest.rewards.forEach((_, i) => {
-          addData(d + 11 + i, visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
+          addData(d + entrySlot("reward", i), visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
             visual === "claimable" ? "|available|" : "|reward|");
         });
         activeChoice.options.forEach((_, k) => {
@@ -1044,21 +1044,21 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         quest.conditions.forEach((entry, i) => {
           const complete = visual === "claimable" || visual === "complete";
           const ready = visual === "active" && entry.type === "checkmark";
-          addData(d + 5 + i, complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
-          addData(d + DETAIL_PROGRESS_START + i, conditionProgressText(entry, complete));
-          if (paperBoard) slots[d + 4 + i].data += complete ? "|show_done||bar:60|" : "|show_count||show_bar||show_qty|" + (ready ? "|show_action|" : "");
+          addData(d + entrySlot("condition", i), complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
+          addData(d + entrySlot("progress", i), conditionProgressText(entry, complete));
+          if (paperBoard) slots[d + entrySlot("condition", i) - 1].data += complete ? "|show_done||bar:60|" : "|show_count||show_bar||show_qty|" + (ready ? "|show_action|" : "");
           if (ready) {
-            addData(d + 17 + i, "|enabled|", text("tzgq.ui.submit"));
+            addData(d + entrySlot("submit", i), "|enabled|", text("tzgq.ui.submit"));
           }
         });
         quest.rewards.forEach((reward, i) => {
-          addData(d + 11 + i, visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
+          addData(d + entrySlot("reward", i), visual === "complete" ? "|claimed|" : visual === "locked" ? "|locked|" :
             visual === "claimable" ? "|available|" : "|reward|");
-          if (paperBoard) slots[d + 10 + i].data += claimed(quest, i) ? "|show_claimed|" : visual === "claimable" ? "|show_claimable|" : "|show_qty|";
+          if (paperBoard) slots[d + entrySlot("reward", i) - 1].data += claimed(quest, i) ? "|show_claimed|" : visual === "claimable" ? "|show_claimable|" : "|show_qty|";
           if (paperBoard && claimed(quest, i)) return;
-          if (lotteryAnimated(reward)) addData(d + 23 + i, "|enabled|", text("tzgq.ui.detail_click_lottery"));
+          if (lotteryAnimated(reward)) addData(d + entrySlot("claim", i), "|enabled|", text("tzgq.ui.detail_click_lottery"));
           else if (visual === "claimable") {
-            addData(d + 23 + i, "|enabled|", text(reward.type === "choice" ? "tzgq.ui.detail_click_choose" : "tzgq.ui.claim"));
+            addData(d + entrySlot("claim", i), "|enabled|", text(reward.type === "choice" ? "tzgq.ui.detail_click_choose" : "tzgq.ui.claim"));
           }
         });
       }
@@ -1269,8 +1269,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             else deliver();
             return;
           }
-          if (paperBoard && offset >= 23 && offset < 29 && bountyDetail.status === "ready" &&
-            detailEntry.quest.rewards[offset - 23]?.type !== "choice" && !lotteryAnimated(detailEntry.quest.rewards[offset - 23])) {
+          if (paperBoard && claimIndex(offset) >= 0 && bountyDetail.status === "ready" &&
+            detailEntry.quest.rewards[claimIndex(offset)]?.type !== "choice" && !lotteryAnimated(detailEntry.quest.rewards[claimIndex(offset)])) {
             deliver();
             return;
           }
@@ -1308,12 +1308,12 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
               ? depsListName(campaign.id, detailEntry.quest.id)
               : nextListName(campaign.id, detailEntry.quest.id)));
           }
-        } else if (offset >= 23 && offset < 29 && detailEntry.quest.rewards[offset - 23]?.type === "choice") {
-          setChoicePreview(offset - 23);
-        } else if (offset >= 23 && offset < 29 && lotteryAnimated(detailEntry.quest.rewards[offset - 23] ?? { type: "" })) {
-          const reward = detailEntry.quest.rewards[offset - 23];
-          if (reward.type === "random") setLotteryPreview({ reward: offset - 23, size: reward.pool.length, position: 0, sub: 0, phase: "idle", pick: 0, started: 0, claimed: false });
-        } else if (offset >= 23 && offset < 29 && quest.rewards[offset - 23] && visual === CLAIMABLE) {
+        } else if (detailEntry.quest.rewards[claimIndex(offset)]?.type === "choice") {
+          setChoicePreview(claimIndex(offset));
+        } else if (lotteryAnimated(detailEntry.quest.rewards[claimIndex(offset)] ?? { type: "" })) {
+          const reward = detailEntry.quest.rewards[claimIndex(offset)];
+          if (reward.type === "random") setLotteryPreview({ reward: claimIndex(offset), size: reward.pool.length, position: 0, sub: 0, phase: "idle", pick: 0, started: 0, claimed: false });
+        } else if (quest.rewards[claimIndex(offset)] && visual === CLAIMABLE) {
           simulate([quest], COMPLETE);
         }
         return;
@@ -1516,8 +1516,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             : drawChildren(bountyOpen ? control : previewDetail(control, detailEntry?.id, otherPage), rect, {
               ...sceneBase,
               entryShift: detailEditor && detailEntry ? {
-                condition: editorRowShift(detailEntry.quest.conditions.length),
-                reward: editorRowShift(detailEntry.quest.rewards.length),
+                condition: detailEntry.quest.conditions.length,
+                reward: detailEntry.quest.rewards.length,
               } : undefined,
               editor: editor || (liveShell ? <div className="canvas-empty" role={error ? "alert" : "status"}>{error || uiText("ui.generatingPackagePreview")}</div> : undefined),
             })}
@@ -1703,7 +1703,7 @@ type Scene = {
   text: (key: string) => string;
   /** Drawing the exported page layer under the editing canvas. */
   editingLayer?: boolean;
-  /** While a detail is edited, its icon rows move over so they and the "+" after them are centred together. */
+  /** While a detail is edited, its icons move over so they and the "+" after them are laid out together. Entry counts. */
   entryShift?: { condition: number; reward: number };
 };
 
@@ -1839,14 +1839,15 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     const size = texture?.metadata?.base_size ?? texture?.pixels;
     return size ? { width: size[0], height: size[1] } : undefined;
   })());
-  const entryGroup = scene.entryShift && /^(condition|reward)_(?:[a-z]+_)?\d+(?:_[a-z]+)?$/.exec(name)?.[1] as "condition" | "reward" | undefined;
+  const entryGroup = scene.entryShift && /^(condition|reward)_(?:[a-z]+_)?(\d+)(?:_[a-z]+)?$/.exec(name);
   // Export centers desktop pages, even when wider than the graph. The
   // browser needs a nonnegative origin to make the entire page reachable.
   if (name === "page_layer" && !scene.editor) {
     placed.x = Math.max(0, placed.x);
     placed.width = scene.pageSize.width;
   }
-  const rect = entryGroup ? { ...placed, x: placed.x + scene.entryShift![entryGroup] } : placed;
+  const shift = entryGroup ? editorEntryShift(Number(entryGroup[2]), scene.entryShift![entryGroup[1] as "condition" | "reward"]) : undefined;
+  const rect = shift ? { ...placed, x: placed.x + shift.x, y: placed.y + shift.y } : placed;
   // These detail hover targets share the close button's exported layer. The browser paints later siblings on top.
   const detailTooltipTarget = name === "tag_repeatable_tip" || /^(condition|reward)_target_\d+$/.test(name);
   const layer = (control.layer ?? 0) + (detailTooltipTarget ? 1 : 0);

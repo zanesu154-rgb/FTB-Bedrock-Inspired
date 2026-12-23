@@ -7,7 +7,7 @@ import { BTB_CHECK, BTB_CLOSE, BTB_ERROR } from "../skin/btb";
 import { representativeTextures, spawnEggTextures } from "../schema/conditionArt";
 import { CONTAINER_SLOTS, MODAL_SLOTS } from "./contract";
 import { expandChestTemplates } from "./chestTemplates";
-import { DETAIL_PANEL_MARKER, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, DETAIL_SLOTS, OVERLAY_TEXTURE, VANILLA_TOOLTIP, detailMarker, hasTag } from "./detailUi";
+import { DETAIL_PANEL_MARKER, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, DETAIL_SLOTS, DETAIL_WIDE_SLOTS, OVERLAY_TEXTURE, VANILLA_TOOLTIP, detailMarker, hasTag } from "./detailUi";
 import { CHEST_TITLE, frameFitsCanvas } from "./chestUi";
 import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { normalizeNineSlice, pngSize, type TextureMetadata } from "../editor/nineSlice";
@@ -148,6 +148,10 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       shell?.collection_name !== "container_items") fail(uiText("error.checkChestUi.18"));
   const allPages = Object.entries(layouts ?? {}).flatMap(([campaignId, chapters]) =>
     Object.values(chapters).flatMap(pages => Object.values(pages).map(page => ({ ...page, campaignId }))));
+  const detailSlots = allPages[0]?.detailSlots ?? DETAIL_SLOTS;
+  if (![DETAIL_SLOTS, DETAIL_WIDE_SLOTS].includes(detailSlots) || allPages.some(page => (page.detailSlots ?? DETAIL_SLOTS) !== detailSlots)) {
+    fail(uiText("error.checkChestUi.29", { p0: "layouts" }));
+  }
   const journal = controls.get("tzgq_journal");
   const journalDetails = new Map(children(new Map(children(journal)).get("right")));
   const detailStart = journal ? JOURNAL_FIRST_ROW + children(doc.journal_rows).filter(([key]) => key.startsWith("journal_row_")).length :
@@ -157,7 +161,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     for (const [key, control] of children(parent)) {
       const slot = control.collection_index;
       if ((slot !== undefined || control.type === "button") &&
-          (typeof slot !== "number" || !Number.isInteger(slot) || slot < detailStart || slot >= detailStart + DETAIL_SLOTS)) {
+          (typeof slot !== "number" || !Number.isInteger(slot) || slot < detailStart || slot >= detailStart + detailSlots)) {
         fail(uiText("error.checkChestUi.19", { p0: name, p1: key, p2: slot }));
       }
       if (control.texture && !vanilla.has(control.texture) && !externalTextures.has(control.texture) && !files.has(`Quests_RP/${control.texture}.png`)) {
@@ -171,7 +175,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     if (journal.collection_index !== 0 || !journal.bindings?.some(b => b.source_property_name === hasTag("|journal:"))) {
       fail(uiText("error.checkChestUi.21", { p0: name }));
     }
-    if (containerSlots(detailStart - 1, controls.has("tzgq_journal_board")) > CONTAINER_SLOTS) {
+    if (containerSlots(detailStart - 1, controls.has("tzgq_journal_board"), detailSlots) > CONTAINER_SLOTS) {
       fail(uiText("error.checkChestUi.28", { p0: name }));
     }
     const buttons = new Set<number>();
@@ -294,9 +298,9 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       } else visit(`drawer_campaign_${page.campaignId}`, drawerPage);
     }
     if (clicks.size !== page.actions.length - disabled.size || edges.size !== page.edges.length) fail(uiText("error.checkChestUi.27", { p0: name }));
-    if (containerSlots(page.actions.length + page.edges.length, controls.has("tzgq_bounty_board")) > CONTAINER_SLOTS) fail(uiText("error.checkChestUi.28", { p0: name }));
+    if (containerSlots(page.actions.length + page.edges.length, controls.has("tzgq_bounty_board"), detailSlots) > CONTAINER_SLOTS) fail(uiText("error.checkChestUi.28", { p0: name }));
     if (!page.details) continue; // Older exports and the standalone prototype.
-    if (page.detailStart !== detailStart || (Object.keys(page.details).length && detailStart + DETAIL_SLOTS > 500)) {
+    if (page.detailStart !== detailStart || (Object.keys(page.details).length && detailStart + detailSlots > 500)) {
       fail(uiText("error.checkChestUi.29", { p0: name }));
     }
     const questIds = page.actions.flatMap(action => {
@@ -328,7 +332,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     try {
       const source = new TextDecoder().decode(bountyScript);
       const boards = JSON.parse(source.replace(/^export default /, "").replace(/;\s*$/, ""));
-      const metadata = bountyMetadataStart(detailStart);
+      const metadata = bountyMetadataStart(detailStart, detailSlots);
       if (boards.length !== paperBoards.length) fail(uiText("error.checkChestUi.32"));
       paperBoards.forEach((paperBoard, index) => {
       const generated = boards[index];
@@ -351,7 +355,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     if (bountyBoard.collection_index !== 0 || bountyBoard.collection_name !== "container_items" ||
         !bountyBoard.bindings?.some(binding => binding.source_property_name === hasTag(bountyPage(index)))) fail(uiText("error.checkChestUi.33"));
     const buttonSlots = new Set<number>();
-    const metadata = bountyMetadataStart(detailStart);
+    const metadata = bountyMetadataStart(detailStart, detailSlots);
     if (metadata + BOUNTY_METADATA_SLOTS > CONTAINER_SLOTS) fail(uiText("error.checkChestUi.34"));
     function visitBoard(parent: UiControl) {
       for (const [name, control] of children(parent)) {
@@ -389,7 +393,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     }
   });
   if (bountyBoards.length) {
-    const metadata = bountyMetadataStart(detailStart);
+    const metadata = bountyMetadataStart(detailStart, detailSlots);
     try {
       const source = new TextDecoder().decode(bountyScript);
       const boards = JSON.parse(/^export default (.*);$/.exec(source.trim())?.[1] ?? "");
@@ -430,7 +434,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   for (const [name, modal] of controls) {
     const pins = name.startsWith("tzgq_pins_");
     if (!pins && !name.startsWith("tzgq_modal_")) continue;
-    const start = detailStart + DETAIL_SLOTS;
+    const start = detailStart + detailSlots;
     if (start + MODAL_SLOTS > CONTAINER_SLOTS || modal.collection_index !== 0 ||
         (!pins && !markers.some(marker => marker.name === name && marker.text.startsWith("|modal:")))) {
       fail(uiText("error.checkChestUi.48", { p0: name }));

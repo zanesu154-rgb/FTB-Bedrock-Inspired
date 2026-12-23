@@ -2136,5 +2136,6 @@
   "tzgq.ui.route_pick": "Só uma escolha: %1",
   "tzgq.ui.route_more": "mais %1",
   "tzgq.ui.route_closed": "Outro caminho foi escolhido",
-  "tzgq.ui.route_chosen": "Você escolheu \"%1\". Os outros caminhos foram fechados."
+  "tzgq.ui.route_chosen": "Você escolheu \"%1\". Os outros caminhos foram fechados.",
+  "validation.wideDetailSlots": " Há uma missão com mais de 6 condições ou recompensas, o que ocupa mais {slots} espaços."
 }

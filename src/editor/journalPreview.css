@@ -467,7 +467,7 @@
   white-space: nowrap;
   text-shadow: 1px 1px #27231e, 0 0 1px #27231e;
 }
-.journal-rewards { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; min-height: 23px; }
+.journal-rewards { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; max-width: 128px; min-height: 23px; }
 .journal-rewards .journal-slot { position: relative; left: auto; top: auto; }
 .journal-slot[data-done=true]::after,
 .journal-slot[data-claimable=true]::after {

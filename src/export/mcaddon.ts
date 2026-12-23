@@ -57,7 +57,6 @@ import { pngSize } from "../editor/nineSlice";
 import { STATUS_BADGE_PREFIX, STATUS_BADGE_SOURCES } from "./statusBadge";
 import { BOUNTY_CAMPAIGN, bountyArtConfig, bountyDetailId, bountyQuest } from "../schema/bounty";
 import { addBountyLanguage, bountyBoardAssets, bountySource } from "./bountyUi";
-import { DETAIL_SLOTS } from "./detailUi";
 import { CLIENT_BUILD } from "./loadTemplate";
 import type { ExportIdentity } from "../store/progressMode";
 
@@ -524,7 +523,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       const release = releaseTextures.get(id) ?? releaseTextures.get(nodeReleaseKey(id) ?? "");
       return release && !release.startsWith("textures/tzgq/strips/") ? release : resolveForeground(id, uploads.has(id)).texture;
     };
-    putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(boards, built.modalStart - DETAIL_SLOTS, icon, journal));
+    putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(boards, built.detailStart, icon, journal, built.detailSlots));
     if (journal) copyTexture(input, put, "bounty/barrier.png");
     else for (const asset of bountyBoardAssets) copyTexture(input, put, asset);
     addBountyLanguage(boards, detailLang, itemNames);

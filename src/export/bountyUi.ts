@@ -84,7 +84,7 @@ export const bountyBoardAssets = [
 ];
 
 export const BOUNTY_FAILED_TEXTURE = "textures/ui/redX1";
-export const bountyMetadataStart = (detailStart: number) => detailStart + DETAIL_SLOTS + MODAL_SLOTS;
+export const bountyMetadataStart = (detailStart: number, detailSlots: number = DETAIL_SLOTS) => detailStart + detailSlots + MODAL_SLOTS;
 
 function goalTooltip(offers: Bounty[], slot: number, side: number, y: number, opensUp: boolean, maxWidth: number, language?: LangPack): UiControl {
   const anchor = `${opensUp ? "bottom" : "top"}_${side < 0 ? "right" : "left"}`;
@@ -251,11 +251,11 @@ function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number
   }
 }
 
-export function bountySource(boards: readonly BountyBoard[], d: number, icon: (id: string) => string, journal = false) {
+export function bountySource(boards: readonly BountyBoard[], d: number, icon: (id: string) => string, journal = false, detailSlots?: number) {
   // Toast IDs run through all boards.
   let sequence = 0;
   return `export default ${JSON.stringify(boards.map((board, index) => ({
-    ...board, page: bountyPage(index), ...(journal ? { journal: true, rarities: boardRarities(board) } : {}), detailStart: d, metadataStart: bountyMetadataStart(d),
+    ...board, page: bountyPage(index), ...(journal ? { journal: true, rarities: boardRarities(board) } : {}), detailStart: d, metadataStart: bountyMetadataStart(d, detailSlots),
     pools: board.pools.map(({ name: _name, ...pool }) => ({ ...pool, bounties: pool.bounties.map(bounty => ({
       id: bounty.id, ...(journal ? { titleKey: bounty.titleKey, rarity: bounty.rarity ?? "common" } : {}), weight: bounty.weight, reputation: bounty.reputation,
       requires: bounty.requires, failReputation: bounty.failReputation, abandonReputation: bounty.abandonReputation,

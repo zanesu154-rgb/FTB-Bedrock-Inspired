@@ -7,7 +7,7 @@ import type { LangPack } from "../schema/lang";
 import { exportedEdges } from "../schema/edges";
 import { CANVAS_X, CANVAS_Y, frameSize, screenSize, SHELL_VERSION } from "../editor/geometry";
 import { normalizeShape, questShape, type Chapter, type ChapterGroup, type Page, type Quest, type QuestConfig } from "../schema/quest";
-import { DETAIL_SLOTS } from "./detailUi";
+import { DETAIL_SLOTS, detailSlotCount } from "./detailUi";
 import { BOUNTY_ACTION_SLOTS, BOUNTY_METADATA_SLOTS } from "../schema/bounty";
 import { CONTAINER_SLOTS, DETAIL_TOKEN, MODAL_SLOTS } from "./contract";
 
@@ -51,6 +51,8 @@ export type BuiltPage = {
   flow?: { nodes: Quest[]; page: Page; texture?: string };
   related?: Record<string, string[]>;
   detailStart?: number;
+  /** Set when a quest or bounty has more than six conditions or rewards; DETAIL_SLOTS otherwise. */
+  detailSlots?: number;
   /** `rivals` and `closable` exist only for "choose only one" quests and what follows them. */
   details?: { id: string; quest: Quest; rivals?: Quest[]; closable?: boolean }[];
   campaignId: string;
@@ -77,12 +79,12 @@ export type BuiltPage = {
   backgroundLayers?: PageBackground[];
 };
 
-export function containerSlots(actionsAndEdges: number, bounty: boolean) {
-  return 1 + Math.max(actionsAndEdges, bounty ? BOUNTY_ACTION_SLOTS : 0) + DETAIL_SLOTS + MODAL_SLOTS
+export function containerSlots(actionsAndEdges: number, bounty: boolean, detailSlots: number = DETAIL_SLOTS) {
+  return 1 + Math.max(actionsAndEdges, bounty ? BOUNTY_ACTION_SLOTS : 0) + detailSlots + MODAL_SLOTS
     + (bounty ? BOUNTY_METADATA_SLOTS : 0);
 }
 
-export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal = false): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number }> {
+export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal = false): Promise<{ pages: BuiltPage[]; tree: Record<string, unknown>; source: string; modals: BookModal[]; modalStart: number; detailStart: number; detailSlots: number }> {
   const flowchart = journal && config.journalFlowchart !== false;
   const drafts: { page: Omit<BuiltPage, "layoutId" | "token" | "edges"> & { edges: { from: string; to: string; decorative?: true }[] }; payload: unknown }[] = [];
   for (const campaign of config.campaigns) {
@@ -154,20 +156,22 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
   }
   // Journal rows are shared across the campaign. Reserve a pinned header + three
   // pins, and use the journal's paging buttons for books larger than one container.
-  const rowCapacity = CONTAINER_SLOTS - DETAIL_SLOTS - MODAL_SLOTS - (config.bounties?.length ? BOUNTY_METADATA_SLOTS : 0);
+  const detailSlots = detailSlotCount(config);
+  const rowCapacity = CONTAINER_SLOTS - detailSlots - MODAL_SLOTS - (config.bounties?.length ? BOUNTY_METADATA_SLOTS : 0);
   const detailStart = Math.max(config.bounties?.length ? BOUNTY_ACTION_SLOTS + 1 : 1, journal
     ? Math.min(rowCapacity, JOURNAL_FIRST_ROW + Math.max(0, ...config.campaigns.map(c => c.chapters.length + c.quests.length + 4)))
     : Math.max(1, ...pages.map(page => 1 + page.actions.length + page.edges.length)));
   // Flow nodes reuse slots 1..detailStart-1 while the list is hidden. Unlike
   // the list, a single authored page cannot be split across containers.
   if (pages.some(page => page.flow && page.flow.nodes.length >= detailStart)) throw Error(uiText("error.layout.76"));
-  const modalStart = detailStart + DETAIL_SLOTS;
+  const modalStart = detailStart + detailSlots;
   const modals = createBookModals(config, journal);
-  if (containerSlots(detailStart - 1, !!config.bounties?.length) > CONTAINER_SLOTS) throw Error(uiText("error.layout.76"));
+  if (containerSlots(detailStart - 1, !!config.bounties?.length, detailSlots) > CONTAINER_SLOTS) throw Error(uiText("error.layout.76"));
   for (const page of pages) {
     const campaign = config.campaigns.find(campaign => campaign.id === page.campaignId)!;
     const closable = closableQuests(campaign);
     page.detailStart = detailStart;
+    if (detailSlots !== DETAIL_SLOTS) page.detailSlots = detailSlots;
     page.details = page.actions.flatMap((action, index) => {
       if (action.kind !== "quest") return [];
       const quest = campaign.quests.find(quest => quest.id === action.id)!;
@@ -189,6 +193,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
       ...(page.flow ? { flow: page.flow.nodes.map(node => node.id) } : {}),
       ...(page.related && Object.keys(page.related).length ? { related: page.related } : {}),
       detailStart,
+      ...(page.detailSlots ? { detailSlots } : {}),
       details: Object.fromEntries(page.details!.map(({ id, quest }) => [quest.id, id])),
       actions: page.actions.map(({ kind, id, group, collapsed }) => ({ kind, ...(id ? { id } : {}), ...(group ? { group } : {}), ...(collapsed ? { collapsed } : {}) })),
       edges: page.edges.map(({ from, to, texture, decorative }) => ({ from, to, texture, decorative })),
@@ -196,7 +201,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
   }
   const json = JSON.stringify(tree);
   const source = `export const detailToken = ${JSON.stringify(DETAIL_TOKEN)};\nexport const layouts = JSON.parse(${JSON.stringify(json)});\n`;
-  return { pages, tree, source: source + `export const modalStart = ${modalStart};\nexport const bookModals = ${JSON.stringify(modals)};\n`, modals, modalStart };
+  return { pages, tree, source: source + `export const modalStart = ${modalStart};\nexport const bookModals = ${JSON.stringify(modals)};\n`, modals, modalStart, detailStart, detailSlots };
 }
 
 export function pagePlacement(chapters: Chapter[], chapter: Chapter, page: Page, quests: Quest[], groups?: readonly ChapterGroup[]) {
