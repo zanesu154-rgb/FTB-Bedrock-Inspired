@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { textWidth } from "../../src/export/tooltipText";
+import { gameLocales } from "../../src/export/gameLanguages";
 import { signInk, signLayout, slotThresholds } from "../../src/export/bountySigns";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 import type { UiControl } from "../../src/export/jsonUi";
@@ -52,6 +54,13 @@ it("draws the default skin's board as signs, with one set of labels per slot", a
   expect(en).toContain("tzgq.bounty.sign.hunt.name=Hunt\n");
   expect(en).toContain("tzgq.bounty.sign.hunt.about=One Two\n");
   expect(read("Quests_RP/texts/ja_JP.lang")).toContain("tzgq.bounty.sign.hunt.rarity=§6");
+  // Sidebar captions leave room for the longest usual time on the same line, in every language.
+  for (const locale of gameLocales) {
+    const text = (key: string) => new RegExp(`^${key}=(.*)$`, "m").exec(read(`Quests_RP/texts/${locale}.lang`))![1].trim();
+    expect(textWidth(text("tzgq.ui.bounty_next")), locale).toBeLessThanOrEqual(82 - textWidth("59m 59s"));
+    expect(textWidth(text("tzgq.ui.bounty_reputation")), locale).toBeLessThanOrEqual(82 - textWidth("9999"));
+    expect(textWidth(text("tzgq.ui.bounty_price")), locale).toBeLessThanOrEqual(82 - 12 - textWidth("Lv.50"));
+  }
   expect(script).toContain("signStatus");
   expect(script).not.toMatch(/@signs|@journal/);
 });

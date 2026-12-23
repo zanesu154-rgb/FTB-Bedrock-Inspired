@@ -159,3 +159,37 @@ export function edgeLabelPoint(points: readonly Point[]): Point | undefined {
   }
   return points[0];
 }
+
+/** Whether two lines run on top of each other for more than a crossing. */
+export function linesOverlap(a: readonly Point[], b: readonly Point[], stroke: number) {
+  for (let i = 1; i < a.length; i++) {
+    const [p, q] = [a[i - 1], a[i]];
+    const length = Math.hypot(q.x - p.x, q.y - p.y);
+    if (!length) continue;
+    const ux = (q.x - p.x) / length, uy = (q.y - p.y) / length;
+    const along = (point: Point) => (point.x - p.x) * ux + (point.y - p.y) * uy;
+    const beside = (point: Point) => Math.abs((point.x - p.x) * uy - (point.y - p.y) * ux);
+    for (let j = 1; j < b.length; j++) {
+      if (beside(b[j - 1]) >= stroke / 2 || beside(b[j]) >= stroke / 2) continue;
+      const [from, to] = [along(b[j - 1]), along(b[j])].sort((x, y) => x - y);
+      if (Math.min(length, to) - Math.max(0, from) > stroke) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Lines that share a stretch, and the states in which each must be drawn over the others. Lines from one quest are
+ * either all locked, or active and complete; lines from different quests can also mix locked and active.
+ */
+export function raisedStates(lines: readonly { from: string; points: readonly Point[] }[], stroke: number): ("active" | "complete")[][] {
+  const raised = lines.map(() => new Set<"active" | "complete">());
+  for (let i = 0; i < lines.length; i++) for (let j = 0; j < i; j++) {
+    if (!linesOverlap(lines[i].points, lines[j].points, stroke)) continue;
+    for (const index of [i, j]) {
+      raised[index].add("complete");
+      if (lines[i].from !== lines[j].from) raised[index].add("active");
+    }
+  }
+  return raised.map(states => (["active", "complete"] as const).filter(state => states.has(state)));
+}

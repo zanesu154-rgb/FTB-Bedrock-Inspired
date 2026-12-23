@@ -162,6 +162,7 @@ tzgq.ui.route_more=另 %1 个
 tzgq.ui.route_closed=已选择其他路线
 tzgq.ui.route_chosen=已选择「%1」，其他路线已关闭。
 tzgq.ui.bounty_price=刷新花费
+tzgq.ui.bounty_next=下次刷新
 tzgq.ui.bounty_refilling=刷新中
 tzgq.ui.bounty_unlock=需要声望 %1
 tzgq.ui.bounty_hand_in=待提交

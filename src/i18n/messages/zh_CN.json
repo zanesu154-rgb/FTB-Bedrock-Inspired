@@ -2147,5 +2147,6 @@
   "tzgq.ui.bounty_lost": "已失败",
   "ui.addBounty": "添加悬赏",
   "ui.bounty.moveTo": "移到「{name}」",
-  "validation.bountyNameWidth": "这个悬赏的名称在告示牌上放不下一行，游戏里会显示省略号。"
+  "validation.bountyNameWidth": "这个悬赏的名称在告示牌上放不下一行，游戏里会显示省略号。",
+  "tzgq.ui.bounty_next": "下次刷新"
 }

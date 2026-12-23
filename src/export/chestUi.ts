@@ -543,6 +543,16 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           bindings: [hover, bind(normalized, "#texture")],
         } };
       }),
+      // Where lines share a stretch, the furthest progress shows: complete over active over locked.
+      ...(["active", "complete"] as const).flatMap((state, order) => page.edges.flatMap((edge, index) => {
+        if (!edge.rect || !edge.raised?.includes(state)) return [];
+        const { x, y, width, height } = edge.rect;
+        return [{ [`edge_${state}_${index}`]: {
+          ...image(`textures/tzgq/${edge.texture}_${state}`, [x, y], [width, height], 2 + order),
+          keep_ratio: false, collection_index: page.actions.length + index + 1,
+          bindings: [hover, bind(hasTag(`${edge.texture}_${state}`), "#visible")],
+        } }];
+      })),
       ...page.placed.filter(({ kind }) => kind === "quest").map(action => ({
         [`action_${action.index}`]: actionUi(action, page, foreground, [
           action.offset[0] - CANVAS_X, action.offset[1] - CANVAS_Y,

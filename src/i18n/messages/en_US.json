@@ -2138,7 +2138,7 @@
   "tzgq.ui.route_closed": "Another route was chosen",
   "tzgq.ui.route_chosen": "You chose \"%1\". The other routes are now closed.",
   "validation.wideDetailSlots": " A quest in this book has more than 6 conditions or rewards, which takes {slots} extra slots.",
-  "tzgq.ui.bounty_price": "Refresh cost",
+  "tzgq.ui.bounty_price": "Cost",
   "tzgq.ui.bounty_refilling": "Refilling",
   "tzgq.ui.bounty_unlock": "Needs %1 reputation",
   "tzgq.ui.bounty_hand_in": "Hand in",
@@ -2147,5 +2147,6 @@
   "tzgq.ui.bounty_lost": "Failed",
   "ui.addBounty": "Add bounty",
   "ui.bounty.moveTo": "Move to “{name}”",
-  "validation.bountyNameWidth": "This bounty name does not fit on one line of its sign. The game shows it with an ellipsis."
+  "validation.bountyNameWidth": "This bounty name does not fit on one line of its sign. The game shows it with an ellipsis.",
+  "tzgq.ui.bounty_next": "Refresh"
 }

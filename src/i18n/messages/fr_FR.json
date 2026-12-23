@@ -2138,7 +2138,7 @@
   "tzgq.ui.route_closed": "Une autre voie a été choisie",
   "tzgq.ui.route_chosen": "Vous avez choisi « %1 ». Les autres voies sont fermées.",
   "validation.wideDetailSlots": " Une quête de ce livre a plus de 6 conditions ou récompenses, ce qui occupe {slots} emplacements de plus.",
-  "tzgq.ui.bounty_price": "Coût du renouvellement",
+  "tzgq.ui.bounty_price": "Coût",
   "tzgq.ui.bounty_refilling": "En attente",
   "tzgq.ui.bounty_unlock": "Réputation requise : %1",
   "tzgq.ui.bounty_hand_in": "À remettre",
@@ -2147,5 +2147,6 @@
   "tzgq.ui.bounty_lost": "Échouée",
   "ui.addBounty": "Ajouter une prime",
   "ui.bounty.moveTo": "Déplacer vers « {name} »",
-  "validation.bountyNameWidth": "Le nom de cette prime ne tient pas sur une ligne du panneau. Le jeu l’affiche avec des points de suspension."
+  "validation.bountyNameWidth": "Le nom de cette prime ne tient pas sur une ligne du panneau. Le jeu l’affiche avec des points de suspension.",
+  "tzgq.ui.bounty_next": "Suivant"
 }

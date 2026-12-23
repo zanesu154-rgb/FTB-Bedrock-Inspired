@@ -2138,7 +2138,7 @@
   "tzgq.ui.route_closed": "Đã chọn hướng khác",
   "tzgq.ui.route_chosen": "Đã chọn \"%1\". Các hướng khác đã đóng.",
   "validation.wideDetailSlots": " Có nhiệm vụ với hơn 6 điều kiện hoặc phần thưởng nên tốn thêm {slots} ô.",
-  "tzgq.ui.bounty_price": "Phí làm mới",
+  "tzgq.ui.bounty_price": "Phí",
   "tzgq.ui.bounty_refilling": "Đang bổ sung",
   "tzgq.ui.bounty_unlock": "Cần %1 danh vọng",
   "tzgq.ui.bounty_hand_in": "Nộp được",
@@ -2147,5 +2147,6 @@
   "tzgq.ui.bounty_lost": "Thất bại",
   "ui.addBounty": "Thêm nhiệm vụ thưởng",
   "ui.bounty.moveTo": "Chuyển sang “{name}”",
-  "validation.bountyNameWidth": "Tên nhiệm vụ thưởng này không vừa một dòng trên biển. Trong game sẽ hiện dấu ba chấm."
+  "validation.bountyNameWidth": "Tên nhiệm vụ thưởng này không vừa một dòng trên biển. Trong game sẽ hiện dấu ba chấm.",
+  "tzgq.ui.bounty_next": "Làm mới"
 }

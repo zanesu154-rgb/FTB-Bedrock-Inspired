@@ -2147,5 +2147,6 @@
   "tzgq.ui.bounty_lost": "失敗",
   "ui.addBounty": "懸賞を追加",
   "ui.bounty.moveTo": "「{name}」へ移動",
-  "validation.bountyNameWidth": "この懸賞名は看板の1行に収まらず、ゲーム内では末尾が省略されます。"
+  "validation.bountyNameWidth": "この懸賞名は看板の1行に収まらず、ゲーム内では末尾が省略されます。",
+  "tzgq.ui.bounty_next": "次回更新"
 }

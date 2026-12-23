@@ -1025,8 +1025,8 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     }, { ...ctx, bookTarget: { kind: "desktop" }, progressModeLocked: false }, true);
     if (signBoard(ctx.skin.id)) {
       const book = projectBook(config.campaigns, ctx.bookTarget, ctx.skin.id);
-      const { text } = signLayout(book.width, bookSize(book).height - CANVAS_Y - 7, 8);
-      for (const entry of entries) if (Object.values(ctx.lang).some(strings => textWidth((strings?.[entry.titleKey] ?? "").replace(/§./g, "")) > text.width)) {
+      const { text, font } = signLayout(book.width, bookSize(book).height - CANVAS_Y - 7, 8);
+      for (const entry of entries) if (Object.values(ctx.lang).some(strings => textWidth((strings?.[entry.titleKey] ?? "").replace(/§./g, "")) * font > text.width)) {
         push({ severity: "info", code: "bounty.name_width", loc: { questId: entry.id }, message: message(site, "validation.bountyNameWidth") });
       }
     }

@@ -2138,7 +2138,7 @@
   "tzgq.ui.route_closed": "Outro caminho foi escolhido",
   "tzgq.ui.route_chosen": "Você escolheu \"%1\". Os outros caminhos foram fechados.",
   "validation.wideDetailSlots": " Há uma missão com mais de 6 condições ou recompensas, o que ocupa mais {slots} espaços.",
-  "tzgq.ui.bounty_price": "Custo da atualização",
+  "tzgq.ui.bounty_price": "Custo",
   "tzgq.ui.bounty_refilling": "Repondo",
   "tzgq.ui.bounty_unlock": "Requer %1 de reputação",
   "tzgq.ui.bounty_hand_in": "Entregar",
@@ -2147,5 +2147,6 @@
   "tzgq.ui.bounty_lost": "Falhou",
   "ui.addBounty": "Adicionar contrato",
   "ui.bounty.moveTo": "Mover para “{name}”",
-  "validation.bountyNameWidth": "O nome deste contrato não cabe em uma linha da placa. O jogo mostra reticências."
+  "validation.bountyNameWidth": "O nome deste contrato não cabe em uma linha da placa. O jogo mostra reticências.",
+  "tzgq.ui.bounty_next": "Troca"
 }

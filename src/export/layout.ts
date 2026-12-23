@@ -72,7 +72,9 @@ export type BuiltPage = {
   width: number;
   height: number;
   actions: Action[];
-  edges: { from: string; to: string; decorative?: true; texture: string; rect?: { x: number; y: number; width: number; height: number } }[];
+  edges: { from: string; to: string; decorative?: true; texture: string; rect?: { x: number; y: number; width: number; height: number };
+    /** States drawn again above the other lines, because this line shares a stretch with one of them. */
+    raised?: ("active" | "complete")[] }[];
   placed: PlacedAction[];
   screen: { width: number; height: number; footerY: number; sidebarH: number };
   background?: PageBackground;

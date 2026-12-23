@@ -1148,17 +1148,20 @@ function pollJournalBoard(view, board) {
 }
 // @journal-end
 // @signs-begin
+/** From one hour on, seconds are left out so the time fits. */
+const signTime = ms => formatCooldown(ms).replace(/(h \d+m) \d+s$/, "$1");
+const timed = text => ({ status: "time", clock: `|clock:${[...text].reduce((width, char) => width + (char === " " ? 4 : 6), 0)}|`, text });
 /** The bottom right of a sign: a badge for what to do next, and its label or the time or progress so far. */
 function signStatus(view, board, slot, offer) {
   if (slot.state === "failed") return { status: "failed", text: slot.deadline !== undefined ? "tzgq.ui.bounty_timed_out" : "tzgq.ui.bounty_lost" };
   if (slot.state === "ready") return { status: "ready", text: "tzgq.ui.bounty_claim_now" };
-  if (slot.state === "offered") return offer.timeLimitMinutes ? { status: "time", text: formatCooldown(offer.timeLimitMinutes * 60000).replace(/ 0s$/, "") } : {};
+  if (slot.state === "offered") return offer.timeLimitMinutes ? timed(signTime(offer.timeLimitMinutes * 60000).replace(/ 0s$/, "")) : {};
   const { conditions } = offer.quest;
   const record = slot.record ?? { conditions: {} };
   // The inventory is only counted again after it changed.
   const counts = () => view.bounty.counts ??= countInventory(view.player);
   if (readyToSubmit(record, offer.quest, counts)) return { status: "submit", text: "tzgq.ui.bounty_hand_in" };
-  if (slot.deadline !== undefined) return { status: "time", text: formatCooldown(Math.max(0, slot.deadline - board.tick) * 50) };
+  if (slot.deadline !== undefined) return timed(signTime(Math.max(0, slot.deadline - board.tick) * 50));
   const done = conditions.filter(entry => record.conditions[entry.id]?.done).length;
   if (conditions.length > 1) return { text: `${done}/${conditions.length}` };
   const [entry] = conditions;
@@ -1191,10 +1194,10 @@ function renderBountyBoard(view, board) {
     }
 // @signs-begin
     if (def.signs) {
-      const { status, text } = signStatus(view, board, slot, bounty);
+      const { status, text, clock } = signStatus(view, board, slot, bounty);
       syncSlot(view.container, def.metadataStart + index, text ? { text } : undefined);
       slots[index + 1] = { text: `|bty:${slot.state}||urg:${slot.state === "failed" ? "none" : bounty.urgency}||ink:${bounty.ink}|` +
-        (status ? `|badged||st:${status}|` : "|plain|"), action: { kind: "detail", index, instance: slot.instance } };
+        (clock ?? (status ? `|badged||st:${status}|` : "")) + (clock || !status ? "|plain|" : ""), action: { kind: "detail", index, instance: slot.instance } };
       slots[21 + index] = { text: `textures/tzgq/bounty/hanging_sign_${bounty.wood}_no_chains` };
       slots[9 + index] = { text: bounty.iconTexture };
       continue;
@@ -1207,6 +1210,9 @@ function renderBountyBoard(view, board) {
   }
   slots[17] = { text: String(board.reputation) };
   slots[18] = { text: formatCooldown(Math.max(0, board.state.nextRefresh - board.tick) * 50) };
+// @signs-begin
+  if (def.signs) slots[18].text = signTime(Math.max(0, board.state.nextRefresh - board.tick) * 50);
+// @signs-end
   if (def.reroll) {
     const { amount, affordable, canReroll } = bountyRerollStatus(view.player, board, undefined, def);
     slots[19] = canReroll ? { text: "|enabled|", action: { kind: "reroll" } } : { text: "|disabled|" };

@@ -32,7 +32,7 @@ import { PANEL_TEXTURES, resolveFrame, resolveNodeHover, resolvePanelTexture, re
 import { resolveForeground, VANILLA_ICONS } from "../skin/vanilla-icons";
 import { spawnEggTextures } from "../schema/conditionArt";
 import JSZip from "jszip";
-import { edgePolyline } from "../editor/edgeGeometry";
+import { edgePolyline, raisedStates } from "../editor/edgeGeometry";
 import { parseLang, type LangPack } from "../schema/lang";
 import { exportedEdges } from "../schema/edges";
 import { exportGate, validate, type SkinView, type ValidateContext } from "../schema/validate";
@@ -365,9 +365,12 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     // A preview only shows one page: other pages get their edge positions but no images.
     const hidden = forPreview && input.focusPage !== undefined && !(input.focusPage.campaignId === page.campaignId &&
       input.focusPage.chapterId === page.chapterId && input.focusPage.pageId === page.pageId);
+    const stroke = input.edgeWidth ?? STROKE;
+    const lines = page.edges.map((edge, index) => ({ from: edge.from,
+      points: edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry, undefined, stroke) }));
+    raisedStates(lines, stroke).forEach((states, index) => { if (states.length) page.edges[index].raised = states; });
     page.edges.forEach((edge, index) => {
-      const stroke = input.edgeWidth ?? STROKE;
-      const points = edgePolyline(quests, geometry[index] ?? edge, input.skin.id, geometry, undefined, stroke);
+      const { points } = lines[index];
       if (hidden) {
         edge.rect ??= edgeTextureRect(page.width, page.height, points, stroke);
         return;

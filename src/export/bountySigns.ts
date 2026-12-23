@@ -4,7 +4,7 @@ import type { SkinId } from "../skin/frames";
 import { active, bountyAssets as assets, box, button, costTooltip, details, goalTooltip, hover, image, keyed, label, panel, rerollPrices, texture, view, BOUNTY_FAILED_TEXTURE } from "./bountyUi";
 import { hasTag, rewardArt } from "./detailUi";
 import type { LangPack } from "../schema/lang";
-import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
+import { textWidth as glyphs, TOOLTIP_MAX_WIDTH } from "./tooltipText";
 import type { UiControl } from "./jsonUi";
 import { NORMALIZED_HOVER } from "./statusBadge";
 import { subtractAll } from "./uiExpression";
@@ -22,6 +22,8 @@ export const signInk = (wood: string) => darkWoods.has(wood) ? "light" : "dark";
 const inks: Record<"dark" | "light", { color: Color; shadow: boolean }> = {
   dark: { color: [0.2, 0.13, 0.05], shadow: false }, light: { color: [1, 1, 1], shadow: true },
 };
+/** Widths of the times a sign can show, from "5s" to "23h 59m". */
+const timeWidths = [12, 18, 28, 34, 40];
 const shade = "textures/ui/Black";
 const scrollBar = 6;
 
@@ -39,16 +41,22 @@ export function signLayout(width: number, height: number, count: number) {
   const column = Math.floor((width - scrollBar) / 2);
   const s = Math.max(3, Math.floor(4 * Math.min((column - 6) / 30, (height - 6) / 32)) / 4);
   const row = 16 * s + 4;
+  // Text grows with the planks: 1x on phones, 1.5x on the desktop book.
+  const font = s >= 7 ? 1.5 : s >= 5.5 ? 1.25 : 1;
   const nameY = 6 * s + 4;
-  const statusY = 16 * s - 14;
+  const statusY = 16 * s - 4 - 10 * font;
+  const line = 8 * font;
+  const aboutY = nameY + 11 * font;
+  const plate = { x: 2.4 * s, y: 16 * s - 4 - 11 * font, width: 8.6 * s, height: 11 * font };
+  const icon = plate.y - 6 * s - 6;
   return {
-    s, column, row, width: 30 * s, height: 16 * s,
+    s, column, row, font, line, width: 30 * s, height: 16 * s,
     contentHeight: Math.ceil(count / 2) * row + 2,
     at: (index: number) => ({ x: index % 2 * column + (column - 30 * s) / 2, y: 2 + Math.floor(index / 2) * row }),
-    icon: { x: 3.9 * s, y: 6 * s + 3, size: 10 * s - 21 },
-    plate: { x: 2.4 * s, y: 16 * s - 15, width: 8.6 * s, height: 12 },
+    icon: { x: plate.x + (plate.width - icon) / 2, y: 6 * s + 3, size: icon },
+    plate,
     // Text stops short of the edge by almost two texels of the plank.
-    text: { x: 11.8 * s, y: nameY, width: 15.45 * s, aboutY: nameY + 11, aboutHeight: 8 * Math.min(3, Math.floor((statusY - nameY - 11) / 8)), statusY },
+    text: { x: 11.8 * s, y: nameY, width: 15.45 * s, aboutY, aboutHeight: line * Math.min(3, Math.floor((statusY - aboutY) / line)), statusY },
   };
 }
 
@@ -61,22 +69,25 @@ const bound = (slot: number, expression: string, control: UiControl, marker?: st
 });
 
 function card(board: BountyBoard, position: number, metadataStart: number, layout: ReturnType<typeof signLayout>, language?: LangPack): UiControl {
-  const { s, text, icon, plate } = layout;
+  const { s, text, icon, plate, font } = layout;
   const slot = position + 1, sign = 20 + slot, status = metadataStart + position, offer = status + BOUNTY_SLOT_LIMIT;
   const { x, y } = layout.at(position);
   const threshold = slotThresholds(board)[position - board.slots];
   const plank = (left: number) => image(assets + "hanging_sign_oak_no_chains", left, 6 * s, 14 * s, 10 * s, 2);
   const backing = (left: number) => image(assets + "hanging_sign_oak_backing", left, 0, 16 * s, 16 * s);
   const backingTexture = `((${NORMALIZED_HOVER} - '_no_chains') + '_backing')`;
-  const badge = { x: text.x + text.width - 8, y: text.statusY + 1 };
-  const plateText = (key: string): UiControl => ({ ...label(key, plate.x, plate.y + 2, plate.width, true), layer: 6, font_scale_factor: 0.8 });
+  const badgeSize = 8 * font;
+  const badge = { x: text.x + text.width - badgeSize, y: text.statusY };
+  const small = 0.8 * font;
+  const plateBox = { ...box(plate.x, plate.y + 1.5 * font, plate.width, 9 * font), layer: 6, text_alignment: "center" as const, font_scale_factor: small };
+  const plateText = (key: string): UiControl => ({ ...label(key, 0, 0, 0), ...plateBox });
   const ink = (tone: "dark" | "light"): UiControl => keyed(slot, panel({
     ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
-      { sign_name: bound(offer, offerKey("name"), { ...box(text.x, text.y, text.width, 10), ...inks[tone], text_alignment: "left" }) },
-      { sign_about: bound(offer, offerKey("about"), { ...box(text.x, text.aboutY, text.width, text.aboutHeight), ...inks[tone], text_alignment: "left", font_scale_factor: 0.8 }) },
-      ...[["plain", text.width], ["badged", text.width - 11]].map(([kind, width]) => ({ [`status_${kind}`]: keyed(slot, panel({
-        ...box(text.x, text.statusY, Number(width), 10), controls: [
-          { status: bound(status, NORMALIZED_HOVER, { ...box(0, 0, Number(width), 10), ...inks[tone], text_alignment: "right", font_scale_factor: 0.9 }) },
+      { sign_name: bound(offer, offerKey("name"), { ...box(text.x, text.y, text.width, 10 * font), ...inks[tone], text_alignment: "left", font_scale_factor: font }) },
+      { sign_about: bound(offer, offerKey("about"), { ...box(text.x, text.aboutY, text.width, text.aboutHeight), ...inks[tone], text_alignment: "left", font_scale_factor: small }) },
+      ...[["plain", text.width], ["badged", text.width - badgeSize - 3]].map(([kind, width]) => ({ [`status_${kind}`]: keyed(slot, panel({
+        ...box(text.x, text.statusY, Number(width), 10 * font), controls: [
+          { status: bound(status, NORMALIZED_HOVER, { ...box(0, 0, Number(width), 10 * font), ...inks[tone], text_alignment: "right", font_scale_factor: small }) },
         ],
       }), `|${kind}|`) })),
     ],
@@ -90,23 +101,25 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
     ...["red", "orange"].map(urgency => ({ [`urg_${urgency}`]: keyed(slot,
       image(assets + `icon_exclamation_point_${urgency}`, 1.9 * s, 6 * s + 4, s, 4 * s, 5), `|urg:${urgency}|`) })),
     { plate: { ...image(shade, plate.x, plate.y, plate.width, plate.height, 4), alpha: 0.68 } },
-    { rarity: bound(offer, offerKey("rarity"), { ...box(plate.x, plate.y + 2, plate.width, 9), layer: 6, text_alignment: "center", font_scale_factor: 0.8 }, "|offer:") },
+    { rarity: bound(offer, offerKey("rarity"), plateBox, "|offer:") },
     { ink_dark: ink("dark") },
     { ink_light: ink("light") },
-    { failed: keyed(slot, image(BOUNTY_FAILED_TEXTURE, badge.x, badge.y, 8, 8, 5), "|st:failed|") },
-    { submit: keyed(slot, image("textures/tzgq/start_badge_complete", badge.x, badge.y, 8, 8, 5), "|st:submit|") },
-    { ready: keyed(slot, image("textures/tzgq/start_badge_claimable", badge.x, badge.y, 8, 8, 5), "|st:ready|") },
-    { timed: keyed(slot, image("textures/ui/timer", badge.x, badge.y, 8, 8, 5), "|st:time|") },
+    { failed: keyed(slot, image(BOUNTY_FAILED_TEXTURE, badge.x, badge.y, badgeSize, badgeSize, 5), "|st:failed|") },
+    { submit: keyed(slot, image("textures/tzgq/start_badge_complete", badge.x, badge.y, badgeSize, badgeSize, 5), "|st:submit|") },
+    { ready: keyed(slot, image("textures/tzgq/start_badge_claimable", badge.x, badge.y, badgeSize, badgeSize, 5), "|st:ready|") },
+    // The clock stands before its time, which the script measures, because the text is aligned to the right.
+    ...timeWidths.map(width => ({ [`timed_${width}`]: keyed(slot, image("textures/ui/timer",
+      text.x + text.width - width * small - badgeSize - 1, badge.y, badgeSize, badgeSize, 5), `|clock:${width}|`) })),
     // Cooling down and locked slots: a barrier, what it is on the plate, and what it waits for beside it.
     { barrier: keyed(slot, image(assets + "barrier", icon.x, icon.y, icon.size, icon.size, 4), "|barrier|") },
     { refill: keyed(slot, panel({ ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
       { caption: plateText("tzgq.ui.bounty_refilling") },
-      { clock: image("textures/ui/timer", text.x, text.aboutY + 1, 8, 8, 5) },
-      { refill_timer: bound(status, NORMALIZED_HOVER, { ...box(text.x + 11, text.aboutY, text.width - 11, 10), ...inks.dark, text_alignment: "left" }) },
+      { clock: image("textures/ui/timer", text.x, text.aboutY + font, badgeSize, badgeSize, 5) },
+      { refill_timer: bound(status, NORMALIZED_HOVER, { ...box(text.x + badgeSize + 3, text.aboutY, text.width - badgeSize - 3, 10 * font), ...inks.dark, text_alignment: "left", font_scale_factor: font }) },
     ] }), "|slot_empty|") },
     ...(threshold === undefined ? [] : [{ reputation_locked: keyed(slot, panel({ ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
       { caption: plateText("tzgq.ui.locked") },
-      { need: { ...label(unlockKey(threshold), text.x, text.aboutY, text.width), size: [text.width, 20], ...inks.dark } },
+      { need: { ...label(unlockKey(threshold), text.x, text.aboutY, text.width), size: [text.width, 20 * font], ...inks.dark, font_scale_factor: font } },
     ] }), "|rep_locked|") }]),
     { select: button(slot, s, 6 * s, 28 * s, 10 * s, [
       { highlight: panel({ ...box(0, 0, 28 * s, 10 * s), allow_clipping: false, controls: [
@@ -126,7 +139,7 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
   const portHeight = height - top - 7;
   const layout = signLayout(innerWidth, portHeight, count);
   const cost = board.reroll?.cost;
-  const inset = 7, textWidth = side.width - 2 * inset;
+  const inset = 5, textWidth = side.width - 2 * inset;
   const dark = inks.dark;
   // Planks keep their proportions; the last one is cut to the space left.
   const plankHeight = side.width * 10 / 14;
@@ -137,27 +150,23 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
       ...(part < 1 ? { uv: [0, 0], uv_size: [14, Math.max(1, Math.round(10 * part))] } : {}) } };
   });
   const edge = (x: number, y: number, w: number, h: number): UiControl => ({ ...image(shade, x, y, w, h, 2), alpha: 0.5 });
-  // Label above value: several languages are too long for one line at this width.
+  // Caption on the left, value on the right, all in one size. The captions are kept short for this in every language.
   const datum = (name: string, caption: string, y: number, value: Group[]): Group => ({ [`side_${name}`]: panel({
-    ...box(inset, y, textWidth, 21), layer: 4, controls: [
-      { caption: { ...label(caption, 0, 0, textWidth), ...dark, font_scale_factor: 0.8 } },
-      ...value,
-    ],
+    ...box(inset, y, textWidth, 11), layer: 4, controls: [{ caption: { ...label(caption, 0, 1, textWidth), ...dark } }, ...value],
   }) });
-  const value = (slot: number): UiControl => keyed(slot, { ...label("#hover_text", 0, 10, textWidth), ...dark, localize: false });
+  const right = (width: number) => ({ ...label("#hover_text", 0, 1, width), ...dark, text_alignment: "right" as const, localize: false });
   const prices = cost ? rerollPrices(board) : [];
   const priceArt = cost && cost.type !== "scoreboard" ? rewardArt(cost.type === "item" ? { type: "item", itemId: cost.itemId, count: 1 } :
     { type: "xp", amount: 1, unit: "points" }, releaseTextures) : undefined;
-  const priceText = (amount: number) => cost?.type === "scoreboard" ? `${amount} ${cost.objective}` : cost?.type === "xp" && cost.unit === "levels" ? `Lv.${amount}` : `x${amount}`;
-  let y = 8;
-  const next = (step: number) => { const at = y; y += step; return at; };
+  const priceText = (amount: number) => cost?.type === "scoreboard" ? glyphs(`${amount} ${cost.objective}`) < textWidth - 40 ? `${amount} ${cost.objective}` : String(amount) :
+    cost?.type === "xp" && cost.unit === "levels" ? `Lv.${amount}` : `${amount}x`;
   const data = [
-    datum("reputation", "tzgq.ui.bounty_reputation", next(23), [{ reputation: value(17) }]),
-    datum("refresh", "tzgq.ui.bounty_refresh", next(23), [{ refresh_time: value(18) }]),
-    ...(cost ? [datum("cost", "tzgq.ui.bounty_price", next(23), [
-      ...(priceArt ? [{ price_icon: image(priceArt, 0, 9, 10, 10, 1) }] : []),
+    datum("reputation", "tzgq.ui.bounty_reputation", 7, [{ reputation: keyed(17, right(textWidth)) }]),
+    datum("refresh", "tzgq.ui.bounty_next", 21, [{ refresh_time: keyed(18, right(textWidth)) }]),
+    ...(cost ? [datum("cost", "tzgq.ui.bounty_price", 35, [
+      ...(priceArt ? [{ price_icon: image(priceArt, textWidth - 10, 0, 10, 10, 1) }] : []),
       ...prices.flatMap(amount => ([["price", dark], ["need", { color: [0.66, 0.06, 0.04] as Color, shadow: false }]] as const).map(([mode, tone]): Group => ({
-        [`${mode}_${amount}`]: keyed(19, { ...label(priceText(amount), priceArt ? 13 : 0, 10, textWidth - (priceArt ? 13 : 0)), ...tone, localize: false }, `|${mode}:${amount}|`),
+        [`${mode}_${amount}`]: keyed(19, { ...right(textWidth - (priceArt ? 12 : 0)), text: priceText(amount), ...tone }, `|${mode}:${amount}|`),
       }))),
     ])] : []),
   ];
@@ -183,11 +192,12 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
       }, "|disabled|") }] : []),
     ] }) };
   };
-  y += 2;
+  // The buttons stand at the bottom, counted from the last one.
+  const bottom = (nth: number) => side.height - 5 - 17 - nth * 20;
   const commands = [
-    ...(cost ? [command("reroll", 19, "tzgq.ui.bounty_reroll", next(20), true)] : []),
-    command("campaigns", 20, "tzgq.ui.switch_campaign", next(20)),
-    command("return", 30, "tzgq.ui.back", next(20)),
+    ...(cost ? [command("reroll", 19, "tzgq.ui.bounty_reroll", bottom(2), true)] : []),
+    command("campaigns", 20, "tzgq.ui.switch_campaign", bottom(1)),
+    command("return", 30, "tzgq.ui.back", bottom(0)),
   ];
   const closeX = width - 7 - 16;
   const content: UiControl = {
