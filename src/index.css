@@ -2441,6 +2441,25 @@ dialog.modal-root[open] {
 .bounty-sign > * { position: absolute; }
 .bounty-backing { width: 80px; height: 80px; top: 0; left: 0; }
 .bounty-wood { width: 70px; height: 50px; top: 30px; left: 5px; }
+/* The bounty board while it is edited, in the preview's GUI units. */
+.board-list { position: absolute; inset: 0 auto auto 0; z-index: 3; pointer-events: auto; font: 8px/10px var(--game-font, inherit); }
+.board-pools { display: flex; gap: 2px; padding: 2px 2px 0; overflow: auto hidden; scrollbar-width: none; }
+.board-pools button { flex: none; min-height: 0; padding: 0 5px; border: 0; border-radius: 0; background: #3b2a1a; color: #d8c9b0; font: inherit; white-space: nowrap; }
+.board-pools button[aria-selected="true"] { background: #b8945f; color: #2b1c0c; }
+.board-scroll { position: relative; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #8b8b8b transparent; }
+/* Right-aligned text would lose the last stroke of its last letter. */
+[data-ui-control^="bounty_s"] [data-ui-control="status"], [data-ui-control^="bounty_s"] [data-ui-control="status"] > .json-ui-label-text { overflow: visible !important; }
+.board-card { position: absolute; }
+/* The signs already show these texts, and the list would cut the tooltips off. */
+.board-list .preview-tooltip { display: none; }
+[data-board-part].bounty-fields { grid-template-columns: minmax(0, 1fr); }
+.board-card[data-selected]::after { content: ""; position: absolute; inset: 0; border: 1px solid #f0b93a; pointer-events: none; z-index: 8; }
+.board-caption { position: absolute; inset-inline: -5px; color: #fff; text-align: center; text-shadow: 1px 1px 0 #000; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.board-add { position: absolute; min-height: 0; padding: 0; border: 1px dashed #c9a877; border-radius: 0; background: rgb(255 255 255 / 0.06); color: #e8d3ad; font: 16px/1 var(--game-font, inherit); }
+.board-add:is(:hover, :focus-visible) { background: rgb(255 255 255 / 0.18); }
+.board-hotspot { min-height: 0; padding: 0; pointer-events: auto; }
+.board-missing { border: 1px dashed currentColor; color: #2b1c0c; font: 7px/1 var(--game-font, inherit); overflow: hidden; }
+.board-missing[data-place="right"] { color: #d6dbe6; }
 .bounty-icon-field { grid-column: 1 / -1; min-width: 0; }
 .bounty-editor .bounty-fields { grid-template-columns: minmax(0, 1fr); }
 .bounty-editor summary, .bounty-cards button { overflow-wrap: anywhere; }

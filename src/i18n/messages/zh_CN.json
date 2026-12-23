@@ -2137,5 +2137,15 @@
   "tzgq.ui.route_more": "另 %1 个",
   "tzgq.ui.route_closed": "已选择其他路线",
   "tzgq.ui.route_chosen": "已选择「%1」，其他路线已关闭。",
-  "validation.wideDetailSlots": "。书中有任务的条件或奖励超过 6 项，因此多占了 {slots} 个槽位"
+  "validation.wideDetailSlots": "。书中有任务的条件或奖励超过 6 项，因此多占了 {slots} 个槽位",
+  "tzgq.ui.bounty_price": "刷新花费",
+  "tzgq.ui.bounty_refilling": "刷新中",
+  "tzgq.ui.bounty_unlock": "需要声望 %1",
+  "tzgq.ui.bounty_hand_in": "待提交",
+  "tzgq.ui.bounty_claim_now": "待领取",
+  "tzgq.ui.bounty_timed_out": "已超时",
+  "tzgq.ui.bounty_lost": "已失败",
+  "ui.addBounty": "添加悬赏",
+  "ui.bounty.moveTo": "移到「{name}」",
+  "validation.bountyNameWidth": "这个悬赏的名称在告示牌上放不下一行，游戏里会显示省略号。"
 }

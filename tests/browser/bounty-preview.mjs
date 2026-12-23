@@ -49,7 +49,18 @@ try {
     await icons.getByLabel("搜索图标").fill("minecraft:diamond");
     await icons.locator('button[title="minecraft:diamond"]').click();
     assert.equal(await edit.locator(".bounty-icon-field input:not([type=file])").inputValue(), "minecraft:diamond");
-    await edit.locator("label").filter({ hasText: "说明" }).locator("textarea").fill("第一段悬赏描述\n第二段悬赏描述");
+    if (mobile) await edit.locator("label").filter({ hasText: "说明" }).locator("textarea").fill("第一段悬赏描述\n第二段悬赏描述");
+    else {
+      // On a computer the texts are edited on the bounty itself.
+      assert.equal(await edit.locator("textarea").count(), 0);
+      await edit.getByRole("button", { name: "打开详情", exact: true }).click();
+      const inline = page.locator("[data-detail-editor]");
+      await inline.getByRole("button", { name: "编辑说明", exact: true }).click();
+      await inline.getByRole("textbox").fill("第一段悬赏描述\n第二段悬赏描述");
+      await inline.getByRole("textbox").press("Control+Enter");
+      await page.keyboard.press("Escape");
+      await inline.waitFor({ state: "detached" });
+    }
     await edit.locator("label").filter({ hasText: "告示牌材质" }).locator("select").selectOption("cherry");
     await edit.locator("label").filter({ hasText: "限时（游戏分钟）" }).locator("input").fill("0.1");
     await editor.locator(".bounty-back").click();
@@ -65,15 +76,17 @@ try {
       const boardText = await board.allTextContents();
       throw new Error(`Bounty offer did not load (${mobile ? "mobile" : "desktop"}): ${[...status, ...boardText, ...errors].join(" / ")}`, { cause: error });
     }
-    await board.locator('[data-texture$="cherry_backing"]').waitFor();
+    await board.locator('[data-ui-control="backing"][data-texture$="cherry_backing"]').waitFor();
     // Once the board is ready, timers only advance when the test advances the clock.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 30_000));
-    assert.equal(await board.locator('[data-texture$="cherry_backing"]').count(), 1);
+    assert.equal(await board.locator('[data-ui-control="backing"][data-texture$="cherry_backing"]').count(), 1);
     assert.equal(await board.locator('[data-ui-control="barrier"]').count(), 4);
-    await board.getByText("声望值未达标").waitFor();
+    // The default skin draws its board as signs (docs/spec/bounty-signs.md); BTB keeps the earlier layout.
+    const lockedText = mobile ? "需要声望 1" : "声望值未达标";
+    await board.getByText(lockedText).waitFor();
     const controlsOverFrame = await board.evaluate(element => {
       const frame = element.querySelector(':scope > [data-ui-control="frame"]');
-      return ['offer_icon', 'barrier', 'reputation_locked', 'caption'].map(name => {
+      return ['offer_icon', 'barrier', 'reputation_locked', 'caption'].filter(name => name !== 'reputation_locked' || !element.querySelector('[data-ui-control="signs_port"]')).map(name => {
         const control = element.querySelector(`[data-ui-control="${name}"]`);
         const { x, y, width, height } = control.getBoundingClientRect();
         // These layers are normally skipped by hit testing. Enable it briefly to read their paint order.
@@ -83,7 +96,7 @@ try {
         return stack.includes(control) && stack.indexOf(frame) > stack.indexOf(control);
       });
     });
-    assert.deepEqual(controlsOverFrame, [true, true, true, true]);
+    assert.ok(controlsOverFrame.length >= 3 && controlsOverFrame.every(Boolean));
     const proof = page.locator(".simulation-controls");
     await page.locator(".proof-tools summary").click();
     for (const [name, value] of [["预览刷新（游戏分钟）", "0.5"], ["预览失败补位（游戏分钟）", "0.25"], ["预览放弃补位（游戏分钟）", "0.2"]]) {
@@ -98,7 +111,7 @@ try {
     assert.equal(await board.locator('[data-ui-control="refresh_time"]').innerText(), "30s");
     const refresh = board.getByRole("button", { name: "刷新悬赏", exact: true });
     assert.equal(await refresh.isDisabled(), true);
-    assert.equal(await board.locator('[data-ui-control="inactive_face"]').evaluate(node => getComputedStyle(node).opacity), "0.55");
+    assert.equal(await board.locator('[data-ui-control="inactive_face"]').evaluate(node => getComputedStyle(node).opacity), mobile ? "0.5" : "0.55");
     if (!mobile) {
       await refresh.hover();
       await refresh.getByText("你需要 7 x 绿宝石").waitFor();
@@ -166,7 +179,7 @@ try {
     await page.locator(".proof-tools summary").click();
     await detail.getByRole("button", { name: "领取", exact: true }).click();
     assert.equal(await board.locator('[data-ui-control="reputation"]').innerText(), "1");
-    assert.equal(await board.getByText("声望值未达标").count(), 0);
+    assert.equal(await board.getByText(lockedText).count(), 0);
     await page.locator(".proof-tools summary").click();
     await balance.fill("5");
     await balance.press("Tab");

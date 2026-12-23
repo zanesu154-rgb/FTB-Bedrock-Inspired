@@ -133,6 +133,7 @@ export function addBounty(poolId?: string, level?: Bounty["rarity"]) {
     : [...board.pools, { id: newId("pool"), weight: 1, bounties: [offer] }];
   saveBoard({ ...board, pools }, offerText(offer, siteLocale));
   selectBounty({ kind: "bounty", id: offer.id });
+  return offer.id;
 }
 
 /** A new pool starts with one bounty. Its own page opens first, so it can be named. */
@@ -152,8 +153,39 @@ export function removeBounty(id: string) {
   selectBounty();
 }
 
+/** Puts a copy, with texts of its own, right after the bounty. */
+export function copyBounty(id: string) {
+  const { config, lang } = useEditor.getState();
+  const board = currentBoard();
+  const pool = board?.pools.find(entry => entry.bounties.some(offer => offer.id === id));
+  if (!board || !pool || bountiesFull(config) || pool.bounties.length >= POOL_LIMIT) return;
+  const source = pool.bounties.find(offer => offer.id === id)!;
+  const next = newId("offer");
+  const text: LangPack = {};
+  const keys = new Map<string, string>();
+  // Texts are stored by key: everything the bounty names in its own keys gets a new key with the same text.
+  const rekey = (key: string, fallbackPart: string) => {
+    const own = key.startsWith(`tzgq.bounty.${id}.`) ? key.slice(`tzgq.bounty.${id}.`.length) : fallbackPart;
+    const target = keys.get(key) ?? `tzgq.bounty.${next}.${own}`;
+    keys.set(key, target);
+    return target;
+  };
+  const walk = (value: unknown, path: string): unknown => Array.isArray(value) ? value.map((entry, index) => walk(entry, `${path}_${index}`)) :
+    !value || typeof value !== "object" ? value :
+    Object.fromEntries(Object.entries(value).map(([name, entry]) => [name,
+      typeof entry === "string" && /Key$/.test(name) && Object.values(lang).some(strings => strings?.[entry] !== undefined)
+        ? rekey(entry, `${path}_${name}`) : walk(entry, `${path}_${name}`)]));
+  const copy = { ...walk(source, "copy") as Bounty, id: next };
+  for (const [locale, strings] of Object.entries(lang)) for (const [from, to] of keys) {
+    if (strings?.[from] !== undefined) (text[locale as SiteLocale] ??= {})[to] = strings[from];
+  }
+  saveBoard({ ...board, pools: board.pools.map(entry => entry === pool ? { ...pool,
+    bounties: pool.bounties.flatMap(offer => offer === source ? [offer, copy] : [offer]) } : entry) }, text);
+  selectBounty({ kind: "bounty", id: next });
+}
+
 /** The target is "<board>/<pool>"; a bounty can move to another board. */
-function moveBounty(offer: Bounty, target: string) {
+export function moveBounty(offer: Bounty, target: string) {
   const { config, setBounties } = useEditor.getState();
   const boards = config.bounties ?? [];
   const [boardId, poolId] = target.split("/");

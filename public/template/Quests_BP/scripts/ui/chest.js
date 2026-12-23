@@ -5,7 +5,7 @@ import { chestTitle } from "../generated/chestTitles.js";
 import { bookModals, layouts, modalStart } from "../generated/layout.js";
 import { lotteryArt } from "../generated/lottery.js";
 import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, rollAllRepeatables, rollRepeatable, key, read, scopeFor, stateFor, write } from "../progress/store.js";
-import { collectCount, countInventory, inspect, submit } from "../conditions/index.js";
+import { collectCount, countInventory, inspect,/*@signs*/ readyToSubmit,/*@end*/ submit } from "../conditions/index.js";
 import { claim, claimChoice, finishRewardBatch } from "../rewards/index.js";
 import { detailAction, detailPageTag, detailSlots, formatCooldown, resetDetail } from "./chestDetail.js";
 import { LOTTERY_SPIN_TICKS, lotteryBigWin, lotteryDistance, lotteryFrame } from "./lottery.js";
@@ -1147,6 +1147,26 @@ function pollJournalBoard(view, board) {
   return true;
 }
 // @journal-end
+// @signs-begin
+/** The bottom right of a sign: a badge for what to do next, and its label or the time or progress so far. */
+function signStatus(view, board, slot, offer) {
+  if (slot.state === "failed") return { status: "failed", text: slot.deadline !== undefined ? "tzgq.ui.bounty_timed_out" : "tzgq.ui.bounty_lost" };
+  if (slot.state === "ready") return { status: "ready", text: "tzgq.ui.bounty_claim_now" };
+  if (slot.state === "offered") return offer.timeLimitMinutes ? { status: "time", text: formatCooldown(offer.timeLimitMinutes * 60000).replace(/ 0s$/, "") } : {};
+  const { conditions } = offer.quest;
+  const record = slot.record ?? { conditions: {} };
+  // The inventory is only counted again after it changed.
+  const counts = () => view.bounty.counts ??= countInventory(view.player);
+  if (readyToSubmit(record, offer.quest, counts)) return { status: "submit", text: "tzgq.ui.bounty_hand_in" };
+  if (slot.deadline !== undefined) return { status: "time", text: formatCooldown(Math.max(0, slot.deadline - board.tick) * 50) };
+  const done = conditions.filter(entry => record.conditions[entry.id]?.done).length;
+  if (conditions.length > 1) return { text: `${done}/${conditions.length}` };
+  const [entry] = conditions;
+  const target = entry.count ?? 1;
+  const count = done ? target : entry.type === "collect" ? collectCount(counts(), entry) : record.conditions[entry.id]?.count ?? 0;
+  return { text: `${Math.min(target, count)}/${target}` };
+}
+// @signs-end
 function renderBountyBoard(view, board) {
 // @journal-begin
   if (view.bounty.def.journal) return renderJournalBoard(view, board);
@@ -1159,16 +1179,27 @@ function renderBountyBoard(view, board) {
     const bounty = bountyOffer(slot, def);
     const locked = index >= board.benefits.slots;
     const tick = bounty ? slot.state === "active" ? slot.deadline : undefined : locked ? undefined : slot?.readyAt ?? board.state.nextRefresh;
-    syncSlot(view.container, def.metadataStart + index,
+    /*@signs*/if (!def.signs || !bounty) /*@end*/syncSlot(view.container, def.metadataStart + index,
       tick === undefined ? undefined : { text: formatCooldown(Math.max(0, tick - board.tick) * 50) });
     syncSlot(view.container, def.metadataStart + BOUNTY_CAPACITY + index,
       bounty ? { text: `|offer:${bounty.id}|` } : undefined);
     if (!bounty) {
       slots[1 + index] = { text: locked ? "|barrier||rep_locked|" : "|barrier||slot_empty|" };
       slots[9 + index] = { text: "textures/tzgq/start_concealed_hidden" };
-      slots[21 + index] = { text: "textures/tzgq/bounty/empty_no_chains" };
+      slots[21 + index] = { text: /*@signs*/def.signs ? "textures/tzgq/bounty/hanging_sign_oak_no_chains" : /*@end*/"textures/tzgq/bounty/empty_no_chains" };
       continue;
     }
+// @signs-begin
+    if (def.signs) {
+      const { status, text } = signStatus(view, board, slot, bounty);
+      syncSlot(view.container, def.metadataStart + index, text ? { text } : undefined);
+      slots[index + 1] = { text: `|bty:${slot.state}||urg:${slot.state === "failed" ? "none" : bounty.urgency}||ink:${bounty.ink}|` +
+        (status ? `|badged||st:${status}|` : "|plain|"), action: { kind: "detail", index, instance: slot.instance } };
+      slots[21 + index] = { text: `textures/tzgq/bounty/hanging_sign_${bounty.wood}_no_chains` };
+      slots[9 + index] = { text: bounty.iconTexture };
+      continue;
+    }
+// @signs-end
     const text = `|bty:${slot.state}||wood:${bounty.wood}||urg:${slot.state === "failed" ? "none" : bounty.urgency}|`;
     slots[index + 1] = { text, action: { kind: "detail", index, instance: slot.instance } };
     slots[21 + index] = { text: `textures/tzgq/bounty/hanging_sign_${bounty.wood}_no_chains` };
@@ -1179,10 +1210,17 @@ function renderBountyBoard(view, board) {
   if (def.reroll) {
     const { amount, affordable, canReroll } = bountyRerollStatus(view.player, board, undefined, def);
     slots[19] = canReroll ? { text: "|enabled|", action: { kind: "reroll" } } : { text: "|disabled|" };
+// @signs-begin
+    if (def.signs) slots[19].text += `|${affordable ? "price" : "need"}:${amount}|`;
+    else
+// @signs-end
     slots[30] = { text: `|${affordable ? "price" : "need"}:${amount}|` };
   }
   slots[20] = { action: { kind: "campaigns" } };
   slots[29] = { action: { kind: "close" } };
+// @signs-begin
+  if (def.signs) slots[30] = { action: { kind: "return" } };
+// @signs-end
   view.bounty.slots = slots;
   writeBountySlots(view.container, slots);
 }
@@ -1203,6 +1241,10 @@ function bountyScores(player, id) {
 function markBountyInventory(player) {
   const detail = views.get(player.id)?.bounty?.detail;
   if (detail) detail.inventoryDirty = true;
+// @signs-begin
+  const bounty = views.get(player.id)?.bounty;
+  if (bounty) bounty.counts = undefined;
+// @signs-end
 }
 
 function drawBountyDetail(view, board, slot, offer, force = false) {
@@ -1398,6 +1440,15 @@ function pollBounty(view) {
     }
 // @journal-end
     if (action.kind === "close") return forget(player.id);
+// @signs-begin
+    if (action.kind === "return") {
+      // Without a page to go back to (no team, or every chapter locked), choose a campaign instead.
+      if (!view.chapter) return openModal(view, "|modal:campaign|");
+      clearBountySlots(container);
+      view.bounty = undefined;
+      return populate(view);
+    }
+// @signs-end
     if (action.kind === "reroll") rerollBounties(player, undefined, def);
     if (action.kind === "detail") {
       const slot = board.state.slots[action.index];

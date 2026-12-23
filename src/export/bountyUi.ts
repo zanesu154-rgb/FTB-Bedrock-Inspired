@@ -12,34 +12,36 @@ import { rarityCode } from "./lottery";
 import { TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import type { UiControl } from "./jsonUi";
 import { NORMALIZED_HOVER } from "./statusBadge";
+import { signInk, signKey, slotThresholds, unlockKey } from "./bountySigns";
 
-const assets = "textures/tzgq/bounty/";
-const hover = { binding_type: "collection", binding_collection_name: "container_items", binding_name: "#hover_text" };
-const details = { binding_type: "collection_details", binding_collection_name: "container_items", binding_condition: "once" };
-const box = (x: number, y: number, w: number, h: number): UiControl => ({
+export const bountyAssets = "textures/tzgq/bounty/";
+const assets = bountyAssets;
+export const hover = { binding_type: "collection", binding_collection_name: "container_items", binding_name: "#hover_text" };
+export const details = { binding_type: "collection_details", binding_collection_name: "container_items", binding_condition: "once" };
+export const box = (x: number, y: number, w: number, h: number): UiControl => ({
   offset: [x, y], size: [w, h], anchor_from: "top_left", anchor_to: "top_left",
 });
-const view = (source_property_name: string, target_property_name: string) => ({ binding_type: "view", source_property_name, target_property_name });
-const keyed = (slot: number, control: UiControl, marker?: string): UiControl => ({
+export const view = (source_property_name: string, target_property_name: string) => ({ binding_type: "view", source_property_name, target_property_name });
+export const keyed = (slot: number, control: UiControl, marker?: string): UiControl => ({
   ...control, collection_index: slot, bindings: [details, hover, ...(marker ? [view(hasTag(marker), "#visible")] : [])],
 });
-const label = (text: string, x: number, y: number, width: number, centered = false): UiControl => ({
+export const label = (text: string, x: number, y: number, width: number, centered = false): UiControl => ({
   ...box(x, y, width, 12), type: "label", text, localize: true, layer: 5,
   text_alignment: centered ? "center" : "left",
 });
-const image = (texture: string, x: number, y: number, w: number, h: number, layer = 1): UiControl => ({
+export const image = (texture: string, x: number, y: number, w: number, h: number, layer = 1): UiControl => ({
   ...box(x, y, w, h), type: "image", texture, layer, keep_ratio: false,
 });
-const panel = (ctrl: UiControl): UiControl => ({ type: "collection_panel", collection_name: "container_items", ...ctrl });
-const active = `(not ${hasTag(OVERLAY_MARKER)})`;
+export const panel = (ctrl: UiControl): UiControl => ({ type: "collection_panel", collection_name: "container_items", ...ctrl });
+export const active = `(not ${hasTag(OVERLAY_MARKER)})`;
 const pressMappings = ["button.menu_select", "button.menu_ok"].map(from_button_id => ({
   from_button_id, to_button_id: "button.container_auto_place", mapping_type: "pressed",
 }));
-const texture = (slot: number, control: UiControl, expression = NORMALIZED_HOVER, marker = "textures/"): UiControl => ({
+export const texture = (slot: number, control: UiControl, expression = NORMALIZED_HOVER, marker = "textures/"): UiControl => ({
   ...keyed(slot, control), bindings: [details, hover, view(expression, "#texture"), view(hasTag(marker), "#visible")],
 });
 
-function button(slot: number, x: number, y: number, w: number, h: number, controls: Record<string, UiControl>[] = [], marker?: string): UiControl {
+export function button(slot: number, x: number, y: number, w: number, h: number, controls: Record<string, UiControl>[] = [], marker?: string): UiControl {
   return keyed(slot, {
     ...box(x, y, w, h), type: "button", layer: 6, consume_hover_events: true,
     ...(controls.some(child => child.highlight) ? { hover_control: "highlight" } : {}), sound_name: "random.click",
@@ -53,7 +55,7 @@ const rerollPriceModes = ["price", "need"] as const;
 const rerollCostKey = (mode: typeof rerollPriceModes[number], amount: number, index: number) => `tzgq.bounty.reroll_${rerollPricesLabels[mode]}${index ? "_" + index : ""}.${amount}`;
 const offerTooltipKey = (offer: Bounty) => `tzgq.bounty.tooltip.${offer.id}`;
 
-function rerollPrices(board: BountyBoard) {
+export function rerollPrices(board: BountyBoard) {
   const cost = board.reroll?.cost;
   if (!cost) return [];
   const total = cost.type === "item" ? cost.count : cost.amount;
@@ -72,9 +74,9 @@ function tooltip(slot: number, marker: string, x: number, y: number, anchor: str
   }), marker);
 }
 
-function costTooltip(prices: number[], buttonWidth: number, index: number, language?: LangPack): UiControl {
+export function costTooltip(prices: number[], buttonWidth: number, index: number, language?: LangPack, slot = 30): UiControl {
   return panel({ ...box(0, 0, 1, 1), allow_clipping: false, controls: rerollPriceModes.flatMap(mode => prices.map(amount => ({
-    [`${mode}_${amount}`]: tooltip(30, `|${mode}:${amount}|`, 2, -2, "bottom_left", buttonWidth - 12, [rerollCostKey(mode, amount, index)], language),
+    [`${mode}_${amount}`]: tooltip(slot, `|${mode}:${amount}|`, 2, -2, "bottom_left", buttonWidth - 12, [rerollCostKey(mode, amount, index)], language),
   }))) });
 }
 
@@ -86,7 +88,7 @@ export const bountyBoardAssets = [
 export const BOUNTY_FAILED_TEXTURE = "textures/ui/redX1";
 export const bountyMetadataStart = (detailStart: number, detailSlots: number = DETAIL_SLOTS) => detailStart + detailSlots + MODAL_SLOTS;
 
-function goalTooltip(offers: Bounty[], slot: number, side: number, y: number, opensUp: boolean, maxWidth: number, language?: LangPack): UiControl {
+export function goalTooltip(offers: Bounty[], slot: number, side: number, y: number, opensUp: boolean, maxWidth: number, language?: LangPack): UiControl {
   const anchor = `${opensUp ? "bottom" : "top"}_${side < 0 ? "right" : "left"}`;
   return panel({ ...box(side, y, 1, 1), layer: 90, allow_clipping: false, controls: offers.map(offer => {
     const key = offerTooltipKey(offer);
@@ -206,15 +208,15 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   };
 }
 
-export function addBountyLanguage(boards: readonly BountyBoard[], lang: LangPack, itemNames?: ItemNames) {
+export function addBountyLanguage(boards: readonly BountyBoard[], lang: LangPack, itemNames?: ItemNames, signs = false) {
   let offset = 0;
   boards.forEach((board, index) => {
-    addBoardLanguage(board, index, offset, lang, itemNames);
+    addBoardLanguage(board, index, offset, lang, itemNames, signs);
     offset += board.pools.reduce((total, pool) => total + pool.bounties.length, 0);
   });
 }
 
-function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number, lang: LangPack, itemNames?: ItemNames) {
+function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number, lang: LangPack, itemNames?: ItemNames, signs = false) {
   const cost = board.reroll?.cost;
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
     if (cost) {
@@ -228,6 +230,7 @@ function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number
         }
       }
     }
+    if (signs) for (const at of slotThresholds(board)) lang[locale][unlockKey(at)] = lang[locale]["tzgq.ui.bounty_unlock"].replace("%1", String(at));
     let sequence = offset;
     for (const pool of board.pools) for (const bounty of pool.bounties) {
       const detail = `tzgq.detail.${bountyDetailId(bounty.id)}`;
@@ -240,6 +243,13 @@ function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number
         lang.en_US[`${detail}.condition.${i}`]).filter(Boolean).join("§r · ");
       const description = lang[locale][bounty.descriptionKey]?.trim() || lang.en_US[bounty.descriptionKey]?.trim() || fallback;
       lang[locale][`${key}.details`] = `§o${description.replace(/§r/gi, "§r§o").replace(/(?:§[or])+$/gi, "")}§r`;
+      if (signs) {
+        // One line for the name, a short stretch of description: line breaks would waste the space.
+        const plain = (text: string) => text.replace(/§./g, "").replace(/\s+/g, " ").trim();
+        lang[locale][signKey(bounty.id, "name")] = plain(title);
+        lang[locale][signKey(bounty.id, "about")] = plain(description);
+        lang[locale][signKey(bounty.id, "rarity")] = `${rarityCode(quality) ?? "§f"}${rarity}`;
+      }
       if (bounty.timeLimitMinutes || bounty.noDeath) {
         const kind = bounty.timeLimitMinutes && bounty.noDeath ? "both" : bounty.timeLimitMinutes ? "timed" : "no_death";
         lang[locale][`${key}.extra`] = `§4§o${lang[locale][`tzgq.ui.bounty_extra_${kind}`]}§r`;
@@ -251,16 +261,16 @@ function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number
   }
 }
 
-export function bountySource(boards: readonly BountyBoard[], d: number, icon: (id: string) => string, journal = false, detailSlots?: number) {
+export function bountySource(boards: readonly BountyBoard[], d: number, icon: (id: string) => string, journal = false, detailSlots?: number, signs = false) {
   // Toast IDs run through all boards.
   let sequence = 0;
   return `export default ${JSON.stringify(boards.map((board, index) => ({
-    ...board, page: bountyPage(index), ...(journal ? { journal: true, rarities: boardRarities(board) } : {}), detailStart: d, metadataStart: bountyMetadataStart(d, detailSlots),
+    ...board, page: bountyPage(index), ...(journal ? { journal: true, rarities: boardRarities(board) } : {}), ...(signs ? { signs: true } : {}), detailStart: d, metadataStart: bountyMetadataStart(d, detailSlots),
     pools: board.pools.map(({ name: _name, ...pool }) => ({ ...pool, bounties: pool.bounties.map(bounty => ({
       id: bounty.id, ...(journal ? { titleKey: bounty.titleKey, rarity: bounty.rarity ?? "common" } : {}), weight: bounty.weight, reputation: bounty.reputation,
       requires: bounty.requires, failReputation: bounty.failReputation, abandonReputation: bounty.abandonReputation,
       timeLimitMinutes: bounty.timeLimitMinutes, noDeath: bounty.noDeath,
-      wood: bountyWood(bounty), urgency: bountyUrgency(bounty), detailId: bountyDetailId(bounty.id),
+      wood: bountyWood(bounty), urgency: bountyUrgency(bounty), ...(signs ? { ink: signInk(bountyWood(bounty)) } : {}), detailId: bountyDetailId(bounty.id),
       iconTexture: icon(bounty.icon), toastId: bountyToastId(++sequence), quest: canonQuest(bountyQuest(bounty)),
     })) })),
   })))};\n`;

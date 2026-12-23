@@ -291,6 +291,10 @@ export function bountyDeath(player) {
       if (!bountyOffer(slot, def)) continue; // @addons
       if (slot.state === "active" && bounty?.noDeath) {
         slot.state = "failed";
+// @signs-begin
+        // A deadline left on a failed bounty means that time ran out.
+        delete slot.deadline;
+// @signs-end
         failed.push(bounty);
       }
     }

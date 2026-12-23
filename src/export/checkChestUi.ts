@@ -1,6 +1,7 @@
 import { JOURNAL_FIRST_ROW } from "./journal";
 import { hasChainedSubtraction } from "./uiExpression";
 import { containerSlots } from "./layout";
+import { signsContent } from "./bountySigns";
 import { uiText } from "../i18n/messages";
 import { BOUNTY_FAILED_TEXTURE, bountyMetadataStart } from "./bountyUi";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR } from "../skin/btb";
@@ -380,7 +381,9 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       }
     }
     visitBoard(bountyBoard);
-    for (const [name, sign] of children(new Map(children(bountyBoard)).get("inner"))) {
+    const inner = new Map(children(bountyBoard)).get("inner");
+    const signs = new Map(children(new Map(children(inner)).get("signs_port"))).get(signsContent(index));
+    for (const [name, sign] of children(signs ?? inner)) {
       if (!name.startsWith("bounty_slot_")) continue;
       const slot = Number(name.slice("bounty_slot_".length));
       const layers = new Map(children(sign));

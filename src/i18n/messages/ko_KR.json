@@ -2137,5 +2137,15 @@
   "tzgq.ui.route_more": "외 %1개",
   "tzgq.ui.route_closed": "다른 경로를 선택함",
   "tzgq.ui.route_chosen": "\"%1\"을(를) 선택했습니다. 다른 경로는 닫혔습니다.",
-  "validation.wideDetailSlots": " 조건이나 보상이 6개를 넘는 퀘스트가 있어 슬롯 {slots}개를 더 사용합니다."
+  "validation.wideDetailSlots": " 조건이나 보상이 6개를 넘는 퀘스트가 있어 슬롯 {slots}개를 더 사용합니다.",
+  "tzgq.ui.bounty_price": "갱신 비용",
+  "tzgq.ui.bounty_refilling": "보충 중",
+  "tzgq.ui.bounty_unlock": "평판 %1 필요",
+  "tzgq.ui.bounty_hand_in": "제출 가능",
+  "tzgq.ui.bounty_claim_now": "수령 가능",
+  "tzgq.ui.bounty_timed_out": "시간 초과",
+  "tzgq.ui.bounty_lost": "실패",
+  "ui.addBounty": "현상금 의뢰 추가",
+  "ui.bounty.moveTo": "“{name}”(으)로 이동",
+  "validation.bountyNameWidth": "이 현상금 의뢰 이름은 표지판 한 줄에 들어가지 않아 게임에서 말줄임표로 표시됩니다."
 }
