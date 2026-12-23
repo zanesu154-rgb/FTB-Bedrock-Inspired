@@ -1869,7 +1869,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const action = !scene.bounty && slot ? scene.page.actions[slot.index] : undefined;
   if (control.type === "button" && (slot || control.hover_control === "highlight")) {
     // Draw all three exported faces at their own size, inset and alpha. The hit area
-    // extends past the frame, and a selected node has only a bare button.
+    // extends past the frame.
     const face = (key: unknown) => {
       if (typeof key !== "string") return null;
       const image = control.controls?.find(group => group[key])?.[key];

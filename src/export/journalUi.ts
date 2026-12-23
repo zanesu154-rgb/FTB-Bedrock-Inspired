@@ -310,9 +310,6 @@ export function journalFlowPages(
         { normal: when("n", panel([0, 0], full, [
           { press: flowButton(button, hitOffset, [hit, hit], "node", frame) },
         ])) },
-        { selected: when("s", panel([0, 0], full, [
-          { frame: art("node_pressed") }, { press: barePress(button, hitOffset, [hit, hit]) },
-        ])) },
         { secret: when("q", panel([0, 0], full, [
           { frame: art("node_default") }, { question: { ...text("?", [0, 0], full, true), localize: false } },
         ])) },

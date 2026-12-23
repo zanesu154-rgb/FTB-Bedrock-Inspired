@@ -315,8 +315,8 @@ it("uses the same independent flow state tags as the journal preview", () => {
     "ui/chest.js", ["flowNodeTag", "flowNavigationTag"], { key: () => "" });
   for (const visibility of ["visible", "secret", "hidden"] as const) {
     for (const status of ["locked", "active", "claimable", "complete"] as const) {
-      for (const i of [0, 15, 16, 445]) for (const selected of [false, true]) {
-        expect(runtime.flowNodeTag(i, visibility, status, selected)).toBe(flowNodeTag(i, visibility, status, selected));
+      for (const i of [0, 15, 16, 445]) {
+        expect(runtime.flowNodeTag(i, visibility, status)).toBe(flowNodeTag(i, visibility, status));
       }
     }
   }
@@ -333,7 +333,7 @@ it("opens the selected flow page, pages within a chapter and keeps the original 
   const before = tag(0);
   click(start + 1);
   expect(tag(0)).toBe("|flow:" + pages[0].layoutId + "|");
-  expect(tag(start + 11)).toContain("|s1||v1||c1|");
+  expect(tag(start + 11)).toContain("|n1||v1||c1|");
   expect(tag(start + 11)).toContain("|n2||v2||r2|");
   expect(tag(start + 11)).toContain("|q3|");
   expect(tag(start + 11)).toContain("|n4||v4||l4|");

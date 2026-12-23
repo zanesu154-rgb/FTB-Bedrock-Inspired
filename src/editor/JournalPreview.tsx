@@ -278,7 +278,7 @@ export function JournalPreview(props: Props) {
   });
   const ask = (target: Quest, prompt: string) => setConfirm({ quest: target, prompt });
   const closeFlow = () => setFlow(undefined);
-  const dialog = chart && quest && props.drawFlow?.(journalFlowView(chart, chapters, quest, {
+  const dialog = chart && quest && props.drawFlow?.(journalFlowView(chart, chapters, {
     visibility, status, text, unlocked, close: closeFlow,
     navigate: (chapterId, pageId) => setFlow({ chapterId, pageId }),
     pick: target => {

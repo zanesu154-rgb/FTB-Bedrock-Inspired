@@ -367,12 +367,12 @@ function selectJournalQuest(view, id, snapshot) {
 
 // Mirror of src/editor/journalFlow.ts. Sixteen status tags share a read-only
 // stack (at most 16 × 15 characters). Clicking a node only removes its button.
-function flowNodeTag(index, visibility, status, selected) {
+function flowNodeTag(index, visibility, status) {
   const n = index % 16;
   if (visibility === "hidden") return "";
   if (visibility === "secret") return "|q" + n + "|";
   const badge = status === "locked" ? "l" : status === "claimable" ? "r" : status === "complete" ? "c" : "";
-  return (selected ? "|s" : "|n") + n + "||v" + n + "|" + (badge ? "|" + badge + n + "|" : "");
+  return "|n" + n + "||v" + n + "|" + (badge ? "|" + badge + n + "|" : "");
 }
 
 function flowNavigationTag(prev, next, ribbons) {
@@ -383,7 +383,7 @@ function flowNavigationTag(prev, next, ribbons) {
 // The sheet temporarily owns the container, not the journal selection. Keep the
 // book's chapter, page, detail and list filters intact until a node is chosen.
 function showJournalFlow(view, chapter, page, snapshot) {
-  const { campaign, container, journal, detail } = view;
+  const { campaign, container, journal } = view;
   const d = journal.start;
   const layout = layouts[campaign.id][chapter.id][page.id];
   const slots = [{ text: "|flow:" + layout.token.slice("TZGQ/v1/".length) + "|" }];
@@ -396,7 +396,7 @@ function showJournalFlow(view, chapter, page, snapshot) {
     const status = visible ? stateFor(view.scope, campaign, quest, undefined, snapshot) : undefined;
     slots[1 + i] = button(visible && { kind: "node", id });
     const group = i >> 4;
-    tags[group] = (tags[group] ?? "") + flowNodeTag(i, visibility, status, id === detail.quest.id);
+    tags[group] = (tags[group] ?? "") + flowNodeTag(i, visibility, status);
   });
 
   const index = chapter.pages.indexOf(page);
