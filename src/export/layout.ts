@@ -5,6 +5,7 @@ import { namedPageKey, pageHints } from "./pageTitles";
 import { uiText } from "../i18n/messages";
 import type { LangPack } from "../schema/lang";
 import { exportedEdges } from "../schema/edges";
+import { pageNodes, type PageNode } from "../schema/links";
 import { CANVAS_X, CANVAS_Y, frameSize, screenSize, SHELL_VERSION } from "../editor/geometry";
 import { normalizeShape, questShape, type Chapter, type ChapterGroup, type Page, type Quest, type QuestConfig } from "../schema/quest";
 import { DETAIL_SLOTS, detailSlotCount } from "./detailUi";
@@ -50,6 +51,8 @@ export type BuiltPage = {
   /** Static lines and node order shared by JSON UI, preview and the chest slot map. */
   flow?: { nodes: Quest[]; page: Page; texture?: string };
   related?: Record<string, string[]>;
+  /** Quests of other pages shown here. They use the details of their own page. */
+  links?: PageNode[];
   detailStart?: number;
   /** Set when a quest or bounty has more than six conditions or rewards; DETAIL_SLOTS otherwise. */
   detailSlots?: number;
@@ -94,7 +97,8 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
     const chapters = [...campaign.chapters].sort((left, right) => left.order - right.order);
     for (const chapter of chapters) {
       for (const [index, page] of chapter.pages.entries()) {
-        const onPage = campaign.quests.filter((quest) => quest.chapterId === chapter.id && quest.pageId === page.id);
+        const onPage = pageNodes(campaign, chapter.id, page.id);
+        const links = onPage.filter(node => node.link);
         const { actions, screen, placed } = pagePlacement(chapters, chapter, page, onPage, campaign.chapterGroups);
         const edges = journal && !flowchart ? [] : exportedEdges(config, campaign.id, chapter.id, page.id);
         drafts.push({
@@ -115,6 +119,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
             height: page.height,
             ...(journal ? { related: Object.fromEntries(onPage.filter(q => related[q.id]).map(q => [q.id, related[q.id]])) } : {}),
             ...(flowchart ? { flow: { nodes: onPage, page: { ...page, edges } } } : {}),
+            ...(links.length ? { links } : {}),
             actions,
             edges: journal ? [] : edges,
             placed,
@@ -161,7 +166,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
   const detailSlots = detailSlotCount(config);
   const rowCapacity = CONTAINER_SLOTS - detailSlots - MODAL_SLOTS - (config.bounties?.length ? BOUNTY_METADATA_SLOTS : 0);
   const detailStart = Math.max(config.bounties?.length ? BOUNTY_ACTION_SLOTS + 1 : 1, journal
-    ? Math.min(rowCapacity, JOURNAL_FIRST_ROW + Math.max(0, ...config.campaigns.map(c => c.chapters.length + c.quests.length + 4)))
+    ? Math.min(rowCapacity, JOURNAL_FIRST_ROW + Math.max(0, ...config.campaigns.map(c => c.chapters.length + c.quests.reduce((sum, quest) => sum + 1 + (quest.links?.length ?? 0), 0) + 4)))
     : Math.max(1, ...pages.map(page => 1 + page.actions.length + page.edges.length)));
   // Flow nodes reuse slots 1..detailStart-1 while the list is hidden. Unlike
   // the list, a single authored page cannot be split across containers.
@@ -175,7 +180,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
     page.detailStart = detailStart;
     if (detailSlots !== DETAIL_SLOTS) page.detailSlots = detailSlots;
     page.details = page.actions.flatMap((action, index) => {
-      if (action.kind !== "quest") return [];
+      if (action.kind !== "quest" || page.links?.some(node => node.id === action.id)) return [];
       const quest = campaign.quests.find(quest => quest.id === action.id)!;
       const rivals = exclusivePeers(campaign, quest);
       return [{ id: `${page.layoutId}-${index}`, quest, ...(rivals.length ? { rivals } : {}), ...(closable.has(quest.id) ? { closable: true } : {}) }];
@@ -185,6 +190,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
       page.placed = [];
     }
   }
+  const detailIds = new Map(pages.flatMap(page => page.details!.map(({ id, quest }) => [`${page.campaignId}/${quest.id}`, id])));
   const tree: Record<string, Record<string, Record<string, unknown>>> = {};
   for (const page of pages) {
     tree[page.campaignId] ??= {};
@@ -196,7 +202,10 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
       ...(page.related && Object.keys(page.related).length ? { related: page.related } : {}),
       detailStart,
       ...(page.detailSlots ? { detailSlots } : {}),
-      details: Object.fromEntries(page.details!.map(({ id, quest }) => [quest.id, id])),
+      details: Object.fromEntries([...page.details!.map(({ id, quest }) => [quest.id, id]),
+        ...(page.links ?? []).map(({ id }) => [id, detailIds.get(`${page.campaignId}/${id}`)])]),
+      ...(page.links ? { links: Object.fromEntries(page.links.map(({ id, link }) => [id, {
+        ...(link!.shape ? { shape: normalizeShape(link!.shape) } : {}), ...(link!.hideUntilOriginal ? { hide: true } : {}) }])) } : {}),
       actions: page.actions.map(({ kind, id, group, collapsed }) => ({ kind, ...(id ? { id } : {}), ...(group ? { group } : {}), ...(collapsed ? { collapsed } : {}) })),
       edges: page.edges.map(({ from, to, texture, decorative }) => ({ from, to, texture, decorative })),
     };

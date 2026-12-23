@@ -2193,5 +2193,20 @@
   "validation.recipe.input": "Công thức {n} của nhiệm vụ {id} thiếu nguyên liệu bắt buộc.",
   "validation.recipe.output": "Công thức {n} của nhiệm vụ {id} chưa có thành phẩm.",
   "validation.recipe.items": "Công thức {n} của nhiệm vụ {id} có ô chứa {count} vật phẩm. Tối đa là {max}.",
-  "validation.recipe.duplicate": "Trùng ID công thức: {id}"
+  "validation.recipe.duplicate": "Trùng ID công thức: {id}",
+  "ui.link.addTo": "Hiện thêm ở trang khác…",
+  "ui.link.here": "Liên kết nhiệm vụ…",
+  "ui.link.paste": "Dán thành liên kết",
+  "ui.link.badge": "Nhiệm vụ liên kết",
+  "ui.link.place": "Nhiệm vụ gốc nằm ở “{place}”",
+  "ui.link.shared": "Vị trí, kích thước và hình dạng chỉ thuộc về liên kết này. Mọi thay đổi khác cũng áp dụng cho nhiệm vụ gốc.",
+  "ui.link.open": "Đến nhiệm vụ gốc",
+  "ui.link.hide": "Ẩn cho đến khi thấy được nhiệm vụ gốc",
+  "ui.link.hideHint": "Liên kết này xuất hiện khi chương của nhiệm vụ gốc đã mở và người chơi thấy được nhiệm vụ ở đó.",
+  "ui.link.list": "Cũng hiển thị ở",
+  "ui.link.depends": "Đã thêm làm điều kiện trước của nhiệm vụ gốc, áp dụng trên mọi trang.",
+  "ui.link.deleted": "Đã xóa cả {count} liên kết. Bạn có thể hoàn tác.",
+  "validation.link.orphan": "Nhiệm vụ {id} có liên kết đến trang {page} không tồn tại.",
+  "validation.link.duplicate": "Nhiệm vụ {id} xuất hiện hai lần trên trang {page}. Hãy xóa liên kết thừa.",
+  "validation.link.alwaysDone": "Liên kết đến {id} sẽ ở trạng thái đã hoàn thành ngay khi xuất hiện, vì chương này chỉ mở sau nhiệm vụ đó."
 }

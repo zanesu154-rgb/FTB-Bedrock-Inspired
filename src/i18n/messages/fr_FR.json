@@ -2193,5 +2193,20 @@
   "validation.recipe.input": "Il manque un ingrédient obligatoire à la recette {n} de la quête {id}.",
   "validation.recipe.output": "La recette {n} de la quête {id} n’a pas de résultat.",
   "validation.recipe.items": "Une case de la recette {n} de la quête {id} contient {count} objets. Le maximum est {max}.",
-  "validation.recipe.duplicate": "ID de recette en double : {id}"
+  "validation.recipe.duplicate": "ID de recette en double : {id}",
+  "ui.link.addTo": "Afficher aussi sur…",
+  "ui.link.here": "Lier une quête…",
+  "ui.link.paste": "Coller comme liens",
+  "ui.link.badge": "Quête liée",
+  "ui.link.place": "La quête d’origine se trouve dans « {place} »",
+  "ui.link.shared": "La position, la taille et la forme n’appartiennent qu’à ce lien. Toute autre modification s’applique aussi à la quête d’origine.",
+  "ui.link.open": "Aller à la quête d’origine",
+  "ui.link.hide": "Masquer tant que la quête d’origine n’est pas visible",
+  "ui.link.hideHint": "Ce lien apparaît une fois le chapitre de la quête débloqué et la quête visible sur sa page.",
+  "ui.link.list": "Affichée aussi sur",
+  "ui.link.depends": "Ajoutée comme prérequis de la quête d’origine, sur toutes les pages.",
+  "ui.link.deleted": "{count} liens ont aussi été supprimés. Vous pouvez annuler.",
+  "validation.link.orphan": "La quête {id} a un lien vers la page {page}, qui n’existe pas.",
+  "validation.link.duplicate": "La quête {id} apparaît deux fois sur la page {page}. Supprimez le lien en trop.",
+  "validation.link.alwaysDone": "Le lien vers {id} sera déjà terminé à son apparition, car ce chapitre ne se débloque qu’après cette quête."
 }

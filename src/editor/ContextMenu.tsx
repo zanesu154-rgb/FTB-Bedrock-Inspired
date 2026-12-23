@@ -124,7 +124,7 @@ export function ContextMenu() {
         buttons[next]?.focus();
       }
     }}>
-    {items.map(item => <button type="button" role="menuitem" data-tour={item.tour} disabled={item.disabled} key={item.label}
+    {items.map((item, index) => <button type="button" role="menuitem" data-tour={item.tour} disabled={item.disabled} key={index + item.label}
       aria-haspopup={item.children ? "menu" : undefined} onClick={() => {
         if (item.children) setChild(item);
         else { if (!child || item !== items[0]) close(); item.run?.(); }

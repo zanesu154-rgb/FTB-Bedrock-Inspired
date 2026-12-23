@@ -1,4 +1,5 @@
 import "./journalRewardDialog.css";
+import { linkAt, pageNodes, placeOf, type PageNode } from "../schema/links";
 import { signBoard, signInk, signKey, signLayout } from "../export/bountySigns";
 import { TOOLTIP_MAX_WIDTH, textWidth, wrapTooltipText } from "../export/tooltipText";
 import { MiddleSelect } from "../ui/MiddleSelect";
@@ -280,7 +281,7 @@ async function generatePreview({ config, lang, itemNames, importedResources, ski
 function bookQuest(state: ReturnType<typeof useEditor.getState>, current?: string): string | null {
   const quests = state.config.campaigns.find(entry => entry.id === state.campaignId)?.quests ?? [];
   const selected = state.selection?.kind === "quest" ? state.selection.id : undefined;
-  const here = quests.filter(quest => quest.chapterId === state.chapterId && quest.pageId === state.pageId);
+  const here = pageNodes({ quests }, state.chapterId, state.pageId);
   return (quests.find(quest => quest.id === selected) ?? here.find(quest => quest.id === current) ?? here[0])?.id ?? null;
 }
 
@@ -591,7 +592,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     details: undefined, detailStart: undefined, detailSlots: undefined,
   } : undefined;
   const page = editPage ?? artifactPage;
-  const activeDetail = !bountyOpen && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && (skinId === "journal" || quest.chapterId === state.chapterId));
+  const activeDetail = !bountyOpen && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && (skinId === "journal" || quest.chapterId === state.chapterId || linkAt(quest, state.chapterId, state.pageId)));
   const remembered = useRef(new Map<string, string>());
   const memoryKey = (chapterId: string) => [projectId, state.campaignId, chapterId].join("/");
   let pageFallback: string | undefined;
@@ -727,16 +728,24 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const questPage = campaign.chapters.find(entry => entry.id === quest.chapterId)?.pages.find(entry => entry.id === quest.pageId);
       return questVisibility(quest, visibilitySnapshot, questPage);
     };
+    /** Mirrors visibilityOn in ui/chest.js: how the page of this node shows it. */
+    const nodeVis = (node: PageNode) => {
+      const { link } = node;
+      if (!link || editing) return questVis(node);
+      const owner = campaign.chapters.find(entry => entry.id === node.chapterId);
+      if (link.hideUntilOriginal && (!owner || !chapterOpen(campaign, owner) || questVis(node) === "hidden")) return "hidden" as const;
+      return questVisibility(node, visibilitySnapshot, campaign.chapters.find(entry => entry.id === link.chapterId)?.pages.find(entry => entry.id === link.pageId));
+    };
+    const nodes = new Map<string, PageNode>(pageNodes(campaign, state.chapterId, state.pageId).map(node => [node.id, node]));
     // Use the very same visibility snapshot as the graph. A question mark is
     // visible, and a page without any quests may contain instructions or art.
     let pages = chapter.pages;
     if (!editing && !bountyOpen && !chapterLocked && chapter.pages.some(p => p.skipWhenEmpty)) {
       const populated = new Set<string>();
       const visible = new Set<string>();
-      for (const quest of quests.values()) {
-        if (quest.chapterId !== chapter.id) continue;
-        populated.add(quest.pageId);
-        if (!visible.has(quest.pageId) && questVis(quest) !== "hidden") visible.add(quest.pageId);
+      for (const { id } of chapter.pages) for (const node of pageNodes(campaign, chapter.id, id)) {
+        populated.add(id);
+        if (!visible.has(id) && nodeVis(node) !== "hidden") visible.add(id);
       }
       pages = chapter.pages.filter(p => !p.skipWhenEmpty || !populated.has(p.id) || visible.has(p.id));
       if (!pages.length) pages = [chapter.pages[0]];
@@ -790,7 +799,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       }
       const quest = action.id ? quests.get(action.id) : undefined;
       if (action.kind === "quest" && quest) {
-        const vis = questVis(quest);
+        const vis = nodeVis(nodes.get(quest.id) ?? quest);
         if (vis === "hidden") return { index, questId: quest.id, label: "", data: "n|textures/tzgq/start_concealed_hidden" };
         if (vis === "secret") return { index, questId: quest.id, label: text("tzgq.ui.secret_quest"),
           data: `n|textures/tzgq/start_concealed_secret_${page.placed[index].shape}` };
@@ -823,10 +832,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       return { index, label: text(`tzgq.ui.${action.kind}`) };
     });
     for (const [index, edge] of page.edges.entries()) {
-      const from = quests.get(edge.from);
-      const to = quests.get(edge.to);
+      const from = nodes.get(edge.from);
+      const to = nodes.get(edge.to);
       if (!from || !to) continue;
-      const texture = questVis(from) === "hidden" || questVis(to) === "hidden"
+      const texture = nodeVis(from) === "hidden" || nodeVis(to) === "hidden"
         ? "textures/tzgq/edge_hidden"
         : `textures/tzgq/${edge.texture}_${dependencyState(status(from), status(edge.decorative ? from : to))}`;
       slots.push({ index: page.actions.length + index, label: "", texture });
@@ -834,8 +843,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const detailPage = activeDetail && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
       entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId);
     const detailEntry = bountyDetail ? { id: bountyDetailId(bountyDetail.offer.id), quest: bountyQuest(bountyDetail.offer) } :
-      activeDetail && questVis(activeDetail) === "visible" && detailPage && detailPage.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
-    const firstQuest = page.details?.find(({ quest }) => questVis(quest) === "visible")?.quest.id;
+      activeDetail && nodeVis(nodes.get(activeDetail.id) ?? activeDetail) === "visible" && detailPage && detailPage.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
+    const shownQuests = page.details ? [...nodes.values()].filter(node => nodeVis(node) === "visible") : [];
+    const firstQuest = shownQuests[0]?.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
     const claimLabel = !editing && !bountyDetail && detailEntry && status(detailEntry.quest) === CLAIMABLE;
     const activeModal = liveShell ? undefined : artifact?.built.modals.find(entry => entry.tag === (modal ?? (!bountyOpen && chapterLocked ? modalTag("no_chapter") : null)));
@@ -1157,11 +1167,21 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       })}
     </> : !editing && <>
       <button type="button" aria-pressed={!!detailEntry} disabled={!firstQuest || chapterLocked} onClick={() =>
-        setDetail(detailEntry ? null : page.details?.find(({ quest }) => quest.id === selectedQuest && questVis(quest) === "visible")?.quest.id ?? firstQuest ?? null)}>{uiText("ui.questDetails")}</button>
+        setDetail(detailEntry ? null : shownQuests.find(quest => quest.id === selectedQuest)?.id ?? firstQuest ?? null)}>{uiText("ui.questDetails")}</button>
       {detailEntry && firstChoiceIndex >= 0 && <button type="button" aria-pressed={choicePreview !== null}
         onClick={() => setChoicePreview(current => current === null ? firstChoiceIndex : null)}>{uiText("ui.previewChoicePanel")}</button>}
     </>;
-    const navigatePreviewQuest = (targetQuest: Quest) => {
+    const navigatePreviewQuest = (targetQuest: PageNode) => {
+      // Stay on the page when it links to the quest, or go to the page whose row was picked.
+      const linked = targetQuest.link ? targetQuest : nodes.get(targetQuest.id);
+      if (linked?.link) {
+        const target = campaign.chapters.find(entry => entry.id === linked.link!.chapterId);
+        if (target && chapterOpen(campaign, target) && nodeVis(linked) === "visible") {
+          followQuest(linked);
+          setDetail(linked.id);
+          return;
+        }
+      }
       const targetChapter = campaign.chapters.find(entry => entry.id === targetQuest.chapterId);
       if (!targetChapter || !chapterOpen(campaign, targetChapter) || questVis(targetQuest) !== "visible") return;
       if (targetQuest.chapterId !== state.chapterId || targetQuest.pageId !== state.pageId) {
@@ -1171,8 +1191,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       setDetail(targetQuest.id);
     };
     /** Player view: the page and selection follow the quest opened in the book. */
-    const followQuest = (target: Quest) => {
-      if (target.chapterId !== state.chapterId || target.pageId !== state.pageId) state.openPage(campaign.id, target.chapterId, target.pageId);
+    const followQuest = (target: PageNode) => {
+      const { chapterId, pageId } = placeOf(target);
+      if (chapterId !== state.chapterId || pageId !== state.pageId) state.openPage(campaign.id, chapterId, pageId);
       state.select({ kind: "quest", id: target.id });
     };
     // Closing the flowchart returns to the book, as in game: the selected quest, else the first one on this page.
@@ -1185,9 +1206,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const openBook = () => {
       const selected = state.selection?.kind === "quest" ? state.selection.id : undefined;
       const target = campaign.quests.find(quest => quest.id === selected) ??
-        campaign.quests.find(quest => quest.chapterId === state.chapterId && quest.pageId === state.pageId) ?? campaign.quests[0];
+        [...nodes.values()][0] ?? campaign.quests[0];
       if (!target) return state.setDisplay("package");
-      if (target.chapterId !== state.chapterId || target.pageId !== state.pageId) {
+      if (!nodes.has(target.id)) {
         state.openPage(campaign.id, target.chapterId, target.pageId);
       }
       state.select({ kind: "quest", id: target.id });
@@ -1463,7 +1484,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         text: key => claimLabel && key === "tzgq.ui.inspect" ? uiText("ui.simulateClaim", previewLocale) : text(key),
         act, contextQuest, rootData, bounty: bountyOpen, paperBoard,
         phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
-        phoneOverflowNodes: new Map([...quests.values()].map(quest => [quest.id, Math.ceil(
+        phoneOverflowNodes: new Map([...nodes.values()].map(quest => [quest.id, Math.ceil(
           quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
         )])),
         drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
@@ -1513,9 +1534,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const previewCampaign = previewConfig?.campaigns.find(entry => entry.id === campaign.id);
       // Quests and edges changed since this preview was generated are left out of the layer; the
       // canvas draws them live until the refreshed preview arrives, so nothing shows twice.
-      const previewQuests = new Map(previewCampaign?.quests.map(quest => [quest.id, quest]) ?? []);
+      const previewQuests = new Map(pageNodes(previewCampaign, state.chapterId, state.pageId).map(quest => [quest.id, quest]));
       const previewPage = previewCampaign?.chapters.find(entry => entry.id === chapter.id)?.pages.find(entry => entry.id === page.pageId);
-      const staleQuest = (id?: string) => !id || previewQuests.get(id) !== quests.get(id);
+      const staleQuest = (id?: string) => !id || previewQuests.get(id) !== nodes.get(id);
       const layerSlots = slots.map(slot => {
         const action = page.actions[slot.index];
         if (action?.kind === "quest" && staleQuest(action.id)) return { ...slot, data: "n|textures/tzgq/start_concealed_hidden" };
@@ -1529,8 +1550,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         edges: drawChildren({ controls: pageLayer.controls?.filter(group => Object.keys(group).some(name => /^edge_(?:active_|complete_)?\d+$/.test(name))) }, pageRect, editingScene),
         nodes: drawChildren({ controls: pageLayer.controls?.filter(group => Object.keys(group).some(name => /^action_\d+$/.test(name))) }, pageRect, editingScene),
         width: page.width, height: page.height,
-        quests: new Map(previewCampaign.quests.filter(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId)
-          .map(quest => [quest.id, quest])),
+        quests: previewQuests,
         page: previewCampaign.chapters.find(entry => entry.id === chapter.id)?.pages.find(entry => entry.id === page.pageId),
       } : undefined;
       const pageOnly = tools.taskFit && !activeDetail && !detailEditor && !proofOpen;
@@ -1538,7 +1558,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         <ExportedLayerContext.Provider value={exportedLayer}>
           <TouchGraph.Provider value={{ ...tools, detail: !!detail }}><GraphCanvas pageOnly={pageOnly} /></TouchGraph.Provider>
         </ExportedLayerContext.Provider>
-        {!campaign.quests.some(quest => quest.chapterId === chapter.id && quest.pageId === page.pageId) &&
+        {!nodes.size &&
           <div className="canvas-empty">{uiText("ui.doubleClickTheCanvasToAddYourFirst")}</div>}
       </>;
       if (pageOnly && authored && displayScale > 0) {
@@ -1595,7 +1615,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
                   }}
                   related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
                   details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}
-                  {...journalArt} visibility={questVis} status={status} route={routeState}
+                  {...journalArt} visibility={nodeVis} status={status} route={routeState}
                   unlocked={entry => chapterOpen(campaign, entry)} pinned={pinned} togglePin={togglePin}
                   checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => activeModal ? setModal(null) : editing ? setDetail(null) : setClosed(true)}
                   openReward={(questId, index) => {

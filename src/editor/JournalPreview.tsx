@@ -1,3 +1,4 @@
+import { isAt, linkedNode, pageNodes, placeOf, type PageNode } from "../schema/links";
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { QuestState } from "../export/contract";
@@ -73,7 +74,8 @@ type Props = {
   /** A condition's target art and a quest's carousel, matching the exported pack. */
   conditionIcon: (condition: Quest["conditions"][number]) => { id?: string; icon?: string | null; sequence?: readonly string[] };
   questFrames: (quest: Quest) => readonly string[] | undefined;
-  visibility: (quest: Quest) => QuestVisibility;
+  /** Takes the row's node: a linked quest can be hidden on one page and shown on another. */
+  visibility: (quest: PageNode) => QuestVisibility;
   status: (quest: Quest) => QuestState;
   /** Set on "choose only one" quests, and on whatever a simulated choice closed. */
   route?: (quest: Quest) => "pick" | "closed" | undefined;
@@ -193,19 +195,26 @@ export function JournalPreview(props: Props) {
   const chapters = [...campaign.chapters].sort((a, b) => a.order - b.order);
   const pools = props.board?.pools;
   const scoped = pools?.open ? undefined : chapters.find(c => scope === c.id && unlocked(c));
-  const matches = (quest: Quest) => {
+  const matches = (quest: PageNode) => {
     const state = status(quest);
-    return (!linked || linked.has(quest.id)) && (!scoped || quest.chapterId === scoped.id) && visibility(quest) !== "hidden" &&
+    return (!linked || linked.has(quest.id)) && (!scoped || placeOf(quest).chapterId === scoped.id) && visibility(quest) !== "hidden" &&
       (filter === "all" || state === filter || (filter === "complete" && state === "claimable"));
   };
   const pinIds = new Set(pinned.map(q => q.id));
   const groups = [{ id: "@pins", locked: false, label: text("tzgq.ui.pinned"), titleKey: "", rows: pinned.filter(matches) }];
-  const pageTasks = new Map<string, Quest[]>();
+  const pageTasks = new Map<string, PageNode[]>();
   for (const quest of campaign.quests) {
-    if (pinIds.has(quest.id) || !matches(quest)) continue;
-    const key = quest.chapterId + "/" + quest.pageId;
-    if (!pageTasks.has(key)) pageTasks.set(key, []);
-    pageTasks.get(key)!.push(quest);
+    if (pinIds.has(quest.id)) continue;
+    // A linked quest gets one row in every other chapter that shows it, and none beside its own.
+    const listed = new Set([quest.chapterId]);
+    const links = (quest.links ?? []).map(link => linkedNode(quest, link)).filter(node =>
+      matches(node) && !listed.has(node.link!.chapterId) && listed.add(node.link!.chapterId));
+    for (const node of [...matches(quest) ? [quest] : [], ...links]) {
+      const { chapterId, pageId } = placeOf(node);
+      const key = chapterId + "/" + pageId;
+      if (!pageTasks.has(key)) pageTasks.set(key, []);
+      pageTasks.get(key)!.push(node);
+    }
   }
   for (const chapter of chapters) {
     const locked = !unlocked(chapter);
@@ -215,7 +224,9 @@ export function JournalPreview(props: Props) {
   }
   const visible = groups.flatMap(g => folded.has(g.id) ? [] : g.rows).filter(q => visibility(q) === "visible");
   const info = props.board?.info;
-  const quest = info?.open || pools?.open ? undefined : props.edit?.quest ?? visible.find(q => q.id === selected) ?? visible[0];
+  const isHere = (q: PageNode) => isAt(placeOf(q), chapterId, pageId);
+  const quest: PageNode | undefined = info?.open || pools?.open ? undefined : props.edit?.quest ??
+    visible.find(q => q.id === selected && isHere(q)) ?? visible.find(q => q.id === selected) ?? visible[0];
   // A bounty opened elsewhere, or moved to another rarity, stays listed under the open bookmark.
   useEffect(() => {
     if (!props.board || !quest) return;
@@ -225,23 +236,25 @@ export function JournalPreview(props: Props) {
   // Follow the sidebar: show the selected quest, else one on the current page, and make sure the list includes it.
   useEffect(() => {
     if (props.board) return;
-    const onPage = (q: Quest) => q.chapterId === chapterId && q.pageId === pageId && visibility(q) === "visible";
-    const target = selection?.kind === "quest" ? campaign.quests.find(q => q.id === selection.id)
-      : quest && onPage(quest) ? quest : campaign.quests.find(onPage);
+    const here = pageNodes(campaign, chapterId, pageId);
+    const onPage = (q: PageNode) => isHere(q) && visibility(q) === "visible";
+    const target = selection?.kind === "quest" ? here.find(q => q.id === selection.id) ?? campaign.quests.find(q => q.id === selection.id)
+      : quest && onPage(quest) ? quest : here.find(onPage);
+    const home = target && placeOf(target).chapterId;
     // The sidebar picks the range: a series shows every quest, a chapter or page pulls out its bookmark.
     if (selection?.kind === "campaign" || selection?.kind === "chapter" || selection?.kind === "page") {
       setLinked(undefined);
       setScope(selection.kind === "campaign" ? undefined : chapterId);
     }
-    if (!target || visibility(target) !== "visible" || !chapters.some(c => c.id === target.chapterId && unlocked(c))) return;
+    if (!target || visibility(target) !== "visible" || !home || !chapters.some(c => c.id === home && unlocked(c))) return;
     setSelected(target.id);
-    if (matches(target) && !folded.has(target.chapterId)) return;
+    if (matches(target) && !folded.has(home)) return;
     setLinked(undefined);
     setFilter("all");
-    setScope(current => current && target.chapterId);
-    setFolded(current => new Set([...current].filter(id => id !== target.chapterId)));
+    setScope(current => current && home);
+    setFolded(current => new Set([...current].filter(id => id !== home)));
   }, [selection, chapterId, pageId]);
-  const open = (target: Quest) => {
+  const open = (target: PageNode) => {
     book.current?.querySelector<HTMLElement>(".detail-inline")?.blur();
     if (props.edit) props.edit.select(target);
     else {
@@ -285,12 +298,13 @@ export function JournalPreview(props: Props) {
     visibility, status, text, unlocked, close: closeFlow,
     navigate: (chapterId, pageId) => setFlow({ chapterId, pageId }),
     pick: target => {
-      setScope(target.chapterId);
+      const home = placeOf(target).chapterId;
+      setScope(home);
       setFilter("all");
       setLinked(undefined);
       setFolded(current => {
         const next = new Set(current);
-        next.delete(target.chapterId);
+        next.delete(home);
         next.delete("@pins");
         return next;
       });
@@ -311,8 +325,8 @@ export function JournalPreview(props: Props) {
           setScope(active ? undefined : chapter.id);
           if (folded.has(chapter.id)) fold(chapter.id);
           // Opening another chapter also opens its first quest, so the sidebar and the right page stay in step.
-          const first = !active && quest?.chapterId !== chapter.id && chapter.pages.flatMap(p => campaign.quests.filter(q =>
-            q.chapterId === chapter.id && q.pageId === p.id && visibility(q) === "visible" &&
+          const first = !active && (!quest || placeOf(quest).chapterId !== chapter.id) && chapter.pages.flatMap(p => pageNodes(campaign, chapter.id, p.id).filter(q =>
+            visibility(q) === "visible" &&
             (filter === "all" || status(q) === filter || filter === "complete" && status(q) === "claimable")))[0];
           if (first) open(first);
         }} />;
@@ -359,14 +373,14 @@ export function JournalPreview(props: Props) {
               const shown = secret ? "???" : text(q.titleKey);
               const nameLines = journalPreviewNameLines(shown, JOURNAL_WRAP.quest, lines);
               const highlight = journalHighlightWidth(nameLines, JOURNAL_WRAP.quest);
-              return <button key={q.id} data-journal-quest={q.id} data-lines={lines} aria-pressed={q === quest} disabled={secret}
+              return <button key={q.id} data-journal-quest={q.id} data-lines={lines} aria-pressed={q.id === quest?.id} disabled={secret}
                 style={{ height: ROW + (lines - 1) * EXTRA }}
                 onClick={() => open(q)}
                 onContextMenu={event => { event.preventDefault(); props.contextQuest?.(q.id, event.clientX, event.clientY); }}>
                 <img className="journal-tree" data-last={last || undefined} src={art(last ? "tree_l" : "tree_t")} alt="" />
                 {!last && lines > 1 && <i className="journal-tree-more" style={{ height: (lines - 1) * EXTRA, backgroundImage: art("tree_v") ? `url("${art("tree_v")}")` : undefined }} />}
                 <img className="journal-state" src={art("state_" + status(q))} alt="" />
-                {q === quest && nameLines.map((_, line) => <i key={line} className="journal-highlight" style={{
+                {quest && q.id === quest.id && nameLines.map((_, line) => <i key={line} className="journal-highlight" style={{
                   top: line ? ROW + (line - 1) * EXTRA : 0,
                   height: line ? EXTRA : ROW,
                   width: highlight,
@@ -414,7 +428,7 @@ export function JournalPreview(props: Props) {
       {pools?.open ? pools.page : info?.open ? info.page : props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} target={props.edit.target} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
         journal={fields => <JournalDetail {...props} quest={props.edit!.quest} label={label} activePin={false} ask={ask} fields={fields} />} /> :
       quest && <JournalDetail key={quest.id} {...props} quest={quest} label={label} showRelated={related?.length ? showRelated : undefined}
-        openFlow={props.flowPages?.length ? () => setFlow({ chapterId: quest.chapterId, pageId: quest.pageId }) : undefined}
+        openFlow={props.flowPages?.length ? () => setFlow({ chapterId: placeOf(quest).chapterId, pageId: placeOf(quest).pageId }) : undefined}
         activePin={pinIds.has(quest.id)} ask={ask} />}
     </div>
     <img className="journal-clip" src={art("clip")} alt="" />

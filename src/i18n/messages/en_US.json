@@ -2193,5 +2193,20 @@
   "validation.recipe.input": "Recipe {n} of quest {id} is missing a required ingredient.",
   "validation.recipe.output": "Recipe {n} of quest {id} has no result.",
   "validation.recipe.items": "A slot in recipe {n} of quest {id} has {count} items. The limit is {max}.",
-  "validation.recipe.duplicate": "Duplicate recipe ID: {id}"
+  "validation.recipe.duplicate": "Duplicate recipe ID: {id}",
+  "ui.link.addTo": "Also show on…",
+  "ui.link.here": "Link a quest…",
+  "ui.link.paste": "Paste as links",
+  "ui.link.badge": "Linked quest",
+  "ui.link.place": "The quest itself is on “{place}”",
+  "ui.link.shared": "Position, size and shape belong to this link. Any other change also changes the quest itself.",
+  "ui.link.open": "Go to the quest",
+  "ui.link.hide": "Hide until the quest itself is visible",
+  "ui.link.hideHint": "This link appears once the quest's own chapter is unlocked and players can see the quest there.",
+  "ui.link.list": "Also shown on",
+  "ui.link.depends": "Added as a prerequisite of the quest itself, so it applies on every page.",
+  "ui.link.deleted": "{count} links were deleted too. You can undo this.",
+  "validation.link.orphan": "Quest {id} has a link to page {page}, which does not exist.",
+  "validation.link.duplicate": "Quest {id} appears twice on page {page}. Delete the extra link.",
+  "validation.link.alwaysDone": "The link to {id} will already be complete when it appears, because this chapter only unlocks after that quest."
 }

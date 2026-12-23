@@ -13,7 +13,7 @@ export function modalStatusSlot(state, compact) {
 
 // Slot 0 switches the active page; the remaining slots match layout.js.
 // sidebar: { campaign, current, collapsed(groupId, byDefault), seen(chapterId) } (docs/spec/chapter-sidebar.md §6).
-export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false, isReady = () => false, sidebar = {}, isHourglass = () => false) {
+export function chestSlots(layout, quests, stateForQuest, dependencyState, chapterStatus = () => ({}), requiredQuest = () => true, visibilityForQuest = () => "visible", isComplete, isCooldown = () => false, isReady = () => false, sidebar = {}, isHourglass = () => false/*@links*/, linkVisibility = () => "visible"/*@end*/) {
   const states = new Map();
   const visibilities = new Map();
   // The campaign tag shows the campaign's shared sidebar (one per campaign, not one per page).
@@ -35,6 +35,10 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
         state === "claimable" && visibility === "visible") canClaimAll = true;
     if (state === "claimable" && visibility === "visible" && requiredQuest(quest)) claimableChapters.add(quest.chapterId);
   }
+// @links-begin
+  // From here on only this page counts, where a linked quest can be hidden on its own.
+  for (const id of Object.keys(layout.links ?? {})) visibilities.set(id, linkVisibility(quests.get(id)));
+// @links-end
   for (const action of layout.actions) {
     if (action.kind === "claim_all" && !canClaimAll) {
       slots.push({ text: "|batch_disabled|" });
@@ -49,13 +53,13 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
         continue;
       }
       if (visibility === "secret") {
-        slots.push({ text: `n|textures/tzgq/start_concealed_secret_${quest.shape ?? "normal"}` });
+        slots.push({ text: `n|textures/tzgq/start_concealed_secret_${/*@links*/layout.links?.[action.id]?.shape ?? /*@end*/quest.shape ?? "normal"}` });
         continue;
       }
       const state = states.get(action.id);
       // _ready: the items to submit are in the inventory; the frame stays active, a badge shows.
       const adornment = state === "complete" && isCooldown(quest) ? "cooldown" : state === "active" && isReady(quest) ? "ready" : state === "locked" && isHourglass(quest) ? "hourglass" : undefined;
-      text = nodeStatusSlot(quest.shape ?? "normal", state, adornment);
+      text = nodeStatusSlot(/*@links*/layout.links?.[action.id]?.shape ?? /*@end*/quest.shape ?? "normal", state, adornment);
     }
     if (action.kind === "group") {
       const entry = rows.get(action);

@@ -12,6 +12,9 @@ import { closeContextMenu, openContextMenu, useMenuLongPress } from "./ContextMe
 import { structureMenu } from "./forms/StructureFields";
 import { QuestCreation } from "./QuestCreation";
 import { blankCondition, conditionChoices } from "./forms/EntryCards";
+import { nodeAt, pageNodes } from "../schema/links";
+import { linkMenu } from "./QuestLinks";
+import { QuestSearch } from "./QuestSearch";
 import type { Condition } from "../schema/quest";
 import { useDependencyHighlight } from "./forms/dependencyHighlight";
 import { layerPlacement, effectiveLayers, resolveBackground, type BackgroundPlacement } from "../export/background";
@@ -220,7 +223,8 @@ export function GraphCanvas({ pageOnly = false } = {}) {
 
   const campaign = config.campaigns.find((entry) => entry.id === campaignId);
   const page = campaign?.chapters.find((entry) => entry.id === chapterId)?.pages.find((entry) => entry.id === pageId);
-  const quests = campaign?.quests.filter((quest) => quest.chapterId === chapterId && quest.pageId === pageId) ?? [];
+  const quests = pageNodes(campaign, chapterId, pageId);
+  const [linkingAt, setLinkingAt] = useState<Point>();
   // Selecting a "choose only one" quest also marks the quests it competes with.
   const rivals = new Set(quests.flatMap(quest => quest.exclusiveGroup && selectedIds(selection).includes(quest.id) ? [quest.exclusiveGroup] : []));
   const edges = currentEdges({ config, campaignId, chapterId, pageId });
@@ -516,6 +520,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             if (!store.addFork(id, journal ? JOURNAL_COLUMN_STEP : NODE_STEP, journal ? JOURNAL_ROW_STEP : NODE_STEP)) store.notifyPlacement();
           } },
           { tour: "link", label: uiText("ui.clickToConnectTasks"), run: () => setLinkFrom(id) },
+          ...linkMenu(id),
         ],
         ...multi ? [{ label: uiText("ui.makeExclusive"), run: () => store.setExclusive(selectedIds(useEditor.getState().selection)) }] : [],
         { label: uiText("ui.copy"), run: store.copyNodes },
@@ -546,9 +551,11 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           if (created) setCreation({ id: created, condition });
         },
       })) },
+      { label: uiText("ui.link.here"), disabled: !campaign || quests.length === campaign.quests.length, run: () => setLinkingAt(point) },
       { label: uiText("ui.paste"), disabled: !store.clipboard, children: [
         { label: `${uiText("ui.pasteNodesWithInternalDependencies")} · Ctrl/⌘ V`, run: () => { if (!store.pasteNodes()) store.notifyPlacement(); } },
         { label: `${uiText("ui.pasteNodesWithoutDependencies")} · Ctrl/⌘ Shift V`, run: () => { if (!store.pasteNodes(false)) store.notifyPlacement(); } },
+        { label: uiText("ui.link.paste"), disabled: !store.linkable().length, run: () => { if (!store.pasteLinks()) store.notifyPlacement(); } },
       ] },
     ]);
   };
@@ -1002,6 +1009,12 @@ export function GraphCanvas({ pageOnly = false } = {}) {
                   <circle r="5" fill="var(--panel)" stroke="var(--accent)" />
                   <path d="M0 3V.5M0 .5C0-1-2.3-.7-2.3-2.7M0 .5C0-1 2.3-.7 2.3-2.7" fill="none" stroke="var(--accent)" strokeWidth="1.3" strokeLinecap="round" />
                 </g>}
+                {display === "graph" && quest.link && <g data-link-mark="" className="quest-exclusive-mark" pointerEvents="none"
+                  transform={`translate(5 ${artSize - 5})`}>
+                  <title>{uiText("ui.link.badge")}</title>
+                  <circle r="5" fill="var(--panel)" stroke="var(--accent)" />
+                  <path d="M-.6 .6 1 -1M-.3 -1.2 .6 -2.1a1.5 1.5 0 0 1 2.1 2.1L1.8 .9M.3 1.2-.6 2.1a1.5 1.5 0 0 1-2.1-2.1L-1.8-.9" fill="none" stroke="var(--accent)" strokeWidth="1" strokeLinecap="round" />
+                </g>}
                 {showIds && <text className="canvas-id-label" x={artHalf} y={artSize + 9}>{quest.id}</text>}
                 {selected && !touch && <circle data-port="1" cx={artHalf} cy={artSize - 1} r="3" fill={ink}><title>{uiText("ui.dragToAnotherNodeToLinkIt")}</title></circle>}
                 {selected && !touch && <g data-successor="true" className="quest-successor" onClick={() => {
@@ -1112,6 +1125,11 @@ export function GraphCanvas({ pageOnly = false } = {}) {
           setWheelHint(false);
         }}>{uiText("ui.donTShowAgain")}</button>
       </div>}
+      {linkingAt && <QuestSearch title={uiText("ui.link.here")} close={() => setLinkingAt(undefined)}
+        accepts={quest => !nodeAt(quest, chapterId, pageId)} choose={quest => {
+          const store = useEditor.getState();
+          if (!store.addLinks([quest], undefined, linkingAt) && !store.addLinks([quest])) store.notifyPlacement();
+        }} />}
       {creation && <QuestCreation initial={creation.condition} onClose={() => setCreation(undefined)}
         onCommit={condition => useEditor.getState().updateQuest(creation.id, { conditions: [condition] }, true)} />}
     </>

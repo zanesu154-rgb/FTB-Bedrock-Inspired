@@ -2193,5 +2193,20 @@
   "validation.recipe.input": "クエスト {id} のレシピ {n} に必要な材料がありません。",
   "validation.recipe.output": "クエスト {id} のレシピ {n} に完成品がありません。",
   "validation.recipe.items": "クエスト {id} のレシピ {n} に {count} 種類のアイテムが入ったスロットがあります。上限は {max} 種類です。",
-  "validation.recipe.duplicate": "レシピ ID が重複しています：{id}"
+  "validation.recipe.duplicate": "レシピ ID が重複しています：{id}",
+  "ui.link.addTo": "別のページにも表示…",
+  "ui.link.here": "クエストをリンク…",
+  "ui.link.paste": "リンクとして貼り付け",
+  "ui.link.badge": "リンクしたクエスト",
+  "ui.link.place": "元のクエストは「{place}」にあります",
+  "ui.link.shared": "位置、大きさ、形はこのリンクだけのものです。それ以外の変更は元のクエストにも反映されます。",
+  "ui.link.open": "元のクエストへ移動",
+  "ui.link.hide": "元のクエストが見えるまで隠す",
+  "ui.link.hideHint": "元のクエストの章が解放され、そのページで見えるようになると、このリンクが表示されます。",
+  "ui.link.list": "ほかの表示先",
+  "ui.link.depends": "元のクエストの前提に設定しました。すべてのページで有効です。",
+  "ui.link.deleted": "リンクも {count} 件削除しました。元に戻せます。",
+  "validation.link.orphan": "クエスト {id} のリンク先のページ {page} が存在しません。",
+  "validation.link.duplicate": "クエスト {id} がページ {page} に 2 回あります。余分なリンクを削除してください。",
+  "validation.link.alwaysDone": "{id} のリンクは、表示された時点で完了済みです。この章はそのクエストの完了後に解放されるためです。"
 }

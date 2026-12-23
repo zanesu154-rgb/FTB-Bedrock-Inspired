@@ -46,6 +46,7 @@ import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT
 import { signAssets, signBoard } from "./bountySigns";
 import { questSlotCarousels, stationLayouts, withoutRecipes } from "../schema/recipe";
 import { exclusiveGroups } from "../schema/exclusive";
+import { hasLinks, linkedNode, pageNodes } from "../schema/links";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { addPageLanguage, namedPageKey } from "./pageTitles";
 import { buildLayouts } from "./layout";
@@ -216,6 +217,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     (reward.type === "choice" ? reward.options : reward.type === "random" ? reward.pool.map(entry => entry.reward) : [reward])
       .some(leaf => leaf.type === "scoreboard"))));
   const exclusive = input.config.campaigns.some(c => exclusiveGroups(c).size > 0);
+  const links = hasLinks(input.config);
   const tools = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
     "when" in entry && (entry.when?.held || entry.when?.onBlock))));
   const tame = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "tame")));
@@ -264,6 +266,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
             .replace(/\/\*@score\*\/(.*?)\/\*@end\*\//g, scores ? "$1" : "");
         }
         if (output.includes("@exclusive")) output = exclusiveScript(output, exclusive);
+        if (output.includes("@links")) output = linkScript(output, links);
         if (output.includes("@tame") || output.includes("@breed")) output = tameScript(output, tame, breed);
         if (output.includes("@tools")) output = toolScript(output, tools);
         // Keep the legacy chest slot loop byte-identical for books without decorative edges.
@@ -360,7 +363,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       continue;
     }
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
-    const quests = campaign?.quests.filter((quest) => quest.chapterId === page.chapterId && quest.pageId === page.pageId) ?? [];
+    const quests = pageNodes(campaign, page.chapterId, page.pageId);
     const geometry = exportedEdges(input.config, page.campaignId, page.chapterId, page.pageId);
     if (book.target.kind !== "desktop" && page.width > canvas.width) {
       const bounds = pageContentBounds(quests, geometry, input.edgeWidth ?? STROKE);
@@ -694,7 +697,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   for (const campaign of artConfig.campaigns) {
     for (const chapter of campaign.chapters) if (!chapter.icon.includes(":")) icons.add(chapter.icon);
     for (const quest of campaign.quests) {
-      if (!journal) shapes.add(questShape(quest));
+      if (!journal) for (const node of [quest, ...(quest.links ?? []).map(link => linkedNode(quest, link))]) shapes.add(questShape(node));
       if (!quest.icon.includes(":")) icons.add(quest.icon);
     }
   }
@@ -995,6 +998,12 @@ export function exclusiveScript(source: string, exclusive: boolean) {
   return source.replace(/^\/\/ @exclusive-begin\n([\s\S]*?)^\/\/ @exclusive-end\n/gm, exclusive ? "$1" : "")
     .replace(/\/\*@exclusive\*\/(.*?)\/\*@end\*\//g, exclusive ? "$1" : "")
     .replace(/^(.*) \/\/ @exclusive\n/gm, exclusive ? "$1\n" : "");
+}
+
+// Quests shown on several pages. Books without them keep their scripts byte-identical.
+export function linkScript(source: string, links: boolean) {
+  return source.replace(/^\/\/ @links-begin\n([\s\S]*?)^\/\/ @links-end\n/gm, links ? "$1" : "")
+    .replace(/\/\*@links\*\/(.*?)\/\*@end\*\//g, links ? "$1" : "");
 }
 
 // Remove optional tool arguments and handlers completely for legacy exports.

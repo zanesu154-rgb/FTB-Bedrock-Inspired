@@ -91,12 +91,35 @@ function savePreference(player, preference) {
   }
 }
 
+// @links-begin
+// Quests of other pages that this page shows as well (docs/spec/linked-quests.md): { questId: { shape, hide } }.
+const linkOn = (campaign, chapter, page, id) => layouts[campaign.id][chapter.id][page.id].links?.[id];
+
+function linkVisibility(campaign, link, quest, snapshot, page) {
+  if (link.hide) {
+    const owner = campaign.chapters.find(entry => entry.id === quest.chapterId);
+    if (!owner || owner.requires && !snapshot.chapter(owner.id)) return "hidden";
+    if (questVisibility(quest, snapshot, pageForQuest(campaign, quest)) === "hidden") return "hidden";
+  }
+  return questVisibility(quest, snapshot, page);
+}
+
+// @links-end
+/** How a page shows one of its quests. */
+function visibilityOn(campaign, chapter, page, quest, snapshot) {
+// @links-begin
+  const link = quest && linkOn(campaign, chapter, page, quest.id);
+  if (link) return linkVisibility(campaign, link, quest, snapshot, page);
+// @links-end
+  return questVisibility(quest, snapshot, page);
+}
+
 // @skipPages-begin
 // The generated details map indexes just this page's quests, including hidden ones.
 function skipPage(campaign, chapter, page, snapshot) {
   if (!page.skipWhenEmpty) return false;
   const ids = Object.keys(layouts[campaign.id][chapter.id][page.id].details);
-  return ids.length > 0 && ids.every(id => questVisibility(campaign.questsById.get(id), snapshot, page) === "hidden");
+  return ids.length > 0 && ids.every(id => visibilityOn(campaign, chapter, page, campaign.questsById.get(id), snapshot) === "hidden");
 }
 
 function turnPage(view, kind, snapshot) {
@@ -275,10 +298,15 @@ function journalRows(view, snapshot) {
       for (const id of ids) {
         if (pinned.has(id) || journal.related && !journal.related.has(id)) continue;
         const quest = campaign.questsById.get(id);
-        const visibility = questVisibility(quest, snapshot, page);
+// @links-begin
+        // A linked quest gets one row in every other chapter that shows it, and none beside its own.
+        const link = linkOn(campaign, chapter, page, id);
+        if (link && (quest.chapterId === chapter.id || entries.some(entry => entry.quest === quest))) continue;
+// @links-end
+        const visibility = visibilityOn(campaign, chapter, page, quest, snapshot);
         if (visibility === "hidden") continue;
         const state = visibility === "secret" ? "locked" : stateFor(view.scope, campaign, quest, undefined, snapshot);
-        if (accepts(state)) entries.push({ quest, state, secret: visibility === "secret" });
+        if (accepts(state)) entries.push({ quest, state, secret: visibility === "secret"/*@links*/, at: link && { chapter, page }/*@end*/ });
       }
     }
     if (!locked || !journal.related) group(chapter.id, chapter.titleKey, entries, locked);
@@ -319,6 +347,9 @@ function refreshJournal(view, snapshot, selectFirst = false) {
   if (selectFirst && view.detail && !page.some(row => !row.secret && row.quest === view.detail.quest)) {
     resetDetail(view, () => {});
   }
+// @links-begin
+  const firstRow = selectFirst ? page.find(row => row.quest && !row.secret) : undefined;
+// @links-end
   const selected = view.detail?.quest ?? (selectFirst ? page.find(row => row.quest && !row.secret)?.quest : undefined);
   for (const row of page) {
     const { quest, state, secret, last } = row;
@@ -326,7 +357,7 @@ function refreshJournal(view, snapshot, selectFirst = false) {
     else {
       const flags = `|leaf||${state}|${secret ? "|disabled|" : "|press|"}${!secret && selected === quest ? "|selected|" : ""}${last ? "|last|" : "|cont|"}`;
       slots.push({ text: secret ? journalLabel(flags + "|n1|", "???") : journalName(flags, quest.titleKey),
-        action: secret ? undefined : { kind: "journalQuest", id: quest.id } });
+        action: secret ? undefined : { kind: "journalQuest", id: quest.id/*@links*/, at: row.at/*@end*/ } });
     }
   }
   // Gaps and extra lines are requested by both neighbours (|gn| before a
@@ -352,12 +383,21 @@ function refreshJournal(view, snapshot, selectFirst = false) {
   view.slots = slots;
   if (!view.detail) {
     syncSlot(container, 0, slots[0]);
-    if (selected) selectJournalQuest(view, selected.id, snapshot);
+    if (selected) selectJournalQuest(view, selected.id, snapshot/*@links*/, firstRow?.at/*@end*/);
   }
 }
 
-function selectJournalQuest(view, id, snapshot) {
+function selectJournalQuest(view, id, snapshot/*@links*/, at/*@end*/) {
   const quest = view.campaign.questsById.get(id);
+// @links-begin
+  // Opened from a page that links to the quest: stay on that page, even while the quest's own chapter is locked.
+  if (at) {
+    if (!canUseChapter(view, at.chapter, snapshot) || visibilityOn(view.campaign, at.chapter, at.page, quest, snapshot) !== "visible") return;
+    view.chapter = at.chapter;
+    view.page = at.page;
+    return showQuest(view, id, undefined, snapshot);
+  }
+// @links-end
   const chapter = view.campaign.chapters.find(entry => entry.id === quest?.chapterId);
   if (!chapter || !canUseChapter(view, chapter, snapshot) || visibilityFor(view, quest, snapshot) !== "visible") return;
   view.chapter = chapter;
@@ -391,7 +431,7 @@ function showJournalFlow(view, chapter, page, snapshot) {
   const tags = [];
   layout.flow.forEach((id, i) => {
     const quest = campaign.questsById.get(id);
-    const visibility = questVisibility(quest, snapshot, page);
+    const visibility = visibilityOn(campaign, chapter, page, quest, snapshot);
     const visible = visibility === "visible";
     const status = visible ? stateFor(view.scope, campaign, quest, undefined, snapshot) : undefined;
     slots[1 + i] = button(visible && { kind: "node", id });
@@ -420,15 +460,19 @@ function showJournalFlow(view, chapter, page, snapshot) {
 
 function closeJournalFlow(view, snapshot, quest) {
   const { journal } = view;
+// @links-begin
+  const { chapter: from, page: fromPage } = journal.flow;
+  const at = quest && linkOn(view.campaign, from, fromPage, quest.id) && { chapter: from, page: fromPage };
+// @links-end
   journal.flow = undefined;
   syncSlot(view.container, journal.start + 39);
   if (quest) {
     journal.filter = "all";
     journal.related = undefined;
-    journal.scope = quest.chapterId;
-    journal.folded.delete(quest.chapterId);
+    journal.scope = /*@links*/at ? at.chapter.id : /*@end*/quest.chapterId;
+    journal.folded.delete(journal.scope);
     journal.folded.delete("@pins");
-    selectJournalQuest(view, quest.id, snapshot);
+    selectJournalQuest(view, quest.id, snapshot/*@links*/, at/*@end*/);
     const row = journalRows(view, snapshot).findIndex(entry => entry.quest === quest);
     journal.page = Math.floor(Math.max(0, row) / (journal.start - JOURNAL_FIRST_ROW));
   }
@@ -451,7 +495,7 @@ function pollJournalFlow(view) {
   }
   if (action?.kind === "node") {
     const quest = view.campaign.questsById.get(action.id);
-    if (questVisibility(quest, snapshot, page) === "visible") return closeJournalFlow(view, snapshot, quest);
+    if (visibilityOn(view.campaign, chapter, page, quest, snapshot) === "visible") return closeJournalFlow(view, snapshot, quest);
   }
   showJournalFlow(view, chapter, page, snapshot);
 }
@@ -463,7 +507,7 @@ function journalAction(view, action, snapshot) {
   if (detail && (detail.pending || detail.lottery || Number.isInteger(detail.choice))) return;
   if (action.kind === "modal_page") return openModal(view, action.id);
   if (action.kind === "journalQuest") {
-    selectJournalQuest(view, action.id, snapshot);
+    selectJournalQuest(view, action.id, snapshot/*@links*/, action.at/*@end*/);
     refreshJournal(view, snapshot);
     return;
   }
@@ -512,7 +556,7 @@ function refreshGraph(view, snapshot = snapshotFor(view)) {
       if (mode !== "remember" || snapshot.unlocked(quest.id) || snapshot.complete(quest.id)) return false;
       const record = snapshot.record(quest.id);
       return Boolean(quest.conditions?.length) && quest.conditions.every(entry => record?.conditions?.[entry.id]?.done);
-    });
+    }/*@links*/, quest => visibilityOn(campaign, chapter, page, quest, snapshot)/*@end*/);
 // @skipPages-begin
   const actions = layouts[campaign.id][chapter.id][page.id].actions;
   actions?.forEach(({ kind }, index) => {
@@ -737,6 +781,14 @@ function navigateToQuest(view, questId, snapshot = snapshotFor(view)) {
   const { player, campaign } = view;
   const target = campaign.questsById.get(questId);
   if (!target) return false;
+// @links-begin
+  // This page shows the quest too, so there is no need to leave it.
+  if (view.chapter && linkOn(campaign, view.chapter, view.page, questId) &&
+      visibilityOn(campaign, view.chapter, view.page, target, snapshot) === "visible") {
+    showQuest(view, questId, undefined, snapshot);
+    return true;
+  }
+// @links-end
   const targetChapter = campaign.chapters.find(entry => entry.id === target.chapterId);
   if (!targetChapter || !canUseChapter(view, targetChapter, snapshot)) {
 // @addons-begin
@@ -1557,8 +1609,10 @@ function activate(view, action) {
 function showQuest(view, questId, returnModal, snapshot = snapshotFor(view)) {
   const { player, campaign, scope } = view;
   const quest = campaign.questsById.get(questId);
-  if (!quest || quest.chapterId !== view.chapter?.id || !canUseChapter(view, view.chapter, snapshot)) return;
-  if (visibilityFor(view, quest, snapshot) !== "visible") return;
+  if (!quest || !view.chapter || !canUseChapter(view, view.chapter, snapshot)) return;
+  const linked = /*@links*/linkOn(campaign, view.chapter, view.page, questId) || /*@end*/false;
+  if (!linked && quest.chapterId !== view.chapter.id) return;
+  if ((linked ? visibilityOn(campaign, view.chapter, view.page, quest, snapshot) : visibilityFor(view, quest, snapshot)) !== "visible") return;
   const layout = layouts[campaign.id][quest.chapterId][quest.pageId];
   const id = layout.details?.[questId];
   if (!id) return;

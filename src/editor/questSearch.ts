@@ -36,9 +36,10 @@ export function searchQuests(campaign: Campaign, query: string, context: Summary
 
 let jumpFrame = 0;
 
-export function jumpToQuest(campaignId: string, quest: Quest) {
+/** Opens a quest on its own page, or on a page that links to it. */
+export function jumpToQuest(campaignId: string, quest: Quest, place: { chapterId: string; pageId: string } = quest) {
   const store = useEditor.getState();
-  store.openPage(campaignId, quest.chapterId, quest.pageId);
+  store.openPage(campaignId, place.chapterId, place.pageId);
   store.setDisplay("graph");
   store.select({ kind: "quest", id: quest.id });
   cancelAnimationFrame(jumpFrame);
@@ -48,7 +49,7 @@ export function jumpToQuest(campaignId: string, quest: Quest) {
   const settle = () => {
     frames++;
     const current = useEditor.getState();
-    if (current.campaignId !== campaignId || current.chapterId !== quest.chapterId || current.pageId !== quest.pageId) return;
+    if (current.campaignId !== campaignId || current.chapterId !== place.chapterId || current.pageId !== place.pageId) return;
     const node = document.querySelector<SVGGElement>(`[data-quest="${CSS.escape(quest.id)}"]`);
     const viewport = node?.closest(".package-viewport");
     const scene = node?.closest<HTMLElement>(".package-scaled");

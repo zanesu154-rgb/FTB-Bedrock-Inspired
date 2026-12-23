@@ -2193,5 +2193,20 @@
   "validation.recipe.input": "퀘스트 {id}의 제작법 {n}에 필수 재료가 없습니다.",
   "validation.recipe.output": "퀘스트 {id}의 제작법 {n}에 결과물이 없습니다.",
   "validation.recipe.items": "퀘스트 {id}의 제작법 {n}에 아이템이 {count}종인 칸이 있습니다. 최대 {max}종입니다.",
-  "validation.recipe.duplicate": "제작법 ID 중복: {id}"
+  "validation.recipe.duplicate": "제작법 ID 중복: {id}",
+  "ui.link.addTo": "다른 페이지에도 표시…",
+  "ui.link.here": "퀘스트 링크…",
+  "ui.link.paste": "링크로 붙여넣기",
+  "ui.link.badge": "링크된 퀘스트",
+  "ui.link.place": "원래 퀘스트는 '{place}'에 있습니다",
+  "ui.link.shared": "위치, 크기, 모양은 이 링크에만 적용됩니다. 그 밖의 변경은 원래 퀘스트에도 적용됩니다.",
+  "ui.link.open": "원래 퀘스트로 이동",
+  "ui.link.hide": "원래 퀘스트가 보일 때까지 숨기기",
+  "ui.link.hideHint": "원래 퀘스트의 챕터가 잠금 해제되고 그 페이지에서 퀘스트가 보이면 이 링크가 나타납니다.",
+  "ui.link.list": "함께 표시되는 곳",
+  "ui.link.depends": "원래 퀘스트의 선행 조건으로 추가했습니다. 모든 페이지에 적용됩니다.",
+  "ui.link.deleted": "링크 {count}개도 함께 삭제했습니다. 실행 취소할 수 있습니다.",
+  "validation.link.orphan": "퀘스트 {id}의 링크가 없는 페이지 {page}를 가리킵니다.",
+  "validation.link.duplicate": "퀘스트 {id}이(가) 페이지 {page}에 두 번 있습니다. 남는 링크를 삭제하세요.",
+  "validation.link.alwaysDone": "{id} 링크는 나타날 때 이미 완료 상태입니다. 이 챕터는 그 퀘스트를 완료해야 열리기 때문입니다."
 }
