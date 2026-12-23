@@ -636,6 +636,12 @@ function pollModal(view) {
     syncSlot(container, modalStart + clicked.offset, clicked);
     activateModal(view, clicked.action);
   }
+  // A press on an entry that does nothing must not take its state away.
+  if (view.modal) for (const entry of modal.entries) {
+    if (!entry.disabled || view.modal !== modal || container.getItem(modalStart + entry.offset)?.typeId === BUTTON) continue;
+    clearButtons(player);
+    syncSlot(container, modalStart + entry.offset, entry);
+  }
   if (view.modal) syncSlot(container, 0, { text: view.modal.underlay + view.modal.marker + "|overlay|" });
 }
 

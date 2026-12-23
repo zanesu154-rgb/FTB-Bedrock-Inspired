@@ -137,8 +137,11 @@ it("exports the native chest route and rejects a swapped fixed container slot", 
   expect(childMap(frontBody.close).close_icon.texture).toBe("textures/tzgq/start_close");
   expect(Number(childMap(body).description_scroll.offset![1]))
     .toBeGreaterThan(Number(backBody.goals.offset![1]));
-  const list = page.controls.find((group: Record<string, unknown>) => group.sidebar_content)
-    .sidebar_content.controls.find((group: Record<string, unknown>) => group.chapter_list).chapter_list;
+  // One sidebar per campaign, not one per page.
+  const sidebars = ui.tzgq_quest_book.controls[0].tzgq_data.controls.flatMap((group: Record<string, UiControl>) =>
+    Object.entries(group).filter(([name]) => name.startsWith("sidebar_campaign_")).map(([, control]) => control));
+  expect(sidebars).toHaveLength(new Set(built.pages.map(entry => entry.campaignId)).size);
+  const list = Object.assign({}, ...sidebars[0].controls).sidebar_content.controls.find((group: Record<string, unknown>) => group.chapter_list).chapter_list;
   const first = list.controls.find((group: Record<string, unknown>) => group.entry_0_0).entry_0_0.controls[0].chapter_row;
   expect(first.controls.find((group: Record<string, unknown>) => group.claim_badge).claim_badge.texture)
     .toBe("textures/tzgq/start_badge_claimable");

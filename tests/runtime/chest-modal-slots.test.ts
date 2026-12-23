@@ -81,3 +81,20 @@ it("binds personal pins in order above the chapter list and clears their slots o
   runtime.closeModal(view);
   for (let i = 0; i < 3; i++) expect(container.getItem(first + i)).toBeUndefined();
 });
+
+it("keeps a locked bounty board greyed out after it is pressed", () => {
+  const modalStart = 90;
+  const tag = "|modal:campaign|";
+  const runtime = loadRuntime<Record<"openModal" | "pollModal", (view: unknown, tag?: string) => void>>("ui/chest.js", ["openModal", "pollModal"], {
+    key: () => "", ItemStack, modalStart, bookModals: [{ tag, rows: [{ action: { kind: "modal_bounty", id: "board" } }], footer: [] }],
+    bountyDefinitions: [{ id: "board" }], bountyAvailable: () => false,
+  });
+  const container = mockContainer(500);
+  const view = { container, campaign: { id: "campaign" }, player: { getComponent: () => undefined }, bounty: undefined };
+  runtime.openModal(view, tag);
+  expect(container.getItem(modalStart)?.nameTag).toBe("|unavailable|");
+  container.setItem(modalStart);
+  runtime.pollModal(view);
+  expect(container.getItem(modalStart)?.nameTag).toBe("|unavailable|");
+  expect(view.bounty).toBeUndefined();
+});

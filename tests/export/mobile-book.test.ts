@@ -268,7 +268,11 @@ it("adds scroll viewport shields and raises chrome layers for tall desktop pages
   }
   const chromeParts = Object.assign({}, ...chrome.controls);
   expect(chromeParts.footer).toBeDefined();
-  expect(chromeParts.sidebar_content).toBeDefined();
+  // The sidebar is shared by every page of the campaign, above the shields as well.
+  expect(chromeParts.sidebar_content).toBeUndefined();
+  const sidebar = pageControls[`sidebar_campaign_${built.pages[0].campaignId}`];
+  expect(sidebar.size).toEqual(chrome.size);
+  expect(cumulativeUiLayer([root, sidebar])).toBeGreaterThan(shieldMax);
   const closeAction = built.pages[0].placed.find(entry => entry.kind === "close")!;
   const closeControl = chromeParts[`action_${closeAction.index}`];
   const closePress = Object.assign({}, ...closeControl.controls).press;

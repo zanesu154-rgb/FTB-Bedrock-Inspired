@@ -236,6 +236,17 @@ function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], conte
   };
 }
 
+/** Every page of a campaign has the same sidebar slots, so one sidebar per campaign serves them all. */
+function sharedSidebars(pages: BuiltPage[], frame: { width: number; height: number }, foreground: (id: string, questKey?: string) => string,
+  iconStrips: IconStripRegistry | undefined, usedAnims: UsedFlipAnimations, contents: Record<string, UiControl>, addonHints: boolean): Record<string, UiControl>[] {
+  return [...new Map(pages.map(page => [page.campaignId, page])).values()].map(page => ({ [`sidebar_campaign_${page.campaignId}`]: {
+    ...box([0, 0], [frame.width, frame.height], 320), anchor_from: "center", anchor_to: "center",
+    type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
+    bindings: [details, hover, bind(hasTag(campaignTag(page.campaignId)), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
+    controls: [{ sidebar_content: { ...sidebarContent(page, foreground, iconStrips, usedAnims, { height: frame.height - 31, contents }, addonHints), layer: 3 } }],
+  } }));
+}
+
 export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBook>, foreground: (id: string, questKey?: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, scrollContents?: Record<string, UiControl>, addonHints = false): Record<string, UiControl> {
   const frame = btbFrame(book);
   const { inset, top } = btbChromeDimensions(book);
@@ -384,6 +395,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollChrome: Record<string, UiControl>[] = [];
   const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
   const pageControls = layout ? [{ tzgq_journal: layout.book }, ...journalFlowPages(pages, scrollContents, foreground, iconStrips, usedAnims)] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints) }));
+  const sidebars = skin === "btb" || journal ? [] : sharedSidebars(pages, frame, foreground, iconStrips, usedAnims, scrollContents, addonHints);
   const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents, addonHints) : undefined;
   if (boards.length && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
   const drawerControl = drawer ? [btbFullscreen(), drawer] : [];
@@ -446,6 +458,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
           ...drawerControl,
           ...pageControls,
           ...scrollChrome,
+          ...sidebars,
           ...detailControls,
           ...bountyControls,
           ...bountyDetails,
@@ -501,11 +514,9 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     { [`action_${close.index}`]: { ...closeControl, anchor_from: "top_right", anchor_to: "top_right" } },
   ];
   const scrolling = page.height > canvas.height;
-  const sidebarScroll = scrollContents && { height: frame.height - 31, contents: scrollContents };
-  const scrollControls = minimal ? chromeControls : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, sidebarScroll, addonHints) }, ...chromeControls];
   if (scrolling && scrollChrome) {
     scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
-      { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, scrollControls, skin));
+      { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, chromeControls, skin));
   }
   const base = pagePanelLayer(scrolling, !!scrollContents);
   const layers = (page.backgroundLayers ?? (background ? [background] : [])).flatMap(bg => {
@@ -579,7 +590,8 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           font_scale_factor: "$btb_title_scale",
         } : {}),
         color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
-      ...(minimal || (scrolling && scrollChrome) ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, sidebarScroll, addonHints) }]),
+      // The exported book shares one sidebar per campaign (sharedSidebars); only the live editing shell draws its own.
+      ...(minimal || scrollChrome ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: frame.height - 31, contents: scrollContents }, addonHints) }]),
       { canvas_shade: {
         ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [book.width, book.height], 1),
         ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
@@ -933,7 +945,9 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
                 ] : []),
                 { press: {
                   ...box([0, 0], size, 5), type: "button", collection_index: slot,
-                  bindings: isQuestRow ? [details, hover, bind(`(not ${hasTag("|secret|")})`, "#visible")] : [details],
+                  // A locked bounty board has nothing to press. An unavailable campaign still explains why.
+                  bindings: isQuestRow || action.kind === "modal_bounty"
+                    ? [details, hover, bind(`(not ${hasTag(isQuestRow ? "|secret|" : "|unavailable|")})`, "#visible")] : [details],
                   button_mappings: clickMappings, sound_name: "random.click", consume_hover_events: true, hover_control: "highlight",
                   controls: [{ highlight: { ...image("textures/tzgq/start_hover", [0, 0], size), alpha: 0.2 } }],
                 } },

@@ -22,6 +22,9 @@ export const signInk = (wood: string) => darkWoods.has(wood) ? "light" : "dark";
 const inks: Record<"dark" | "light", { color: Color; shadow: boolean }> = {
   dark: { color: [0.2, 0.13, 0.05], shadow: false }, light: { color: [1, 1, 1], shadow: true },
 };
+/** Drawn by the site owner; the nine-slice border is 4 pixels on every side. */
+export const signAssets = ["sign_button", "sign_button_hover", "sign_button_pressed", "sign_button_disabled", "sign_plate"]
+  .flatMap(name => [`bounty/${name}.png`, `bounty/${name}.json`]);
 /** Widths of the times a sign can show, from "5s" to "23h 59m". */
 const timeWidths = [12, 18, 28, 34, 40];
 const shade = "textures/ui/Black";
@@ -47,12 +50,14 @@ export function signLayout(width: number, height: number, count: number) {
   const statusY = 16 * s - 4 - 10 * font;
   const line = 8 * font;
   const aboutY = nameY + 11 * font;
-  const plate = { x: 2.4 * s, y: 16 * s - 4 - 11 * font, width: 8.6 * s, height: 11 * font };
+  // Whole units, so the border of the plate stays even.
+  const plateHeight = Math.round(11 * font);
+  const plate = { x: Math.round(2.4 * s), y: 16 * s - 4 - plateHeight, width: Math.round(8.6 * s), height: plateHeight };
   const icon = plate.y - 6 * s - 6;
   return {
     s, column, row, font, line, width: 30 * s, height: 16 * s,
     contentHeight: Math.ceil(count / 2) * row + 2,
-    at: (index: number) => ({ x: index % 2 * column + (column - 30 * s) / 2, y: 2 + Math.floor(index / 2) * row }),
+    at: (index: number) => ({ x: index % 2 * column + Math.floor((column - 30 * s) / 2), y: 2 + Math.floor(index / 2) * row }),
     icon: { x: plate.x + (plate.width - icon) / 2, y: 6 * s + 3, size: icon },
     plate,
     // Text stops short of the edge by almost two texels of the plank.
@@ -79,7 +84,7 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
   const badgeSize = 8 * font;
   const badge = { x: text.x + text.width - badgeSize, y: text.statusY };
   const small = 0.8 * font;
-  const plateBox = { ...box(plate.x, plate.y + 1.5 * font, plate.width, 9 * font), layer: 6, text_alignment: "center" as const, font_scale_factor: small };
+  const plateBox = { ...box(plate.x, plate.y + 1.75 * font, plate.width, 9 * font), layer: 6, text_alignment: "center" as const, font_scale_factor: small };
   const plateText = (key: string): UiControl => ({ ...label(key, 0, 0, 0), ...plateBox });
   const ink = (tone: "dark" | "light"): UiControl => keyed(slot, panel({
     ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
@@ -100,7 +105,7 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
     { offer_icon: texture(8 + slot, image("textures/tzgq/start_concealed_hidden", icon.x, icon.y, icon.size, icon.size, 4)) },
     ...["red", "orange"].map(urgency => ({ [`urg_${urgency}`]: keyed(slot,
       image(assets + `icon_exclamation_point_${urgency}`, 1.9 * s, 6 * s + 4, s, 4 * s, 5), `|urg:${urgency}|`) })),
-    { plate: { ...image(shade, plate.x, plate.y, plate.width, plate.height, 4), alpha: 0.68 } },
+    { plate: image(assets + "sign_plate", plate.x, plate.y, plate.width, plate.height, 4) },
     { rarity: bound(offer, offerKey("rarity"), plateBox, "|offer:") },
     { ink_dark: ink("dark") },
     { ink_light: ink("light") },
@@ -113,12 +118,12 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
     // Cooling down and locked slots: a barrier, what it is on the plate, and what it waits for beside it.
     { barrier: keyed(slot, image(assets + "barrier", icon.x, icon.y, icon.size, icon.size, 4), "|barrier|") },
     { refill: keyed(slot, panel({ ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
-      { caption: plateText("tzgq.ui.bounty_refilling") },
+      { sign_state: plateText("tzgq.ui.bounty_refilling") },
       { clock: image("textures/ui/timer", text.x, text.aboutY + font, badgeSize, badgeSize, 5) },
       { refill_timer: bound(status, NORMALIZED_HOVER, { ...box(text.x + badgeSize + 3, text.aboutY, text.width - badgeSize - 3, 10 * font), ...inks.dark, text_alignment: "left", font_scale_factor: font }) },
     ] }), "|slot_empty|") },
     ...(threshold === undefined ? [] : [{ reputation_locked: keyed(slot, panel({ ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
-      { caption: plateText("tzgq.ui.locked") },
+      { sign_state: plateText("tzgq.ui.locked") },
       { need: { ...label(unlockKey(threshold), text.x, text.aboutY, text.width), size: [text.width, 20 * font], ...inks.dark, font_scale_factor: font } },
     ] }), "|rep_locked|") }]),
     { select: button(slot, s, 6 * s, 28 * s, 10 * s, [
@@ -173,19 +178,22 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
   const price = () => costTooltip(prices, 160, index, language, 19);
   const command = (name: string, slot: number, caption: string, at: number, gated = false): Group => {
     const size = [textWidth, 17] as const;
-    const face = image(assets + "hanging_sign_dark_oak_no_chains", 0, 0, ...size);
+    const face = image(assets + "sign_button", 0, 0, ...size);
     const text: UiControl = { ...label(caption, 0, 4, size[0], true), layer: 8, shadow: true };
     return { [name]: panel({ ...box(inset, at, ...size), layer: 4, controls: [
       { face: gated ? keyed(slot, face, "|enabled|") : face },
       { caption: gated ? keyed(slot, text, "|enabled|") : text },
       ...(gated ? [
-        { inactive_face: keyed(slot, { ...face, alpha: 0.5 }, "|disabled|") },
-        { inactive_caption: keyed(slot, { ...text, color: [0.62, 0.58, 0.52], shadow: false }, "|disabled|") },
+        { inactive_face: keyed(slot, image(assets + "sign_button_disabled", 0, 0, ...size), "|disabled|") },
+        { inactive_caption: keyed(slot, { ...text, color: [0.72, 0.7, 0.66], shadow: false }, "|disabled|") },
       ] : []),
-      { press: button(slot, 0, 0, ...size, [{ highlight: panel({ ...box(0, 0, ...size), allow_clipping: false, controls: [
-        { surface: { ...image("textures/tzgq/start_hover", 0, 0, ...size), alpha: 0.35 } },
-        ...(gated ? [{ tooltip: price() }] : []),
-      ] }) }], gated ? "|enabled|" : undefined) },
+      { press: { ...button(slot, 0, 0, ...size, [
+        { highlight: panel({ ...box(0, 0, ...size), allow_clipping: false, controls: [
+          { surface: image(assets + "sign_button_hover", 0, 0, ...size) },
+          ...(gated ? [{ tooltip: price() }] : []),
+        ] }) },
+        { pressed: image(assets + "sign_button_pressed", 0, 0, ...size) },
+      ], gated ? "|enabled|" : undefined), pressed_control: "pressed" } },
       // A button without a press action, so the price also shows while it can't be paid.
       ...(gated ? [{ inactive: keyed(slot, {
         ...box(0, 0, ...size), type: "button", layer: 6, consume_hover_events: true, hover_control: "highlight", controls: [{ highlight: price() }],
