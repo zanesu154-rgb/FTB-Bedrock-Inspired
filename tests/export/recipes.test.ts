@@ -87,6 +87,14 @@ it("keeps recipe text inside the scroll area", async () => {
   }
 });
 
+it("writes the author's own text under the picture", async () => {
+  const recipe: Recipe = { ...filled("furnace"), textKey: "own" };
+  const line = (read: (path: string) => string, locale: string) => /\.recipe\.0\.materials=(.*)/.exec(read(`Quests_RP/texts/${locale}.lang`))![1].trim();
+  expect(line((await build("adrift", sample([recipe]), { own: "Smelt it at the camp" })).read, "en_US")).toBe("Smelt it at the camp");
+  // Text past the two lines ends in "…".
+  expect(line((await build("adrift", sample([recipe]), { own: "word ".repeat(40) })).read, "en_US")).toMatch(/^(word )+\w*…$/);
+});
+
 it("rotates several ways together, one frame per way", async () => {
   const recipe: Recipe = { ...blankRecipe("r"), output: cell("stick") };
   recipe.inputs[0] = cell("a"); recipe.inputs[1] = cell("rod");

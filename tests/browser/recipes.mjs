@@ -60,6 +60,10 @@ try {
     assert.match(await slot("output").getAttribute("aria-label"), /铁块/);
     await press(dialog.locator('[data-station="crafting"]'));
     await press(slot("output"));
+    await dialog.locator("[data-recipe-text]").fill("用铁匠铺的铁锭");
+    assert.equal(await dialog.locator(".recipe-materials").textContent(), "用铁匠铺的铁锭");
+    await dialog.locator("[data-recipe-text]").fill("");
+    assert.equal(await dialog.locator(".recipe-materials").textContent(), "铁锭 ×8、煤炭 ×1");
     await dialog.locator("[data-recipe-name]").fill("特制铁块");
     await dialog.getByRole("checkbox", { name: "无序合成" }).check();
     await page.waitForTimeout(100);
@@ -76,6 +80,12 @@ try {
     assert.equal(await body.locator('[data-ui-control="station"]').innerText(), "工作台（无序）：特制铁块");
     assert.equal(await body.locator('[data-ui-control="materials"]').innerText(), "铁锭 ×8、煤炭 ×1");
     assert.equal(await body.locator('[data-ui-control="item_output_count"]').innerText(), "4");
+    // Station and items are one picture, so they cannot drift apart.
+    assert.ok(await body.locator('[data-ui-control="recipe_0"] canvas').evaluate(canvas => {
+      const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+      return data.some(Boolean);
+    }));
+    assert.equal(await body.locator('[data-ui-control="recipe_0"] [data-ui-control^="item_"]:not([data-ui-control$="_count"])').count(), 0);
     // Description on the left, recipe on the right.
     const description = await body.locator('[data-ui-control="description"]').boundingBox();
     const recipe = await body.locator('[data-ui-control="recipe_0"]').boundingBox();

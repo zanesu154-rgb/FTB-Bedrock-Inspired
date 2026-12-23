@@ -70,5 +70,10 @@ try {
     await commit(chapter, pair);
     assert.equal(await chapter.inputValue(), previous);
     await page.getByText("此处只支持单个图标").waitFor();
+    // Chapters pick their icon like quests do.
+    await page.locator(".prop .appearance-icon").locator('[data-tour="icon-picker"]').click();
+    await page.locator('[data-tour="icon-search"]').fill("diamond");
+    await page.locator('[data-tour="icon-result"]').first().click();
+    assert.match(await chapter.inputValue(), /diamond/);
   } finally { await browser.close(); }
 } finally { await server.close(); }

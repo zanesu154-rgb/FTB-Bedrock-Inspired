@@ -25,6 +25,7 @@ Recipe = {
   inputs: (Cell | null)[]     // 长度由工作站决定，见下表
   output: Cell | null         // 没填好的配方也能保存，由 §3 报错
   shapeless?: true            // 仅工作台
+  textKey?: string            // 图下的自定义文字，最多显示两行；没有或留空时自动列出材料
   ways?: (Cell | null)[][]    // 同一产物的其他合成方式，最多 15 组，与 inputs 轮流显示
 }
 Cell = {

@@ -278,6 +278,8 @@ const recipe = z.object({
   /** One entry per input of the station (src/schema/recipe.ts). */
   inputs: z.array(recipeCell.nullable()), output: recipeCell.nullable(),
   shapeless: z.literal(true).optional(),
+  /** The author's own words under the picture, instead of the list of materials. */
+  textKey: langKey.optional(),
   /** Other inputs that make the same thing at the same station. The picture takes turns showing them. */
   ways: z.array(z.array(recipeCell.nullable())).min(1).optional(),
 }).strict();

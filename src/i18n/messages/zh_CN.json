@@ -2183,6 +2183,8 @@
   "ui.recipe.chooseWays": "可以选多种，会轮流显示。最多 {max} 种，且工作站和产出数量要相同。",
   "ui.recipe.selectAll": "全选",
   "ui.recipe.potion": "药水种类",
+  "ui.recipe.text": "图下文字",
+  "ui.recipe.textHint": "留空时自动列出材料。最多显示两行。",
   "ui.recipe.stop": "完成",
   "ui.recipe.name": "显示名称",
   "ui.recipe.changeItem": "更换物品、数量或可替换物品",

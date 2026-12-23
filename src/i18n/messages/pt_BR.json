@@ -2183,6 +2183,8 @@
   "ui.recipe.chooseWays": "Escolha vários para mostrar em rodízio: até {max}, com a mesma estação e quantidade.",
   "ui.recipe.selectAll": "Selecionar tudo",
   "ui.recipe.potion": "Poção",
+  "ui.recipe.text": "Texto sob a imagem",
+  "ui.recipe.textHint": "Deixe vazio para listar os materiais. No máximo duas linhas.",
   "ui.recipe.stop": "Concluir",
   "ui.recipe.name": "Nome exibido",
   "ui.recipe.changeItem": "Trocar item, quantidade ou alternativas",

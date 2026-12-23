@@ -594,7 +594,7 @@ export const useEditor = create<EditorState>((set, get) => {
           }),
           ...(node.recipes ? { recipes: node.recipes.map((recipe, index) => {
             const cell = (entry: RecipeCell | null, slot: string) => entry?.textKey ? { ...entry, textKey: copyKey(entry.textKey, `_recipe${index}_${slot}`) } : entry;
-            return { ...recipe, inputs: recipe.inputs.map((entry, i) => cell(entry, String(i))),
+            return { ...recipe, ...(recipe.textKey ? { textKey: copyKey(recipe.textKey, `_recipe${index}_text`) } : {}), inputs: recipe.inputs.map((entry, i) => cell(entry, String(i))),
               ...(recipe.ways ? { ways: recipe.ways.map((inputs, way) => inputs.map((entry, i) => cell(entry, `${way + 1}_${i}`))) } : {}), output: cell(recipe.output, "output") };
           }) } : {}),
           rewards: node.rewards.map((entry, index) => {

@@ -2183,6 +2183,8 @@
   "ui.recipe.chooseWays": "Có thể chọn nhiều cách, sẽ hiện lần lượt. Tối đa {max} cách, cùng trạm và cùng số lượng thành phẩm.",
   "ui.recipe.selectAll": "Chọn tất cả",
   "ui.recipe.potion": "Loại thuốc",
+  "ui.recipe.text": "Chữ dưới hình",
+  "ui.recipe.textHint": "Để trống để tự liệt kê nguyên liệu. Hiển thị tối đa hai dòng.",
   "ui.recipe.stop": "Xong",
   "ui.recipe.name": "Tên hiển thị",
   "ui.recipe.changeItem": "Đổi vật phẩm, số lượng hoặc vật thay thế",

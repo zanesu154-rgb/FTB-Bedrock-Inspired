@@ -1224,7 +1224,8 @@ export function detailLanguage(quests: { id: string; quest: Quest; rivals?: Ques
             ?? detailName(itemId, "item", itemNames)?.[index] ?? itemId).replace(/[\r\n]+/g, " ");
         };
         strings[`${prefix}.recipe.${i}.title`] = recipeTitle(recipe, target ?? locale, name);
-        strings[`${prefix}.recipe.${i}.materials`] = recipeMaterialsText(recipe, target ?? locale, name);
+        strings[`${prefix}.recipe.${i}.materials`] = recipeMaterialsText(recipe, target ?? locale, name,
+          recipe.textKey && strings[recipe.textKey]?.trim() ? format(recipe.textKey, []) : undefined);
       });
       // With a rarity only the keyword takes its colour (docs/spec/ftb-parity.md §5): the item or loot table
       // name, the XP amount, or the whole text when it is the author's own. The rarity code follows any
