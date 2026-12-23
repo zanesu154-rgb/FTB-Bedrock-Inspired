@@ -139,6 +139,11 @@ export function App() {
     return () => controller.abort();
   }, [boot]);
   useEffect(() => {
+    const find = () => { if (!demoFrame) setSearching(true); };
+    window.addEventListener("tzgq:find-quest", find);
+    return () => window.removeEventListener("tzgq:find-quest", find);
+  }, []);
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (demoFrame || useEditor.getState().corrupt) return;
       if (document.querySelector(".modal-root[open], .editor-context-menu, .tour-dialog[open]")) return;
@@ -974,6 +979,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty }: { f
         {phone && <div ref={setProofPanel} className="proof-panel" />}
         {/* Keep the desktop viewport height stable when the edit actions disappear. */}
         {!bountyOpen && (state.display === "graph" || (!phone && state.display === "package")) && <div className="canvas-actionbar quest-actions">
+          <SearchButton />
           {phone ? <PhoneNodeActions ids={selectedIds(state.selection)} /> :
             <QuestChainButtons id={state.selection?.kind === "quest" ? state.selection.id : undefined} />}
         </div>}
@@ -1844,6 +1850,17 @@ function SectionSummary({ label, value }: { label: string; value: string }) {
   return <summary><span className="section-summary">
     <span>{uiText(label)}</span><span className="section-summary-value" title={value}><MiddleText>{value}</MiddleText></span>
   </span></summary>;
+}
+
+/** Opens the same search as Ctrl+F, which phones and tablets cannot press. */
+function SearchButton() {
+  const label = uiText("ui.findQuests");
+  return <button type="button" className="ghost quest-search-open" aria-label={label} title={label + " (Ctrl+F)"}
+    onClick={() => window.dispatchEvent(new Event("tzgq:find-quest"))}>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 4 4" />
+    </svg>
+  </button>;
 }
 
 function PhoneNodeActions({ ids }: { ids: string[] }) {

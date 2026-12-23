@@ -59,8 +59,8 @@ try {
   const strip = page.locator(".canvas-actionbar");
   const buttons = strip.locator("button");
   assert.equal(await bar.count(), 0);
-  assert.deepEqual(await buttons.allInnerTexts(), ["连线", "+ 后继", "+ 分支", "删除"]);
-  assert.equal(await strip.locator("button:enabled").count(), 4);
+  assert.deepEqual(await buttons.allInnerTexts(), ["", "连线", "+ 后继", "+ 分支", "删除"]);
+  assert.equal(await strip.locator("button:enabled").count(), 5);
   assert.ok((await strip.boundingBox()).y >= area.y + area.height - 1);
   await send("touchStart", await center(node));
   await page.locator(".editor-context-menu").waitFor();
@@ -81,7 +81,7 @@ try {
   await page.getByRole("button",{name:"撤销",exact:true}).first().tap();
   await page.waitForFunction(n => document.querySelectorAll("[data-quest]").length === n, total);
   await tap(await center(node));
-  assert.equal(await strip.locator("button:enabled").count(), 4);
+  assert.equal(await strip.locator("button:enabled").count(), 5);
   assert.equal(await stage.locator("[data-port],[data-successor]").count(),0);
   await move(await center(node),4);
   assert.equal(await pos(),initial);
@@ -168,7 +168,7 @@ try {
   await move({...blank,x:blank.x+12},-12);
   await tap(blank); // Dismiss the source toolbar before selecting the next node.
   await tap(await center(supplies));
-  await tap(await center(buttons.first()));
+  await tap(await center(connect));
   await tap(await center(hunter));
   await stage.locator('[data-edge="supplies:hunter"]').first().waitFor({state:"attached"});
   await tap(await center(hunter));
@@ -181,7 +181,7 @@ try {
   await multi.tap();
   await tap(await center(node));
   await tap(await center(hunter));
-  assert.equal(await buttons.count(),3);
+  assert.equal(await buttons.count(),4);
   await send("touchStart", blank);
   await send("touchMove", {x:blank.x+60,y:blank.y+40});
   assert.equal(await stage.locator("[data-marquee]").count(),1);
