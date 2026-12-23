@@ -1,0 +1,979 @@
+{
+ "revision": "8f675ac1018d3c170a8cc1027421275c7867ad2b",
+ "types": [
+  "awkward",
+  "mundane",
+  "long_mundane",
+  "thick",
+  "swiftness",
+  "long_swiftness",
+  "strong_swiftness",
+  "strength",
+  "long_strength",
+  "strong_strength",
+  "healing",
+  "strong_healing",
+  "harming",
+  "strong_harming",
+  "leaping",
+  "long_leaping",
+  "strong_leaping",
+  "regeneration",
+  "long_regeneration",
+  "strong_regeneration",
+  "poison",
+  "long_poison",
+  "strong_poison",
+  "weakness",
+  "long_weakness",
+  "slowness",
+  "long_slowness",
+  "strong_slowness",
+  "nightvision",
+  "long_nightvision",
+  "invisibility",
+  "long_invisibility",
+  "fire_resistance",
+  "long_fire_resistance",
+  "water_breathing",
+  "long_water_breathing",
+  "turtle_master",
+  "long_turtle_master",
+  "strong_turtle_master",
+  "slow_falling",
+  "long_slow_falling",
+  "wind_charged",
+  "weaving",
+  "oozing",
+  "infested",
+  "freezing",
+  "long_freezing"
+ ],
+ "names": {
+  "awkward": {
+   "zh_CN": [
+    "粗制药水",
+    "喷溅型粗制药水",
+    "滞留型粗制药水"
+   ],
+   "en_US": [
+    "Awkward Potion",
+    "Splash Awkward Potion",
+    "Lingering Awkward Potion"
+   ],
+   "ja_JP": [
+    "奇妙なポーション",
+    "奇妙なスプラッシュ ポーション",
+    "奇妙な残留ポーション"
+   ],
+   "ru_RU": [
+    "Неловкое зелье",
+    "Взрывное неловкое зелье",
+    "Оседающее неловкое зелье"
+   ],
+   "fr_FR": [
+    "Potion étrange",
+    "Potion volatile étrange",
+    "Potion persistante étrange"
+   ],
+   "pt_BR": [
+    "Poção Estranha",
+    "Poção Estranha Arremessável",
+    "Estranha Poção Prolongada"
+   ],
+   "ko_KR": [
+    "이상한 포션",
+    "투척용 이상한 물약",
+    "잔류형 이상한 물약"
+   ]
+  },
+  "mundane": {
+   "zh_CN": [
+    "平凡药水",
+    "喷溅型平凡药水",
+    "滞留型平凡药水"
+   ],
+   "en_US": [
+    "Mundane Potion",
+    "Splash Mundane Potion",
+    "Lingering Mundane Potion"
+   ],
+   "ja_JP": [
+    "ありふれたポーション",
+    "ありふれたスプラッシュ ポーション",
+    "ありふれた残留ポーション"
+   ],
+   "ru_RU": [
+    "Заурядное зелье",
+    "Взрывное заурядное зелье",
+    "Оседающее заурядное зелье"
+   ],
+   "fr_FR": [
+    "Potion banale",
+    "Potion volatile banale",
+    "Potion persistante banale"
+   ],
+   "pt_BR": [
+    "Poção Comum",
+    "Poção Comum Arremessável",
+    "Poção Comum Prolongada"
+   ],
+   "ko_KR": [
+    "평범한 물약",
+    "투척용 평범한 물약",
+    "잔류형 평범한 물약"
+   ]
+  },
+  "long_mundane": {
+   "zh_CN": [
+    "长久平凡药水",
+    "喷溅型长久平凡药水",
+    "滞留型长久平凡药水"
+   ],
+   "en_US": [
+    "Long Mundane Potion",
+    "Splash Long Mundane Potion",
+    "Lingering Long Mundane Potion"
+   ],
+   "ja_JP": [
+    "ありふれすぎたポーション",
+    "ありふれすぎたスプラッシュ ポーション",
+    "ありふれすぎた残留ポーション"
+   ],
+   "ru_RU": [
+    "Сильное заурядное зелье",
+    "Взрывное сильное заурядное зелье",
+    "Оседающее сильное заурядное зелье"
+   ],
+   "fr_FR": [
+    "Potion banale prolongée",
+    "Potion volatile banale prolongée",
+    "Potion persistante banale prolongée"
+   ],
+   "pt_BR": [
+    "Poção Comum Longa",
+    "Poção Comum Longa Arremessável",
+    "Poção Comum Longa Prolongada"
+   ],
+   "ko_KR": [
+    "긴 평범한 물약",
+    "투척용 긴 평범한 물약",
+    "잔류형 긴 평범한 물약"
+   ]
+  },
+  "thick": {
+   "zh_CN": [
+    "浓稠药水",
+    "喷溅型浓稠药水",
+    "滞留型浓稠药水"
+   ],
+   "en_US": [
+    "Thick Potion",
+    "Splash Thick Potion",
+    "Lingering Thick Potion"
+   ],
+   "ja_JP": [
+    "濃厚なポーション",
+    "濃厚なスプラッシュ ポーション",
+    "濃厚な残留ポーション"
+   ],
+   "ru_RU": [
+    "Густое зелье",
+    "Взрывное густое зелье",
+    "Оседающее густое зелье"
+   ],
+   "fr_FR": [
+    "Potion épaisse",
+    "Potion volatile épaisse",
+    "Potion persistante épaisse"
+   ],
+   "pt_BR": [
+    "Poção Espessa",
+    "Poção Espessa Arremessável",
+    "Poção Espessa Prolongada"
+   ],
+   "ko_KR": [
+    "진한 물약",
+    "투척용 진한 물약",
+    "잔류형 진한 물약"
+   ]
+  },
+  "swiftness": {
+   "zh_CN": [
+    "迅捷药水",
+    "喷溅型迅捷药水",
+    "滞留型迅捷药水"
+   ],
+   "en_US": [
+    "Potion of Swiftness",
+    "Splash Potion of Swiftness",
+    "Lingering Potion of Swiftness"
+   ],
+   "ja_JP": [
+    "俊敏のポーション",
+    "俊敏のスプラッシュポーション",
+    "俊敏の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье ускорения",
+    "Взрывное зелье ускорения",
+    "Оседающее зелье ускорения"
+   ],
+   "fr_FR": [
+    "Potion de rapidité",
+    "Potion jetable de rapidité",
+    "Potion persistante de rapidité"
+   ],
+   "pt_BR": [
+    "Poção de Agilidade",
+    "Poção de Agilidade Arremessável",
+    "Poção de Agilidade Prolongada"
+   ],
+   "ko_KR": [
+    "신속의 물약",
+    "투척용 신속의 물약",
+    "잔류형 신속의 물약"
+   ]
+  },
+  "strength": {
+   "zh_CN": [
+    "力量药水",
+    "喷溅型力量药水",
+    "滞留型力量药水"
+   ],
+   "en_US": [
+    "Potion of Strength",
+    "Splash Potion of Strength",
+    "Lingering Potion of Strength"
+   ],
+   "ja_JP": [
+    "力のポーション",
+    "力のスプラッシュポーション",
+    "力の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье силы",
+    "Взрывное зелье силы",
+    "Оседающее зелье силы"
+   ],
+   "fr_FR": [
+    "Potion de force",
+    "Potion jetable de force",
+    "Potion persistante de force"
+   ],
+   "pt_BR": [
+    "Poção de Força",
+    "Poção de Força Arremessável",
+    "Poção de Força Prolongada"
+   ],
+   "ko_KR": [
+    "힘의 물약",
+    "투척용 힘의 물약",
+    "잔류형 힘의 물약"
+   ]
+  },
+  "healing": {
+   "zh_CN": [
+    "治疗药水",
+    "喷溅型治疗药水",
+    "滞留型治疗药水"
+   ],
+   "en_US": [
+    "Potion of Healing",
+    "Splash Potion of Healing",
+    "Lingering Potion of Healing"
+   ],
+   "ja_JP": [
+    "治癒のポーション",
+    "治癒のスプラッシュポーション",
+    "治癒の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье исцеления",
+    "Взрывное зелье исцеления",
+    "Оседающее зелье исцеления"
+   ],
+   "fr_FR": [
+    "Potion de soin",
+    "Potion jetable de soin",
+    "Potion persistante de soin"
+   ],
+   "pt_BR": [
+    "Poção de Cura",
+    "Poção Arremessável de Cura",
+    "Poção Prolongada de Cura"
+   ],
+   "ko_KR": [
+    "치유의 물약",
+    "투척용 치유의 물약",
+    "잔류형 치유의 물약"
+   ]
+  },
+  "harming": {
+   "zh_CN": [
+    "伤害药水",
+    "喷溅型伤害药水",
+    "滞留型伤害药水"
+   ],
+   "en_US": [
+    "Potion of Harming",
+    "Splash Potion of Harming",
+    "Lingering Potion of Harming"
+   ],
+   "ja_JP": [
+    "負傷のポーション",
+    "負傷のスプラッシュポーション",
+    "負傷の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье порчи",
+    "Взрывное зелье порчи",
+    "Оседающее зелье порчи"
+   ],
+   "fr_FR": [
+    "Potion de dégâts",
+    "Potion jetable de dégâts",
+    "Potion persistante de dégâts"
+   ],
+   "pt_BR": [
+    "Poção de Dano",
+    "Poção Arremessável de Dano",
+    "Poção Prolongada de Dano"
+   ],
+   "ko_KR": [
+    "고통의 물약",
+    "투척용 고통의 물약",
+    "잔류형 고통의 물약"
+   ]
+  },
+  "leaping": {
+   "zh_CN": [
+    "跳跃药水",
+    "喷溅型跳跃药水",
+    "滞留型跳跃药水"
+   ],
+   "en_US": [
+    "Potion of Leaping",
+    "Splash Potion of Leaping",
+    "Lingering Potion of Leaping"
+   ],
+   "ja_JP": [
+    "跳躍のポーション",
+    "跳躍のスプラッシュポーション",
+    "跳躍の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье прыгучести",
+    "Взрывное зелье прыгучести",
+    "Оседающее зелье прыгучести"
+   ],
+   "fr_FR": [
+    "Potion de saut",
+    "Potion jetable de saut",
+    "Potion persistante de saut"
+   ],
+   "pt_BR": [
+    "Poção de Salto",
+    "Poção de Salto Arremessável",
+    "Poção de Salto Prolongada"
+   ],
+   "ko_KR": [
+    "도약의 물약",
+    "투척용 도약의 물약",
+    "잔류형 도약의 물약"
+   ]
+  },
+  "regeneration": {
+   "zh_CN": [
+    "再生药水",
+    "喷溅型再生药水",
+    "滞留型再生药水"
+   ],
+   "en_US": [
+    "Potion of Regeneration",
+    "Splash Potion of Regeneration",
+    "Lingering Potion of Regeneration"
+   ],
+   "ja_JP": [
+    "再生のポーション",
+    "再生のスプラッシュポーション",
+    "再生の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье регенерации",
+    "Взрывное зелье регенерации",
+    "Оседающее зелье регенерации"
+   ],
+   "fr_FR": [
+    "Potion de régénération",
+    "Potion jetable de régénération",
+    "Potion persistante de régénération"
+   ],
+   "pt_BR": [
+    "Poção de Regeneração",
+    "Poção de Regeneração Arremessável",
+    "Poção de Regeneração Prolongada"
+   ],
+   "ko_KR": [
+    "재생의 물약",
+    "투척용 재생의 물약",
+    "잔류형 재생의 물약"
+   ]
+  },
+  "poison": {
+   "zh_CN": [
+    "剧毒药水",
+    "喷溅型剧毒药水",
+    "滞留型剧毒药水"
+   ],
+   "en_US": [
+    "Potion of Poison",
+    "Splash Potion of Poison",
+    "Lingering Potion of Poison"
+   ],
+   "ja_JP": [
+    "毒のポーション",
+    "毒のスプラッシュポーション",
+    "毒の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье отравления",
+    "Взрывное зелье отравления",
+    "Оседающее зелье отравления"
+   ],
+   "fr_FR": [
+    "Potion de poison",
+    "Potion jetable de poison",
+    "Potion persistante de poison"
+   ],
+   "pt_BR": [
+    "Poção de Veneno",
+    "Poção de Veneno Arremessável",
+    "Poção de Veneno Prolongada"
+   ],
+   "ko_KR": [
+    "독 물약",
+    "투척용 독 물약",
+    "잔류형 독 물약"
+   ]
+  },
+  "weakness": {
+   "zh_CN": [
+    "虚弱药水",
+    "喷溅型虚弱药水",
+    "滞留型虚弱药水"
+   ],
+   "en_US": [
+    "Potion of Weakness",
+    "Splash Potion of Weakness",
+    "Lingering Potion of Weakness"
+   ],
+   "ja_JP": [
+    "弱化のポーション",
+    "弱化のスプラッシュポーション",
+    "弱化の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье слабости",
+    "Взрывное зелье слабости",
+    "Оседающее зелье слабости"
+   ],
+   "fr_FR": [
+    "Potion de faiblesse",
+    "Potion jetable de faiblesse",
+    "Potion persistante de faiblesse"
+   ],
+   "pt_BR": [
+    "Poção de Fraqueza",
+    "Poção de Fraqueza Arremessável",
+    "Poção de Fraqueza Prolongada"
+   ],
+   "ko_KR": [
+    "나약함의 물약",
+    "투척용 나약함의 물약",
+    "잔류형 나약함의 물약"
+   ]
+  },
+  "slowness": {
+   "zh_CN": [
+    "迟缓药水",
+    "喷溅型迟缓药水",
+    "滞留型迟缓药水"
+   ],
+   "en_US": [
+    "Potion of Slowness",
+    "Splash Potion of Slowness",
+    "Lingering Potion of Slowness"
+   ],
+   "ja_JP": [
+    "鈍化のポーション",
+    "鈍化のスプラッシュポーション",
+    "鈍化の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье медлительности",
+    "Взрывное зелье медлительности",
+    "Оседающее зелье медлительности"
+   ],
+   "fr_FR": [
+    "Potion de lenteur",
+    "Potion jetable de lenteur",
+    "Potion persistante de lenteur"
+   ],
+   "pt_BR": [
+    "Poção de Lentidão",
+    "Poção de Lentidão Arremessável",
+    "Poção de Lentidão Prolongada"
+   ],
+   "ko_KR": [
+    "감속의 물약",
+    "투척용 감속의 물약",
+    "잔류형 감속의 물약"
+   ]
+  },
+  "nightvision": {
+   "zh_CN": [
+    "夜视药水",
+    "喷溅型夜视药水",
+    "滞留型夜视药水"
+   ],
+   "en_US": [
+    "Potion of Night Vision",
+    "Splash Potion of Night Vision",
+    "Lingering Potion of Night Vision"
+   ],
+   "ja_JP": [
+    "暗視のポーション",
+    "暗視のスプラッシュポーション",
+    "暗視の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье ночного зрения",
+    "Взрывное зелье ночного зрения",
+    "Оседающее зелье ночного зрения"
+   ],
+   "fr_FR": [
+    "Potion de vision nocturne",
+    "Potion jetable de vision nocturne",
+    "Potion persistante de vision nocturne"
+   ],
+   "pt_BR": [
+    "Poção de Visão Noturna",
+    "Poção de Visão Noturna Arremessável",
+    "Poção de Visão Noturna Prolongada"
+   ],
+   "ko_KR": [
+    "야간 투시의 물약",
+    "투척용 야간 투시의 물약",
+    "잔류형 야간 투시의 물약"
+   ]
+  },
+  "invisibility": {
+   "zh_CN": [
+    "隐身药水",
+    "喷溅型隐身药水",
+    "滞留型隐身药水"
+   ],
+   "en_US": [
+    "Potion of Invisibility",
+    "Splash Potion of Invisibility",
+    "Lingering Potion of Invisibility"
+   ],
+   "ja_JP": [
+    "透明化のポーション",
+    "透明化のスプラッシュポーション",
+    "透明化の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье невидимости",
+    "Взрывное зелье невидимости",
+    "Оседающее зелье невидимости"
+   ],
+   "fr_FR": [
+    "Potion d'invisibilité",
+    "Potion jetable d'invisibilité",
+    "Potion persistante d'invisibilité"
+   ],
+   "pt_BR": [
+    "Poção de Invisibilidade",
+    "Poção de Invisibilidade Arremessável",
+    "Poção de Invisibilidade Prolongada"
+   ],
+   "ko_KR": [
+    "투명화 물약",
+    "투척용 투명 물약",
+    "잔류형 투명화 물약"
+   ]
+  },
+  "fire_resistance": {
+   "zh_CN": [
+    "抗火药水",
+    "喷溅型抗火药水",
+    "滞留型抗火药水"
+   ],
+   "en_US": [
+    "Potion of Fire Resistance",
+    "Splash Potion of Fire Resistance",
+    "Lingering Potion of Fire Resistance"
+   ],
+   "ja_JP": [
+    "耐火のポーション",
+    "耐火のスプラッシュポーション",
+    "耐火の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье огнестойкости",
+    "Взрывное зелье огнестойкости",
+    "Оседающее зелье огнестойкости"
+   ],
+   "fr_FR": [
+    "Potion de résistance au feu",
+    "Potion jetable de résistance au feu",
+    "Potion persistante de résistance au feu"
+   ],
+   "pt_BR": [
+    "Poção de Resistência ao Fogo",
+    "Poção Arremessável de Resistência ao Fogo",
+    "Poção Prolongada de Resistência ao Fogo"
+   ],
+   "ko_KR": [
+    "화염 저항의 물약",
+    "투척용 화염 저항의 물약",
+    "잔류형 화염 저항의 물약"
+   ]
+  },
+  "water_breathing": {
+   "zh_CN": [
+    "水肺药水",
+    "喷溅型水肺药水",
+    "滞留型水肺药水"
+   ],
+   "en_US": [
+    "Potion of Water Breathing",
+    "Splash Potion of Water Breathing",
+    "Lingering Potion of Water Breathing"
+   ],
+   "ja_JP": [
+    "水中呼吸のポーション",
+    "水中呼吸のスプラッシュポーション",
+    "水中呼吸の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье подводного дыхания",
+    "Взрывное зелье подводного дыхания",
+    "Оседающее зелье подводного дыхания"
+   ],
+   "fr_FR": [
+    "Potion de respiration aquatique",
+    "Potion jetable de respiration aquatique",
+    "Potion persistante de respiration aquatique"
+   ],
+   "pt_BR": [
+    "Poção de Respiração Aquática",
+    "Poção Arremessável de Respiração Aquática",
+    "Poção Prolongada de Respiração Aquática"
+   ],
+   "ko_KR": [
+    "수중 호흡의 물약",
+    "투척용 수중 호흡의 물약",
+    "잔류형 수중 호흡의 물약"
+   ]
+  },
+  "turtle_master": {
+   "zh_CN": [
+    "神龟药水",
+    "喷溅型神龟药水",
+    "滞留型神龟药水"
+   ],
+   "en_US": [
+    "Potion of the Turtle Master",
+    "Splash Potion of the Turtle Master",
+    "Lingering Potion of the Turtle Master"
+   ],
+   "ja_JP": [
+    "タートルマスターのポーション",
+    "タートルマスターのスプラッシュポーション",
+    "タートルマスターの残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье знатока черепах",
+    "Взрывное зелье знатока черепах",
+    "Оседающее зелье знатока черепах"
+   ],
+   "fr_FR": [
+    "Potion du Maître Tortue",
+    "Potion jetable du Maître Tortue",
+    "Potion persistante du Maître Tortue"
+   ],
+   "pt_BR": [
+    "Poção do Mestre Tartaruga",
+    "Poção Arremessável do Mestre Tartaruga",
+    "Poção Prolongada do Mestre Tartaruga"
+   ],
+   "ko_KR": [
+    "거북 도사의 물약",
+    "투척용 거북 도사의 물약",
+    "잔류형 거북 도사의 물약"
+   ]
+  },
+  "slow_falling": {
+   "zh_CN": [
+    "缓降药水",
+    "喷溅型缓降药水",
+    "滞留型缓降药水"
+   ],
+   "en_US": [
+    "Potion of Slow Falling",
+    "Splash Potion of Slow Falling",
+    "Lingering Potion of Slow Falling"
+   ],
+   "ja_JP": [
+    "低速落下のポーション",
+    "低速落下のスプラッシュポーション",
+    "低速落下の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье замедленного падения",
+    "Взрывное зелье замедленного падения",
+    "Оседающее зелье замедленного падения"
+   ],
+   "fr_FR": [
+    "Potion de chute lente",
+    "Potion jetable de chute lente",
+    "Potion persistante de chute lente"
+   ],
+   "pt_BR": [
+    "Poção de Queda Lenta",
+    "Poção Arremessável de Queda Lenta",
+    "Poção Prolongada de Queda Lenta"
+   ],
+   "ko_KR": [
+    "느린 낙하의 물약",
+    "투척용 느린 낙하의 물약",
+    "잔류형 느린 낙하의 물약"
+   ]
+  },
+  "wind_charged": {
+   "zh_CN": [
+    "蓄风药水",
+    "喷溅型蓄风药水",
+    "滞留型蓄风药水"
+   ],
+   "en_US": [
+    "Potion of Wind Charging",
+    "Splash Potion of Wind Charging",
+    "Lingering Potion of Wind Charging"
+   ],
+   "ja_JP": [
+    "蓄風のポーション",
+    "蓄風のスプラッシュポーション",
+    "蓄風の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье ветрового заряда",
+    "Взрывное зелье ветрового заряда",
+    "Оседающее зелье ветрового заряда"
+   ],
+   "fr_FR": [
+    "Potion de souffle",
+    "Potion de souffle jetable",
+    "Potion de souffle persistante"
+   ],
+   "pt_BR": [
+    "Poção de Ventania",
+    "Poção de Ventania Arremessável",
+    "Poção de Ventania Prolongada"
+   ],
+   "ko_KR": [
+    "돌풍 물약",
+    "투척용 돌풍의 물약",
+    "잔류형 돌풍의 물약"
+   ]
+  },
+  "weaving": {
+   "zh_CN": [
+    "盘丝药水",
+    "喷溅型盘丝药水",
+    "滞留型盘丝药水"
+   ],
+   "en_US": [
+    "Potion of Weaving",
+    "Splash Potion of Weaving",
+    "Lingering Potion of Weaving"
+   ],
+   "ja_JP": [
+    "巣張りのポーション",
+    "巣張りのスプラッシュポーション",
+    "巣張りの残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье паутины",
+    "Взрывное зелье паутины",
+    "Оседающее зелье паутины"
+   ],
+   "fr_FR": [
+    "Potion de tissage",
+    "Potion jetable de tissage",
+    "Potion persistante de tissage"
+   ],
+   "pt_BR": [
+    "Poção de Tecitura",
+    "Poção de Tecitura Arremessável",
+    "Poção de Tecitura Prolongada"
+   ],
+   "ko_KR": [
+    "방적의 물약",
+    "투척용 방적의 물약",
+    "잔류형 방적의 물약"
+   ]
+  },
+  "oozing": {
+   "zh_CN": [
+    "渗浆药水",
+    "喷溅型渗浆药水",
+    "滞留型渗浆药水"
+   ],
+   "en_US": [
+    "Potion of Oozing",
+    "Splash Potion of Oozing",
+    "Lingering Potion of Oozing"
+   ],
+   "ja_JP": [
+    "滲出のポーション",
+    "滲出のスプラッシュポーション",
+    "滲出の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье слизи",
+    "Взрывное зелье слизи",
+    "Оседающее зелье слизи"
+   ],
+   "fr_FR": [
+    "Potion de viscosité",
+    "Potion jetable de viscosité",
+    "Potion persistante de viscosité"
+   ],
+   "pt_BR": [
+    "Poção Pegajosa",
+    "Poção Pegajosa Arremessável",
+    "Poção Pegajosa Gotejante"
+   ],
+   "ko_KR": [
+    "점액화 물약",
+    "투척용 점액화 물약",
+    "잔류형 점액화 물약"
+   ]
+  },
+  "infested": {
+   "zh_CN": [
+    "虫蚀药水",
+    "喷溅型虫蚀药水",
+    "滞留型虫蚀药水"
+   ],
+   "en_US": [
+    "Potion of Infestation",
+    "Splash Potion of Infestation",
+    "Lingering Potion of Infestation"
+   ],
+   "ja_JP": [
+    "虫食いのポーション",
+    "虫食いのスプラッシュポーション",
+    "虫食いの残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье заражения",
+    "Взрывное зелье заражения",
+    "Оседающее зелье заражения"
+   ],
+   "fr_FR": [
+    "Potion d'infestation",
+    "Potion jetable d'infestation",
+    "Potion persistante d'infestation"
+   ],
+   "pt_BR": [
+    "Poção de Infestação",
+    "Poção de Infestação Arremessável",
+    "Poção de Infestação Prolongada"
+   ],
+   "ko_KR": [
+    "벌레 먹음의 물약",
+    "투척용 벌레 먹음의 물약",
+    "잔류형 벌레 먹음의 물약"
+   ]
+  },
+  "freezing": {
+   "zh_CN": [
+    "霜冻药水",
+    "喷溅型霜冻药水",
+    "滞留型霜冻药水"
+   ],
+   "en_US": [
+    "Potion of Freezing",
+    "Splash Potion of Freezing",
+    "Lingering Potion of Freezing"
+   ],
+   "ja_JP": [
+    "凍結のポーション",
+    "凍結のスプラッシュポーション",
+    "凍結の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье заморозки",
+    "Взрывное зелье заморозки",
+    "Туманное зелье заморозки"
+   ],
+   "fr_FR": [
+    "Potion de gel",
+    "Potion de gel jetable",
+    "Potion de gel persistante"
+   ],
+   "pt_BR": [
+    "Poção de Congelamento",
+    "Poção Arremessável de Congelamento",
+    "Poção Prolongada de Congelamento"
+   ],
+   "ko_KR": [
+    "빙결의 물약",
+    "투척용 빙결의 물약",
+    "잔류형 빙결의 물약"
+   ]
+  },
+  "wither": {
+   "zh_CN": [
+    "衰变药水",
+    "喷溅型衰变药水",
+    "滞留型衰变药水"
+   ],
+   "en_US": [
+    "Potion of Decay",
+    "Splash Potion of Decay",
+    "Lingering Potion of Decay"
+   ],
+   "ja_JP": [
+    "衰弱のポーション",
+    "衰弱のスプラッシュポーション",
+    "衰弱の残留ポーション"
+   ],
+   "ru_RU": [
+    "Зелье разложения",
+    "Взрывное зелье разложения",
+    "Оседающее зелье разложения"
+   ],
+   "fr_FR": [
+    "Potion de flétrissure",
+    "Potion jetable de flétrissure",
+    "Potion persistante de flétrissure"
+   ],
+   "pt_BR": [
+    "Poção da Decomposição",
+    "Poção Arremessável da Decomposição",
+    "Poção Prolongada da Decomposição"
+   ],
+   "ko_KR": [
+    "부패 물약",
+    "투척용 부패 물약",
+    "잔류형 부패 물약"
+   ]
+  }
+ }
+}

@@ -44,7 +44,7 @@ import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./icon
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import { signAssets, signBoard } from "./bountySigns";
-import { cellCarousel, questCells, stationLayouts, withoutRecipes } from "../schema/recipe";
+import { questSlotCarousels, stationLayouts, withoutRecipes } from "../schema/recipe";
 import { exclusiveGroups } from "../schema/exclusive";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { addPageLanguage, namedPageKey } from "./pageTitles";
@@ -440,7 +440,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     for (const campaign of artConfig.campaigns) {
       for (const quest of campaign.quests) {
         const explicit = quest.iconIds?.length ? questCarousel(quest) : undefined;
-        const carousels = [explicit, ...quest.conditions.map(carouselMembers), ...questCells(quest).map(cellCarousel)];
+        const carousels = [explicit, ...quest.conditions.map(carouselMembers), ...questSlotCarousels(quest)];
         for (const members of carousels) {
           if (!members || members.ids.length < 2) continue;
           const key = carouselKey(members.kind, members.ids);
@@ -456,6 +456,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
               .map(release => input.releaseIcons?.get(release) ?? input.releaseIconSequences?.get(release)?.[0])
               .find(candidate => candidate && isPng(candidate)) ?? fallback;
             if (bytes) frames.push(bytes);
+            // Slots of a recipe with several ways change together, so an empty one keeps its turn.
+            else if ("slots" in members) frames.push(emptyFrame);
           }
           const strip = buildIconStrip({ key, source: "multi_target", frames: frames.map(bytes => ({ kind: "png", bytes })) });
           if (!strip) continue;
@@ -811,6 +813,8 @@ function chestUiStats(chestUi: ChestUi, uiSource: string) {
   };
   return uiStats;
 }
+
+const emptyFrame = encodePNG(new Uint8Array(16 * 16 * 4), 16, 16);
 
 function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {
   const bytes = input.template.get(`Quests_RP/textures/tzgq/${name}`);

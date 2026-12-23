@@ -1,6 +1,7 @@
-import type { Quest, Recipe, RecipeCell } from "../schema/quest";
-import { cellCarouselKey, recipeArt, stationLayouts } from "../schema/recipe";
-import { rewardArt } from "./detailUi";
+import type { Quest, Recipe } from "../schema/quest";
+import { carouselKey } from "../schema/anyOf";
+import { cellAt, recipeArt, recipeWays, slotCarousel, stationLayouts, type CellSlot } from "../schema/recipe";
+import { itemTexture } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { UiControl } from "./jsonUi";
 import { MATERIAL_SCALE, RECIPE_WIDTH } from "./recipeText";
@@ -30,17 +31,20 @@ function recipePanel(recipe: Recipe, key: string, width: number, { textures, str
   const { inputs, output, size: [artWidth, artHeight] } = stationLayouts[recipe.station];
   const left = Math.floor((width - artWidth) / 2);
   const text = { type: "label", localize: true, text_alignment: "center", layer: 3, ...(ink ? { color: ink, shadow: false } : {}) } satisfies UiControl;
-  const icon = (name: string, cell: RecipeCell, [x, y]: readonly [number, number]): Group[] => {
-    const carousel = cellCarouselKey(cell);
-    const texture = (carousel && textures?.get(carousel)) ?? rewardArt({ type: "item", itemId: cell.items[0].itemId, count: 1 }, textures);
-    const count = cell.count && cell.count > 1 ? String(cell.count) : undefined;
+  const icon = (name: string, slot: CellSlot, [x, y]: readonly [number, number]): Group[] => {
+    const cell = cellAt(recipe, slot), carousel = slotCarousel(recipe, slot);
+    const texture = (carousel && textures?.get(carouselKey(carousel.kind, carousel.ids))) ?? (cell && itemTexture(cell.items[0], textures));
+    if (!texture) return [];
+    // A number cannot change with the picture, so it shows only when every way uses the same.
+    const fixed = slot === "output" || recipeWays(recipe).every(inputs => inputs[slot]?.count === cell?.count);
+    const count = fixed && cell?.count && cell.count > 1 ? String(cell.count) : undefined;
     const advance = count ? textWidth(count) : 0;
     return [
       { [name]: resolveIconControl(texture, box(left + x, TITLE + y, 16, 16), strips, animations, { layer: 3 }) },
       ...(count ? [{ [`${name}_count`]: {
         // Bottom right of the slot like the game's own item counts, one unit outside the icon.
         ...box(left + x + 17 - advance, TITLE + y + 8, advance + 1, 9), type: "label", text: count, localize: false,
-        color: [1, 1, 1] as [number, number, number], shadow: true, layer: 6, allow_clipping: false,
+        color: [1, 1, 1] as [number, number, number], shadow: true, layer: 6,
       } }] : []),
     ];
   };
@@ -49,13 +53,11 @@ function recipePanel(recipe: Recipe, key: string, width: number, { textures, str
     controls: [
       { station: { ...text, ...box(0, 0, width, 10), text: `${key}.title` } },
       { picture: { ...box(left, TITLE, artWidth, artHeight), type: "image", texture: recipeArt(recipe.station), layer: 2 } },
-      ...inputs.flatMap((places, i) => {
-        const cell = recipe.inputs[i];
-        return cell ? places.flatMap((place, j) => icon(`item_${i}${j ? `_${j}` : ""}`, cell, place)) : [];
-      }),
-      ...(recipe.output ? icon("item_output", recipe.output, output) : []),
+      ...inputs.flatMap((places, i) => places.flatMap((place, j) => icon(`item_${i}${j ? `_${j}` : ""}`, i, place))),
+      ...icon("item_output", "output", output),
       { materials: { ...text, ...box(0, TITLE + artHeight + 1, width, MATERIALS), text: `${key}.materials`,
-        font_scale_factor: MATERIAL_SCALE, allow_clipping: false } },
+        // No allow_clipping: false here: such labels stay visible outside the scroll area.
+        font_scale_factor: MATERIAL_SCALE } },
     ],
   };
 }

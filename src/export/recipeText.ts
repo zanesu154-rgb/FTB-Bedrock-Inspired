@@ -15,7 +15,8 @@ type CellName = (cell: RecipeCell) => string;
 export function recipeTitle(recipe: Recipe, locale: SiteLocale, name: CellName) {
   const station = message(locale, "ui.recipe.station." + recipe.station);
   const title = recipe.shapeless ? message(locale, "ui.recipe.shapelessTitle", { station }) : station;
-  return recipe.output?.textKey ? message(locale, "ui.recipe.titleItem", { station: title, item: name(recipe.output) }) : title;
+  // Only a name the picture cannot tell apart is worth the room.
+  return recipe.output?.textKey || recipe.output?.items[0].potion ? message(locale, "ui.recipe.titleItem", { station: title, item: name(recipe.output) }) : title;
 }
 
 /** The materials line. What does not fit in two lines is left out, ending in "…". */
@@ -23,8 +24,8 @@ export function recipeMaterialsText(recipe: Recipe, locale: SiteLocale, name: Ce
   const separator = message(locale, "validation.separator");
   const width = RECIPE_WIDTH / MATERIAL_SCALE;
   const fits = (text: string) => wrapTooltipText(text, width).split("\n").length <= MATERIAL_LINES;
-  const entries = recipeMaterials(recipe).map(({ cell, count }) =>
-    `${cell.items.length > 1 ? message(locale, "ui.recipe.orSimilar", { item: name(cell) }) : name(cell)} ×${count}`);
+  const entries = recipeMaterials(recipe).map(({ cell, count, varies }) =>
+    `${varies ? message(locale, "ui.recipe.orSimilar", { item: name(cell) }) : name(cell)} ×${count}`);
   let shown = entries.length;
   const text = () => entries.slice(0, shown).join(separator) + (shown < entries.length ? "…" : "");
   while (shown > 1 && !fits(text())) shown--;

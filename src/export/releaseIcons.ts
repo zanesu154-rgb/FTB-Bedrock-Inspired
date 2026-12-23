@@ -5,7 +5,7 @@ import type { LeafReward, QuestConfig } from "../schema/quest";
 import { lotteryAnimated } from "./lottery";
 import { isPng } from "../skin/uploads";
 import { carouselMembers, type AnyOfKind } from "../schema/anyOf";
-import { cellCarousel, questCells } from "../schema/recipe";
+import { questSlotCarousels, shownCells } from "../schema/recipe";
 
 export const entityReleaseKey = (id: string) => "entity:" + id;
 
@@ -60,7 +60,7 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
         if (condition.type === "scoreboard") add("minecraft:oak_sign");
         if (condition.type === "script_event") add("minecraft:command_block");
       }
-      for (const cell of questCells(quest)) add(cell.items[0].itemId);
+      for (const cell of shownCells(quest)) if (!cell.items[0].potion) add(cell.items[0].itemId);
       const addLeafRewardIcons = (reward: { type: string; itemId?: string; icon?: string }) => {
         if (reward.type === "item" && reward.itemId) add(reward.itemId);
         else if (reward.type === "command") reward.icon ? addNode(reward.icon) : add("minecraft:command_block");
@@ -91,6 +91,7 @@ export function memberReleaseIds(kind: AnyOfKind, id: string): string[] {
     if (!/^minecraft:[a-z0-9_]+$/.test(id)) return [];
     return [entityReleaseKey(id), id + "_spawn_egg"];
   }
+  if (id.includes("@")) return [id];
   const release = releaseIdFor(id);
   return release ? [release] : [];
 }
@@ -104,9 +105,9 @@ export function carouselReleaseIds(config: QuestConfig) {
         const release = nodeReleaseKey(icon);
         if (release) ids.add(release);
       }
-      for (const members of [...quest.conditions.map(carouselMembers), ...questCells(quest).map(cellCarousel)]) {
+      for (const members of [...quest.conditions.map(carouselMembers), ...questSlotCarousels(quest)]) {
         if (!members) continue;
-        for (const id of members.ids) for (const release of memberReleaseIds(members.kind, id)) ids.add(release);
+        for (const id of members.ids) if (id) for (const release of memberReleaseIds(members.kind, id)) ids.add(release);
       }
     }
   }

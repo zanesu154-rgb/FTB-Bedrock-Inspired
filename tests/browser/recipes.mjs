@@ -98,16 +98,52 @@ try {
       await list.locator("[data-recipe-source]").first().waitFor();
       await shot(page, "list-phone");
       await list.locator("[data-recipe-search]").fill("迅捷药水");
-      assert.equal(await list.locator("[data-recipe-source]").count(), 3);
-      await press(list.locator("[data-recipe-source]").first());
+      await press(list.locator('[data-recipe-source="minecraft:potion@swiftness"]'));
       await list.waitFor({ state: "hidden" });
       assert.equal(await dialog.locator('[data-station="brewing"]').getAttribute("aria-pressed"), "true");
       assert.match(await slot(1).getAttribute("aria-label"), /粗制药水/);
       await shot(page, "brewing-phone");
+      // Each potion has a picture of its own.
+      const bottles = [slot(1), slot("output")].map(button => button.locator("img").getAttribute("src"));
+      const [from, to] = await Promise.all(bottles);
+      assert.ok(from && to && from !== to);
+      // The kind of potion can be changed by hand.
+      await press(slot("output"));
+      await dialog.locator("[data-recipe-potion]").selectOption("strong_swiftness");
+      assert.match(await slot("output").getAttribute("aria-label"), /迅捷药水 II$/);
+      await dialog.locator("[data-recipe-potion]").selectOption("swiftness");
       await press(page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }));
       await body.locator('[data-ui-control="recipe_0"]').waitFor();
       assert.match(await body.locator('[data-ui-control="station"]').innerText(), /^酿造台：迅捷药水/);
       assert.match(await body.locator('[data-ui-control="materials"]').innerText(), /^糖 ×1、粗制药水 ×1、烈焰粉 ×1$/);
+
+      // Several ways to make one thing are one row in the list, and take turns in one recipe.
+      await press(panel.locator("[data-recipe-new]"));
+      await press(dialog.locator("[data-recipe-list]"));
+      await list.locator("[data-recipe-search]").fill("铁粒");
+      await list.locator("[data-recipe-source]").first().waitFor();
+      assert.equal(await list.locator("[data-recipe-source]").count(), 1);
+      await press(list.locator("[data-recipe-source]"));
+      const choices = page.locator("[data-recipe-ways]");
+      await shot(page, "ways-phone");
+      await press(choices.locator("[data-recipe-select-all]").first());
+      const picked = await choices.locator("input:checked").count();
+      assert.ok(picked > 5, String(picked));
+      // Ways of another station cannot share the picture, so choosing one starts over.
+      await press(choices.locator("input:not(:checked)").first());
+      assert.equal(await choices.locator("input:checked").count(), 1);
+      await press(choices.locator("[data-recipe-select-all]").first());
+      await press(page.getByRole("dialog").last().getByRole("button", { name: /^确认/ }));
+      await choices.waitFor({ state: "hidden" });
+      assert.equal(await dialog.locator("[data-recipe-way]").count(), picked);
+      await press(dialog.locator("[data-recipe-way]").nth(2));
+      await press(dialog.locator("[data-recipe-remove-way]"));
+      assert.equal(await dialog.locator("[data-recipe-way]").count(), picked - 1);
+      await shot(page, "way-edit-phone");
+      await press(page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }));
+      await body.locator('[data-ui-control="recipe_1"]').waitFor();
+      assert.match(await body.locator('[data-ui-control="recipe_1"] [data-ui-control="materials"]').innerText(), /等 ×1$/);
+      await shot(page, "two-phone");
     } else {
       await page.keyboard.press("Control+z");
       await body.locator('[data-ui-control="recipe_0"]').waitFor();

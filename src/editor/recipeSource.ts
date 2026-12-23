@@ -1,10 +1,8 @@
 import { isResourceId, recipeStations, type Recipe, type RecipeCell, type RecipeStation } from "../schema/quest";
-import { blankRecipe, RECIPE_CELL_LIMIT, stationLayouts } from "../schema/recipe";
+import { itemKey, itemOf, RECIPE_CELL_LIMIT, RECIPE_WAY_LIMIT, stationLayouts, withWays } from "../schema/recipe";
 import { ITEM_FAMILIES } from "../skin/itemFamilies";
 
-/** A cell of a recipe read from a pack. `potion` names what is in the bottle; quests keep that as a text. */
-export type SourceCell = RecipeCell & { potion?: string };
-export type SourceRecipe = { station: RecipeStation; inputs: (SourceCell | null)[]; output: SourceCell; shapeless?: true };
+export type SourceRecipe = { station: RecipeStation; inputs: (RecipeCell | null)[]; output: RecipeCell; shapeless?: true };
 export type ItemTags = Record<string, readonly string[]>;
 
 const mc = (names: string) => names.split(" ").map(name => "minecraft:" + name);
@@ -59,14 +57,18 @@ function currentId(id: string, data: number) {
 }
 
 /** "stick", "minecraft:coal:1" or "minecraft:potion_type:awkward". */
-function readId(text: string, data = 0): SourceCell | undefined {
+function readId(text: string, data = 0): RecipeCell | undefined {
   const parts = text.trim().split(":");
-  if (/^potion_type$/i.test(parts[1] ?? "") && parts[2]) return { items: [{ itemId: "minecraft:potion" }], potion: parts[2].toLowerCase() };
+  if (/^potion_type$/i.test(parts[1] ?? "") && parts[2]) {
+    // Plain water is simply the item.
+    const potion = parts[2].toLowerCase();
+    return { items: [{ itemId: "minecraft:potion", ...(potion !== "water" ? { potion } : {}) }] };
+  }
   const id = parts.length === 1 ? "minecraft:" + parts[0] : parts.slice(0, 2).join(":");
   return isResourceId(id) ? { items: [{ itemId: currentId(id, Number(parts[2]) || data) }] } : undefined;
 }
 
-function readCell(value: unknown, tags: ItemTags): SourceCell | undefined {
+function readCell(value: unknown, tags: ItemTags): RecipeCell | undefined {
   if (typeof value === "string") return readId(value);
   const entry = Array.isArray(value) ? record(value[0]) : record(value);
   const count = Number(entry.count);
@@ -87,7 +89,7 @@ export function readRecipes(data: unknown, tags: ItemTags = {}): SourceRecipe[] 
     const recipe = record(body);
     const stations = Array.isArray(recipe.tags) ? recipe.tags.filter((tag): tag is string => typeof tag === "string") : [];
     const cell = (value: unknown) => readCell(value, tags);
-    const add = (station: RecipeStation, inputs: (SourceCell | undefined | null)[], output: SourceCell | undefined, extra?: { shapeless: true }) => {
+    const add = (station: RecipeStation, inputs: (RecipeCell | undefined | null)[], output: RecipeCell | undefined, extra?: { shapeless: true }) => {
       // undefined marks an ingredient that could not be read; null is an empty slot.
       if (!output || inputs.includes(undefined)) return;
       const places = stationLayouts[station].inputs.length;
@@ -99,11 +101,11 @@ export function readRecipes(data: unknown, tags: ItemTags = {}): SourceRecipe[] 
       const width = Math.max(0, ...rows.map(row => row.length));
       if (!width || width > 3 || rows.length > 3) continue;
       const key = record(recipe.key);
-      const inputs: (SourceCell | undefined | null)[] = Array.from({ length: 9 }, () => null);
+      const inputs: (RecipeCell | undefined | null)[] = Array.from({ length: 9 }, () => null);
       const left = Math.floor((3 - width) / 2), top = Math.floor((3 - rows.length) / 2);
       rows.forEach((row, y) => [...row].forEach((char, x) => { if (char !== " ") inputs[(y + top) * 3 + x + left] = cell(key[char]); }));
       add("crafting", inputs, cell(recipe.result));
-    } else if (type === "minecraft:recipe_shapeless" && !stations.some(tag => tag === "deprecated" || tag === "stonecutter")) {
+    } else if (type === "minecraft:recipe_shapeless" && !stations.some(tag => ["deprecated", "stonecutter", "cartography_table"].includes(tag))) {
       const inputs = (Array.isArray(recipe.ingredients) ? recipe.ingredients : []).flatMap(value => {
         const entry = cell(value);
         if (!entry?.count) return [entry];
@@ -111,10 +113,9 @@ export function readRecipes(data: unknown, tags: ItemTags = {}): SourceRecipe[] 
         return Array.from({ length: count }, () => single);
       });
       if (!inputs.length) continue;
-      if (stations.includes("cartography_table")) add("cartography", inputs, cell(recipe.result));
-      else add("crafting", inputs, cell(recipe.result), { shapeless: true });
+      add("crafting", inputs, cell(recipe.result), { shapeless: true });
     } else if (type === "minecraft:recipe_furnace") {
-      for (const station of ["furnace", "blast_furnace", "smoker"] as const) if (stations.includes(station)) add(station, [cell(recipe.input)], cell(recipe.output));
+      if (stations.some(tag => ["furnace", "blast_furnace", "smoker"].includes(tag))) add("furnace", [cell(recipe.input)], cell(recipe.output));
     } else if (type === "minecraft:recipe_smithing_transform") {
       add("smithing", [cell(recipe.template), cell(recipe.base), cell(recipe.addition)], cell(recipe.result));
     } else if (type === "minecraft:recipe_brewing_mix" || type === "minecraft:recipe_brewing_container") {
@@ -130,44 +131,31 @@ export function readRecipes(data: unknown, tags: ItemTags = {}): SourceRecipe[] 
  * items that can stand in for each other, `*n` is a count and `@type` a potion.
  */
 export function packRecipe({ station, inputs, output, shapeless }: SourceRecipe): string {
-  const text = (cell: SourceCell | null) => !cell ? "" : cell.items.map(item => item.itemId.replace(/^minecraft:/, "")).join("|") +
-    (cell.count ? "*" + cell.count : "") + (cell.potion ? "@" + cell.potion : "");
+  const text = (cell: RecipeCell | null) => !cell ? "" : cell.items.map(item => itemKey(item).replace(/^minecraft:/, "")).join("|") +
+    (cell.count ? "*" + cell.count : "");
   return [station + (shapeless ? "*" : ""), ...inputs.map(text), text(output)].join(";");
 }
 
 export function unpackRecipe(line: string): SourceRecipe | undefined {
   const [head, ...cells] = line.split(";");
-  const station = recipeStations.find(id => id === head.replace("*", ""));
+  const name = head.replace("*", "");
+  // Lists saved before the furnaces were merged.
+  const station = name === "blast_furnace" || name === "smoker" ? "furnace" : recipeStations.find(id => id === name);
   if (!station || cells.length !== stationLayouts[station].inputs.length + 1) return;
-  const parsed = cells.map((text): SourceCell | null => {
-    const match = /^([^*@]+)(?:\*(\d+))?(?:@(.+))?$/.exec(text);
-    return match && { items: match[1].split("|").map(id => ({ itemId: id.includes(":") ? id : "minecraft:" + id })),
-      ...(match[2] ? { count: Number(match[2]) } : {}), ...(match[3] ? { potion: match[3] } : {}) };
+  const parsed = cells.map((text): RecipeCell | null => {
+    const match = /^([^*]+)(?:\*(\d+))?$/.exec(text);
+    return match && { items: match[1].split("|").map(id => itemOf(id.includes(":") ? id : "minecraft:" + id)),
+      ...(match[2] ? { count: Number(match[2]) } : {}) };
   });
   const output = parsed.pop();
   return output ? { station, inputs: parsed, output, ...(head.endsWith("*") ? { shapeless: true } : {}) } : undefined;
 }
 
-export type PotionNames = Record<string, Record<string, string>>;
-
-/** Name of a brewed potion. Longer and stronger ones share the plain potion's name in the game, so they get a note. */
-export function potionName(type: string, names: PotionNames, locale: string, long: (potion: string) => string): string | undefined {
-  const [, grade, plain] = /^(?:(long|strong)_)?(.+)$/.exec(type)!;
-  // Plain water keeps the item's own name.
-  if (type === "water") return;
-  const exact = names[type], entry = exact ?? names[plain];
-  const name = entry?.[locale] ?? entry?.en_US;
-  if (!name) return;
-  return exact || !grade ? name : grade === "strong" ? `${name} II` : long(name);
+/** Turns listed recipes for one result into one a quest can keep. More than one take turns in the picture. */
+export function fromSources([source, ...others]: SourceRecipe[], id: string): Recipe {
+  const { station, inputs, output, shapeless } = source;
+  return withWays({ id, station, inputs, output, ...(shapeless ? { shapeless } : {}) }, [inputs, ...others.map(other => other.inputs)].slice(0, RECIPE_WAY_LIMIT));
 }
 
-/** Turns a listed recipe into one a quest can keep. `name` gives a potion's cell its text. */
-export function fromSource(source: SourceRecipe, id: string, name: (potion: string) => string | undefined): Recipe {
-  const keep = (cell: SourceCell | null): RecipeCell | null => {
-    if (!cell) return null;
-    const { potion, ...rest } = cell;
-    const textKey = potion && name(potion);
-    return textKey ? { ...rest, textKey } : rest;
-  };
-  return { ...blankRecipe(id, source.station), inputs: source.inputs.map(keep), output: keep(source.output), ...(source.shapeless ? { shapeless: true } : {}) };
-}
+/** Recipes that can share one picture: same station, same kind of crafting, same result and count. */
+export const wayGroup = ({ station, shapeless, output }: SourceRecipe) => JSON.stringify([station, !!shapeless, output]);

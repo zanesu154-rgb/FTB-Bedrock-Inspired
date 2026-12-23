@@ -1,5 +1,6 @@
 import { BTB_CHECK, BTB_CLOSE } from "./btb";
 import { LOGICAL_VANILLA, VANILLA_ICONS, resolveForeground } from "./vanilla-icons";
+import { potionTexture } from "../schema/potions";
 import { publicUrl } from "../publicUrl";
 
 // Engine texture paths with corresponding Mojang PNGs bundled for browser rendering.
@@ -21,6 +22,8 @@ export function vanillaTextureUrl(texture: string): string | undefined {
 }
 
 export function editorIconUrl(icon: string): string | null {
+  const [bottle, potion] = icon.split("@");
+  if (potion) return vanillaTextureUrl(potionTexture(bottle, potion) ?? "") ?? null;
   const asset = resolveForeground(icon, false);
   return vanillaTextureUrl(asset.texture) ??
     (asset.local && (icon === "minecraft:torch" || asset.texture.startsWith("textures/tzgq/icons/")) ? publicUrl(asset.local) : null);
