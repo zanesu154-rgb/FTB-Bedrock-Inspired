@@ -61,6 +61,9 @@ it("draws the default skin's board as signs, with one set of labels per slot", a
     expect(textWidth(text("tzgq.ui.bounty_reputation")), locale).toBeLessThanOrEqual(82 - textWidth("9999"));
     expect(textWidth(text("tzgq.ui.bounty_price")), locale).toBeLessThanOrEqual(82 - 12 - textWidth("Lv.50"));
   }
+  // The locked board of a campaign list shows no pressed or hover state.
+  expect(ui).toMatch(/\(not \(not \(\(#hover_text - '\|unavailable\|'\) = #hover_text\)\)\)/);
+  for (const name of ["sign_button", "sign_plate"]) expect(JSON.parse(read(`Quests_RP/textures/tzgq/bounty/${name}.json`)).nineslice_size).toBe(4);
   expect(script).toContain("signStatus");
   expect(script).not.toMatch(/@signs|@journal/);
 });

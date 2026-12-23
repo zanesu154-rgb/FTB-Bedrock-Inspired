@@ -43,7 +43,7 @@ import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
-import { signBoard } from "./bountySigns";
+import { signAssets, signBoard } from "./bountySigns";
 import { exclusiveGroups } from "../schema/exclusive";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { addPageLanguage, namedPageKey } from "./pageTitles";
@@ -534,7 +534,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     };
     putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(boards, built.detailStart, icon, journal, built.detailSlots, signs));
     if (journal) copyTexture(input, put, "bounty/barrier.png");
-    else for (const asset of bountyBoardAssets) copyTexture(input, put, asset);
+    else for (const asset of signs ? [...bountyBoardAssets, ...signAssets] : bountyBoardAssets) copyTexture(input, put, asset);
     addBountyLanguage(boards, detailLang, itemNames, signs);
   }
   const paperText = (strings: Record<string, string>) => {

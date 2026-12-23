@@ -97,7 +97,8 @@ it("matches the current quest book export byte for byte", async () => {
   // Several bounty boards: only bounty/index.js, config/index.js, conditions/pollCore.js, main.js and ui/chest.js change in both packs.
   // Bounty signs (default skin): without a board only the .lang files gain seven texts. Scripts and UI are byte-identical.
   // Lines sharing a stretch gain edge_active_N / edge_complete_N controls in chest_screen.json; .lang files gain bounty_next and shorter bounty_price texts.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"3d2f4f8fb39489673229f1daf5b8eb6b00beac9cb7f547bca327c17e102abdb3"`);
+  // One sidebar per campaign instead of one per page (chest_screen.json), and pollModal restores a pressed disabled entry (chest.js).
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"2abea650be10c8eb05fed66549b762f3a38cc63830097d23ab83935e2202ca52"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -133,7 +134,8 @@ it("matches the export with Release art and packs only referenced icons", async 
   // Per-bounty prerequisites: with bounty/board.js and bounty/index.js reverted, both exports match the previous hashes.
   // Bounty signs (default skin): without a board only the .lang files gain seven texts. Scripts and UI are byte-identical.
   // Lines sharing a stretch gain edge_active_N / edge_complete_N controls in chest_screen.json; .lang files gain bounty_next and shorter bounty_price texts.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"abca9dfca7403d1b178a6c1e3073f730ca2050b214a04ca9c35eecec941edf3e"`);
+  // One sidebar per campaign instead of one per page (chest_screen.json), and pollModal restores a pressed disabled entry (chest.js).
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"5da8c46f23e166380b78990206dd298cf1eb5bfea7e20a537b45639900481121"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

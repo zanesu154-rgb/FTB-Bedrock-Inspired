@@ -2071,7 +2071,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const about = name === "sign_about";
   // Signs grow their text with the planks, so their lines follow the font.
-  const signLine = /^(?:sign_|refill_timer$|need$)/.test(name) || name === "status";
+  const signLine = /^(?:sign_|refill_timer$|need$|rarity$)/.test(name) || name === "status";
   const wraps = about || scene.paperBoard && control.text === "#text" || name === "description" ||
     // Journal condition names have one line and end in "...".
     name === "name" && !(scene.paperBoard && rect.height <= 12) || name === "modal_message" || control.allow_clipping === false;

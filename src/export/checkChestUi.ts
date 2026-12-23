@@ -125,7 +125,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   function collectMarkers(parent: UiControl | undefined, prefix = "") {
     for (const [name, control] of children(parent)) {
       const qualified = prefix + name;
-      if (control.collection_index === 0 && !/^(drawer_campaign_|scroll_shield_|scroll_chrome_)/.test(name)) for (const binding of control.bindings ?? []) {
+      if (control.collection_index === 0 && !/^(drawer_campaign_|sidebar_campaign_|scroll_shield_|scroll_chrome_)/.test(name)) for (const binding of control.bindings ?? []) {
         if (binding.target_property_name !== "#visible") continue;
         for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:|[|]modal:)[^']+)'/g)) {
           markers.push({ text: match[1], name: qualified });
@@ -289,14 +289,15 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     if (root) visit(name, root);
     const scrollChrome = controls.get(`scroll_chrome_${id}`);
     if (scrollChrome) visit(`scroll_chrome_${id}`, scrollChrome);
-    if (drawer.size) {
+    const sharedSidebar = drawer.size ? "drawer_campaign_" : [...controls.keys()].some(key => key.startsWith("sidebar_campaign_")) ? "sidebar_campaign_" : "";
+    if (sharedSidebar) {
       // One sidebar per campaign, shown by the campaign tag the script adds to slot 0.
-      const drawerPage = drawer.get(`drawer_campaign_${page.campaignId}`);
+      const drawerPage = (drawer.size ? drawer : controls).get(sharedSidebar + page.campaignId);
       if (drawerPage?.collection_index !== 0 ||
           !drawerPage.bindings?.some(binding => binding.target_property_name === "#visible" &&
             binding.source_property_name?.includes(`'|camp:${page.campaignId}|'`))) {
         fail(uiText("error.checkChestUi.26", { p0: name }));
-      } else visit(`drawer_campaign_${page.campaignId}`, drawerPage);
+      } else visit(sharedSidebar + page.campaignId, drawerPage);
     }
     if (clicks.size !== page.actions.length - disabled.size || edges.size !== page.edges.length) fail(uiText("error.checkChestUi.27", { p0: name }));
     if (containerSlots(page.actions.length + page.edges.length, controls.has("tzgq_bounty_board"), detailSlots) > CONTAINER_SLOTS) fail(uiText("error.checkChestUi.28", { p0: name }));

@@ -74,7 +74,9 @@ try {
   await page.waitForTimeout(400);
   await tap(blank);
   assert.equal(await quests.count(), total);
-  await tap(blank);
+  await page.waitForTimeout(400);
+  // Queue both taps at once: waiting for each reply can take longer than a double tap on a busy machine.
+  await Promise.all([send("touchStart", blank), send("touchEnd"), send("touchStart", blank), send("touchEnd")]);
   await page.waitForFunction(n => document.querySelectorAll("[data-quest]").length === n, total + 1);
   await page.getByRole("button",{name:"撤销",exact:true}).first().tap();
   await page.waitForFunction(n => document.querySelectorAll("[data-quest]").length === n, total);
