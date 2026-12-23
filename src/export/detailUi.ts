@@ -29,6 +29,7 @@ import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
 import { JOURNAL_BOOK } from "./journal";
 import { recipeMaterialsText, recipeTitle } from "./recipeText";
 import { recipeContentName } from "./recipeUi";
+import { potionName, potionTexture } from "../schema/potions";
 import type { Bounty, RecipeCell } from "../schema/quest";
 
 export const DETAIL_PIN_SLOT = 38;
@@ -414,6 +415,11 @@ export function rewardCountText(reward: { type: string; count?: number | string;
   if (reward.type === "scoreboard") return String(reward.amount);
   if (reward.type === "random") return "?";
   return undefined;
+}
+
+/** A recipe's item. Filled bottles use the game's own texture for their potion. */
+export function itemTexture({ itemId, potion }: RecipeCell["items"][number], releaseTextures?: ReadonlyMap<string, string>): string {
+  return (potion && potionTexture(itemId, potion)) || rewardArt({ type: "item", itemId, count: 1 }, releaseTextures);
 }
 
 export function rewardArt(reward: Reward | LeafReward, releaseTextures?: ReadonlyMap<string, string>): string {
@@ -1212,8 +1218,9 @@ export function detailLanguage(quests: { id: string; quest: Quest; rivals?: Ques
       });
       quest.recipes?.forEach((recipe, i) => {
         const name = (cell: RecipeCell) => {
-          const itemId = cell.items[0].itemId;
+          const { itemId, potion } = cell.items[0];
           return ((cell.textKey && strings[cell.textKey]?.trim() ? format(cell.textKey, []) : undefined)
+            ?? (potion && potionName(itemId, potion, target ?? locale, plain => message(target ?? locale, "ui.recipe.longPotion", { potion: plain })))
             ?? detailName(itemId, "item", itemNames)?.[index] ?? itemId).replace(/[\r\n]+/g, " ");
         };
         strings[`${prefix}.recipe.${i}.title`] = recipeTitle(recipe, target ?? locale, name);

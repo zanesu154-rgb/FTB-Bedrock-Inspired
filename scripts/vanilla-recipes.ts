@@ -26,14 +26,21 @@ const potionKeys = {
   water_breathing: "waterBreathing", turtle_master: "turtleMaster", slow_falling: "slowFalling", wind_charged: "windCharged",
   weaving: "weaving", oozing: "oozing", infested: "infested", freezing: "freezing", wither: "wither",
 };
-const potions: Record<string, Record<string, string>> = {};
+const names: Record<string, Record<string, string[]>> = {};
 for (const path of languagePaths) {
   const locale = /(\w+)\.lang$/.exec(path)![1];
   const table = parseLang(await readFile(join(root, "resource_pack", path), "utf8"));
   for (const [type, key] of Object.entries(potionKeys)) {
-    const name = table[`potion.${key}.name`]?.trim();
-    if (name) (potions[type] ??= {})[locale] = name;
+    // Bottle, splash bottle, lingering bottle.
+    const bottles = ["", ".splash", ".linger"].map(kind => table[`potion.${key}${kind}.name`]?.trim());
+    if (bottles.every(Boolean)) (names[type] ??= {})[locale] = bottles;
   }
 }
-await writeFile("src/editor/vanillaRecipes.generated.json", JSON.stringify({ revision, potions, recipes: [...recipes] }, null, 1) + "\n");
-console.log(recipes.size, "recipes");
+// Every type a recipe brews or uses, next to its longer and stronger versions.
+const base = (type: string) => type in potionKeys ? type : type.replace(/^(long|strong)_/, "");
+const order = Object.keys(potionKeys);
+const types = [...new Set([...recipes].flatMap(line => [...line.matchAll(/@(\w+)/g)].map(match => match[1])))]
+  .sort((a, b) => order.indexOf(base(a)) - order.indexOf(base(b)) || a.replace(base(a), "").localeCompare(b.replace(base(b), "")));
+await writeFile("src/schema/potionNames.generated.json", JSON.stringify({ revision, types, names }, null, 1) + "\n");
+await writeFile("src/editor/vanillaRecipes.generated.json", JSON.stringify({ revision, recipes: [...recipes] }, null, 1) + "\n");
+console.log(recipes.size, "recipes,", types.length, "potion types");

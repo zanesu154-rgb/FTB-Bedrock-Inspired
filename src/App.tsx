@@ -368,7 +368,12 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
       <div className="workspace" data-properties={drawerMode ? "drawer" : "docked"} data-drawer-open={drawerMode && drawerOpen}
         data-tree={treeDrawer ? "drawer" : undefined} data-tree-open={treeDrawer ? treeOpen : undefined}>
         <BottomPanel id="tree-panel" title={uiText("ui.projectChapters")} open={panel === "tree"} onClose={() => setPanel(null)}>
-          <Tree issues={issues} bountyOpen={bountyOpen} onBounty={() => { setBountyOpen(true); setTab("quest"); setPanel("details"); openDrawer(); setTreeOpen(false); }}
+          <Tree issues={issues} bountyOpen={bountyOpen} onBounty={properties => {
+            setBountyOpen(true);
+            // On a phone the list and the properties share one place: the list stays until the properties are asked for.
+            if (phone && !properties) return;
+            setTab("quest"); setPanel("details"); openDrawer(); setTreeOpen(false);
+          }}
             onNavigate={(inspect) => { setBountyOpen(false); setTab("quest"); setPanel(phone && useEditor.getState().selection?.kind !== "quest" ? "tree" : inspect ? "details" : null); }} />
         </BottomPanel>
         {phone && <nav className="phone-tabs" aria-label={uiText("ui.editorPanels")}>
@@ -1124,7 +1129,7 @@ function PackTitle() {
 }
 
 function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
-  issues: Issue[]; onNavigate: (inspect: boolean) => void; bountyOpen: boolean; onBounty: () => void;
+  issues: Issue[]; onNavigate: (inspect: boolean) => void; bountyOpen: boolean; onBounty: (properties?: boolean) => void;
 }) {
   const state = useEditor();
   const release = useReleaseArt();
@@ -1165,7 +1170,8 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
     const id = "bounty/" + (board?.id ?? "");
     if (renaming === id) return renameInput(title, value => state.setLang(state.locale, key, value));
     const active = bountyOpen && board === openBoard;
-    const open = () => { selectBounty(undefined, board?.id); onBounty(); };
+    // Without a board the properties have the button that makes one.
+    const open = () => { selectBounty(undefined, board?.id); onBounty(!board); };
     const rename = () => { setName(title); setRenaming(id); };
     const menu = (x: number, y: number) => board && openContextMenu(x, y, [
       { label: uiText("ui.moveUp"), disabled: !index, run: () => moveBoard(board.id, -1) },
@@ -1356,7 +1362,7 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
     })}
     {boards.length ? boards.map(boardEntry) : boardEntry()}
     {boards.length > 0 && <button type="button" className="tree-entry bounty-add" data-board-add="" disabled={boards.length >= BOARD_LIMIT || bountiesFull(state.config)}
-      onClick={() => { addBoard(); onBounty(); }}><span>+ {uiText("ui.bountyBoard")}</span></button>}
+      onClick={() => { addBoard(); onBounty(true); }}><span>+ {uiText("ui.bountyBoard")}</span></button>}
     {bountyOpen && state.config.bounties ? <BountyTree issues={issues} onOpen={onBounty} /> : <section className="current-tasks">
       <h3>{uiText("ui.questsOnThisPage")}</h3>
       {current.length ? current.map(quest => <button className="tree-btn" key={quest.id}
@@ -1373,8 +1379,9 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
 }
 
 /** The open bounty board by pool. It takes the place of the page's quest list (journal-layout.md §7.2). */
-function BountyTree({ issues, onOpen }: { issues: Issue[]; onOpen: () => void }) {
-  const { config, lang, locale } = useEditor();
+function BountyTree({ issues, onOpen }: { issues: Issue[]; onOpen: (properties?: boolean) => void }) {
+  const tapped = useRef<{ row: string; at: number }>(undefined);
+  const { config, lang, locale, setDisplay, skinId } = useEditor();
   const board = useBoard()!;
   const selection = useBountySelection(board);
   const full = bountiesFull(config);
@@ -1389,10 +1396,28 @@ function BountyTree({ issues, onOpen }: { issues: Issue[]; onOpen: () => void })
     if (area.top < box.top) root.scrollTop += area.top - box.top;
     else if (area.bottom > box.bottom) root.scrollTop += area.bottom - box.bottom;
   }, [id]);
+  /** One press shows the entry on the canvas. A second one edits it: a bounty in its detail, the rest in the properties. */
+  const press = (key: string, open: () => void) => {
+    const again = tapped.current?.row === key && Date.now() - tapped.current.at < 400;
+    tapped.current = again ? undefined : { row: key, at: Date.now() };
+    open();
+    // The journal's bounties are edited in the book and the properties, so both show.
+    const offer = skinId !== "journal" && key.startsWith("bounty/") && key.slice("bounty/".length);
+    onOpen(again && !offer);
+    if (again && offer) {
+      setDisplay("graph");
+      // The canvas listens once it shows this board in the edit view.
+      requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new CustomEvent("tzgq:edit-bounty", { detail: offer }))));
+    }
+  };
   const row = (current: boolean, caption: React.ReactNode, open: () => void,
     props: React.ComponentPropsWithoutRef<"button"> & { "data-bounty-pool"?: string; "data-bounty"?: string } = {}, extra?: React.ReactNode) =>
     <button type="button" className={"tree-entry" + (current ? " active" : "") + ("disabled" in props ? " bounty-add" : "")} aria-current={current}
-      onClick={() => { open(); onOpen(); }} {...props}><span>{caption}</span>{extra}</button>;
+      onClick={() => {
+        // Something just added is there to be filled in.
+        if ("disabled" in props) { open(); return onOpen(true); }
+        press("data-bounty" in props ? "bounty/" + props["data-bounty"] : props["data-bounty-pool"] ?? "info", open);
+      }} {...props}><span>{caption}</span>{extra}</button>;
   return <section className="current-tasks bounty-tree" ref={list}>
     <h3>{uiText("ui.bounty.tree")}</h3>
     <div className="tree-children">

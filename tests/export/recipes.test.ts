@@ -10,7 +10,9 @@ import { recipeMaterialsText } from "../../src/export/recipeText";
 import { carouselReleaseIds, usedVanillaIcons } from "../../src/export/releaseIcons";
 import { pngSize } from "../../src/editor/nineSlice";
 import { questConfigSchema, recipeStations, type Recipe, type RecipeCell, type RecipeStation } from "../../src/schema/quest";
-import { blankRecipe, missingCells, recipeMaterials, stationLayouts, withCell, withoutRecipes, withStation } from "../../src/schema/recipe";
+import { decode } from "fast-png";
+import { encodePNG } from "../../src/export/png";
+import { blankRecipe, missingCells, slotCarousel, recipeMaterials, stationLayouts, withCell, withoutRecipes, withStation } from "../../src/schema/recipe";
 import { validate } from "../../src/schema/validate";
 import { newIdentity } from "../../src/store/progressMode";
 import { loadPublicFrame, loadSampleConfig, loadTemplate, withLang } from "../helpers";
@@ -25,10 +27,10 @@ const sample = (recipes: Recipe[]) => {
   return config;
 };
 
-async function build(id: "adrift" | "btb" | "journal", config: ReturnType<typeof loadSampleConfig>, extra: Record<string, string> = {}) {
+async function build(id: "adrift" | "btb" | "journal", config: ReturnType<typeof loadSampleConfig>, extra: Record<string, string> = {}, releaseIcons?: Map<string, Uint8Array>) {
   const { lang, skin } = withLang(config);
   Object.assign(lang.en_US, extra);
-  const pack = await buildPackFiles({ config, lang, skin: { ...skin, id }, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame });
+  const pack = await buildPackFiles({ config, lang, skin: { ...skin, id }, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame, releaseIcons });
   const read = (path: string) => new TextDecoder().decode(pack.files.get(path));
   return { files: pack.files, read, raw: JSON.parse(read("Quests_RP/ui/chest_screen.json")) as Record<string, UiControl> };
 }
@@ -75,14 +77,68 @@ it("draws recipes beside the description, and under it in the journal", async ()
   expect(body.controls!.flatMap(Object.keys).slice(0, 5)).toEqual(["description", "recipe_gap_0", "recipe_0", "recipe_gap_1", "recipe_1"]);
 });
 
+it("keeps recipe text inside the scroll area", async () => {
+  for (const id of ["adrift", "journal"] as const) {
+    const { raw } = await build(id, sample([filled("crafting")]));
+    const panels = Object.values(raw).flatMap(value => value?.controls ? find(value, /^recipe_\d+$/) : []);
+    expect(panels.length).toBeGreaterThan(0);
+    // The game draws a label with allow_clipping false even where its scroll area hides it.
+    expect(JSON.stringify(panels)).not.toContain("allow_clipping");
+  }
+});
+
+it("rotates several ways together, one frame per way", async () => {
+  const recipe: Recipe = { ...blankRecipe("r"), output: cell("stick") };
+  recipe.inputs[0] = cell("a"); recipe.inputs[1] = cell("rod");
+  const second = [...recipe.inputs], third = [...recipe.inputs];
+  second[0] = cell("b"); third[0] = null; third[4] = cell("c");
+  recipe.ways = [second, third];
+  expect(slotCarousel(recipe, 0)).toEqual({ kind: "item", slots: true, ids: ["minecraft:a", "minecraft:b", ""] });
+  expect(slotCarousel(recipe, 4)!.ids).toEqual(["", "", "minecraft:c"]);
+  expect(slotCarousel(recipe, 1)).toBeUndefined();
+  expect(recipeMaterials(recipe).map(entry => entry.varies)).toEqual([true, false]);
+  expect(missingCells({ ...recipe, ways: [second, blankRecipe("x").inputs] })).toEqual([0]);
+
+  const icons = new Map(["a", "b", "c", "rod", "stick"].map(id => ["minecraft:" + id, encodePNG(new Uint8Array(64 * 64 * 4).fill(255), 64, 64)]));
+  const { raw, files } = await build("adrift", sample([recipe]), {}, icons);
+  const content = Object.entries(raw).find(([key]) => key.startsWith("detail_recipes_"))![1];
+  const textures = [0, 4].map(i => find(content, "item_" + i)[0][1].texture as string);
+  for (const texture of textures) expect(decode(files.get(`Quests_RP/${texture}.png`)!).width).toBe(3 * 64);
+  // A slot that is empty in the shown way still appears for the ways that use it.
+  expect(new Set(textures).size).toBe(2);
+  expect(find(content, "item_2")).toHaveLength(0);
+});
+
+it("draws and names filled bottles", async () => {
+  const recipe = filled("brewing");
+  recipe.inputs[1] = { items: [{ itemId: "minecraft:potion", potion: "awkward" }] };
+  recipe.output = { items: [{ itemId: "minecraft:potion", potion: "strong_swiftness" }] };
+  const { raw, read } = await build("btb", sample([recipe]));
+  const content = Object.entries(raw).find(([key]) => key.startsWith("detail_recipes_"))![1];
+  expect(find(content, "item_output")[0][1].texture).toBe("textures/items/potion_bottle_moveSpeed");
+  expect(read("Quests_RP/texts/en_US.lang")).toMatch(/\.title=Brewing Stand: Potion of Swiftness II/);
+  expect(read("Quests_RP/texts/ja_JP.lang")).toMatch(/\.title=醸造台：俊敏のポーション II/);
+  expect(read("Quests_RP/texts/zh_CN.lang")).toMatch(/\.materials=.*粗制药水 ×1/);
+});
+
+it("opens recipes saved with the stations of the first version", () => {
+  const config = sample([filled("furnace")]);
+  const saved = JSON.parse(JSON.stringify(config));
+  const [quest] = saved.campaigns[0].quests;
+  quest.recipes = [{ ...quest.recipes[0], station: "smoker" }, { id: "map", station: "cartography", inputs: [null, null], output: null }];
+  expect(questConfigSchema.parse(saved).campaigns[0].quests[0].recipes!.map(recipe => recipe.station)).toEqual(["furnace"]);
+  quest.recipes = [quest.recipes[1]];
+  expect(questConfigSchema.parse(saved).campaigns[0].quests[0].recipes).toBeUndefined();
+});
+
 it("shows a bounty's recipes too", async () => {
   const config = loadSampleConfig();
   config.bounties = [{ id: "board", titleKey: "board", icon: "book", slots: 1, maxActive: 1, refreshMinutes: 5, cooldownMinutes: 5, failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
-    pools: [{ id: "pool", weight: 1, bounties: [{ id: "hunt", titleKey: "title", descriptionKey: "text", icon: "book", weight: 1, reputation: 1, recipes: [filled("smoker")],
+    pools: [{ id: "pool", weight: 1, bounties: [{ id: "hunt", titleKey: "title", descriptionKey: "text", icon: "book", weight: 1, reputation: 1, recipes: [filled("furnace")],
       conditions: [{ id: "check", type: "checkmark" }], rewards: [{ id: "xp", type: "xp", unit: "levels", amount: 1 }] }] }] }];
   const { raw, read, files } = await build("btb", config, { board: "Board", title: "Hunt", text: "Text" });
   expect(find(raw.detail_recipes_bty_hunt, "recipe_0")).toHaveLength(1);
-  expect(read("Quests_RP/texts/en_US.lang")).toContain("tzgq.detail.bty_hunt.recipe.0.title=Smoker");
+  expect(read("Quests_RP/texts/en_US.lang")).toContain("tzgq.detail.bty_hunt.recipe.0.title=Furnace");
   expect(files.has("Quests_RP/textures/tzgq/recipe/furnace.png")).toBe(true);
   // Recipes are drawn only; the scripts know nothing about them.
   expect(read("Quests_BP/scripts/generated/bounty.js")).not.toContain("recipes");

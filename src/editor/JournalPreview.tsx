@@ -539,7 +539,7 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
         const line = (part: string) => { const key = `tzgq.detail.${detailId}.recipe.${index}.${part}`; const value = text(key); return value === key ? "" : value; };
         return <div key={recipe.id} className="journal-recipe" data-journal-recipe={index}>
           <p><McText text={line("title")} /></p>
-          <RecipePicture recipe={recipe}>{(slot, cell, style, place) => cell && <span key={`${slot}_${place}`} className="recipe-cell-art" style={style}><CellArt cell={cell} /></span>}</RecipePicture>
+          <RecipePicture recipe={recipe}>{(slot, cell, style, place, frames) => (cell || frames) && <span key={`${slot}_${place}`} className="recipe-cell-art" style={style}><CellArt cell={cell} frames={frames} /></span>}</RecipePicture>
           <p className="journal-recipe-materials"><McText text={line("materials")} /></p>
           {fields?.recipe(index)}
         </div>;

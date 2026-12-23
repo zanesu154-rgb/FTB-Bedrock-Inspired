@@ -36,7 +36,7 @@ import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTo
 import { toolWarnings } from "./useOnBlock";
 import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type Quest, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
-import { cellAt, missingCells, questCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, recipeCells, withoutRecipes } from "./recipe";
+import { cellAt, missingCells, questCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeCells, recipeWays, withoutRecipes } from "./recipe";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
 import { bountyArtConfig, boardSlots, BOARD_LIMIT, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
@@ -482,6 +482,9 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         const missing = missingCells(recipe);
         if (missing.some(slot => slot !== "output")) push({ severity: "error", code: "recipe.input", message: message(site, "validation.recipe.input", { id: quest.id, n }), loc });
         if (missing.includes("output")) push({ severity: "error", code: "recipe.output", message: message(site, "validation.recipe.output", { id: quest.id, n }), loc });
+        const ways = recipeWays(recipe).length;
+        if (ways > RECIPE_WAY_LIMIT) push({ severity: "error", code: "recipe.ways",
+          message: message(site, "validation.recipe.ways", { id: quest.id, n, count: ways, max: RECIPE_WAY_LIMIT }), loc });
         for (const cell of recipeCells(recipe)) {
           if (cell.items.length > RECIPE_CELL_LIMIT) push({ severity: "error", code: "recipe.items",
             message: message(site, "validation.recipe.items", { id: quest.id, n, count: cell.items.length, max: RECIPE_CELL_LIMIT }), loc });

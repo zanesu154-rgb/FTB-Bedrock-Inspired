@@ -2072,7 +2072,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const about = name === "sign_about";
   // Signs grow their text with the planks, so their lines follow the font.
   const signLine = /^(?:sign_|refill_timer$|need$|rarity$)/.test(name) || name === "status";
-  const wraps = about || scene.paperBoard && control.text === "#text" || name === "description" ||
+  const wraps = about || scene.paperBoard && control.text === "#text" || name === "description" || name === "materials" ||
     // Journal condition names have one line and end in "...".
     name === "name" && !(scene.paperBoard && rect.height <= 12) || name === "modal_message" || control.allow_clipping === false;
   // Fade and clip the same browser layer so fractional preview scaling can't expose the reel under the fade textures.

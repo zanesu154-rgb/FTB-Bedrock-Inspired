@@ -263,10 +263,12 @@ const rewardV2 = z.discriminatedUnion("type", [
   }
 });
 
-export const recipeStations = ["crafting", "furnace", "blast_furnace", "smoker", "smithing", "anvil", "grindstone", "brewing", "cartography"] as const;
+export const recipeStations = ["crafting", "furnace", "smithing", "anvil", "grindstone", "brewing"] as const;
 const recipeCell = z.object({
   /** Several items can stand in for each other; their icons rotate. */
-  items: z.array(z.object({ itemId: resourceId }).strict()).min(1),
+  items: z.array(z.object({ itemId: resourceId,
+    /** What is in a potion bottle, as brewing recipes name it: "swiftness", "long_swiftness" (src/schema/potions.ts). */
+    potion: z.string().regex(/^[a-z0-9_]+$/).optional() }).strict()).min(1),
   count: z.number().int().min(1).max(64).optional(),
   textKey: langKey.optional(),
 }).strict();
@@ -276,11 +278,19 @@ const recipe = z.object({
   /** One entry per input of the station (src/schema/recipe.ts). */
   inputs: z.array(recipeCell.nullable()), output: recipeCell.nullable(),
   shapeless: z.literal(true).optional(),
+  /** Other inputs that make the same thing at the same station. The picture takes turns showing them. */
+  ways: z.array(z.array(recipeCell.nullable())).min(1).optional(),
 }).strict();
 export type RecipeStation = (typeof recipeStations)[number];
 export type RecipeCell = z.infer<typeof recipeCell>;
 export type Recipe = z.infer<typeof recipe>;
-const recipes = z.array(recipe).min(1).optional();
+// Before release the three furnaces were separate stations and there was a cartography table.
+const recipes = z.preprocess(value => {
+  if (!Array.isArray(value)) return value;
+  const list = value.filter(entry => entry?.station !== "cartography").map(entry =>
+    entry?.station === "blast_furnace" || entry?.station === "smoker" ? { ...entry, station: "furnace" } : entry);
+  return list.length ? list : undefined;
+}, z.array(recipe).min(1).optional());
 
 const quest = z
   .object({
