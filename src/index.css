@@ -2447,6 +2447,8 @@ dialog.modal-root[open] {
 .board-pools button { flex: none; min-height: 0; padding: 0 5px; border: 0; border-radius: 0; background: #3b2a1a; color: #d8c9b0; font: inherit; white-space: nowrap; }
 .board-pools button[aria-selected="true"] { background: #b8945f; color: #2b1c0c; }
 .board-scroll { position: relative; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #8b8b8b transparent; }
+/* Right-aligned text would lose the last stroke of its last letter. */
+[data-ui-control^="bounty_s"] [data-ui-control="status"], [data-ui-control^="bounty_s"] [data-ui-control="status"] > .json-ui-label-text { overflow: visible !important; }
 .board-card { position: absolute; }
 /* The signs already show these texts, and the list would cut the tooltips off. */
 .board-list .preview-tooltip { display: none; }
