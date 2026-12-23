@@ -1,3 +1,4 @@
+import { formatEnergy } from "../schema/energy";
 import { NORMALIZED_HOVER } from "./statusBadge";
 import type { SiteLocale } from "../i18n/registry";
 import { message } from "../i18n/messages";
@@ -1047,7 +1048,7 @@ export const vanillaItemNameIds = [...new Set([
 ])];
 
 const isEntityType = (type: string) => (type === "kill" || type === "tame" || type === "breed") || type === "interact_entity";
-const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "use_item";
+const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "nearby_energy" || type === "use_item";
 
 export function detailName(id: string, type: string, itemNames?: ItemNames) {
   const imported = isEntityType(type) ? itemNames?.["entity:" + id] : isItemType(type) ? itemNames?.[id] :
@@ -1088,6 +1089,11 @@ export function nearbyText(entry: Extract<Condition, { type: "nearby_block" }>, 
   return dimension ? dimension + " · " + text : text;
 }
 
+export function energyText(entry: Extract<Condition, { type: "nearby_energy" }>, locale: SiteLocale, name?: string, dimension?: string) {
+  const text = message(locale, "ui.energy.text", { name: name ?? message(locale, "ui.energy." + entry.target), amount: formatEnergy(entry.amount), radius: entry.radius });
+  return dimension ? dimension + " · " + text : text;
+}
+
 export function conditionWithWhen(text: string, entry: Condition, locale: SiteLocale, itemNames?: ItemNames, custom = false) {
   if (custom) return text;
   const use = entry.type === "use_item" && entry.when?.onBlock?.sneaking
@@ -1118,6 +1124,10 @@ export function defaultConditionText(entry: Condition, locale: SiteLocale, forma
   if (entry.type === "nearby_block") {
     const dimension = entry.dimensionId && (detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId);
     return nearbyText(entry, targetLocale ?? locale, anyOfName(entry, targetLocale ?? locale, itemNames), dimension);
+  }
+  if (entry.type === "nearby_energy") {
+    const dimension = entry.dimensionId && (detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId);
+    return energyText(entry, targetLocale ?? locale, entry.blockId && anyOfName(entry, targetLocale ?? locale, itemNames), dimension);
   }
   if (entry.type === "tame" || entry.type === "breed") {
     const language = targetLocale ?? locale;

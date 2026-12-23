@@ -23,6 +23,7 @@ import { AnyOfFields } from "./AnyOfFields";
 import { conditionTargets, isAnyOf, supportsAnyOf } from "../../schema/anyOf";
 import { Caption, Field, IntegerField, projectField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
+import { energyKinds, ENERGY_RADIUS, formatEnergy, parseEnergy, type EnergyKind } from "../../schema/energy";
 import { whenIsActive } from "../../export/whenText";
 import { conditionPlaceholder } from "../editLanguage";
 import { conditionSummary, rewardSummary } from "./summaries";
@@ -42,6 +43,7 @@ export const conditionChoices = {
   reach_dimension: ["minecraft:netherrack", "ui.reachDimension", "ui.checksWhetherThePlayerEntersTheTargetDimension"],
   reach_biome: ["minecraft:grass_block", "ui.reachBiome", "ui.checksWhetherThePlayerEntersTheTargetBiome"],
   nearby_block: ["minecraft:grass_block", "ui.nearbyBlock", "ui.nearbyCheck"],
+  nearby_energy: ["minecraft:redstone", "ui.energy.title", "ui.energy.help"],
   reach_height: ["minecraft:elytra", "ui.reachHeight", "ui.checkIfThePlayerReachesATargetY"],
   enter_structure: ["minecraft:compass", "ui.structure.title", "ui.structure.distance"],
   reach_area: ["minecraft:compass", "ui.reachArea", "ui.checkIfThePlayerEntersACoordinateBox"],
@@ -206,7 +208,7 @@ function CopySnippet({ label, code }: { label: string; code: string }) {
 
 function anyOfField(entry: Condition): string {
   if (entry.type === "collect" || entry.type === "use_item") return "itemIds";
-  if (entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block") return "blockIds";
+  if (entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block" || entry.type === "nearby_energy") return "blockIds";
   return "entityIds";
 }
 
@@ -271,6 +273,19 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           <Field field={`conditions.${index}.family`} label={uiText("ui.familyID")} value={entry.family ?? ""}
             onCommit={value => replace({ ...entry, family: value.trim() })} />
         </>}
+        {entry.type === "nearby_energy" && <>
+          <label className="field">{uiText("ui.energy.target")}
+            <MiddleSelect value={entry.blockId === undefined ? entry.target : "block"} onChange={event => {
+              const { blockId: _block, blockIds: _blocks, ...rest } = entry;
+              const kind = event.target.value;
+              replace(kind === "block" ? { ...rest, target: "any", blockId: "utilitycraft:crusher" } : { ...rest, target: kind as EnergyKind });
+            }}>
+              {energyKinds.map(kind => <option key={kind} value={kind}>{uiText("ui.energy." + kind)}</option>)}
+              <option value="block">{uiText("ui.energy.block")}</option>
+            </MiddleSelect>
+          </label>
+          {entry.target === "battery" && <Caption text="ui.energy.creative" />}
+        </>}
         {target && <ResourceField advanced={advanced} target={target}
           field={`conditions.${index}.${conditionResourceField(entry)}`}
           onCommit={(id, count, alternatives) => replace(withResource(entry, id, count, alternatives))} />}
@@ -283,6 +298,19 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         {entry.type === "nearby_block" && <>
           <Caption text="ui.nearbyLimit" />
           <IntegerField min={2} max={8} field={`conditions.${index}.radius`} label={uiText("ui.nearbyRadius")} value={String(entry.radius)}
+            onCommit={value => replace({ ...entry, radius: value })} />
+          <ResourceField advanced={advanced} field={`conditions.${index}.dimensionId`}
+            target={{ kind: "dimension", id: entry.dimensionId ?? "" }}
+            onCommit={id => replace({ ...entry, dimensionId: id || undefined })} />
+          <button type="button" className="ghost" disabled={!entry.dimensionId}
+            onClick={() => replace({ ...entry, dimensionId: undefined })}>{uiText("ui.nearbyAnyDimension")}</button>
+        </>}
+        {entry.type === "nearby_energy" && <>
+          <Field field={`conditions.${index}.amount`} label={uiText("ui.energy.amount")} value={formatEnergy(entry.amount)}
+            hint={`${entry.amount.toLocaleString("en-US")} DE · ${uiText("ui.energy.amountHint")}`}
+            validate={text => parseEnergy(text) === undefined ? uiText("ui.energy.amountError") : undefined}
+            onCommit={text => replace({ ...entry, amount: parseEnergy(text)! })} />
+          <IntegerField {...ENERGY_RADIUS} field={`conditions.${index}.radius`} label={uiText("ui.energy.radius")} value={String(entry.radius)}
             onCommit={value => replace({ ...entry, radius: value })} />
           <ResourceField advanced={advanced} field={`conditions.${index}.dimensionId`}
             target={{ kind: "dimension", id: entry.dimensionId ?? "" }}
@@ -595,6 +623,7 @@ export function blankCondition(id: string, type: Condition["type"]): Condition {
   if (type === "reach_dimension") return { id, type, dimensionId: "minecraft:nether" };
   if (type === "reach_biome") return { id, type, biomeId: "minecraft:hell" };
   if (type === "nearby_block") return { id, type, blockId: "minecraft:trial_spawner", count: 1, radius: 6 };
+  if (type === "nearby_energy") return { id, type, target: "any", amount: 64000, radius: 8 };
   if (type === "reach_height") return { id, type, y: 200, direction: "above" };
   if (type === "enter_structure") return { id, type, structureId: firstStructure() ?? "", radius: 32 };
   if (type === "reach_area") return { id, type, dimensionId: "minecraft:overworld", min: [0, 60, 0], max: [10, 80, 10] };

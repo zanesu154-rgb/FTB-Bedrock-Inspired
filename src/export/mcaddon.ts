@@ -230,7 +230,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
   const sameItem = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
     entry.type === "collect" && entry.sameItem && isAnyOf(entry))));
-  const pollers = pollerPlan(hasNearby, hasStructures);
+  const pollers = pollerPlan(hasNearby, hasStructures,
+    artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_energy"))));
   for (const [source, bytes] of input.template) {
     const path = pollers.outputPath(source);
     if (!path) continue;

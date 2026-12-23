@@ -28,6 +28,7 @@ import { bookSize, projectBook, canvasViewport, pageInset, canvasOverflows, visi
 import { CONTAINER_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { edgeHidden, visibleEdges, pageEdges, samePageDepEdges } from "./edges";
+import { ENERGY_RADIUS, hasEnergyPack, MAX_ENERGY } from "./energy";
 import { isAt, linkedNode, pageNodes } from "./links";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, CANVAS_Y, pageContentBounds } from "../editor/geometry";
@@ -234,7 +235,7 @@ function addonHints(config: QuestConfig, ctx: ValidateContext, requirements: Cha
 }
 
 /** Conditions a player may already meet at the moment a quest unlocks. */
-const INSTANT_CONDITIONS = new Set<string>(["collect", "has_tag", "scoreboard", "reach_area", "reach_height", "reach_dimension", "reach_biome", "nearby_block", "enter_structure"]);
+const INSTANT_CONDITIONS = new Set<string>(["collect", "has_tag", "scoreboard", "reach_area", "reach_height", "reach_dimension", "reach_biome", "nearby_block", "nearby_energy", "enter_structure"]);
 
 function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetails = false): Issue[] {
   const issues: Issue[] = [];
@@ -512,6 +513,17 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         if (condition.type === "nearby_block" &&
           (!Number.isInteger(condition.radius) || condition.radius < 2 || condition.radius > 8)) {
           push({ severity: "error", code: "nearby.radius", message: message(site, "ui.nearbyRadiusError"), loc: at("radius") });
+        }
+        if (condition.type === "nearby_energy") {
+          if (!Number.isInteger(condition.radius) || condition.radius < ENERGY_RADIUS.min || condition.radius > ENERGY_RADIUS.max) {
+            push({ severity: "error", code: "energy.radius", message: message(site, "ui.integerBounds", ENERGY_RADIUS), loc: at("radius") });
+          }
+          if (!isPositiveInt(condition.amount) || condition.amount > MAX_ENERGY) {
+            push({ severity: "error", code: "energy.amount", message: message(site, "ui.energy.amountError"), loc: at("amount") });
+          }
+          if (!hasEnergyPack(ctx.importedResources)) {
+            push({ severity: "warning", code: "energy.pack", message: message(site, "ui.energy.pack"), loc: at("target") });
+          }
         }
         if (!knownCondition(condition.type)) {
           push({ severity: "error", code: "type.unknown", message: message(site, "validation.unknownConditionTypeP0", { p0: condition.type }), loc: qloc });
@@ -1089,7 +1101,7 @@ function isPositiveInt(value: unknown): boolean {
 function knownCondition(type: string): boolean {
   return [
     "collect", "kill", "tame", "breed", "break_block", "place_block", "interact_entity", "use_item",
-    "reach_dimension", "reach_biome", "nearby_block", "reach_height", "enter_structure", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
+    "reach_dimension", "reach_biome", "nearby_block", "nearby_energy", "reach_height", "enter_structure", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
   ].includes(type);
 }
 

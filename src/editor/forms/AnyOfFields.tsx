@@ -12,7 +12,7 @@ import { useFieldIssues } from "./FieldIssues";
 
 function primaryOf(entry: AnyOfCondition): string {
   return entry.type === "collect" || entry.type === "use_item" ? entry.itemId
-    : entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block" ? entry.blockId
+    : entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block" || entry.type === "nearby_energy" ? entry.blockId ?? ""
     : entry.entityId ?? "";
 }
 
@@ -24,7 +24,7 @@ export function AnyOfFields({ entry, field, onChange }: { entry: AnyOfCondition;
   const kind = anyOfKind(entry)!;
   const pickerKind = kind === "entity" ? "entity" : "item";
   const primary = primaryOf(entry);
-  const max = (entry.type === "tame" || entry.type === "breed") ? 7 : MAX_ALTERNATIVES;
+  const max = entry.type === "tame" || entry.type === "breed" || entry.type === "nearby_energy" ? 7 : MAX_ALTERNATIVES;
   const alternatives = conditionTargets(entry).slice(1);
   const group = "group" in entry ? itemFamily(entry.group) : undefined;
   const families = kind === "entity" ? [] : targetFamilies(entry.type, familiesFor(kind), importedResources, release);

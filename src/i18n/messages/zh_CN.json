@@ -2208,5 +2208,20 @@
   "ui.link.deleted": "同时删除了 {count} 个链接。可以撤销。",
   "validation.link.orphan": "任务 {id} 的链接指向不存在的页面 {page}。",
   "validation.link.duplicate": "任务 {id} 在页面 {page} 上出现了两次。删除多余的链接。",
-  "validation.link.alwaysDone": "链接 {id} 出现时已经是完成状态，因为这一章要先完成它才能解锁。"
+  "validation.link.alwaysDone": "链接 {id} 出现时已经是完成状态，因为这一章要先完成它才能解锁。",
+  "ui.energy.title": "附近机器的能量",
+  "ui.energy.help": "需要 UtilityCraft。每 3 秒检查一次，附近有一台机器存够能量即可，不把多台相加，也不消耗能量。",
+  "ui.energy.text": "{radius} 格内有{name}存有至少 {amount} DE",
+  "ui.energy.target": "目标",
+  "ui.energy.any": "任意机器或电池",
+  "ui.energy.battery": "电池",
+  "ui.energy.machine": "机器",
+  "ui.energy.generator": "发电机",
+  "ui.energy.block": "指定方块",
+  "ui.energy.creative": "UtilityCraft 把创造模式电池算作发电机，不算电池。",
+  "ui.energy.amount": "能量（DE）",
+  "ui.energy.amountHint": "可以输入 64K、1.5M、2G。不要超过机器的容量，例如粉碎机最多 64K。",
+  "ui.energy.amountError": "输入 1 到 1P 之间的整数，可以用 K、M、G、T，例如 64K。",
+  "ui.energy.radius": "范围（2–16 格）",
+  "ui.energy.pack": "没有导入 UtilityCraft。没装它的世界里，这个条件无法完成。"
 }

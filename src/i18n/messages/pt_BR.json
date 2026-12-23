@@ -2208,5 +2208,20 @@
   "ui.link.deleted": "{count} vínculos também foram excluídos. Você pode desfazer.",
   "validation.link.orphan": "A missão {id} tem um vínculo com a página {page}, que não existe.",
   "validation.link.duplicate": "A missão {id} aparece duas vezes na página {page}. Exclua o vínculo extra.",
-  "validation.link.alwaysDone": "O vínculo de {id} já aparecerá concluído, pois este capítulo só abre depois dessa missão."
+  "validation.link.alwaysDone": "O vínculo de {id} já aparecerá concluído, pois este capítulo só abre depois dessa missão.",
+  "ui.energy.title": "Energia de máquina próxima",
+  "ui.energy.help": "Requer UtilityCraft. A cada 3 segundos verifica se há uma máquina próxima com energia suficiente. As máquinas não são somadas e nenhuma energia é gasta.",
+  "ui.energy.text": "{name} a até {radius} blocos com pelo menos {amount} DE",
+  "ui.energy.target": "Alvo",
+  "ui.energy.any": "Qualquer máquina ou bateria",
+  "ui.energy.battery": "Bateria",
+  "ui.energy.machine": "Máquina",
+  "ui.energy.generator": "Gerador",
+  "ui.energy.block": "Bloco específico",
+  "ui.energy.creative": "O UtilityCraft trata a bateria criativa como gerador, não como bateria.",
+  "ui.energy.amount": "Energia (DE)",
+  "ui.energy.amountHint": "Você pode digitar 64K, 1.5M ou 2G. Não passe da capacidade da máquina: um triturador guarda 64K.",
+  "ui.energy.amountError": "Digite um número inteiro de 1 a 1P. K, M, G e T também valem, por exemplo 64K.",
+  "ui.energy.radius": "Alcance (2–16 blocos)",
+  "ui.energy.pack": "O UtilityCraft não foi importado. Sem ele no mundo, esta condição não pode ser concluída."
 }

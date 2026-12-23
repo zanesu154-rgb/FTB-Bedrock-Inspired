@@ -2208,5 +2208,20 @@
   "ui.link.deleted": "링크 {count}개도 함께 삭제했습니다. 실행 취소할 수 있습니다.",
   "validation.link.orphan": "퀘스트 {id}의 링크가 없는 페이지 {page}를 가리킵니다.",
   "validation.link.duplicate": "퀘스트 {id}이(가) 페이지 {page}에 두 번 있습니다. 남는 링크를 삭제하세요.",
-  "validation.link.alwaysDone": "{id} 링크는 나타날 때 이미 완료 상태입니다. 이 챕터는 그 퀘스트를 완료해야 열리기 때문입니다."
+  "validation.link.alwaysDone": "{id} 링크는 나타날 때 이미 완료 상태입니다. 이 챕터는 그 퀘스트를 완료해야 열리기 때문입니다.",
+  "ui.energy.title": "근처 기계의 에너지",
+  "ui.energy.help": "UtilityCraft가 필요합니다. 3초마다 근처에 에너지가 충분한 기계가 한 대 있는지 확인합니다. 여러 대를 합산하지 않으며 에너지를 소모하지 않습니다.",
+  "ui.energy.text": "{radius}블록 이내의 {name}에 {amount} DE 이상",
+  "ui.energy.target": "대상",
+  "ui.energy.any": "기계 또는 배터리",
+  "ui.energy.battery": "배터리",
+  "ui.energy.machine": "기계",
+  "ui.energy.generator": "발전기",
+  "ui.energy.block": "특정 블록",
+  "ui.energy.creative": "UtilityCraft는 크리에이티브 배터리를 배터리가 아닌 발전기로 분류합니다.",
+  "ui.energy.amount": "에너지(DE)",
+  "ui.energy.amountHint": "64K, 1.5M, 2G처럼 입력할 수 있습니다. 기계 용량을 넘지 마세요. 분쇄기는 최대 64K입니다.",
+  "ui.energy.amountError": "1부터 1P까지의 정수를 입력하세요. 64K처럼 K, M, G, T도 쓸 수 있습니다.",
+  "ui.energy.radius": "범위(2~16블록)",
+  "ui.energy.pack": "UtilityCraft를 가져오지 않았습니다. 월드에 없으면 이 조건을 완료할 수 없습니다."
 }

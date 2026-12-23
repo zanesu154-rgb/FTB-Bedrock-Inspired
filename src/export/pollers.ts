@@ -3,11 +3,12 @@ import { STRUCTURE_SCRIPT } from "./packVersions";
 const root = "Quests_BP/scripts/conditions/";
 const extensions = [
   { name: "nearby_block", path: root + "nearbyBlock.js", start: "startNearby" },
+  { name: "nearby_energy", path: root + "nearbyEnergy.js", start: "startEnergy" },
   { name: "enter_structure", path: STRUCTURE_SCRIPT, start: "startStructurePolling" },
 ] as const;
 
-export function pollerPlan(nearby_block: boolean, enter_structure: boolean) {
-  const enabled = { nearby_block, enter_structure };
+export function pollerPlan(nearby_block: boolean, enter_structure: boolean, nearby_energy = false) {
+  const enabled = { nearby_block, nearby_energy, enter_structure };
   const active = extensions.filter(entry => enabled[entry.name]);
   return {
     outputPath(path: string) {

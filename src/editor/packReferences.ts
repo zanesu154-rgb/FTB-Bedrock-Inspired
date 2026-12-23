@@ -1,3 +1,4 @@
+import { ENERGY_ENTITY } from "../schema/energy";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import type { QuestConfig } from "../schema/quest";
 import type { Issue } from "../schema/validate";
@@ -19,10 +20,14 @@ export function resourceReferences(config: QuestConfig, missing: ReadonlySet<str
       const key = world ? world + ":" + value : entity ? `entity:${value}` : icon ? releaseIdFor(value) ?? value : value;
       if (typeof missing === "function" ? missing(key) : missing.has(key)) result.push({ id: value, key, loc: { ...loc, field } });
     } else if (Array.isArray(value)) value.forEach((entry, i) => walk(entry, loc, field ? `${field}.${i}` : String(i), entity));
-    else if (value && typeof value === "object") for (const [key, entry] of Object.entries(value)) {
+    else if (value && typeof value === "object") {
+      // Without a block the condition names no resource, yet it still needs the pack.
+      if ((value as { type?: string }).type === "nearby_energy") walk(ENERGY_ENTITY, loc, `${field}.entityId`, true);
+      for (const [key, entry] of Object.entries(value)) {
       const type = (value as { type?: string }).type;
       const entityField = key === "entityId" || key === "entityIds" || (key === "anyOf" && (type === "kill" || type === "interact_entity"));
       walk(entry, loc, field ? `${field}.${key}` : key, entityField);
+      }
     }
   };
   const { campaigns, ...book } = config;

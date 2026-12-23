@@ -2208,5 +2208,20 @@
   "ui.link.deleted": "リンクも {count} 件削除しました。元に戻せます。",
   "validation.link.orphan": "クエスト {id} のリンク先のページ {page} が存在しません。",
   "validation.link.duplicate": "クエスト {id} がページ {page} に 2 回あります。余分なリンクを削除してください。",
-  "validation.link.alwaysDone": "{id} のリンクは、表示された時点で完了済みです。この章はそのクエストの完了後に解放されるためです。"
+  "validation.link.alwaysDone": "{id} のリンクは、表示された時点で完了済みです。この章はそのクエストの完了後に解放されるためです。",
+  "ui.energy.title": "近くの機械のエネルギー",
+  "ui.energy.help": "UtilityCraft が必要です。3 秒ごとに、近くに十分なエネルギーを蓄えた機械が 1 台あるか確認します。複数台の合計ではなく、エネルギーも消費しません。",
+  "ui.energy.text": "{radius} ブロック以内の{name}に {amount} DE 以上",
+  "ui.energy.target": "対象",
+  "ui.energy.any": "機械またはバッテリー",
+  "ui.energy.battery": "バッテリー",
+  "ui.energy.machine": "機械",
+  "ui.energy.generator": "発電機",
+  "ui.energy.block": "ブロックを指定",
+  "ui.energy.creative": "UtilityCraft では、クリエイティブバッテリーはバッテリーではなく発電機として扱われます。",
+  "ui.energy.amount": "エネルギー（DE）",
+  "ui.energy.amountHint": "64K、1.5M、2G のように入力できます。機械の容量を超えないようにしてください（粉砕機は 64K まで）。",
+  "ui.energy.amountError": "1 から 1P までの整数を入力してください。64K のように K、M、G、T も使えます。",
+  "ui.energy.radius": "範囲（2～16 ブロック）",
+  "ui.energy.pack": "UtilityCraft がインポートされていません。ワールドに入っていないと、この条件は達成できません。"
 }

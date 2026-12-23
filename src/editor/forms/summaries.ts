@@ -1,4 +1,4 @@
-import { anyOfName, detailName, nearbyText, sameItemText, signed } from "../../export/detailUi";
+import { anyOfName, detailName, energyText, nearbyText, sameItemText, signed } from "../../export/detailUi";
 import { message } from "../../i18n/messages";
 import { conditionTargets, groupName, isAnyOf } from "../../schema/anyOf";
 import { withWhen } from "../../export/whenText";
@@ -14,7 +14,7 @@ import { resolveProjectText } from "../../schema/projectText";
 export type SummaryContext = { locale: Locale; projectLocale?: Locale; itemNames?: ItemNames; lang?: LangPack };
 
 const isEntityType = (type: string) => (type === "kill" || type === "tame" || type === "breed") || type === "interact_entity";
-const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "use_item";
+const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "nearby_energy" || type === "use_item";
 
 export function resourceName(id: string, type: string, { lang, locale, itemNames }: SummaryContext) {
   const imported = itemNames?.[isEntityType(type) ? "entity:" + id : id];
@@ -84,6 +84,9 @@ export function conditionSummary(condition: Condition, context: SummaryContext):
       break;
     case "nearby_block":
       return nearbyText(condition, context.locale, name(condition.blockId),
+        condition.dimensionId && resourceName(condition.dimensionId, "reach_dimension", context));
+    case "nearby_energy":
+      return energyText(condition, context.locale, condition.blockId && name(condition.blockId),
         condition.dimensionId && resourceName(condition.dimensionId, "reach_dimension", context));
     case "place_block":
       label = "ui.placeCountName";

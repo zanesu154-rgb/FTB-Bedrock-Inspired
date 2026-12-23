@@ -2208,5 +2208,20 @@
   "ui.link.deleted": "{count} links were deleted too. You can undo this.",
   "validation.link.orphan": "Quest {id} has a link to page {page}, which does not exist.",
   "validation.link.duplicate": "Quest {id} appears twice on page {page}. Delete the extra link.",
-  "validation.link.alwaysDone": "The link to {id} will already be complete when it appears, because this chapter only unlocks after that quest."
+  "validation.link.alwaysDone": "The link to {id} will already be complete when it appears, because this chapter only unlocks after that quest.",
+  "ui.energy.title": "Nearby machine energy",
+  "ui.energy.help": "Needs UtilityCraft. Checks every 3 seconds for one nearby machine with enough energy. Machines are not added together, and no energy is used.",
+  "ui.energy.text": "{name} within {radius} blocks holding at least {amount} DE",
+  "ui.energy.target": "Target",
+  "ui.energy.any": "Any machine or battery",
+  "ui.energy.battery": "Battery",
+  "ui.energy.machine": "Machine",
+  "ui.energy.generator": "Generator",
+  "ui.energy.block": "Specific block",
+  "ui.energy.creative": "UtilityCraft counts the Creative Battery as a generator, not a battery.",
+  "ui.energy.amount": "Energy (DE)",
+  "ui.energy.amountHint": "You can type 64K, 1.5M or 2G. Stay within what the machine can hold: a Crusher holds 64K.",
+  "ui.energy.amountError": "Enter a whole amount from 1 to 1P. K, M, G and T work too, for example 64K.",
+  "ui.energy.radius": "Range (2–16 blocks)",
+  "ui.energy.pack": "UtilityCraft is not imported. Without it in the world, this condition cannot be completed."
 }

@@ -23,7 +23,7 @@ export type ResourceTarget = {
   selectionLimit?: number;
   tame?: boolean;
   breed?: boolean;
-  restriction?: "nearby_block" | "place_block" | "interact_entity";
+  restriction?: "nearby_block" | "nearby_energy" | "place_block" | "interact_entity";
 };
 export const resourceLabels = { item: "ui.item", entity: "ui.entity", dimension: "ui.dimension", biome: "ui.biome" };
 const types = { item: "item", entity: "kill", dimension: "reach_dimension", biome: "reach_biome" };
@@ -37,6 +37,7 @@ const official: OfficialCatalog = catalog;
 export function targetRestriction(type: Condition["type"]) {
   if (type === "tame") return { tame: true, selectionLimit: 8 };
   if (type === "breed") return { breed: true, selectionLimit: 8 };
+  if (type === "nearby_energy") return { restriction: type, selectionLimit: 8 } as const;
   return type === "nearby_block" || type === "place_block" || type === "interact_entity" ? { restriction: type } : {};
 }
 
@@ -66,11 +67,14 @@ export function allowedTarget(restriction: ResourceTarget["restriction"], id: st
   const short = id.slice("minecraft:".length);
   if (restriction === "interact_entity") return !vanilla || interactiveEntities.has(short);
   const resource = imported[id];
+  // Machines come from UtilityCraft and the packs that extend it.
+  if (restriction === "nearby_energy" && (vanilla || !resource)) return id.startsWith("utilitycraft:");
   if (resource?.kind === "block" || resource?.placeable) return true;
   return vanilla && (restriction === "nearby_block" || !unplaceable.has(short)) && (release?.catalog?.items[id]?.block ?? official.items[id]?.block ?? false);
 }
 
 export function targetFamilies(type: Condition["type"], families: ItemFamily[], imported: ImportedResources, release?: ReleaseArt) {
+  if (type === "nearby_energy") return [];
   if (type !== "nearby_block" && type !== "place_block") return families;
   return families.map(family => ({
     ...family, members: family.members.filter(id => allowedTarget(type, id, imported, release)),
@@ -140,6 +144,7 @@ export function entryTarget(entry: Condition | Reward | LeafReward): ResourceTar
   if (entry.type === "bundle") return { kind: "item", id: entry.icon || entry.items[0]?.itemId || "" };
   const alternatives = supportsAnyOf(entry) ? conditionTargets(entry).slice(1) : undefined;
   if ("itemId" in entry) return { kind: "item", id: entry.itemId, count: entry.count, allowCountRange: entry.type === "item", alternatives };
+  if (entry.type === "nearby_energy") return entry.blockId ? { kind: "item", id: entry.blockId, ...targetRestriction(entry.type), alternatives } : undefined;
   if ("blockId" in entry) return { kind: "item", id: entry.blockId, ...targetRestriction(entry.type), count: entry.count, alternatives };
   if ("entityId" in entry && entry.entityId) return { kind: "entity", id: entry.entityId, ...targetRestriction(entry.type), count: entry.count, alternatives };
   if ("biomeId" in entry) return { kind: "biome", id: entry.biomeId };
@@ -148,6 +153,7 @@ export function entryTarget(entry: Condition | Reward | LeafReward): ResourceTar
 
 export function withResource<T extends Condition | Reward>(entry: T, id: string, count?: number | string, alternatives?: string[]): T {
   if (entry.type === "item") return { ...entry, itemId: id, count: count ?? entry.count };
+  if (entry.type === "nearby_energy") return withTargets(entry, id, alternatives ?? conditionTargets(entry).slice(1)) as T;
   const fixedCount = typeof count === "number" ? count : undefined;
   if (alternatives && supportsAnyOf(entry)) {
     const previous = conditionTargets(entry);

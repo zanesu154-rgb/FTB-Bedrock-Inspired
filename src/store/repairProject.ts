@@ -61,6 +61,7 @@ function repairConfig(config: unknown, prefix: string, changes: NumberChange[]) 
       else if (/\.pages\.\d+\.(width|height)$/.test(field)) next = clamp(value, 1);
       else if (key === "frameSize") next = clamp(value, 16, 96);
       else if (key === "radius" && owner.type === "nearby_block") next = clamp(value, 2, 8);
+      else if (key === "radius" && owner.type === "nearby_energy") next = clamp(value, 2, 16);
       else if (key === "radius" && owner.type === "enter_structure") next = clamp(value, 16, 64);
       else if (/\.conditions\.\d+\.(y|min|when\.height\.(min|max)|((when\.area\.)?(min|max)\.\d+))$/.test(field)) {
         next = clamp(value, Number.MIN_SAFE_INTEGER);
