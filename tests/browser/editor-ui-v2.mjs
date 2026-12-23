@@ -23,7 +23,7 @@ async function setup(phone) {
   await ready.waitFor();
   if (phone) {
     await ready.tap();
-    await page.locator(".canvas-actionbar button:enabled:first-child").waitFor();
+    await page.locator(".canvas-actionbar button:enabled:not(.quest-search-open)").first().waitFor();
   } else await ready.click();
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });

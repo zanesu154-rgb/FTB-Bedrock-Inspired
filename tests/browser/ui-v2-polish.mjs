@@ -84,7 +84,7 @@ async function check(phone) {
     await page.locator('[data-quest="ready"] svg').first().click();
     const nodes = page.locator(".graph-embedded [data-quest]");
     const count = await nodes.count();
-    await page.locator(".canvas-actionbar button").first().click();
+    await page.locator(".canvas-actionbar button:not(.quest-search-open)").first().click();
     await page.waitForFunction(n => document.querySelectorAll(".graph-embedded [data-quest]").length === n+1, count);
     await page.goto(url + "community/");
     await page.locator(".brand img").waitFor();
