@@ -44,13 +44,14 @@ import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./icon
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import { signAssets, signBoard } from "./bountySigns";
-import { questSlotCarousels, stationLayouts, withoutRecipes } from "../schema/recipe";
+import { layoutOf, questSlotCarousels, withoutRecipes } from "../schema/recipe";
 import { exclusiveGroups } from "../schema/exclusive";
 import { hasLinks, linkedNode, pageNodes } from "../schema/links";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
 import { addPageLanguage, namedPageKey } from "./pageTitles";
 import { buildLayouts } from "./layout";
 import { encodePNG } from "./png";
+import { paintStation } from "./stationArt";
 import { edgeTexture, edgeTextureRect, STROKE, type EdgeWidth } from "./raster";
 import { clipLayer } from "./clipLayer";
 import { backgroundDigest, effectiveLayers, toPageBackground } from "./background";
@@ -190,7 +191,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   } satisfies ValidateContext;
   const issues = validate(input.config, context).filter((issue) => !forPreview || (
     // These can be drawn as they are. Without a picture there would be nothing to press to correct them.
-    !["bounty.active", "bounty.unlock", "bounty.pool_unlock", "bounty.offer_unlock", "bounty.limit", "recipe.input", "recipe.output", "bounty.recipe.input", "bounty.recipe.output"].includes(issue.code) &&
+    !["bounty.active", "bounty.unlock", "bounty.pool_unlock", "bounty.offer_unlock", "bounty.limit", "recipe.input", "recipe.output", "bounty.recipe.input", "bounty.recipe.output", "recipe.station", "bounty.recipe.station"].includes(issue.code) &&
     !["layout.margin", "layout.phoneWidth", "lang.missing", "bounty.lang.missing", "lang.escape", "bounty.lang.escape"].includes(issue.code) && !(input.tutorialPreview && issue.code === "condition.empty")
   ));
   const gate = exportGate(issues, input.confirmOverLimit === true);
@@ -342,7 +343,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const detailLang = detailLanguage(details, {
     en_US: { ...parseLang(enTemplate), ...authored("en_US") },
     zh_CN: { ...parseLang(zhTemplate), ...authored("zh_CN") },
-  }, itemNames);
+  }, itemNames, undefined, input.config.stations);
   if (checkChapters) for (const locale of ["en_US", "zh_CN"] as const) {
     detailLang[locale]["tzgq.ui.missing_addons"] = message(locale, "ui.addons.missing", { packs: "" }).trim();
   }
@@ -536,8 +537,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   const reelTextures = reelFrames.size ? new Map([...releaseTextures, ...reelFrames]) : releaseTextures;
   putText(files, "Quests_BP/scripts/generated/lottery.js", lotteryArtSource(artConfig.campaigns, reelTextures));
-  for (const file of new Set(artConfig.campaigns.flatMap(c => c.quests.flatMap(q => q.recipes ?? [])).map(recipe => stationLayouts[recipe.station].art))) {
-    copyTexture(input, put, `recipe/${file}.png`);
+  const layouts = artConfig.campaigns.flatMap(c => c.quests.flatMap(q => q.recipes ?? [])).map(recipe => layoutOf(recipe, input.config.stations));
+  for (const { art, custom } of new Map(layouts.map(layout => [layout.art, layout])).values()) {
+    if (custom) {
+      put(`Quests_RP/textures/tzgq/recipe/${art}.png`, paintStation(custom, name => templateTexture(input, `recipe/parts/${name}.png`), id => backgroundBytes.get(id)));
+    } else if (art) copyTexture(input, put, `recipe/${art}.png`);
   }
   if (bounty) {
     const icon = (id: string) => {
@@ -566,7 +570,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   // The generator uses the first slot for the target's names and grammar.
   const derive = (locale: typeof gameLocales[number], strings: Record<string, string>) => {
     const names = translatedNames(locale, itemNames);
-    const translated = detailLanguage(details, { en_US: strings, zh_CN: detailLang.zh_CN }, names, locale);
+    const translated = detailLanguage(details, { en_US: strings, zh_CN: detailLang.zh_CN }, names, locale, input.config.stations);
     if (checkChapters) translated.en_US["tzgq.ui.missing_addons"] = message(locale, "ui.addons.missing", { packs: "" }).trim();
     addPageLanguage(translated, built.pages, book.width);
     addSidebarLanguage(translated, built.pages);
@@ -613,7 +617,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     day: Boolean(input.releaseIcons?.has("minecraft:clock")),
     night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
   };
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);
@@ -822,10 +826,13 @@ function chestUiStats(chestUi: ChestUi, uiSource: string) {
 
 const emptyFrame = encodePNG(new Uint8Array(16 * 16 * 4), 16, 16);
 
-function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {
+function templateTexture(input: PackInput, name: string) {
   const bytes = input.template.get(`Quests_RP/textures/tzgq/${name}`);
   if (!bytes) throw new Error(uiText("error.mcaddon.86", { p0: name }));
-  put(`Quests_RP/textures/tzgq/${name}`, bytes);
+  return bytes;
+}
+function copyTexture(input: PackInput, put: (path: string, bytes: Uint8Array) => void, name: string) {
+  put(`Quests_RP/textures/tzgq/${name}`, templateTexture(input, name));
 }
 
 function replaced(path: string): boolean {

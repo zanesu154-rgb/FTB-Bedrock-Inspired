@@ -38,7 +38,8 @@ import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTo
 import { toolWarnings } from "./useOnBlock";
 import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type Quest, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
-import { cellAt, missingCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeCells, recipeTextKeys, recipeWays, withoutRecipes } from "./recipe";
+import { contentBox, STATION_INPUT_LIMIT, STATION_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, stationImages } from "./station";
+import { missingCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeCells, recipeTextKeys, recipeWays, withoutRecipes } from "./recipe";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
 import { bountyArtConfig, boardSlots, BOARD_LIMIT, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
 
@@ -277,7 +278,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         `${width}×${height} / GUI ${scale}${message(site, "validation.openParenthesis")}${Math.floor(canvas.width)}×${Math.floor(canvas.height)}${message(site, "validation.closeParenthesis")}`).join(message(site, "validation.separator")),
   });
   if (!bountyDetails) for (const issue of soundIssues(config, ctx)) push(issue);
-  for (const issue of backgroundIssues(config, ctx.backgrounds, site)) push(issue);
+  if (!bountyDetails) for (const issue of [...backgroundIssues(config, ctx.backgrounds, site), ...stationIssues(config, ctx, site)]) push(issue);
   for (const campaign of config.campaigns) {
     const loc = { campaignId: campaign.id };
     if (ctx.progressModeLocked && ctx.lockedModes && ctx.lockedModes[campaign.id] && ctx.lockedModes[campaign.id] !== campaign.progressMode) {
@@ -481,7 +482,11 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       for (const [index, recipe] of quest.recipes?.entries() ?? []) {
         const loc = { ...qloc, field: `recipes.${index}` };
         const n = index + 1;
-        const missing = missingCells(recipe);
+        if (recipe.station === "custom" && !config.stations?.some(station => station.id === recipe.stationId)) {
+          push({ severity: "error", code: "recipe.station", message: message(site, "validation.recipe.station", { id: quest.id, n }), loc });
+          continue;
+        }
+        const missing = missingCells(recipe, config.stations);
         if (missing.some(slot => slot !== "output")) push({ severity: "error", code: "recipe.input", message: message(site, "validation.recipe.input", { id: quest.id, n }), loc });
         if (missing.includes("output")) push({ severity: "error", code: "recipe.output", message: message(site, "validation.recipe.output", { id: quest.id, n }), loc });
         const ways = recipeWays(recipe).length;
@@ -492,7 +497,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
             message: message(site, "validation.recipe.items", { id: quest.id, n, count: cell.items.length, max: RECIPE_CELL_LIMIT }), loc });
           const { itemId } = cell.items[0];
           // The result is only drawn, so it needs no name.
-          if (cell !== cellAt(recipe, "output") && !cell.textKey && !detailName(itemId, "item", ctx.itemNames)) push({ severity: "warning", code: "detail.name",
+          if (cell !== recipe.output && !recipe.moreOutputs?.includes(cell) && !cell.textKey && !detailName(itemId, "item", ctx.itemNames)) push({ severity: "warning", code: "detail.name",
             message: message(site, "validation.questP0HasNoDisplayNameForP1", { p0: quest.id, p1: itemId }), loc });
         }
       }
@@ -983,6 +988,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   }
 
   const keys = referencedKeys(config, ctx.lang);
+  if (!bountyDetails) keys.push(...(config.stations ?? []).map(station => station.titleKey));
   if (!bountyDetails && Object.values(ctx.lang).some(strings => strings["pack.name"]?.trim())) keys.push("pack.name");
   const descriptionKeys = multilineKeys(config);
   for (const key of keys) {
@@ -1073,7 +1079,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     considerIcon(site, board.icon, ctx, { field: "bounty.icon" }, push);
     // Validate shared condition, reward, language and icon rules with the normal quest path.
     const questIssues = validateProject({
-      schemaVersion: 2, campaigns: [{
+      schemaVersion: 2, ...(config.stations ? { stations: config.stations } : {}), campaigns: [{
         id: "bounty", titleKey: board.titleKey, progressMode: "solo",
         chapters: [{ id: "bounty", titleKey: board.titleKey, icon: board.icon, order: 1,
           pages: [{ id: "bounty", width: 512, height: 512 }] }],
@@ -1152,10 +1158,32 @@ function referencedKeys(config: QuestConfig, lang: LangPack): string[] {
   return [...new Set(keys)];
 }
 
+/** The station window keeps to these limits, so only a file edited by hand breaks them. */
+function stationIssues(config: QuestConfig, ctx: ValidateContext, site: SiteLocale): Issue[] {
+  const stations = config.stations ?? [];
+  const loc = { field: "stations" };
+  const issues: Issue[] = dupes(stations.map(station => station.id)).map(id =>
+    ({ severity: "error", code: "id.duplicate", message: message(site, "validation.station.duplicate", { id }), loc }));
+  if (stations.length > STATION_LIMIT) issues.push({ severity: "error", code: "station.limit", message: message(site, "validation.station.limit", { count: stations.length, max: STATION_LIMIT }), loc });
+  for (const station of stations) {
+    const name = resolveProjectText(ctx.lang, site, station.titleKey).value || station.id;
+    const { inputs, outputs, parts, size: [width, height] } = station;
+    if (!inputs.length || !outputs.length) issues.push({ severity: "error", code: "station.slots", message: message(site, "validation.station.slots", { name }), loc });
+    for (const [key, list, max] of [["ui.station.inputs", inputs, STATION_INPUT_LIMIT], ["ui.station.outputs", outputs, STATION_OUTPUT_LIMIT], ["ui.station.parts", parts, STATION_PART_LIMIT]] as const) {
+      if (list.length > max) issues.push({ severity: "error", code: "station.count", message: message(site, "validation.station.count", { name, what: message(site, key), count: list.length, max }), loc });
+    }
+    const box = contentBox(station);
+    if (width > STATION_SIZE[0] || height > STATION_SIZE[1] || box.x < 0 || box.y < 0 || box.x + box.width > width || box.y + box.height > height) {
+      issues.push({ severity: "error", code: "station.size", message: message(site, "validation.station.size", { name, width: STATION_SIZE[0], height: STATION_SIZE[1] }), loc });
+    }
+  }
+  return issues;
+}
+
 function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8Array> | undefined, site: SiteLocale): Issue[] {
   const issues: Issue[] = [];
   const counted = new Map<Uint8Array, string[]>();
-  const check = (background: BackgroundConfig, loc: Issue["loc"], label: string) => {
+  const check = (background: Pick<BackgroundConfig, "assetId">, loc: Issue["loc"], label: string) => {
     const bytes = files?.get(background.assetId);
     if (!bytes) {
       issues.push({ severity: "error", code: "background.missing", message: message(site, "validation.p0IsMissingBackgroundImageP1", { p0: label, p1: background.assetId }), loc });
@@ -1173,6 +1201,9 @@ function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8A
     const label = [location.campaignId ?? message(site, "validation.questBook"), location.chapterId, location.pageId,
       layer.id, layer.fileName].filter(Boolean).join("/");
     check(layer, { ...location, field: "background" }, label);
+  }
+  for (const station of config.stations ?? []) for (const assetId of stationImages(station)) {
+    check({ assetId }, { field: "stations" }, message(site, "ui.station.label", { name: station.id }));
   }
   let total = 0;
   let crossing = "";

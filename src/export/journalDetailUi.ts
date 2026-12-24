@@ -13,6 +13,7 @@ import { inkColor, JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount
 import type { UiControl } from "./jsonUi";
 import type { BuiltPage } from "./layout";
 import { lotteryAnimated } from "./lottery";
+import type { Stations } from "../schema/recipe";
 import { recipeRows } from "./recipeUi";
 import { textWidth } from "./tooltipText";
 type Group = Record<string, UiControl>;
@@ -289,7 +290,7 @@ function progressBar(slot: number, single: boolean): UiControl {
 export function journalDetails(
   pages: BuiltPage[], language: LangPack | undefined, textures: ReadonlyMap<string, string>,
   strips?: IconStripRegistry, animations?: UsedFlipAnimations, _timeIcons?: { day: boolean; night: boolean },
-  foreground?: (id: string, questKey?: string) => string, board?: BountyBoard,
+  foreground?: (id: string, questKey?: string) => string, board?: BountyBoard, stations?: Stations,
 ) {
   const definitions: Group = {};
   const controls: Group[] = [];
@@ -333,7 +334,7 @@ export function journalDetails(
           ...label("tzgq.ui.bounty_extra_" + (offer.noDeath ? offer.timeLimitMinutes ? "both" : "no_death" : "timed"), box(0, 0, full, "default")),
           color: [0.7, 0.12, 0.1] as [number, number, number],
         }         }] : []),
-        ...recipeRows(quest, id, BODY_WIDTH, { textures, strips, animations }, ink),
+        ...recipeRows(quest, id, BODY_WIDTH, { stations, textures, strips, animations }, ink),
         // Gates need a collection panel as their direct parent, so each line sits in a panel of its own.
         ...(rivals ? [{ route_pick: { ...panel, ...box(0, 0, full, "100%cm"), controls: [
           { text: gate("|pick|", d + 4, { ...label(prefix + ".route", box(0, 0, full, "default")), color: [168 / 255, 106 / 255, 0] as [number, number, number] }) },

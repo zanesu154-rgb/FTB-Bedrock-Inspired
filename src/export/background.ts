@@ -3,6 +3,7 @@ import { message } from "../i18n/messages";
 import type { SiteLocale } from "../i18n/registry";
 import { pngSize } from "../editor/nineSlice";
 import { isConfigId, type BackgroundLayer, type BackgroundConfig, type BackgroundFit, type BackgroundScroll, type QuestConfig } from "../schema/quest";
+import { stationImages } from "../schema/station";
 import { isPng } from "../skin/uploads";
 
 export const BG_MAX_EDGE = 1024;
@@ -131,6 +132,7 @@ export function* backgroundReferences(config: QuestConfig): Generator<{
 export function usedBackgroundIds(config: QuestConfig) {
   const ids = new Set<string>();
   for (const { layer } of backgroundReferences(config)) ids.add(layer.assetId);
+  for (const station of config.stations ?? []) for (const id of stationImages(station)) ids.add(id);
   return [...ids];
 }
 
