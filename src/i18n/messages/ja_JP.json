@@ -2307,5 +2307,9 @@
   "ui.station.tanks": "液体タンク",
   "ui.station.tankInput": "液体タンク {n}",
   "ui.station.tankOutput": "完成品タンク {n}",
-  "ui.station.tankFrame": "タンクを描く"
+  "ui.station.tankFrame": "タンクを描く",
+  "ui.station.manage": "カスタム作業台",
+  "ui.station.manageHint": "作った作業台は、クエストのレシピで選べます。",
+  "ui.station.usedBy": "{count} 件のクエストで使用",
+  "ui.station.unused": "未使用"
 }

@@ -116,6 +116,14 @@ it("takes tanks as slots of their own, and one faded frame of a strip as the hin
   expect(sieve.outputs[0]).not.toHaveProperty("hint");
 });
 
+it("leaves out old screens that nothing opens", async () => {
+  const old = { namespace: "old", old_top: press.press_top };
+  const chest = { namespace: "chest", small_chest_screen: { modifications: [{ array_name: "variables", operation: "insert_back", value: [{ requires: "($title = 'press')", $screen_content: "press.press_top" }] }] } };
+  const names = async (extra: Record<string, string>) => (await read({ "rp/ui/old.json": JSON.stringify(old), ...extra })).stations.map(station => station.id).sort();
+  expect(await names({})).toEqual(["old.old_top", "press.press_top"]);
+  expect(await names({ "rp/ui/chest_screen.json": JSON.stringify(chest) })).toEqual(["press.press_top"]);
+});
+
 it("imports a pack whose screens cannot be read", async () => {
   const { catalog, interfaces } = await readPackImport([await pack({ "rp/ui/press.json": "{ broken", "rp/ui/parts.json": JSON.stringify({ namespace: "mill", "loop@mill.loop": { size: [100, 100], controls: [{ "a@mill.loop": {} }, { "b@mill.loop": {} }] } }) })]);
   expect(catalog["mill:press"]).toBeTruthy();

@@ -33,6 +33,7 @@ import { ChapterRequirements } from "./editor/forms/ChapterRequirements";
 import { questIdLimit } from "./schema/propertyKeys";
 import { addonLabels, chapterRequirements } from "./export/chapterRequirements";
 import { withoutRecipes } from "./schema/recipe";
+import { StationManagerButton } from "./editor/StationManager";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
 import type { SkinId } from "./skin/frames";
@@ -649,7 +650,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void transfer(state.duplicate()).catch(error => window.alert(errorMessage(error))); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
           <div className="menu-group"><Backup epoch={epoch} /></div>
-          <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /></div>
+          <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /><StationManagerButton className="tree-btn" /></div>
           <div className="menu-group">
             <BookItemPanel />
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("ui.exportAddOn")}</button>

@@ -232,8 +232,9 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   };
   const addRecipe = (quest.recipes?.length ?? 0) < RECIPE_LIMIT && <button type="button" className="detail-add-recipe" data-detail-add="recipes"
     aria-label={uiText("ui.recipe.add")} title={uiText("ui.recipe.add")}
-    style={journal ? undefined : hasRecipes ? at(323, 103, 11, 11) : { right: 9, top: 103, height: 11, padding: "0 3px" }}
-    onClick={() => openRecipe("new")}>{hasRecipes && !journal ? "+" : "+ " + uiText("ui.recipes")}</button>;
+    // Between the scrolling text and the buttons below, where it covers neither.
+    style={journal ? undefined : { right: 9, top: 192, height: 9, padding: "0 3px" }}
+    onClick={() => openRecipe("new")}>{"+ " + uiText("ui.recipes")}</button>;
   const titleField = editing === "title"
         ? <input className="detail-inline detail-inline-title" autoFocus aria-label={uiText("ui.title")} key={locale} defaultValue={title} placeholder={titleHint} title={titleSource}
           style={journal ? undefined : heading}

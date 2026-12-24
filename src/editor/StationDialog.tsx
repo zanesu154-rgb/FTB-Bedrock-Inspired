@@ -91,8 +91,8 @@ function guidesOf(items: Item[], key?: string): Guide[] {
 const likeState = { energy: /energy|power/i, arrow: /progress|arrow/i, flame: /fuel|flame|burn|fire/i } as const;
 
 /** One machine page. It is saved as a step of its own, for every recipe that uses it. */
-export function StationDialog({ station, onClose, onSaved, onDeleted }: {
-  station?: Station; onClose: () => void; onSaved: (station: Station, moves: SlotMoves) => void; onDeleted: (id: string) => void;
+export function StationDialog({ station, importing = false, onClose, onSaved, onDeleted }: {
+  station?: Station; /** Starts with the machine pages of the imported packs. */ importing?: boolean; onClose: () => void; onSaved: (station: Station, moves: SlotMoves) => void; onDeleted: (id: string) => void;
 }) {
   const { config, lang, locale, backgroundUrls, saveBackground, saveStation, deleteStation } = useEditor();
   const describe = useItemDescription();
@@ -106,7 +106,7 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
   const [picking, pick] = useState(false);
   const [uploading, upload] = useState(false);
   /** Choosing one of the pack's machine pages. */
-  const [sourcing, source] = useState(false);
+  const [sourcing, source] = useState(importing);
   /** Choosing one of the pack's pictures, for a new part or in place of the selected one. */
   const [browsing, browse] = useState<"new" | "replace">();
   const [notice, setNotice] = useState("");

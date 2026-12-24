@@ -8,6 +8,8 @@ type Transform = (point: Vec3) => Vec3;
 type Direction = "north" | "south" | "east" | "west" | "up" | "down";
 type Face = { points: [Vec3, Vec3, Vec3]; uv: Vec2; size: Vec2; rotation: number; material: string; shade: number };
 const size = 64;
+/** How long an upright edge is next to a slanted one. The same as in cubeIcon and the artwork of the game, 34 to 28. */
+const UPRIGHT = 34 / 28;
 const directions = ["north", "south", "east", "west", "up", "down"] as const;
 const zero: Vec3 = [0, 0, 0];
 
@@ -169,14 +171,14 @@ export async function blockGeometryIcon(
   const description = fields(model.description);
   const atlasWidth = Number(description.texture_width) || 16;
   const atlasHeight = Number(description.texture_height) || 16;
-  const screen = (point: Vec3): Vec3 => [point[0] + point[2], (point[0] - point[2]) / 2 - point[1], point[0] + point[1] - point[2]];
+  const screen = (point: Vec3): Vec3 => [point[0] + point[2], (point[0] - point[2]) / 2 - point[1] * UPRIGHT, point[0] + point[1] - point[2]];
   const projected = faces.map(face => ({ ...face, points: face.points.map(screen) as Face["points"] }));
   const vertices = projected.flatMap(({ points: [a, b, c] }) => [a, b, c, [b[0] + c[0] - a[0], b[1] + c[1] - a[1]]]);
   const xs = vertices.map(p => p[0]), ys = vertices.map(p => p[1]);
   const left = Math.min(...xs), top = Math.min(...ys);
   const width = Math.max(...xs) - left, height = Math.max(...ys) - top;
   if (!(width > 0 && height > 0)) return;
-  const scale = (size - 8) / Math.max(width, height);
+  const scale = Math.min((size - 8) / width, (size - 2) / height);
   const offsetX = (size - width * scale) / 2, offsetY = (size - height * scale) / 2;
   const rgba = new Uint8Array(size * size * 4);
   const depth = new Float64Array(size * size).fill(-Infinity);

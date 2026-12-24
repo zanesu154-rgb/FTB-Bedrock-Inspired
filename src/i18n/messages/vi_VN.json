@@ -2307,5 +2307,9 @@
   "ui.station.tanks": "Bình chứa",
   "ui.station.tankInput": "Bình chứa {n}",
   "ui.station.tankOutput": "Bình thành phẩm {n}",
-  "ui.station.tankFrame": "Vẽ bình"
+  "ui.station.tankFrame": "Vẽ bình",
+  "ui.station.manage": "Bàn tùy chỉnh",
+  "ui.station.manageHint": "Bàn đã tạo có thể chọn trong công thức của nhiệm vụ.",
+  "ui.station.usedBy": "{count} nhiệm vụ dùng",
+  "ui.station.unused": "Chưa dùng"
 }

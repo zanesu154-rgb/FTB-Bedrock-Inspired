@@ -54,11 +54,13 @@ try {
     await press(slot("output"));
     await choose("iron_block", 4);
     assert.equal(await dialog.locator(".recipe-materials").textContent(), "铁锭 ×8、煤炭 ×1");
-    // The result keeps its place when the station changes, and trying another one does not lose the grid.
+    // Every station keeps its own items, so trying another one takes nothing along and loses nothing.
     await press(dialog.locator('[data-station="furnace"]'));
+    assert.doesNotMatch(await slot(0).getAttribute("aria-label"), /铁锭/);
+    assert.doesNotMatch(await slot("output").getAttribute("aria-label"), /铁块/);
+    await press(dialog.locator('[data-station="crafting"]'));
     assert.match(await slot(0).getAttribute("aria-label"), /铁锭/);
     assert.match(await slot("output").getAttribute("aria-label"), /铁块/);
-    await press(dialog.locator('[data-station="crafting"]'));
     await press(slot("output"));
     await dialog.locator("[data-recipe-text]").fill("用铁匠铺的铁锭");
     assert.equal(await dialog.locator(".recipe-materials").textContent(), "用铁匠铺的铁锭");
@@ -92,6 +94,10 @@ try {
     assert.ok(description.x + description.width <= recipe.x, JSON.stringify([description, recipe]));
     await page.waitForTimeout(400);
     await shot(page, phone ? "detail-phone" : "detail");
+    // The button for another recipe covers neither the text nor the buttons below.
+    const plus = await page.locator('[data-detail-add="recipes"]').boundingBox();
+    const scroll = await body.locator('[data-ui-control="description_scroll"]').boundingBox(), back = await body.locator('[data-ui-control="back"]').boundingBox();
+    assert.ok(plus.y >= scroll.y + scroll.height - 1 && plus.y + plus.height <= back.y + 1, JSON.stringify([plus, scroll, back]));
 
     // Pressing the recipe opens it again; clearing it and confirming removes it.
     await press(page.locator("[data-detail-recipe]"));

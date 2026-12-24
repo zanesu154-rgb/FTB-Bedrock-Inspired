@@ -2307,5 +2307,9 @@
   "ui.station.tanks": "Резервуары",
   "ui.station.tankInput": "Резервуар {n}",
   "ui.station.tankOutput": "Резервуар результата {n}",
-  "ui.station.tankFrame": "Рисовать резервуар"
+  "ui.station.tankFrame": "Рисовать резервуар",
+  "ui.station.manage": "Свои станции",
+  "ui.station.manageHint": "Готовую станцию можно выбрать в рецептах задания.",
+  "ui.station.usedBy": "Заданий: {count}",
+  "ui.station.unused": "Не используется"
 }

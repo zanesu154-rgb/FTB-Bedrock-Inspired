@@ -204,6 +204,27 @@ try {
     await page.locator('.package-shell [data-ui-control="recipe_0"]').first().waitFor();
     await page.waitForTimeout(400);
     await shot(page, phone ? "poured-detail-phone" : "poured-detail");
+    if (!phone) {
+      // Stations can also be made and changed from the file menu, without a recipe.
+      await page.keyboard.press("Escape");
+      await page.getByText("文件", { exact: true }).click();
+      await page.locator(".file-menu-items [data-station-manager-open]").click();
+      const manager = page.locator("[data-station-manager]");
+      await manager.waitFor();
+      const before = await manager.locator("[data-station-manage]").count();
+      await page.waitForTimeout(300);
+      await shot(page, "manager");
+      await manager.locator("[data-station-manage-import]").click();
+      await page.locator('[data-station-source="crusher.crusher_top"]').click();
+      await station.locator("[data-station-notice]").waitFor();
+      await page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }).click();
+      await station.waitFor({ state: "hidden" });
+      assert.equal(await manager.locator("[data-station-manage]").count(), before + 1);
+      await manager.locator("[data-station-manage]").last().click();
+      await station.locator("[data-station-delete]").click();
+      await station.waitFor({ state: "hidden" });
+      assert.equal(await manager.locator("[data-station-manage]").count(), before);
+    }
     assert.deepEqual(errors, []);
     await context.close();
   }
