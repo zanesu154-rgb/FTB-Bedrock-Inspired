@@ -1,7 +1,7 @@
 import { BOUNTY_SLOT_LIMIT, boardSlots, bountyPage } from "../schema/bounty";
 import type { BountyBoard } from "../schema/quest";
 import type { SkinId } from "../skin/frames";
-import { active, bountyAssets as assets, boardLength, box, button, costTooltip, details, goalTooltip, hover, image, keyed, label, panel, rerollPrices, texture, view, BOUNTY_FAILED_TEXTURE } from "./bountyUi";
+import { active, bountyAssets as assets, boardLength, box, button, closeHighlight, costTooltip, details, goalTooltip, hover, image, keyed, label, panel, rerollPrices, texture, view, BOUNTY_FAILED_TEXTURE } from "./bountyUi";
 import { hasTag, rewardArt } from "./detailUi";
 import type { LangPack } from "../schema/lang";
 import { textWidth as glyphs, TOOLTIP_MAX_WIDTH } from "./tooltipText";
@@ -249,7 +249,7 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
             } as UiControl,
           }] } },
         ] }) },
-        { close: button(29, across(closeX), 4, 16, 16, [{ icon: image("textures/tzgq/start_close", 5, 5, 6, 6) }]) },
+        { close: button(29, across(closeX), 4, 16, 16, [{ highlight: closeHighlight(false) }, { icon: image("textures/tzgq/start_close", 5, 5, 6, 6, 2) }]) },
       ],
     }), bountyPage(index)),
     bindings: [details, hover, view(hasTag(bountyPage(index)), "#visible"), view(active, "#enabled")],

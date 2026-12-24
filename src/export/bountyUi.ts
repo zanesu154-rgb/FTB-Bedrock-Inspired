@@ -1,4 +1,4 @@
-import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
+import { TOOLTIP_MAX_WIDTH, textWidth } from "./tooltipText";
 import { BOUNTY_SLOT_LIMIT, boardRarities, boardSlots, bountyDetailId, bountyPage, bountyQuest, bountyToastId, bountyUrgency, bountyWood } from "../schema/bounty";
 import { bountyWoods, type Bounty, type BountyBoard } from "../schema/quest";
 import { BTB_CLOSE, btbTexture } from "../skin/btb";
@@ -65,8 +65,11 @@ export function rerollPrices(board: BountyBoard) {
 }
 
 function tooltip(slot: number, marker: string, x: number, y: number, anchor: string, maxWidth: number, keys: string[], language?: LangPack): UiControl {
-  const width = tooltipContentWidth(keys.flatMap(key => Object.values(language ?? {}).map(strings => strings[key])
-    .filter((text): text is string => text !== undefined)), maxWidth);
+  const texts = keys.flatMap(key => Object.values(language ?? {}).map(strings => strings[key]).filter((text): text is string => text !== undefined));
+  // One width for all languages leaves a gap after the shorter ones. The game measures the text itself,
+  // so only text that has to wrap needs a fixed column.
+  const fits = texts.length > 0 && texts.every(text => text.split("\n").every(line => textWidth(line) + 4 <= maxWidth));
+  const width = fits ? undefined : tooltipContentWidth(texts, maxWidth);
   const rows = keys.map((key, index) => ({
     [`line_${index}`]: { type: "label", text: key, localize: true, max_size: [maxWidth, 100], allow_clipping: false },
   }));
@@ -105,6 +108,10 @@ export const boardLength = (full: UiControl["size"], frame: number, value: numbe
 /** The bounties keep one size and stay in the middle of a full-screen board. */
 const centred = (full: UiControl["size"], width: number, height: number, controls: Record<string, UiControl>[]) =>
   !full ? controls : [{ bounty_grid: panel({ anchor_from: "center", anchor_to: "center", size: [width, height], layer: 2, allow_clipping: false, controls }) }];
+
+export const closeHighlight = (tiny: boolean): UiControl => tiny
+  ? image(btbTexture("btn_hover"), 0, 0, "100%", "100%")
+  : { ...image("textures/tzgq/start_hover", 0, 0, "100%", "100%"), alpha: 0.2 };
 
 export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: number,
   { width, height, inset, innerX, innerWidth, top, footer, footerY, full }: {
@@ -214,7 +221,8 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
         { campaigns: footerButton(20, 0, "tzgq.ui.switch_campaign") },
         ...(board.reroll ? [{ reroll: footerButton(19, 1, "tzgq.ui.bounty_reroll", true) }] : []),
         { close: button(29, across(closeX), 1, 16, 16, [
-          { icon: image(tiny ? BTB_CLOSE : "textures/tzgq/start_close", tiny ? 1 : 5, tiny ? 1 : 5, tiny ? 14 : 6, tiny ? 14 : 6) },
+          { highlight: closeHighlight(tiny) },
+          { icon: image(tiny ? BTB_CLOSE : "textures/tzgq/start_close", tiny ? 1 : 5, tiny ? 1 : 5, tiny ? 14 : 6, tiny ? 14 : 6, 2) },
         ]) },
       ],
     }), bountyPage(index)),

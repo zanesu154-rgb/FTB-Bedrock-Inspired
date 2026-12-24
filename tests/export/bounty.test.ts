@@ -2,7 +2,8 @@ import { newIdentity } from "../../src/store/progressMode";
 import { parseLang } from "../../src/schema/lang";
 import { expect, it } from "vitest";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
-import { bountyBoardUi } from "../../src/export/bountyUi";
+import { bountySignsUi } from "../../src/export/bountySigns";
+import { bountyBoardUi, costTooltip } from "../../src/export/bountyUi";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { bountyBoardSchema } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
@@ -60,7 +61,6 @@ it.each([
 ])("reserves room for the English refresh label without overlapping the header at width $width", metrics => {
   const { board } = fixture();
   const controls = Object.assign({}, ...bountyBoardUi(board, "btb", 80, metrics).controls!);
-  expect(controls.close.hover_control).toBeUndefined();
   const occupied = ["reputation", "heading", "refresh_label", "refresh_time", "close"].map(key => {
     const control = controls[key];
     return { left: Number(control.offset[0]), width: Number(control.size[0]) };
@@ -191,4 +191,26 @@ it("checks every board, and limits that span boards", () => {
   expect(codes().map(issue => issue.code)).not.toContain("bounty.shared_reputation");
   config.bounties = Array.from({ length: 9 }, (_, i) => ({ ...board, id: "b" + i }));
   expect(codes().map(issue => issue.code)).toContain("bounty.boards");
+});
+
+it.each(["btb", "prototype"] as const)("shows that the close button of a %s board can be pressed", skin => {
+  const { board } = fixture();
+  const metrics = { width: 506, height: 318, inset: 7, innerX: 19, innerWidth: 480, top: 23, footer: 18, footerY: 293 };
+  const root = skin === "btb" ? bountyBoardUi(board, skin, 80, metrics) : bountySignsUi(board, 80, metrics, new Map(), undefined, 0).root;
+  const close = Object.assign({}, ...root.controls!).close;
+  expect(close.hover_control).toBe("highlight");
+  const { highlight, icon } = Object.assign({}, ...close.controls);
+  expect(highlight.size).toEqual(["100%", "100%"]);
+  // The cross stays visible above it.
+  expect(icon.layer).toBeGreaterThan(highlight.layer);
+});
+
+it("fits a one-line tooltip to the language in use", () => {
+  const text = { en_US: "You need a rather long price", zh_CN: "短句" };
+  const keys = ["cost", "need"].map(kind => `tzgq.bounty.reroll_${kind}.0`);
+  const lang = (value: typeof text) => ({ en_US: Object.fromEntries(keys.map(key => [key, value.en_US])), zh_CN: Object.fromEntries(keys.map(key => [key, value.zh_CN])) });
+  const tooltip = (value: typeof text) => JSON.stringify(costTooltip([0], 200, 0, lang(value)));
+  expect(tooltip(text)).toContain('"size":["100%sm + 8px","100%sm + 8px"]');
+  // Text that has to wrap still gets a fixed column.
+  expect(tooltip({ ...text, en_US: text.en_US.repeat(6) })).not.toContain("100%sm + 8px\",\"100%sm");
 });
