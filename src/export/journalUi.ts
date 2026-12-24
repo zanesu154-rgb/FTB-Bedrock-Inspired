@@ -31,6 +31,8 @@ const panel = (offset: Pair, size: Pair, controls: Children, layer = 1): UiContr
 const visible = (slot: number, condition: string, control: UiControl): UiControl => ({
   ...control, collection_index: slot, bindings: [details, hover, bind(condition)],
 });
+/** The circles before quests and bounties. journalPreview.css uses the same size. */
+const STATE_SIZE: Pair = [8, 8];
 const art = (name: string, offset: Pair = [0, 0], size: Pair = full, layer = 1): UiControl => ({
   ...placement(offset, size, layer), type: "image", keep_ratio: false, texture: "textures/tzgq/journal/journal_" + name,
 });
@@ -114,7 +116,7 @@ function journalRow(slot: number, next: number | undefined, most: JournalLines):
       { expanded: when("|open|", art("fold_open", [0, 2], [7, 7])) },
       { collapsed: when("|closed|", art("fold_closed", [0, 2], [7, 7])) },
       ...["locked", "active", "claimable", "complete"].map(state => ({
-        ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 1], [9, 9], 3)),
+        ["state_" + state]: when("|" + state + "|", art("state_" + state, [9, 1], STATE_SIZE, 3)),
       })),
       ...upTo(most.chapter).map(n => ({ ["heading_" + n]: when("|n" + n + "|", panel([0, 0], full, [{ caption: caption(true, n) }])) })),
       { claimable: when("|chapter_claimable|", {
@@ -384,7 +386,7 @@ function boardRows(board: BountyBoard, m: number): UiControl {
         { corner: when("last", art("tree_l", [3, 0], [3, 6])) },
         ...[2, 3].map(n => ({ ["branch_" + n]: when("l" + n + "c", art("tree_v", [3, ROW + (n - 2) * EXTRA], [1, EXTRA])) })),
         ...["active", "claimable", "locked", "waiting", "failed", "pinned"].map(state => ({
-          [state]: when(state, {                 ...(state === "pinned" ? art("icon_pin", [10, 1], [7, 9], 3) : art("state_" + (state === "waiting" ? "locked" : state), [9, 1], [9, 9], 3)),
+          [state]: when(state, {                 ...(state === "pinned" ? art("icon_pin", [10, 1], [7, 9], 3) : art("state_" + (state === "waiting" ? "locked" : state), [9, 1], STATE_SIZE, 3)),
             ...(state === "failed" && { texture: "textures/ui/redX1" }), alpha: state === "waiting" ? 0.5 : 1               }),
         })),
       ])         };
