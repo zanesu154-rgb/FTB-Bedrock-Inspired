@@ -86,8 +86,8 @@ export function recipeRows(quest: Quest, id: string, width: number, art: Art, in
   ]);
 }
 
-/** The description and the recipes side by side; both columns scroll together. */
-export function recipeDetailContent(quest: Quest, id: string, art: Art): UiControl {
+/** The description and the recipes or related quests side by side; both columns scroll together. */
+export function recipeDetailContent(quest: Quest, id: string, art: Art, related?: Group[]): UiControl {
   let y = 0;
   const rows = (quest.recipes ?? []).map((recipe, i): Group => {
     const row = recipePanel(recipe, recipeKey(id, i), RECIPE_WIDTH, art);
@@ -95,12 +95,15 @@ export function recipeDetailContent(quest: Quest, id: string, art: Art): UiContr
     y += recipeHeight(recipe, art.stations) + GAP;
     return { [`recipe_${i}`]: row };
   });
+  const description: Group = { description: { ...box(0, 0, DESCRIPTION_WIDTH, "default"), type: "label", text: quest.descriptionKey,
+    localize: true, text_alignment: "center", layer: 3 } };
+  const stack = (x: number, width: number, controls: Group[]): UiControl => ({ ...box(x, 0, width, "100%c"), type: "stack_panel", orientation: "vertical", controls });
   return {
     // The taller column sets the height.
     ...box(0, 0, "100%", "100%cm"), type: "panel",
-    controls: [
-      { description: { ...box(0, 0, DESCRIPTION_WIDTH, "default"), type: "label", text: quest.descriptionKey,
-        localize: true, text_alignment: "center", layer: 3 } },
+    // Related quests take the right column, or go below the description when recipes need that.
+    controls: related && !rows.length ? [description, { related: stack(COLUMN, RECIPE_WIDTH, related) }] : [
+      related ? { left: stack(0, DESCRIPTION_WIDTH, [description, { related_gap: { type: "panel", size: [DESCRIPTION_WIDTH, GAP] } }, ...related]) } : description,
       { recipes: { ...box(COLUMN, 0, RECIPE_WIDTH, Math.max(0, y - GAP)), type: "panel", controls: rows } },
     ],
   };

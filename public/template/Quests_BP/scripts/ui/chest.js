@@ -233,6 +233,59 @@ function visibilityFor(view, quest, snapshot) {
   return questVisibility(quest, snapshot, pageForQuest(view.campaign, quest));
 }
 
+// @related-begin
+// Quests listed in the details (docs/spec/related-quests.md). Mirrors src/schema/related.ts.
+const RELATED_LIMIT = 4;
+const RELATED_SLOTS = 6;
+const relatedText = (flags, key = "") => flags.padEnd(96, "_") + key;
+
+function relatedRows(view, quest, snapshot) {
+  const { campaign, scope } = view;
+  const setup = layouts[campaign.id][quest.chapterId][quest.pageId].sections?.[quest.id];
+  if (!setup) return [];
+  const complete = id => snapshot.complete(id);
+  const visibility = target => {
+    const chapter = campaign.chapters.find(entry => entry.id === target.chapterId);
+    return chapter?.hiddenUntilUnlocked && !canUseChapter(view, chapter, snapshot) ? "hidden" : visibilityFor(view, target, snapshot);
+  };
+  const show = id => {
+    const target = campaign.questsById.get(id);
+    if (!target) return [];
+    const shown = visibility(target);
+    if (shown === "visible") return [{ id, flags: `|name||${stateFor(scope, campaign, target, undefined, snapshot)}|`, key: target.titleKey }];
+    if (shown === "hidden" && !setup.hidden) return [];
+    // Names only a quest the player can already see, so nothing is given away.
+    const need = setup.hidden === "hint" && (target.reveal?.quests ?? target.deps).map(id => campaign.questsById.get(id))
+      .find(entry => entry && !complete(entry.id) && visibility(entry) === "visible");
+    return [need ? { id: need.id, flags: "|secret||need||locked|", key: `tzgq.rel.need.${campaign.id}.${need.id}`, need: true } : { flags: "|secret||locked|" }];
+  };
+  const picks = (setup.quests ?? []).flatMap(show).slice(0, RELATED_LIMIT);
+  const deps = setup.deps ? [...new Set(quest.deps)].sort((a, b) => complete(a) - complete(b)).flatMap(show).slice(0, RELATED_LIMIT - picks.length) : [];
+  return [
+    ...(deps.length ? [{ flags: "|head|", key: "tzgq.rel.deps" }, ...deps] : []),
+    ...(picks.length ? [{ flags: "|head|", key: "tzgq.rel.quests" }, ...picks] : []),
+  ];
+}
+
+/** Fills the last slots of the detail. While a dialog covers the page the rows stay but cannot be pressed. */
+function fillRelated(view, snapshot) {
+  const { detail } = view;
+  // Quests without the section have no controls for these slots.
+  if (!layouts[view.campaign.id][detail.quest.chapterId][detail.quest.pageId].sections?.[detail.quest.id]) return;
+  const rows = relatedRows(view, detail.quest, snapshot);
+  const idle = !detail.pending && !detail.lottery && !Number.isInteger(detail.choice);
+  for (let i = 0; i < RELATED_SLOTS; i++) {
+    const row = rows[i];
+    const pressable = idle && row?.id !== undefined;
+    // The row above announces a second line, because a click takes this row's item for a moment.
+    detail.slots[detail.slots.length - RELATED_SLOTS + i] = row ? {
+      text: relatedText(row.flags + (pressable ? "|press|" : "") + (rows[i + 1]?.need ? "|nneed|" : ""), row.key),
+      ...(pressable ? { action: { kind: "related_quest", id: row.id } } : {}),
+    } : { text: "|blank|" };
+  }
+}
+
+// @related-end
 // @journal-begin
 // Keep in sync with journalUi.ts. The hover text prefix has a fixed width, so
 // one row control can localize any title without knowing every quest ID.
@@ -870,6 +923,9 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   }
 // @journal-end
   fillDetail(detail);
+// @related-begin
+  fillRelated(view, snapshot);
+// @related-end
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
 // @journal-begin
@@ -1021,6 +1077,20 @@ function pollDetail(view) {
       return;
     }
 // @journal-end
+// @related-begin
+    if (action.kind === "related_quest") {
+// @journal-begin
+      const target = campaign.questsById.get(action.id);
+      if (view.journal && canUseChapter(view, campaign.chapters.find(entry => entry.id === target?.chapterId), snapshot)) {
+        // Keeps the list's filter and folds, like picking the quest there.
+        selectJournalQuest(view, action.id, snapshot);
+        return refreshJournal(view, snapshot);
+      }
+// @journal-end
+      if (!navigateToQuest(view, action.id, snapshot)) updateDetail(view, snapshot, state);
+      return;
+    }
+// @related-end
     if (action.kind === "nav_prev" || action.kind === "nav_next") {
       const nav = navTargets(view, detail.quest, snapshot);
       const targets = action.kind === "nav_prev" ? nav.prev.targets : nav.next.targets;

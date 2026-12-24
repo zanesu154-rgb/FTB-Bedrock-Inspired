@@ -1,5 +1,7 @@
 import { closableQuests, exclusivePeers } from "../schema/exclusive";
 import { journalRelated } from "./journalLinks";
+import type { RelatedRows } from "./relatedUi";
+import { relatedRowCount, relatedSetup, type RelatedSetup } from "../schema/related";
 import { JOURNAL_FIRST_ROW } from "./journal";
 import { namedPageKey, pageHints } from "./pageTitles";
 import { uiText } from "../i18n/messages";
@@ -57,7 +59,9 @@ export type BuiltPage = {
   /** Set when a quest or bounty has more than six conditions or rewards; DETAIL_SLOTS otherwise. */
   detailSlots?: number;
   /** `rivals` and `closable` exist only for "choose only one" quests and what follows them. */
-  details?: { id: string; quest: Quest; rivals?: Quest[]; closable?: boolean }[];
+  details?: { id: string; quest: Quest; rivals?: Quest[]; closable?: boolean; related?: RelatedRows }[];
+  /** Quests whose details list other quests, for the script. */
+  sections?: Record<string, RelatedSetup>;
   campaignId: string;
   campaignTitleKey: string;
   chapterId: string;
@@ -183,7 +187,9 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
       if (action.kind !== "quest" || page.links?.some(node => node.id === action.id)) return [];
       const quest = campaign.quests.find(quest => quest.id === action.id)!;
       const rivals = exclusivePeers(campaign, quest);
-      return [{ id: `${page.layoutId}-${index}`, quest, ...(rivals.length ? { rivals } : {}), ...(closable.has(quest.id) ? { closable: true } : {}) }];
+      const setup = relatedSetup(campaign, quest, lang);
+      if (setup) (page.sections ??= {})[quest.id] = setup;
+      return [{ id: `${page.layoutId}-${index}`, quest, ...(setup ? { related: { rows: relatedRowCount(quest, setup), hint: setup.hidden === "hint" } } : {}), ...(rivals.length ? { rivals } : {}), ...(closable.has(quest.id) ? { closable: true } : {}) }];
     });
     if (journal) {
       page.actions = [];
@@ -200,6 +206,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
       ...(journal ? { journal: true } : {}),
       ...(page.flow ? { flow: page.flow.nodes.map(node => node.id) } : {}),
       ...(page.related && Object.keys(page.related).length ? { related: page.related } : {}),
+      ...(page.sections ? { sections: page.sections } : {}),
       detailStart,
       ...(page.detailSlots ? { detailSlots } : {}),
       details: Object.fromEntries([...page.details!.map(({ id, quest }) => [quest.id, id]),

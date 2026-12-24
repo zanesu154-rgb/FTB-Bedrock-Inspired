@@ -31,6 +31,7 @@ import { JOURNAL_BOOK } from "./journal";
 import { recipeFluids } from "../schema/recipe";
 import { fluidText, recipeMaterialsText, recipeTitle } from "./recipeText";
 import { recipeContentName } from "./recipeUi";
+import { RELATED_SLOTS } from "../schema/related";
 import { potionName, potionTexture } from "../schema/potions";
 import type { Bounty, RecipeCell, Station } from "../schema/quest";
 
@@ -54,12 +55,15 @@ export const entrySlot = (kind: keyof typeof ENTRY_SLOTS, index: number) => inde
 /** Which reward a claim slot belongs to, or -1. */
 export const claimIndex = (offset: number) => Array.from({ length: DETAIL_LIMIT }, (_, i) => entrySlot("claim", i)).indexOf(offset);
 
-type Entries = Pick<Quest, "conditions" | "rewards">;
-const wideEntries = (entry: Entries) => entry.conditions.length > DETAIL_ROW || entry.rewards.length > DETAIL_ROW;
+type Entries = Pick<Quest, "conditions" | "rewards" | "related">;
+const wideEntries = (entry: Pick<Quest, "conditions" | "rewards">) => entry.conditions.length > DETAIL_ROW || entry.rewards.length > DETAIL_ROW;
 /** Slots every detail of this book gets: all pages share one range. */
-export const detailSlotCount = (config: { campaigns: { quests: Entries[] }[]; bounties?: { pools: { bounties: Entries[] }[] }[] }) =>
-  config.campaigns.some(campaign => campaign.quests.some(wideEntries)) ||
-  config.bounties?.some(board => board.pools.some(pool => pool.bounties.some(wideEntries))) ? DETAIL_WIDE_SLOTS : DETAIL_SLOTS;
+export const detailSlotCount = (config: { campaigns: { quests: Entries[] }[]; bounties?: { pools: { bounties: Pick<Quest, "conditions" | "rewards">[] }[] }[] }) =>
+  (config.campaigns.some(campaign => campaign.quests.some(wideEntries)) ||
+  config.bounties?.some(board => board.pools.some(pool => pool.bounties.some(wideEntries))) ? DETAIL_WIDE_SLOTS : DETAIL_SLOTS) +
+  // The rows of the related section come last (relatedUi.ts).
+  (config.campaigns.some(campaign => campaign.quests.some(quest => quest.related)) ? RELATED_SLOTS : 0);
+export const DETAIL_SLOT_COUNTS = [DETAIL_SLOTS, DETAIL_WIDE_SLOTS].flatMap(count => [count, count + RELATED_SLOTS]);
 export const DESCRIPTION_LIMIT = 1000;
 export const CHEST_UI_WARNING_BYTES = 1024 * 1024;
 export const DETAIL_PANEL_MARKER = "|panel:01|";
@@ -854,7 +858,8 @@ export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipVie
   };
 }
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, includeShared = true, timeIcons?: { day: boolean; night: boolean }, routes?: { rivals?: Quest[]; closable?: boolean }): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, includeShared = true, timeIcons?: { day: boolean; night: boolean }, routes?: { rivals?: Quest[]; closable?: boolean; related?: boolean }): UiControl {
+  const columns = quest.recipes || routes?.related;
   const prefix = `tzgq.detail.${id}`;
   const shared = includeShared ? sharedDetailControls(d, skin, viewport) : undefined;
   const headerTags: Record<string, UiControl>[] = [];
@@ -896,8 +901,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
         }],
       }) },
     ] : []),
-    // The line between goals and rewards goes on between the description and the recipes.
-    ...(quest.recipes ? [{ recipe_divider: {
+    // The line between goals and rewards goes on between the description and the recipes or related quests.
+    ...(columns ? [{ recipe_divider: {
       ...box(175, 102, 1, 93), type: "image", texture: skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE,
       alpha: skin === "btb" ? 0.25 : 0.28, layer: 1, keep_ratio: false,
     } }] : []),
@@ -907,11 +912,11 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
         "scroll@common.scrolling_panel": {
           ...box(0, 0, "100%", "100%"),
           $show_background: false,
-          $scrolling_content: `chest.${quest.recipes ? recipeContentName(id) : DETAIL_DESC_CONTENT}`,
+          $scrolling_content: `chest.${columns ? recipeContentName(id) : DETAIL_DESC_CONTENT}`,
           $scrolling_content_anchor_from: "top_left",
           $scrolling_content_anchor_to: "top_left",
           $allow_scrolling_even_when_content_fits: false,
-          ...(quest.recipes ? {} : { $desc_text: quest.descriptionKey }),
+          ...(columns ? {} : { $desc_text: quest.descriptionKey }),
           $scroll_size: [5, "100%"],
           $scroll_size_touch: [5, "100%"],
           $scroll_bar_left_padding_size: [2, 0],

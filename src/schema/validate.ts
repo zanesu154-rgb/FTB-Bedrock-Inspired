@@ -16,6 +16,8 @@ export { teamPropertyKey, soloPropertyKey } from "./propertyKeys";
 import { STROKE, type EdgeWidth } from "../export/raster";
 import { isConditionTextKey } from "./conditionText";
 import type { ImportedResources, ItemNames, PackReference } from "../editor/mainPack";
+import { descriptionLinks } from "./questLinks";
+import { linkedQuestIds, RELATED_LIMIT, RELATED_SLOTS } from "./related";
 import { DESCRIPTION_LIMIT, DETAIL_LIMIT, DETAIL_SLOTS, detailName, detailSlotCount } from "../export/detailUi";
 import { MAX_SEQUENCE_FRAMES } from "../export/iconSequence";
 import { namedPageKey } from "../export/pageTitles";
@@ -268,8 +270,12 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   const canvas = canvasViewport(book, ctx.skin.id);
   const detailSlots = detailSlotCount(config);
   // Without its extra detail slots the page would fit, so say where they come from.
-  const wideNote = (slots: number) => detailSlots > DETAIL_SLOTS && slots - (detailSlots - DETAIL_SLOTS) <= CONTAINER_SLOTS
-    ? message(site, "validation.wideDetailSlots", { slots: detailSlots - DETAIL_SLOTS }) : "";
+  const wideNote = (slots: number) => {
+    if (detailSlots <= DETAIL_SLOTS || slots - (detailSlots - DETAIL_SLOTS) > CONTAINER_SLOTS) return "";
+    const related = config.campaigns.some(campaign => campaign.quests.some(quest => quest.related)) ? RELATED_SLOTS : 0;
+    const wide = detailSlots - DETAIL_SLOTS - related;
+    return (wide ? message(site, "validation.wideDetailSlots", { slots: wide }) : "") + (related ? message(site, "validation.related.slots", { slots: related }) : "");
+  };
   // A manually forced zoom can crop a valid project; report that in the simulator.
   const overflows = canvasOverflows(book).filter(({ scale }) => scale === 1);
   if (ctx.skin.id !== "journal" && overflows.length) push({ severity: "warning", code: "layout.canvasfit",
@@ -447,6 +453,29 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           push({ severity: "warning", code: "reveal.cycle", message: message(site, "ui.reveal.cycle", { id }), loc: revealLoc });
         }
       }
+      const relatedLoc = { ...qloc, field: "related" };
+      for (const id of quest.related?.quests ?? []) if (id === quest.id || !questById.has(id)) {
+        push({ severity: "error", code: "related.missing", message: message(site, "validation.related.missing", { id }), loc: relatedLoc });
+      }
+      const broken = new Set<string>(), spoiled = new Set<string>();
+      let linksQuest = false;
+      for (const strings of Object.values(ctx.lang)) for (const link of descriptionLinks(strings[quest.descriptionKey] ?? "")) {
+        // "[text](word)" is ordinary text unless the word is a quest.
+        if (link.type !== "quest" || link.short && !questById.has(link.id)) continue;
+        const target = questById.get(link.id);
+        if (!target) broken.add(link.id);
+        else {
+          linksQuest = true;
+          if (!link.caption && separateReveal(target)) spoiled.add(link.id);
+        }
+      }
+      for (const id of broken) push({ severity: "warning", code: "related.link", message: message(site, "validation.related.link", { id }), loc: { ...qloc, field: "description" } });
+      for (const id of spoiled) push({ severity: "info", code: "related.spoiler", message: message(site, "validation.related.spoiler", { id }), loc: { ...qloc, field: "description" } });
+      // The journal has its own "Related" button for links.
+      if (linksQuest && !quest.related && ctx.skin.id !== "journal") push({ severity: "warning", code: "related.off", message: message(site, "validation.related.off"), loc: relatedLoc });
+      const listed = quest.related && new Set([...quest.related.quests ?? [], ...linkedQuestIds(campaign, quest, ctx.lang)]).size;
+      if (listed && listed > RELATED_LIMIT) push({ severity: "warning", code: "related.many",
+        message: message(site, "validation.related.many", { count: listed, max: RELATED_LIMIT }), loc: relatedLoc });
       for (const dep of quest.deps) {
         if (dep === quest.id) push({ severity: "error", code: "dep.self", message: message(site, "validation.questP0DependsOnItself", { p0: quest.id }), loc: { ...qloc, field: "deps" } });
         else if (!questById.has(dep)) push({ severity: "error", code: "dep.missing", message: message(site, "validation.missingPrerequisiteP0", { p0: dep }), loc: { ...qloc, field: "deps" } });

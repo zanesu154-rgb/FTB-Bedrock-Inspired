@@ -8,7 +8,7 @@ import { BTB_CHECK, BTB_CLOSE, BTB_ERROR } from "../skin/btb";
 import { representativeTextures, spawnEggTextures } from "../schema/conditionArt";
 import { CONTAINER_SLOTS, MODAL_SLOTS } from "./contract";
 import { expandChestTemplates } from "./chestTemplates";
-import { DETAIL_PANEL_MARKER, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, DETAIL_SLOTS, DETAIL_WIDE_SLOTS, OVERLAY_TEXTURE, VANILLA_TOOLTIP, detailMarker, hasTag } from "./detailUi";
+import { DETAIL_PANEL_MARKER, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, DETAIL_SLOTS, DETAIL_SLOT_COUNTS, OVERLAY_TEXTURE, VANILLA_TOOLTIP, detailMarker, hasTag } from "./detailUi";
 import { CHEST_TITLE, frameFitsCanvas } from "./chestUi";
 import { potionTextures } from "../schema/potions";
 import { LOGICAL_VANILLA, VANILLA_ICONS } from "../skin/vanilla-icons";
@@ -152,7 +152,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   const allPages = Object.entries(layouts ?? {}).flatMap(([campaignId, chapters]) =>
     Object.values(chapters).flatMap(pages => Object.values(pages).map(page => ({ ...page, campaignId }))));
   const detailSlots = allPages[0]?.detailSlots ?? DETAIL_SLOTS;
-  if (![DETAIL_SLOTS, DETAIL_WIDE_SLOTS].includes(detailSlots) || allPages.some(page => (page.detailSlots ?? DETAIL_SLOTS) !== detailSlots)) {
+  if (!DETAIL_SLOT_COUNTS.includes(detailSlots) || allPages.some(page => (page.detailSlots ?? DETAIL_SLOTS) !== detailSlots)) {
     fail(uiText("error.checkChestUi.29", { p0: "layouts" }));
   }
   const journal = controls.get("tzgq_journal");

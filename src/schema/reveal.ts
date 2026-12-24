@@ -39,5 +39,9 @@ export function withGroups(quest: Quest, deps: string[], display: string[]): Que
 
 export function remapGroups(quest: Quest, map: (id: string) => string | undefined) {
   const remap = (ids: string[]) => ids.flatMap(id => map(id) ?? []);
-  return withGroups(quest, remap(quest.deps), remap(revealIds(quest)));
+  const next = withGroups(quest, remap(quest.deps), remap(revealIds(quest)));
+  if (!quest.related?.quests) return next;
+  const { quests, ...related } = quest.related;
+  const kept = [...new Set(remap(quests))];
+  return { ...next, related: { ...related, ...(kept.length ? { quests: kept } : {}) } };
 }

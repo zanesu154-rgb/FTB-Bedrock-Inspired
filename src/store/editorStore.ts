@@ -1,4 +1,5 @@
 import { remapGroups, revealIds, REVEAL_LIMIT, withGroups } from "../schema/reveal";
+import { remapLinks } from "../schema/questLinks";
 import Dexie from "dexie";
 import { removePack } from "../editor/packReferences";
 import { inspectSound } from "../audio/vorbis";
@@ -103,6 +104,10 @@ type EditorState = {
   setEntityVisibility: (id: string, visible?: boolean) => void;
   setAppearancePresets: (presets: AppearancePreset[]) => void;
   setClaimExclusion: (enabled: boolean) => void;
+  /** Turns the related section of the selected quests on or off. */
+  setRelated: (enabled: boolean) => void;
+  /** Saves a description with a new quest link and opens the section that lists it, as one step to undo. */
+  addQuestLink: (id: string, description: string) => void;
   applyAppearancePreset: (preset: AppearancePreset) => void;
   setBookItem: (value: QuestConfig["bookItem"]) => void;
   setGrantStarterBook: (value: boolean) => void;
@@ -408,6 +413,24 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ appearancePresets });
       scheduleProject();
     },
+    setRelated(enabled) {
+      const state = get();
+      const ids = new Set(selectedIds(state.selection));
+      if (!ids.size) return;
+      commit(mapQuests(state.config, state.campaignId, quest => {
+        if (!ids.has(quest.id) || enabled === !!quest.related) return quest;
+        const { related: _related, ...rest } = quest;
+        return enabled ? { ...rest, related: { deps: true } } : rest;
+      }), state.lang);
+    },
+    addQuestLink(id, description) {
+      const state = get();
+      const quest = currentQuests(state.config, state.campaignId).find(entry => entry.id === id);
+      if (!quest) return;
+      const config = quest.related ? state.config
+        : mapQuests(state.config, state.campaignId, entry => entry.id === id ? { ...entry, related: { deps: true } } : entry);
+      state.setLang(state.locale, quest.descriptionKey, description, { config, lang: state.lang });
+    },
     setClaimExclusion(enabled) {
       const state = get();
       const ids = new Set(selectedIds(state.selection));
@@ -606,11 +629,16 @@ export const useEditor = create<EditorState>((set, get) => {
           return key;
         };
         const copyKey = (old: string, suffix: string) => copyText(old, prefix + suffix);
+        // Links between copied quests point to the copies, like their prerequisites.
+        const copyLinks = (key: string) => {
+          for (const bucket of Object.values(lang)) if (bucket?.[key]) bucket[key] = remapLinks(bucket[key], target => ids.get(target));
+          return key;
+        };
         const copyReward = <T extends { textKey?: string }>(entry: T, suffix: string) =>
           entry.textKey ? { ...entry, textKey: copyKey(entry.textKey, suffix) } : entry;
         return {
           ...remapGroups(node, dep => withDependencies ? ids.get(dep) : undefined), id, chapterId: state.chapterId, pageId: state.pageId,
-          titleKey: copyKey(node.titleKey, ""), descriptionKey: copyKey(node.descriptionKey, "_desc"),
+          titleKey: copyKey(node.titleKey, ""), descriptionKey: copyLinks(copyKey(node.descriptionKey, "_desc")),
           conditions: node.conditions.map((entry, index) => {
             if (!entry.textKey) return entry;
             if (!isConditionTextKey(entry.textKey)) return { ...entry, textKey: copyKey(entry.textKey, `_c${index}`) };
@@ -2468,6 +2496,10 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
   const titleKey = quest.titleKey === oldPrefix ? moveLangKey(lang, quest.titleKey, newPrefix) : quest.titleKey;
   const descriptionKey = quest.descriptionKey === `${oldPrefix}_desc`
     ? moveLangKey(lang, quest.descriptionKey, `${newPrefix}_desc`) : quest.descriptionKey;
+  const descriptions = new Set(currentQuests(state.config, state.campaignId).map(entry => entry.id === id ? descriptionKey : entry.descriptionKey));
+  for (const strings of Object.values(lang)) for (const key of descriptions) {
+    if (strings?.[key]) strings[key] = remapLinks(strings[key], target => target === id ? next : undefined);
+  }
   const config = mapCampaign(state.config, state.campaignId, (campaign) => ({
     ...campaign,
     quests: campaign.quests.map((quest) => ({

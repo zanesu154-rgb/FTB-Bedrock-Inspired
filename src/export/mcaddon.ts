@@ -20,6 +20,7 @@ import { addSelectedSeriesLanguage } from "./bookModals";
 import { journalRaster } from "./journalRaster";
 import { journalAssets, journalBaseAssets } from "../skin/journalAssets";
 import { colorDescriptions } from "./journalLinks";
+import { addRelatedLanguage, relatedSetups } from "./relatedUi";
 import type { JournalLines } from "./journalUi";
 import { JOURNAL_WRAP, JOURNAL_WRAP_KEY, journalLines } from "./journal";
 import { journalLang } from "../skin/journalLang";
@@ -229,6 +230,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const reveal = input.config.campaigns.some(c => c.quests.some(q => q.reveal));
   const journal = input.skin.id === "journal";
   const signs = signBoard(input.skin.id) && !!input.config.bounties?.length;
+  const related = relatedSetups(input.config, input.lang);
   const skipPages = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.skipWhenEmpty)));
   const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
   const sameItem = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
@@ -271,6 +273,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         }
         if (output.includes("@exclusive")) output = exclusiveScript(output, exclusive);
         if (output.includes("@links")) output = linkScript(output, links);
+        if (output.includes("@related")) output = relatedScript(output, related.length > 0);
         if (output.includes("@tame") || output.includes("@breed")) output = tameScript(output, tame, breed);
         if (output.includes("@tools")) output = toolScript(output, tools);
         // Keep the legacy chest slot loop byte-identical for books without decorative edges.
@@ -594,12 +597,16 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (journal) {
       Object.assign(translated.en_US, journalLang(locale));
       paperText(translated.en_US);
-    }
+    } else colorDescriptions(input.config, translated.en_US, false);
+    addRelatedLanguage(translated.en_US, input.config, related, locale);
     return translated.en_US;
   };
-  if (journal) for (const locale of ["en_US", "zh_CN"] as const) {
-    Object.assign(detailLang[locale], journalLang(locale));
-    paperText(detailLang[locale]);
+  for (const locale of ["en_US", "zh_CN"] as const) {
+    if (journal) {
+      Object.assign(detailLang[locale], journalLang(locale));
+      paperText(detailLang[locale]);
+    } else colorDescriptions(input.config, detailLang[locale], false);
+    addRelatedLanguage(detailLang[locale], input.config, related, locale);
   }
   // Include authored locales in tooltip sizing and wrapping. Languages with no
   // project bucket are generated after layout as in pre-migration exports.
@@ -761,6 +768,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
   for (const name of ["detail_check_incomplete", "detail_check_ready", "start_badge_ready", "detail_divider", "detail_arrow_left", "detail_arrow_right", "vanilla_torch", "icon_lock", "secret_mark", "question_icon", "sidebar_current", "sidebar_group_open", "sidebar_group_closed", "sidebar_new"]) copyTexture(input, put, `${name}.png`);
+  if (!journal && related.length) for (const state of ["locked", "active", "claimable", "complete"]) copyTexture(input, put, `related_${state}.png`);
   if (!journal && input.config.campaigns.some(campaign => campaign.quests.length)) {
     for (const [code, source] of Object.entries(STATUS_BADGE_SOURCES)) {
       put(`Quests_RP/${STATUS_BADGE_PREFIX}${code}.png`, files.get(`Quests_RP/textures/tzgq/${source}.png`)!);
@@ -1027,6 +1035,11 @@ export function exclusiveScript(source: string, exclusive: boolean) {
 export function linkScript(source: string, links: boolean) {
   return source.replace(/^\/\/ @links-begin\n([\s\S]*?)^\/\/ @links-end\n/gm, links ? "$1" : "")
     .replace(/\/\*@links\*\/(.*?)\/\*@end\*\//g, links ? "$1" : "");
+}
+
+// Quests that list related quests in their details (docs/spec/related-quests.md).
+export function relatedScript(source: string, related: boolean) {
+  return source.replace(/^\/\/ @related-begin\n([\s\S]*?)^\/\/ @related-end\n/gm, related ? "$1" : "");
 }
 
 // Remove optional tool arguments and handlers completely for legacy exports.

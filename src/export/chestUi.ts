@@ -1,4 +1,6 @@
 import { recipeContentName, recipeDetailContent } from "./recipeUi";
+import { relatedControls, relatedStart } from "./relatedUi";
+import { RECIPE_WIDTH } from "./recipeText";
 import type { Stations } from "../schema/recipe";
 import { journalDetails } from "./journalDetailUi";
 import { boardRowsName, journalUi, journalFlowPages, type JournalLines } from "./journalUi";
@@ -399,8 +401,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const journal = skin === "journal";
   const paper = journal ? journalDetails(pages, language, releaseTextures, iconStrips, usedAnims, timeIcons, foreground, undefined, stations) : undefined;
   const layout = paper && journalUi(pages, modalStart - detailSlots, paper.controls, undefined, 0, 0, journalLines);
-  const details = journal ? [] : pages.flatMap(page => (page.details ?? []).map(({ id, quest, rivals, closable }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons, { rivals, closable }),
+  const details = journal ? [] : pages.flatMap(page => (page.details ?? []).map(({ id, quest, rivals, closable, related }) => ({
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons, { rivals, closable, related: !!related }),
   })));
   const firstDetailPage = pages.find(page => page.details?.length);
   const sharedDetail = !journal && firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport);
@@ -430,9 +432,10 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   ]) : {};
   const scrollContents: Record<string, UiControl> = {};
   if (!journal) {
-    const offers = boards.flatMap(board => board.pools.flatMap(pool => pool.bounties)).map(offer => ({ id: bountyDetailId(offer.id), quest: bountyQuest(offer) }));
-    for (const { id, quest } of [...pages.flatMap(page => page.details ?? []), ...offers]) if (quest.recipes) {
-      scrollContents[recipeContentName(id)] = recipeDetailContent(quest, id, { stations, textures: releaseTextures, strips: iconStrips, animations: usedAnims });
+    const offers = boards.flatMap(board => board.pools.flatMap(pool => pool.bounties)).map(offer => ({ id: bountyDetailId(offer.id), quest: bountyQuest(offer), related: undefined }));
+    for (const { id, quest, related } of [...pages.flatMap(page => page.details ?? []), ...offers]) if (quest.recipes || related) {
+      scrollContents[recipeContentName(id)] = recipeDetailContent(quest, id, { stations, textures: releaseTextures, strips: iconStrips, animations: usedAnims },
+        related && relatedControls(relatedStart(modalStart - detailSlots, detailSlots), related, RECIPE_WIDTH, "dark"));
     }
   }
   const scrollChrome: Record<string, UiControl>[] = [];

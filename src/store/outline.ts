@@ -120,6 +120,13 @@ export function moveOutline(original: QuestConfig, source: TreeItem, target: Tre
         if (page.edges) page.edges = page.edges.filter(edge => here.has(edge.from) && here.has(edge.to));
       }
       const ids = new Set(campaign.quests.map(q => q.id));
+      // A section lists quests of its own series only; unlike prerequisites, leaving one out changes no progress.
+      campaign.quests = campaign.quests.map(q => {
+        if (!q.related?.quests?.some(id => !ids.has(id))) return q;
+        const { quests, ...related } = q.related;
+        const kept = quests.filter(id => ids.has(id));
+        return { ...q, related: { ...related, ...(kept.length ? { quests: kept } : {}) } };
+      });
       if (campaign.quests.some(q => q.deps.some(id => !ids.has(id)) || q.reveal?.quests.some(id => !ids.has(id))) ||
           campaign.chapters.some(c => c.requires && "quests" in c.requires && c.requires.quests.some(id => !ids.has(id)))) return;
     }

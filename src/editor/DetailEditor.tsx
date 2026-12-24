@@ -13,6 +13,7 @@ import { useEntryActions, type Group } from "./forms/entryActions";
 import { RECIPE_LIMIT } from "../schema/recipe";
 import { RecipeDialog, useQuestRecipes, type SaveRecipes } from "./RecipeDialog";
 import { FieldIssues } from "./forms/FieldIssues";
+import { InsertLink, RelatedQuests } from "./forms/RelatedQuests";
 import { QuestQuickProps } from "./forms/QuestQuickProps";
 import { projectField } from "./forms/Field";
 import { releaseItemIconIds, useReleaseArt } from "./releaseArt";
@@ -31,7 +32,7 @@ export function editorEntryShift(index: number, count: number) {
   return { x: to.x - from.x, y: to.y - from.y };
 }
 
-type Popover = { kind: "entry"; group: Group; id: string; anchor: DOMRect } | { kind: "props"; anchor: DOMRect };
+type Popover = { kind: "entry"; group: Group; id: string; anchor: DOMRect } | { kind: "props"; anchor: DOMRect } | { kind: "related"; anchor: DOMRect };
 
 /**
  * Editing controls laid over the exported quest detail (spec §4.7): hotspots on the title,
@@ -46,6 +47,8 @@ export type JournalFields = {
   add: (group: Group) => ReactNode;
   recipe: (index: number) => ReactNode;
   addRecipe: ReactNode;
+  /** Opens the related section's settings. */
+  related: ReactNode;
 };
 
 /** Where edits go when the detail is not a campaign quest (a bounty). */
@@ -151,7 +154,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
       const target = event.target as Element | null;
       if (!target || popoverRef.current?.contains(target)) return;
       if (target.closest("dialog.modal-root, .editor-context-menu, .detail-editor, .journal-fields")) {
-        if (popover && !target.closest("[data-detail-entry], .detail-edit-menu, dialog.modal-root, .editor-context-menu")) setPopover(undefined);
+        if (popover && !target.closest("[data-detail-entry], .detail-edit-menu, [data-detail-add=related], [data-detail-related], dialog.modal-root, .editor-context-menu")) setPopover(undefined);
         return;
       }
       // Clicking elsewhere only closes the floating editor; the detail itself closes with its
@@ -213,6 +216,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
         window.dispatchEvent(new Event("tzgq:inspect-quest"));
       }}>{uiText("ui.openInProperties")}</button>
     </>;
+    if (popover.kind === "related") return <RelatedQuests quest={quest} onChange={onChange} />;
     const exists = quest[popover.group].some(entry => entry.id === popover.id);
     if (!exists) return null;
     return popover.group === "conditions"
@@ -224,7 +228,10 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   const openRecipe = (index: number | "new") => { setPopover(undefined); setRecipe(index); };
   const hasRecipes = Boolean(quest.recipes);
   // With recipes the description keeps to the left half (recipeUi.ts).
-  const descriptionWidth = hasRecipes ? 164 : DESCRIPTION.width;
+  const hasRelated = !target && Boolean(quest.related);
+  const openRelated = (anchor: DOMRect) => setPopover(current => current?.kind === "related" ? undefined : { kind: "related", anchor });
+  const relatedTop = () => document.querySelector('.package-shell [data-ui-control="related_0"]')?.getBoundingClientRect();
+  const descriptionWidth = hasRecipes || hasRelated ? 164 : DESCRIPTION.width;
   const scrollDescription = (deltaY: number) => {
     const scroller = [...document.querySelectorAll<HTMLElement>('.package-shell [data-ui-control="description_scroll"], .package-shell [data-ui-control="description_scroll"] *')]
       .find(element => element.scrollHeight > element.clientHeight + 1);
@@ -232,9 +239,17 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   };
   const addRecipe = (quest.recipes?.length ?? 0) < RECIPE_LIMIT && <button type="button" className="detail-add-recipe" data-detail-add="recipes"
     aria-label={uiText("ui.recipe.add")} title={uiText("ui.recipe.add")}
-    // Between the scrolling text and the buttons below, where it covers neither.
-    style={journal ? undefined : { right: 9, top: 192, height: 9, padding: "0 3px" }}
     onClick={() => openRecipe("new")}>{"+ " + uiText("ui.recipes")}</button>;
+  const describing = editing === "description";
+  // Between the scrolling text and the buttons below, where it covers neither.
+  const extras = <div className="detail-extras" style={journal ? undefined : { right: 9, top: 192 }}>
+    {!target && <InsertLink quest={quest} className="detail-add-recipe" hidden={!describing}
+      field={() => layer.current?.querySelector<HTMLTextAreaElement>(".detail-inline-description")} />}
+    {!describing && !target && <button type="button" className="detail-add-recipe" data-detail-add="related" aria-expanded={popover?.kind === "related"}
+      aria-label={uiText("ui.related.edit")} title={uiText("ui.related.edit")}
+      onClick={event => openRelated(event.currentTarget.getBoundingClientRect())}>{(hasRelated ? "" : "+ ") + uiText("ui.related")}</button>}
+    {!describing && addRecipe}
+  </div>;
   const titleField = editing === "title"
         ? <input className="detail-inline detail-inline-title" autoFocus aria-label={uiText("ui.title")} key={locale} defaultValue={title} placeholder={titleHint} title={titleSource}
           style={journal ? undefined : heading}
@@ -265,14 +280,21 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
           }} />
         : <button type="button" className="detail-hotspot" aria-label={uiText("ui.editDescription")} title={uiText("ui.editDescription")}
           style={journal ? undefined : at(DESCRIPTION.x, DESCRIPTION.y, descriptionWidth, DESCRIPTION.height)}
-          onClick={() => setEditing("description")}
+          onClick={event => {
+            // Below the text when recipes take the right half; it scrolls under this button.
+            const top = hasRelated && hasRecipes && !journal ? relatedTop() : undefined;
+            if (top && event.clientY >= top.top) openRelated(event.currentTarget.getBoundingClientRect());
+            else setEditing("description");
+          }}
           // Let the wheel still scroll the description underneath.
           onWheel={event => scrollDescription(event.deltaY)} />;
   return <FieldIssues.Provider value={issues}>
     {journal ? <div ref={layer} className="journal-fields" data-detail-editor={quest.id}>
       {journal({ title: titleField, description: descriptionField, entry: (group, i) => row(group, 0, i), add: group => quest[group].length < DETAIL_LIMIT ? row(group, 0, "add") : null,
         recipe: i => <button type="button" className="detail-hotspot" data-detail-recipe={i} aria-label={uiText("ui.recipe.edit")} title={uiText("ui.recipe.edit")} onClick={() => openRecipe(i)} />,
-        addRecipe })}
+        addRecipe: extras,
+        related: <button type="button" className="detail-hotspot" data-detail-related="" aria-label={uiText("ui.related.edit")} title={uiText("ui.related.edit")}
+          onClick={event => openRelated(event.currentTarget.getBoundingClientRect())} /> })}
     </div> : createPortal(<div ref={layer} data-tour="detail-editor" className="detail-editor" data-detail-editor={quest.id}
       style={{ width: BODY.width, height: BODY.height }}>
       <button type="button" data-tour="detail-edit" className="detail-edit-menu" aria-label={uiText("ui.edit")} aria-haspopup="dialog"
@@ -297,12 +319,15 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
           });
           openRecipe(Math.max(0, index));
         }} />}
-      {addRecipe}
+      {hasRelated && !hasRecipes && <button type="button" className="detail-hotspot" data-detail-related="" aria-label={uiText("ui.related.edit")} title={uiText("ui.related.edit")}
+        style={at(177, DESCRIPTION.y, 158, DESCRIPTION.height)} onWheel={event => scrollDescription(event.deltaY)}
+        onClick={event => openRelated(event.currentTarget.getBoundingClientRect())} />}
+      {extras}
       {row("conditions", 91)}
       {row("rewards", 259)}
     </div>, document.body)}
     {popover && content && createPortal(<Popover phone={phone} close={() => setPopover(undefined)} anchor={popover.anchor} refObject={popoverRef}
-      label={uiText(popover.kind === "props" ? target ? "ui.bounty.settings" : "ui.questProperties" : popover.group === "conditions" ? "ui.editCondition" : "ui.editReward")}>
+      label={uiText(popover.kind === "props" ? target ? "ui.bounty.settings" : "ui.questProperties" : popover.kind === "related" ? "ui.related" : popover.group === "conditions" ? "ui.editCondition" : "ui.editReward")}>
       {content}
     </Popover>, document.body)}
     {actions.dialogs}
