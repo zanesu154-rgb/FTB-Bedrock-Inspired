@@ -205,12 +205,19 @@ it.each(["btb", "prototype"] as const)("shows that the close button of a %s boar
   expect(icon.layer).toBeGreaterThan(highlight.layer);
 });
 
-it("fits a one-line tooltip to the language in use", () => {
-  const text = { en_US: "You need a rather long price", zh_CN: "短句" };
-  const keys = ["cost", "need"].map(kind => `tzgq.bounty.reroll_${kind}.0`);
-  const lang = (value: typeof text) => ({ en_US: Object.fromEntries(keys.map(key => [key, value.en_US])), zh_CN: Object.fromEntries(keys.map(key => [key, value.zh_CN])) });
-  const tooltip = (value: typeof text) => JSON.stringify(costTooltip([0], 200, 0, lang(value)));
-  expect(tooltip(text)).toContain('"size":["100%sm + 8px","100%sm + 8px"]');
-  // Text that has to wrap still gets a fixed column.
-  expect(tooltip({ ...text, en_US: text.en_US.repeat(6) })).not.toContain("100%sm + 8px\",\"100%sm");
+it("fits the refresh price to the language in use, even when another one has to wrap", async () => {
+  const { config, lang, skin, board } = fixture();
+  board.reroll = { cost: { type: "xp", unit: "levels", amount: 1 } };
+  board.pools[0].bounties.push(...Array.from({ length: 3 }, (_, i) => ({ ...board.pools[0].bounties[0], id: `more_${i}` })));
+  const { files } = await buildPackFiles({ config, lang, skin: { ...skin, id: "prototype" }, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame });
+  const text = (locale: string) => parseLang(new TextDecoder().decode(files.get(`Quests_RP/texts/${locale}.lang`)));
+  const key = Object.keys(text("en_US")).find(entry => /^tzgq\.hover\.\d+\.tzgq\.bounty\.reroll_need\.1$/.test(entry))!;
+  expect(key).toBeTruthy();
+  for (const locale of ["en_US", "zh_CN", "fr_FR", "ja_JP", "ru_RU"]) {
+    const strings = text(locale);
+    expect(strings[key].replace(/\s+/g, ""), locale).toBe(strings["tzgq.bounty.reroll_need.1"].replace(/\s+/g, ""));
+  }
+  const tooltip = JSON.stringify(costTooltip([1], 160, 0, { en_US: text("en_US"), zh_CN: text("zh_CN") }));
+  expect(tooltip).toContain('"size":["100%c","100%c"]');
+  expect(tooltip).not.toMatch(/"size":\[1\d\d,/);
 });

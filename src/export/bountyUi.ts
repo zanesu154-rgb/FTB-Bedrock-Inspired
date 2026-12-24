@@ -1,4 +1,4 @@
-import { TOOLTIP_MAX_WIDTH, textWidth } from "./tooltipText";
+import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
 import { BOUNTY_SLOT_LIMIT, boardRarities, boardSlots, bountyDetailId, bountyPage, bountyQuest, bountyToastId, bountyUrgency, bountyWood } from "../schema/bounty";
 import { bountyWoods, type Bounty, type BountyBoard } from "../schema/quest";
 import { BTB_CLOSE, btbTexture } from "../skin/btb";
@@ -65,11 +65,8 @@ export function rerollPrices(board: BountyBoard) {
 }
 
 function tooltip(slot: number, marker: string, x: number, y: number, anchor: string, maxWidth: number, keys: string[], language?: LangPack): UiControl {
-  const texts = keys.flatMap(key => Object.values(language ?? {}).map(strings => strings[key]).filter((text): text is string => text !== undefined));
-  // One width for all languages leaves a gap after the shorter ones. The game measures the text itself,
-  // so only text that has to wrap needs a fixed column.
-  const fits = texts.length > 0 && texts.every(text => text.split("\n").every(line => textWidth(line) + 4 <= maxWidth));
-  const width = fits ? undefined : tooltipContentWidth(texts, maxWidth);
+  const width = tooltipContentWidth(keys.flatMap(key => Object.values(language ?? {}).map(strings => strings[key])
+    .filter((text): text is string => text !== undefined)), maxWidth);
   const rows = keys.map((key, index) => ({
     [`line_${index}`]: { type: "label", text: key, localize: true, max_size: [maxWidth, 100], allow_clipping: false },
   }));

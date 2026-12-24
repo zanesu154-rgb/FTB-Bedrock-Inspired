@@ -8,7 +8,7 @@ function glyphWidth(char: string) {
 }
 
 // Keep the quantity and first item word together, including any Bedrock color codes.
-const parts = /\d+[ \t]+×[ \t]+(?:§.)*[^\s§]+(?:§.)*|§.|[［（(「『【〈《“‘]*(?:\d+(?:[.,]\d+)*(?:[ \t]*(?:声望|经验|分钟|小时|秒|级|点|[%％]|[个块只件组枚][\p{Script=Han}]{0,2}))?|[A-Za-z]+(?:['’-][A-Za-z]+)*|[^\s§])(?:[，。！？、；：）》」』】〉〕］）”’.,!?;:%）]*)|[ \t]+|./gu;
+const parts = /\d+[ \t]+×[ \t]+(?:§.)*[^\s§]+(?:§.)*|§.|[［（(「『【〈《“‘]*(?:\d+(?:[.,]\d+)*(?:[ \t]*(?:声望|经验|分钟|小时|秒|级|点|[%％]|[个块只件组枚][\p{Script=Han}]{0,2}))?|[\p{Script=Latin}\p{Script=Cyrillic}\p{M}]+(?:['’-][\p{Script=Latin}\p{Script=Cyrillic}\p{M}]+)*|[^\s§])(?:[，。！？、；：）》」』】〉〕］）”’.,!?;:%）]*)|[ \t]+|./gu;
 const styleCodes = /§./g;
 
 export function textWidth(text: string) {

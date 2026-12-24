@@ -170,33 +170,44 @@ export function tooltipBounds(
   return { flipLeft, anchor, offsetX, offsetY, bodyOffsetX, bodyOffsetY, width, height };
 }
 
+const HOVER_KEY = "tzgq.hover.";
+/** Wrapped copies for a language that was not part of the layout, from its own text instead of the English copy. */
+export function wrapTooltipKeys(strings: Record<string, string>, keys: Iterable<string>) {
+  for (const key of keys) {
+    const [, width, source] = key.startsWith(HOVER_KEY) && /^(\d+)\.(.+)$/.exec(key.slice(HOVER_KEY.length)) || [];
+    if (source && strings[source]?.trim()) strings[key] = wrapTooltipText(strings[source], Number(width));
+  }
+}
+
 function wrappedTooltipKey(key: string, width: number, language: LangPack) {
   const rows = Object.values(language).filter(strings => strings[key] !== undefined);
   const wrapped = rows.map(strings => wrapTooltipText(strings[key], width));
   if (rows.every((strings, i) => wrapped[i] === strings[key])) return key;
-  const wrappedKey = `tzgq.hover.${width}.${key}`;
+  const wrappedKey = `${HOVER_KEY}${width}.${key}`;
   rows.forEach((strings, i) => { strings[wrappedKey] = wrapped[i]; });
   return wrappedKey;
 }
 
-/** Size the frame and wrapping from the same text column. The native stack measures height. */
+/**
+ * The column limits the lines of every language; the game then fits the frame to the lines of the language in use.
+ * A fixed width would leave a gap after the shorter ones.
+ */
 export function tooltipContents(rows: Record<string, UiControl>[], anchor = "top_left", contentWidth?: number, language?: LangPack): Record<string, UiControl>[] {
   const left = anchor.endsWith("left");
   const side = anchor.endsWith("middle") ? 0 : left ? 4 : -4;
   const top = anchor.startsWith("top");
   const boundedRows = contentWidth === undefined ? rows : rows.map(row => Object.fromEntries(
     Object.entries(row).map(([name, control]): [string, UiControl] => {
-      const label: UiControl = { ...control, size: ["100%", "default"] };
-      delete label.max_size;
+      const label: UiControl = { ...control, max_size: [contentWidth, 400] };
       if (language && label.localize && label.text) label.text = wrappedTooltipKey(label.text, contentWidth, language);
       return [name, label];
     })));
   return [
     { background: { ...image("chest_panel_shade"), texture: VANILLA_TOOLTIP,
-      size: [contentWidth === undefined ? "100%sm + 8px" : contentWidth + 8, "100%sm + 8px"],
+      size: ["100%sm + 8px", "100%sm + 8px"],
       anchor_from: anchor, anchor_to: anchor, offset: [0, 0], layer: 0 } },
     { body_text: {
-      ...box(side, top ? 4 : -4, contentWidth ?? "100%c", "100%c"),
+      ...box(side, top ? 4 : -4, "100%c", "100%c"),
       anchor_from: anchor, anchor_to: anchor, type: "stack_panel", orientation: "vertical", layer: 1,
       collection_name: collection, controls: boundedRows,
     } },
