@@ -306,7 +306,7 @@ function isOutline({ width, height, rgba }: Pixels) {
 }
 
 /** Definitions that lay out slots themselves, without the ones other pages are made of. */
-function pages(all: Map<string, Definition>) {
+function pages(all: Map<string, Definition>, files: UiSource["files"]) {
   const candidates = new Map<string, Found>();
   for (const [id, { base, body, namespace }] of all) {
     const { props } = resolve(all, base, body, namespace);
@@ -328,7 +328,14 @@ function pages(all: Map<string, Definition>) {
     }
   };
   for (const [id, { body, namespace }] of all) if (candidates.has(id)) visit(body.controls, namespace);
-  return [...candidates].filter(([id]) => !used.has(id));
+  const found = [...candidates].filter(([id]) => !used.has(id));
+  // Packs keep old screens that nothing opens any more. A screen in use is named by another file, or changes one of the game's own.
+  const opened = found.filter(([id]) => {
+    const namespace = id.slice(0, id.indexOf(".")), own = files.filter(({ data }) => fields(data).namespace === namespace);
+    return own.some(({ data }) => JSON.stringify(data).includes('"modifications"')) || files.some(file => !own.includes(file) && new RegExp(`["@]${namespace}\\.`).test(JSON.stringify(file.data)));
+  });
+  // Without a trace of how screens are opened, offering too many is better than none.
+  return opened.length ? opened : found;
 }
 
 export async function readStations({ files, texture, textures, text, ids, prefix = "" }: UiSource): Promise<Omit<PackUi, "pictures">> {
@@ -369,7 +376,7 @@ export async function readStations({ files, texture, textures, text, ids, prefix
   };
 
   const stations: ImportedStation[] = [];
-  for (const [id, { slots: allSlots, displays, pictures }] of pages(all)) {
+  for (const [id, { slots: allSlots, displays, pictures }] of pages(all, files)) {
     const slots = allSlots.filter((slot, i) => slot.box.width <= 40 && allSlots.findIndex(other => same(other.box, slot.box)) === i);
     if (!displays.length && !pictures.length || /upgrade|inventory|hotbar/i.test(id)) continue;
     type Piece = { box: Box; part: ImportedPart; bar?: boolean };

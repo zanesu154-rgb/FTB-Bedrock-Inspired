@@ -1,0 +1,54 @@
+{
+  "version": "1.11.1",
+  "date": "2026-12-24",
+  "items": {
+    "zh_CN": [
+      "新增自定义工作台：在配方窗口点「新建工作台」，用格子、箭头、液体槽或自己的图片做出机器页面，每个任务都能重复选用。只用来展示，不会让物品变得可以合成。",
+      "「从附属包识别」可以直接读取导入的附属包里的机器页面，例如 UtilityCraft 的粉碎机。以前导入的附属包要重新导入一次。",
+      "新增条件「附近机器的能量」：检测附近的 UtilityCraft 机器、电池或发电机存了多少能量。",
+      "修复任务完成弹窗出现时，内容日志报「binding loop」的问题。"
+    ],
+    "en_US": [
+      "New: custom stations. Choose “New station” in the recipe window and build a machine page from slots, arrows, tanks or your own pictures. Every quest can use it. It is for display only and does not make items craftable.",
+      "“Read from an add-on” takes machine pages straight from your imported add-ons, such as the Crusher of UtilityCraft. Import older add-ons again first.",
+      "New condition: energy in a nearby machine. It checks how much energy a UtilityCraft machine, battery or generator nearby has stored.",
+      "Fixed a “binding loop” error in the content log when the quest completion popup appears."
+    ],
+    "ja_JP": [
+      "新機能「カスタム作業台」：レシピ画面で「作業台を新規作成」を選び、スロット、矢印、液体タンク、自分の画像で機械の画面を作れます。どのクエストでも使えます。表示専用で、クラフトできるようにはなりません。",
+      "「アドオンから読み取る」で、読み込んだアドオンの機械の画面（UtilityCraft の粉砕機など）をそのまま使えます。以前に読み込んだアドオンは、もう一度読み込んでください。",
+      "新しい条件：近くの機械のエネルギー。近くにある UtilityCraft の機械、バッテリー、発電機に蓄えられた量を調べます。",
+      "クエスト完了の通知が出たとき、コンテンツログに「binding loop」エラーが出る問題を修正しました。"
+    ],
+    "ko_KR": [
+      "새 기능: 사용자 지정 작업대. 조합법 창에서 ‘새 작업대’를 선택하고 칸, 화살표, 액체 탱크, 직접 만든 이미지로 기계 화면을 만드세요. 모든 퀘스트에서 쓸 수 있습니다. 표시용이며 실제로 제작할 수 있게 되지는 않습니다.",
+      "‘애드온에서 가져오기’로 가져온 애드온의 기계 화면(예: UtilityCraft의 분쇄기)을 바로 쓸 수 있습니다. 예전에 가져온 애드온은 다시 가져오세요.",
+      "새 조건: 근처 기계의 에너지. 근처 UtilityCraft 기계, 배터리, 발전기에 저장된 에너지를 확인합니다.",
+      "퀘스트 완료 알림이 뜰 때 콘텐츠 로그에 ‘binding loop’ 오류가 나던 문제를 고쳤습니다."
+    ],
+    "vi_VN": [
+      "Mới: bàn tùy chỉnh. Chọn “Bàn mới” trong cửa sổ công thức rồi dựng trang máy từ ô, mũi tên, bình chứa hoặc ảnh của bạn. Mọi nhiệm vụ đều dùng được. Chỉ để hiển thị, không làm vật phẩm chế tạo được.",
+      "“Đọc từ add-on” lấy thẳng trang máy từ add-on đã nhập, chẳng hạn máy nghiền của UtilityCraft. Hãy nhập lại các add-on đã nhập trước đây.",
+      "Điều kiện mới: năng lượng của máy gần đó. Kiểm tra lượng năng lượng mà máy, pin hoặc máy phát UtilityCraft ở gần đang chứa.",
+      "Đã sửa lỗi “binding loop” trong nhật ký nội dung khi thông báo hoàn thành nhiệm vụ hiện ra."
+    ],
+    "ru_RU": [
+      "Новое: свои станции. В окне рецепта выберите «Новая станция» и соберите экран машины из ячеек, стрелок, резервуаров или своих изображений. Станцию можно использовать в любом задании. Она только показывает рецепт и не делает предмет создаваемым.",
+      "«Взять из дополнения» берёт экраны машин прямо из импортированных дополнений, например дробилку UtilityCraft. Дополнения, импортированные раньше, нужно импортировать заново.",
+      "Новое условие: энергия машины рядом. Проверяет, сколько энергии накоплено в машине, батарее или генераторе UtilityCraft поблизости.",
+      "Исправлена ошибка «binding loop» в журнале содержимого при появлении уведомления о завершении задания."
+    ],
+    "fr_FR": [
+      "Nouveau : les stations personnalisées. Choisissez « Nouvelle station » dans la fenêtre des recettes et composez une page de machine avec des emplacements, des flèches, des réservoirs ou vos images. Toutes les quêtes peuvent l’utiliser. Elle sert à l’affichage et ne rend rien fabricable.",
+      "« Lire depuis un add-on » reprend directement les pages de machines des add-ons importés, comme le broyeur de UtilityCraft. Réimportez les add-ons importés auparavant.",
+      "Nouvelle condition : l’énergie d’une machine proche. Elle vérifie l’énergie stockée par une machine, une batterie ou un générateur UtilityCraft à proximité.",
+      "Correction de l’erreur « binding loop » dans le journal de contenu à l’apparition de la notification de quête terminée."
+    ],
+    "pt_BR": [
+      "Novo: estações personalizadas. Escolha “Nova estação” na janela de receitas e monte a página de uma máquina com espaços, setas, tanques ou suas imagens. Todas as missões podem usá-la. Serve só para exibir e não torna itens fabricáveis.",
+      "“Ler de um add-on” usa as páginas de máquinas dos add-ons importados, como o triturador do UtilityCraft. Importe novamente os add-ons importados antes.",
+      "Nova condição: energia de uma máquina próxima. Verifica quanta energia uma máquina, bateria ou gerador do UtilityCraft por perto tem armazenada.",
+      "Corrigido o erro “binding loop” no registro de conteúdo quando aparece o aviso de missão concluída."
+    ]
+  }
+}
