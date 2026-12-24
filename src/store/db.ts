@@ -71,11 +71,15 @@ export type ScreenshotComparison = {
   enabled: boolean;
 };
 
+/** Machine pages and interface pictures of an imported pack. They stay out of project files and backups, so a restored project asks to import the pack again. */
+export type PackUiRow = { id: string; projectId: string; data: Blob };
+
 class TzgqDB extends Dexie {
   projects!: EntityTable<ProjectRow, "id">;
   sessions!: EntityTable<SessionRow, "projectId">;
   blobs!: EntityTable<BlobRow, "id">;
   comparisons!: EntityTable<ScreenshotComparison, "projectId">;
+  packUi!: EntityTable<PackUiRow, "id">;
 
   constructor() {
     super("tzgq");
@@ -85,6 +89,7 @@ class TzgqDB extends Dexie {
       blobs: "id, projectId",
     });
     this.version(2).stores({ comparisons: "projectId" });
+    this.version(3).stores({ packUi: "id, projectId" });
   }
 }
 

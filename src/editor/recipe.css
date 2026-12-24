@@ -82,9 +82,30 @@
 .station-number { display: flex; align-items: center; gap: 6px; }
 .station-number input { width: 74px; }
 .station-delete { justify-self: start; }
-.station-crop { position: relative; justify-self: center; max-width: 100%; touch-action: none; cursor: crosshair; overflow: hidden; user-select: none; }
-.station-crop img { display: block; max-width: 100%; max-height: 50vh; pointer-events: none; }
+.station-crop-frame { overflow: auto; max-height: 46vh; touch-action: none; border-radius: 4px; background: #222; }
+.station-crop { position: relative; margin: 0 auto; touch-action: none; cursor: crosshair; overflow: hidden; user-select: none; }
+.station-crop img { display: block; width: 100%; height: 100%; max-width: none; image-rendering: pixelated; pointer-events: none; }
 .station-crop-box { position: absolute; box-sizing: border-box; border: 1px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .55), inset 0 0 0 1px #0b62d6; pointer-events: none; }
 .station-crop-box i { position: absolute; width: 12px; height: 12px; background: #fff; border: 1px solid #0b62d6; box-sizing: border-box; }
 .station-crop-box i:nth-child(1) { left: 0; top: 0; } .station-crop-box i:nth-child(2) { right: 0; top: 0; }
 .station-crop-box i:nth-child(3) { left: 0; bottom: 0; } .station-crop-box i:nth-child(4) { right: 0; bottom: 0; }
+
+.station-row output { min-width: 4em; text-align: center; }
+.station-guide { position: absolute; pointer-events: none; z-index: 2; }
+.station-guide[data-station-guide=x] { top: -6px; bottom: -6px; width: 0; margin-left: -1px; border-left: 2px dashed #0b62d6; }
+.station-guide[data-station-guide=y] { left: -6px; right: -6px; height: 0; margin-top: -1px; border-top: 2px dashed #0b62d6; }
+.station-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.station-sources.pictures { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.station-sources button { display: grid; grid-template-rows: 1fr auto; gap: 6px; min-width: 0; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--input); font-size: .85em; overflow-wrap: anywhere; }
+.station-sources button:is(:hover, :focus-visible) { border-color: var(--accent); }
+.station-thumb { position: relative; display: grid; place-items: center; min-height: 84px; overflow: hidden; border-radius: 4px; background: #c6c6c6; }
+.station-thumb .recipe-art { position: static; }
+.pictures .station-thumb { min-height: 60px; }
+.station-thumb img { max-width: 64px; max-height: 56px; min-width: 24px; object-fit: contain; image-rendering: pixelated; }
+.station-state { display: grid; place-items: center; height: 150px; border-radius: 6px; background: #c6c6c6; }
+.station-state img { height: 134px; max-width: 100%; object-fit: contain; image-rendering: pixelated; }
+.station-states { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; max-height: 30vh; overflow: auto; }
+.station-states button { padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: #c6c6c6; }
+.station-states button[aria-pressed=true] { border-color: var(--accent); outline: 1px solid var(--accent); }
+.station-states img { width: 100%; height: 40px; object-fit: contain; image-rendering: pixelated; }
+.recipe-dialog input[type=range] { display: block; width: 100%; margin: 8px 0 0; }

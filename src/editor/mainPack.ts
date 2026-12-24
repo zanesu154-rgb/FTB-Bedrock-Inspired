@@ -3,6 +3,7 @@ import { hasUseComponent } from "../schema/useOnBlock";
 import { parseStructures, type Structures, type Placement } from "./structureCatalog";
 import { isTechnicalEntity } from "./officialCatalog";
 import { packRecipe, readRecipes } from "./recipeSource";
+import { mergeUi, readPictures, readStations, type PackUi } from "./stationSource";
 import { atlasTexture, blockFaces, fields, isPartialBlock, resourceJson } from "./textureAtlas";
 import { colorEgg, cubeIcon, decodeTexture, flatIcon } from "./textureAsset";
 import { blockGeometryIcon, defaultBlockVisual, faceMaterial } from "./blockGeometry";
@@ -44,7 +45,7 @@ async function splitPacks(archives: Archive[], directory: readonly File[] = []):
     const roots = [...entries.keys()].filter(name => /(?:^|\/)manifest\.json$/i.test(name))
       .map(name => name.slice(0, -"manifest.json".length)).sort((a, b) => b.length - a.length);
     for (const [name, read] of entries) {
-      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|scripts|loot_tables|recipes|worldgen|structures|entity|models|textures|texts)\/|(?:^|\/)blocks\.json$/.exec(name);
+      const marker = /(?:^|\/)(?:items|blocks|entities|biomes|scripts|loot_tables|recipes|worldgen|structures|entity|models|textures|texts|ui)\/|(?:^|\/)blocks\.json$/.exec(name);
       const root = roots.find(path => name.startsWith(path)) ??
         (marker ? name.slice(0, marker.index + Number(marker[0].startsWith("/"))) : undefined);
       if (root === undefined) continue;
@@ -392,10 +393,38 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
     recipes.set(archive, lines);
     usedArchives.add(archive);
   }
+  const interfaces = new Map<number, PackUi>();
+  for (const [index, pack] of bundles.entries()) {
+    const uiFiles = [...pack.files.keys()].filter(path => /^ui\/.+\.json$/i.test(path));
+    const paths = [...new Set([...pack.files.keys()].filter(path => /^textures\/.+\.(?:png|tga)$/i.test(path)).map(path => path.replace(/\.\w+$/, "")))];
+    const cache = new Map<string, Promise<{ pixels: ReturnType<typeof decodeTexture>; slice?: unknown; png?: Uint8Array } | undefined>>();
+    const texture = (path: string) => {
+      let pending = cache.get(path);
+      if (!pending) cache.set(path, pending = (async () => {
+        const png = await pack.files.get(path + ".png")?.();
+        const bytes = png ?? await pack.files.get(path + ".tga")?.();
+        if (!bytes) return;
+        try { return { pixels: decodeTexture(bytes), ...(png ? { png } : {}), ...(pack.files.has(path + ".json") ? { slice: await readJson(pack, path + ".json") } : {}) }; } catch { /* Unsupported or corrupt image. */ }
+      })());
+      return pending;
+    };
+    const pictures = await readPictures(paths, texture);
+    const relatives = bundles.filter(other => other.archive === pack.archive);
+    const text = Object.fromEntries(locales.map(locale => [locale, Object.assign({}, ...relatives.map(other => other.language[locale]), pack.language[locale])])) as Record<typeof locales[number], Record<string, string>>;
+    let found: Awaited<ReturnType<typeof readStations>> = { stations: [], art: {} };
+    // Screens are only an extra: whatever they contain, the pack's items must still be imported.
+    if (uiFiles.length) try {
+      found = await readStations({ files: await Promise.all(uiFiles.map(async path => ({ path, data: await readJson(pack, path) }))), texture, textures: paths, text, ids: new Set(Object.values(catalog).filter(entry => entry.kind !== "entity").map(entry => entry.id)), prefix: `${index}_` });
+    } catch { /* Not laid out in a way this reads. */ }
+    if (!found.stations.length && !Object.keys(pictures).length) continue;
+    const known = interfaces.get(pack.archive);
+    interfaces.set(pack.archive, mergeUi([...(known ? [known] : []), { ...found, pictures }]));
+    if (found.stations.length) usedArchives.add(pack.archive);
+  }
   const references = new Map<number, PackReference[]>();
   for (const pack of bundles) references.set(pack.archive, [...(references.get(pack.archive) ?? []), pack.reference]);
   for (const own of catalogs.values()) resolveCompanions(own);
-  return { catalog: linkLootTables(resolveCompanions(catalog), lootTables.values()), usedArchives, catalogs, references, structures, lootTables, recipes };
+  return { catalog: linkLootTables(resolveCompanions(catalog), lootTables.values()), usedArchives, catalogs, references, structures, lootTables, recipes, interfaces };
 }
 
 function pngDataUrl(png: Uint8Array) {
@@ -422,6 +451,8 @@ export type ImportedPack = {
   lootTables?: LootIndex;
   /** Recipes of the pack, one line each (recipeSource.ts). Missing from packs imported before 1.10. */
   recipes?: string[];
+  /** Whether the pack came with machine pages or interface pictures; they are kept in a table of their own (packUi). Missing from packs imported before 1.11.1. */
+  ui?: boolean;
   references?: PackReference[];
 };
 export type PackCatalog = { packs: ImportedPack[]; legacyAddons: string[]; removedIds: string[] };

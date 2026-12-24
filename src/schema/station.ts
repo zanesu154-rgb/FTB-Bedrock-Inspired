@@ -35,11 +35,14 @@ export function slotBox({ x, y, frame }: StationSlot): Box {
 
 /** What the page is painted from, bottom first. The editor and the exporter both use this list. */
 export function stationLayers({ parts, inputs, outputs }: Pick<Station, "parts" | "inputs" | "outputs">): StationLayer[] {
+  const layer = (part: StationPart): StationLayer => ({ ...partBox(part), ...("turn" in part && part.turn ? { turn: part.turn } : {}),
+    ...(part.kind === "image" ? { assetId: part.assetId } : { art: part.kind }) });
+  const over = (part: StationPart) => part.kind === "image" && !!part.front;
   return [
-    ...parts.map((part): StationLayer => part.kind === "image" ? { ...partBox(part), assetId: part.assetId }
-      : { ...partBox(part), art: part.kind, ...(part.kind === "arrow" && part.turn ? { turn: part.turn } : {}) }),
+    ...parts.filter(part => !over(part)).map(layer),
     ...[...inputs, ...outputs].flatMap((slot): StationLayer[] => slot.frame === "none" ? []
       : [{ ...slotBox(slot), art: slot.frame === "large" ? "slot_large" : "slot" }]),
+    ...parts.filter(over).map(layer),
   ];
 }
 
