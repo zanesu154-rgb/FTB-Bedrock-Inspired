@@ -30,7 +30,7 @@ try {
       quests: [...node.querySelectorAll("[data-quest]")].map(quest => { const box = quest.getBoundingClientRect(); return [quest.dataset.quest, box.left, box.top]; }),
       art: [...node.querySelectorAll(".exported-page-layer")].map(layer => { const box = layer.getBoundingClientRect(); return [box.left, box.top]; }),
       left: screen(number(boundary, "x")), width: number(boundary, "width"), page: number(boundary, "x"),
-      lines, hatch, phone: [...node.querySelectorAll("[data-phone-x]")].map(line => number(line, "x1")),
+      lines, screen: lines.map(screen), right: screen(number(boundary, "x") + number(boundary, "width")), hatch, phone: [...node.querySelectorAll("[data-phone-x]")].map(line => number(line, "x1")),
     };
   });
   const still = (before, after, message) => {
@@ -44,37 +44,50 @@ try {
     // The hatch starts at the computer's lines on both sides, not at the page's own edge.
     assert.ok(state.hatch.some(rect => Math.abs(rect.right - state.lines[0]) < 0.01), JSON.stringify(state));
     assert.ok(state.hatch.some(rect => Math.abs(rect.x - state.lines[1]) < 0.01), JSON.stringify(state));
-    const middle = state.page + state.width / 2;
-    assert.ok(Math.abs(state.lines[0] + state.lines[1] - 2 * middle) < 0.01 && Math.abs(state.phone[0] + state.phone[1] - 2 * middle) < 0.01, "lines stay around the page");
   };
-  const grab = async () => {
-    const box = await west.boundingBox();
+  const centred = state => {
+    const middle = state.page + state.width / 2;
+    assert.ok(Math.abs(state.lines[0] + state.lines[1] - 2 * middle) < 0.01, "the lines are around the page");
+    assert.ok(!state.phone.length || Math.abs(state.phone[0] + state.phone[1] - 2 * middle) < 0.01, "the phone's lines are around the page");
+  };
+  const north = svg.locator('[data-page-resize="1"]');
+  const grab = async (handle = west) => {
+    const box = await handle.boundingBox();
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     return at;
   };
-  const initial = await read();
-  hatched(initial);
-  // Dragging the left edge out and back moves only the edge, before and after the release.
-  for (const distance of [-60, 30]) {
-    const before = await read();
-    const at = await grab();
-    await page.mouse.move(at.x + distance, at.y, { steps: 6 });
-    const held = await read();
-    still(before, held, "while dragging");
-    assert.deepEqual(held.art, before.art, "the exported artwork stays");
-    assert.ok(Math.abs(held.left - before.left - distance) < 4, JSON.stringify([held.left, before.left, distance]));
-    hatched(held);
-    await page.mouse.up();
-    for (const wait of [0, 1500]) {
-      await page.waitForTimeout(wait);
-      const after = await read();
-      still(before, after, "after the release");
-      assert.ok(Math.abs(after.left - held.left) <= 1.5, "the edge stays where it was dropped");
-      hatched(after);
+  const same = (a, b, message) => a.forEach((value, index) => assert.ok(Math.abs(value - b[index]) <= 1.5, `${message}: ${a} / ${b}`));
+  // Dragging the left or top edge moves only that edge, before and after the release.
+  const edges = async full => {
+    const initial = await read();
+    hatched(initial);
+    centred(initial);
+    for (const [handle, x, y] of [[west, 25, 0], [north, 0, 12], [west, -60, 0], [north, 0, -30]]) {
+      const before = await read();
+      const at = await grab(handle);
+      await page.mouse.move(at.x + x, at.y + y, { steps: 6 });
+      const held = await read();
+      still(before, held, "while dragging");
+      assert.deepEqual(held.art, before.art, "the exported artwork stays");
+      same(held.screen, before.screen, "the lines stay while dragging");
+      same([held.right], [before.right], "the other edge stays");
+      assert.ok(Math.abs(held.left - before.left - x) < 4, JSON.stringify([held.left, before.left, x]));
+      hatched(held);
+      await page.mouse.up();
+      for (const wait of [0, 1500]) {
+        await page.waitForTimeout(wait);
+        const after = await read();
+        still(before, after, "after the release");
+        same([after.left, after.right], [held.left, held.right], "the page stays where it was dropped");
+        // A full-screen book is centred on the page, so its lines move to the new middle.
+        if (full) centred(after); else same(after.screen, before.screen, "the lines stay after the release");
+        hatched(after);
+      }
     }
-  }
+  };
+  await edges(true);
   // Switching to another window ends the drag without changing the page.
   for (const lose of [() => page.evaluate(() => window.dispatchEvent(new Event("blur")))]) {
     const before = await read();
@@ -90,6 +103,15 @@ try {
     await page.mouse.up();
     assert.equal((await read()).width, before.width);
   }
+  const target = page.getByRole("combobox", { name: /目标设备/ });
+  const skin = page.getByRole("combobox", { name: "皮肤", exact: true });
+  await page.getByRole("button", { name: "外观", exact: true }).click();
+  await target.selectOption("desktop");
+  await page.waitForTimeout(1500);
+  await edges(false);
+  await skin.selectOption("journal");
+  await page.waitForTimeout(1500);
+  await edges(false);
   await browser.close();
 
   // A display scale of 150% as set in the system. Emulated ratios do not round pictures the same way.

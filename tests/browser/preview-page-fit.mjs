@@ -43,7 +43,7 @@ try {
       await dialog.getByRole("button", { name: "导入", exact: true }).click();
       await dialog.waitFor({ state: "hidden" });
       await page.getByRole("button", { name: "编辑", exact: true }).click();
-      await page.locator(`[data-canvas-x="${width}"]`).waitFor({ state: "attached" });
+      await page.locator(`[data-canvas-x="${phone ? width : width + extra / 2}"]`).waitFor({ state: "attached" });
       await page.locator(`.quest-page-boundary[width="${width + extra}"][height="${height + tall}"]`).waitFor({ state: "attached" });
       await page.getByRole("button", { name: "玩家视角", exact: true }).click();
       const port = page.locator(tall ? ".tzgq-canvas .graph-port" : ".tzgq-canvas.preview-game-port");
