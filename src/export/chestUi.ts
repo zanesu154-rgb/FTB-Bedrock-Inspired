@@ -89,6 +89,8 @@ export function btbFullscreen() {
 const DRAWER_RAIL_WIDTH = 12;
 const FOOTER_HEIGHT = 21;
 const DETAIL_BODY_HEIGHT = 224;
+/** The line above the detail's footer; everything from here down belongs to the footer. */
+const DETAIL_FOOTER_LINE = 195;
 
 const DRAWER_OPEN_CONTROL = "btb_drawer_toggle";
 const DRAWER_CLOSE_CONTROL = "btb_drawer_toggle_close";
@@ -109,6 +111,24 @@ const grow = (book: Book, frame: number, value: number): number | string =>
 /** The size of everything that covers the whole frame. The default skin's data root already leaves the margin of 8. */
 const frameSize = (book: Book, frame: Frame, skin: SkinId): NonNullable<UiControl["size"]> =>
   !isFull(book) ? [frame.width, frame.height] : skin === "btb" ? ["100% - 16px", "100% - 16px"] : FULL_SCREEN;
+
+/**
+ * A detail is taller than the screen of a phone at 100%. In a full-screen book it shrinks to the screen: the
+ * description gives up the space, and the footer stays at the bottom.
+ */
+function fitDetail(layer: UiControl) {
+  const body = layer.controls!.find(group => group.body)!.body;
+  const [width, height] = body.size as [number, number];
+  body.size = [width, "100% - 4px"];
+  body.max_size = [width, height];
+  for (const group of body.controls!) for (const control of Object.values(group)) {
+    if (!Array.isArray(control.offset) || control.anchor_from !== "top_left") continue;
+    const [x, y] = control.offset, [w, h] = control.size ?? [];
+    if (typeof y !== "number" || typeof h !== "number") continue;
+    if (y >= DETAIL_FOOTER_LINE) control.offset = [x, `100% - ${height - y}px`];
+    else if (y + h >= DETAIL_FOOTER_LINE - 4) control.size = [w!, `100% - ${height - h}px`];
+  }
+}
 
 function drawerToggles(book: Book, frame: number, width: number, inset: number, top: number): Record<string, UiControl>[] {
   const middle = top + (book.height - 16) / 2;
@@ -402,6 +422,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     [`tzgq_bounty_detail_${bountyDetailId(offer.id)}`]:
       bountyDetailUi(offer, modalStart - detailSlots, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims),
   }))));
+  if (isFull(book)) for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) fitDetail(detail);
   if (skin === "btb") for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) btbChrome(detail);
   // Factoring shrinks the shipped file; the preview expands it again, so it skips this step.
   const templates = factor ? factorChestDetails([...details, ...bountyDetails,
@@ -434,14 +455,14 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     ...frame, ...chrome, full: fullFrame, innerX: chrome.inset + (skin === "btb" ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH),
     innerWidth: book.width, footerY: chrome.top + book.height,
   }, language, index) }));
-  const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims) }));
+  const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims, isFull(book)) }));
   for (const [index, modal] of modals.entries()) {
     if (!modal.tag.startsWith("|modal:list:")) continue;
     const pinned = { ...modal, tag: modal.tag.replace("|modal:list:", "|modal:pinlist:") };
-    modalControls.push({ [`tzgq_modal_pinned_${index}`]: modalUi(pinned, modalStart, foreground, skin, iconStrips, usedAnims) });
+    modalControls.push({ [`tzgq_modal_pinned_${index}`]: modalUi(pinned, modalStart, foreground, skin, iconStrips, usedAnims, isFull(book)) });
   }
   if (!journal) for (const campaign of new Set(pages.map(page => page.campaignId))) {
-    modalControls.push({ [`tzgq_pins_${campaign}`]: pinHeader(campaign, pages, modalStart, foreground, skin, iconStrips, usedAnims) });
+    modalControls.push({ [`tzgq_pins_${campaign}`]: pinHeader(campaign, pages, modalStart, foreground, skin, iconStrips, usedAnims, isFull(book)) });
   }
   const scrollThumb: UiControl = skin === "btb"
     ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
@@ -874,11 +895,11 @@ function actionUi(action: BuiltPage["placed"][number], page: BuiltPage, foregrou
 // One header per series, shared by every page of its chapter lists. Only the
 // matching id in each of the three slots exposes its localized title and icon.
 function pinHeader(campaign: string, pages: BuiltPage[], start: number, foreground: (id: string, key?: string) => string,
-  skin: SkinId, strips?: IconStripRegistry, animations?: UsedFlipAnimations): UiControl {
+  skin: SkinId, strips?: IconStripRegistry, animations?: UsedFlipAnimations, tight = false): UiControl {
   const quests = pages.filter(page => page.campaignId === campaign).flatMap(page => page.details ?? []);
   const header: UiControl = {
     type: "collection_panel", collection_name: COLLECTION, collection_index: 0, layer: 420,
-    size: [250, 64], anchor_from: "center", anchor_to: "center", offset: [0, -82],
+    size: [250, 64], anchor_from: "center", anchor_to: "center", offset: [0, tight ? -75 : -82],
     bindings: [details, hover, bind(hasTag(`|pinned:${campaign}|`), "#visible")],
     controls: [
       { modal_title: { ...label("tzgq.ui.pinned", [10, 4], [230, 12]), color: [0.137, 0.137, 0.137] } },
@@ -917,7 +938,7 @@ function pinHeader(campaign: string, pages: BuiltPage[], start: number, foregrou
   return header;
 }
 
-function modalUi(modal: BookModal, start: number, foreground: (id: string, questKey?: string) => string, skin: SkinId, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations): UiControl {
+function modalUi(modal: BookModal, start: number, foreground: (id: string, questKey?: string) => string, skin: SkinId, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, tight = false): UiControl {
   // A prerequisite / follow-up list opens compact beside the detail's arrow, over the detail, without
   // dimming it; a click anywhere outside closes it (docs/spec/ftb-parity.md §3).
   const compact = modal.anchor !== undefined;
@@ -926,17 +947,19 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
   const back = compact ? buttons.find(entry => entry.action.kind === "modal_close") : undefined;
   const shown = buttons.filter(entry => entry !== back);
   const footerCount = shown.length - modal.rows.length;
-  // 64 units for the pinned group, eight 15-unit rows and a footer fit at 240 high.
+  // 64 units for the pinned group, eight 15-unit rows and a footer fit at 240 high. A full-screen book also
+  // opens on screens of 216, where the rows move closer (tight).
   const pinned = modal.tag.startsWith("|modal:pinlist:");
-  const rowStep = pinned ? 15 : compact ? 18 : 20;
-  const rowTop = pinned ? 81 : compact ? 21 : 23;
-  const footerY = pinned ? 203 : compact ? rowTop + modal.rows.length * rowStep + 1 : Math.max(59, 25 + modal.rows.length * 20);
-  const height = pinned ? 228 : compact ? footerY + (footerCount ? 19 : 0) + 4 : footerY + 23;
+  const rowStep = pinned ? tight ? 14 : 15 : compact ? 18 : 20;
+  const rowTop = pinned ? tight ? 78 : 81 : compact ? 21 : 23;
+  const footerY = pinned ? tight ? 191 : 203 : compact ? rowTop + modal.rows.length * rowStep + 1 : Math.max(59, 25 + modal.rows.length * 20);
+  const height = pinned ? tight ? 214 : 228 : compact ? footerY + (footerCount ? 19 : 0) + 4 : footerY + 23;
   const footerWidth = Math.floor((width - 14) / Math.max(1, footerCount));
+  const halfHeight = tight ? DETAIL_HALF_HEIGHT - 6 : DETAIL_HALF_HEIGHT;
   const navPlacement: UiControl = compact ? {
     anchor_from: "center", anchor_to: modal.anchor === "left" ? "top_left" : "top_right",
     offset: [modal.anchor === "left" ? NAV_LIST_LEFT_X : NAV_LIST_RIGHT_X,
-      Math.max(-DETAIL_HALF_HEIGHT, Math.min(NAV_LIST_TOP, DETAIL_HALF_HEIGHT - height))],
+      Math.max(-halfHeight, Math.min(NAV_LIST_TOP, halfHeight - height))],
   } : { anchor_from: "center", anchor_to: "center" };
   const control: UiControl = {
     ...fullScreenOverlay(skin), layer: compact ? 600 : 400, type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
@@ -953,13 +976,13 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
         controls: [
           { frame: { ...image("textures/tzgq/start_canvas", [0, 0], ["100%", "100%"]), keep_ratio: false } },
           ...(modal.tag === NO_TEAM_MODAL ? [{ team_icon: image("textures/ui/creator_icon", [10, 6], [14, 12], 3) }] : []),
-          { modal_title: { ...label(modal.title, [modal.tag === NO_TEAM_MODAL ? 28 : compact ? 7 : 10, pinned ? 66 : compact ? 5 : 6], [width - (modal.tag === NO_TEAM_MODAL ? 38 : compact ? 14 : 20), compact ? 12 : 14]), color: [0.137, 0.137, 0.137] } },
+          { modal_title: { ...label(modal.title, [modal.tag === NO_TEAM_MODAL ? 28 : compact ? 7 : 10, pinned ? tight ? 64 : 66 : compact ? 5 : 6], [width - (modal.tag === NO_TEAM_MODAL ? 38 : compact ? 14 : 20), compact ? 12 : 14]), color: [0.137, 0.137, 0.137] } },
           ...(modal.body ? [{ modal_message: label(modal.body, [10, 31], [width - 20, 24]) }] : []),
           ...shown.map(({ label: caption, icon, offset, action }, index) => {
             const row = index < modal.rows.length;
             const x = row ? (compact ? 4 : 7) : 7 + (index - modal.rows.length) * footerWidth;
             const y = row ? rowTop + index * rowStep : footerY;
-            const size: [number, number] = [row ? width - (compact ? 8 : 14) : footerWidth - 2, pinned && row ? 15 : compact ? 17 : 18];
+            const size: [number, number] = [row ? width - (compact ? 8 : 14) : footerWidth - 2, pinned && row ? rowStep : compact ? 17 : 18];
             const slot = start + offset;
             const isQuestRow = action.kind === "modal_quest";
             const isSeriesRow = action.kind === "modal_campaign" || action.kind === "modal_bounty";

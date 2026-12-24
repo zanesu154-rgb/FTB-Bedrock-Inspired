@@ -81,6 +81,32 @@ describe.each(["adrift", "btb"] as const)("full-screen book, %s skin", skin => {
     }
   });
 
+  it("keeps every detail and list on the screen", async () => {
+    const { root, all } = await chest(skin);
+    const layers = Object.entries(all).filter(([name]) => /^tzgq_(shared_detail|detail|bounty_detail|modal)_/.test(name));
+    expect(layers.length).toBeGreaterThan(10);
+    for (const [width, height] of screens) {
+      const base = controlRect({ x: 0, y: 0, width, height }, root);
+      for (const [name, layer] of layers) {
+        const { body, modal_body } = kids(layer), panel = body ?? modal_body;
+        const rect = controlRect(controlRect(base, layer), panel);
+        expect(rect.y, name).toBeGreaterThanOrEqual(0);
+        expect(rect.y + rect.height, name).toBeLessThanOrEqual(height);
+        if (!body) continue;
+        expect(rect.height, name).toBe(Math.min(224, height - 4));
+        const parts = kids(body), bottom = rect.y + rect.height;
+        const at = (key: string) => parts[key] && controlRect(rect, parts[key]);
+        // The footer keeps its distance from the bottom, and the description ends above it.
+        for (const key of ["back", "inspect", "bounty_accept"]) if (at(key)) expect(bottom - at(key).y, key).toBe(23);
+        if (at("divider_bottom")) expect(bottom - at("divider_bottom").y).toBe(29);
+        if (at("description_scroll")) {
+          expect(at("description_scroll").y - rect.y).toBe(104);
+          expect(bottom - at("description_scroll").y - at("description_scroll").height).toBe(32);
+        }
+      }
+    }
+  });
+
   it("centres pages that fit and lets the others scroll from the top", async () => {
     const { ui, all } = await chest(skin);
     for (const name of Object.keys(all).filter(entry => entry.startsWith("tzgq_page_"))) {

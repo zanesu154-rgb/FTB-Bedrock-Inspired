@@ -28,6 +28,11 @@ export function controlRect(parent: Rect, control: UiControl, intrinsic?: { widt
     width = Math.max(width, dimension(control.min_size[0], parent.width));
     height = Math.max(height, dimension(control.min_size[1], parent.height));
   }
+  // Labels use max_size to wrap, which the browser does itself.
+  if (Array.isArray(control.max_size) && control.type !== "label") {
+    width = Math.min(width, dimension(control.max_size[0], parent.width));
+    height = Math.min(height, dimension(control.max_size[1], parent.height));
+  }
   const from = anchors[control.anchor_from ?? "center"];
   const to = anchors[control.anchor_to ?? "center"];
   if (!from || !to) throw new Error(uiText("error.uiLayout.10"));

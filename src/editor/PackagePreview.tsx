@@ -1475,7 +1475,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const rect = controlRect({ x: 0, y: 0, width: surface.width / gui.scale, height: surface.height / gui.scale }, control);
       // Only the detail body should occupy the preview width, independent of book chrome.
       const layer = editedLayer || detailEntry && control.controls?.find(group => group[`tzgq_detail_${detailEntry.id}`])?.[`tzgq_detail_${detailEntry.id}`];
-      const body = layer && layer.controls?.find(group => group.body)?.body;
+      const drawnBody = layer && layer.controls?.find(group => group.body)?.body;
+      const body = drawnBody?.max_size && (editing || boardEditing) ? { ...drawnBody, size: drawnBody.max_size as UiControl["size"] } : drawnBody;
       const crop = widthFit && body && layer ? controlRect(controlRect(rect, layer), body)
         : undefined;
       const frameRect = crop ?? rect;
@@ -1492,7 +1493,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         textures: liveShell ? liveTextures : artifact!.textures, slots, page,
         text: key => claimLabel && key === "tzgq.ui.inspect" ? uiText("ui.simulateClaim", previewLocale) : text(key),
         act, contextQuest, rootData, bounty: bountyOpen, paperBoard,
-        phone: preset.startsWith("phone"), phoneTarget: bookTarget.kind === "phone", full: fullBook,
+        phone: preset.startsWith("phone"), phoneTarget: bookTarget.kind === "phone", full: fullBook, editingDetail: editing || boardEditing,
         phoneOverflowNodes: new Map([...nodes.values()].map(quest => [quest.id, Math.ceil(
           quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
         )])),
@@ -1849,6 +1850,7 @@ type Scene = {
   phoneTarget: boolean;
   /** The page stays in the middle of the screen and is cut off on both sides, as in game. */
   full?: boolean;
+  editingDetail?: boolean;
   phoneOverflowNodes: Map<string, number>;
   drawerOpen: boolean;
   toggleDrawer: () => void;
@@ -1986,6 +1988,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const visible = control.bindings?.find(({ target_property_name }) => target_property_name === "#visible");
   if (visible && !previewVisible(visible.source_property_name ?? "",
     control.collection_index === 0 ? scene.rootData : slot?.data ?? slot?.texture ?? "")) return null;
+  // The editor lays its fields over a detail of full height, on any screen.
+  if (name === "body" && scene.editingDetail && control.max_size) control = { ...control, size: control.max_size as UiControl["size"] };
   if (scene.paperBoard) control = layoutPaperControl(control, parent, scene);
   const tooltip = drawTooltip(name, control, scene);
   if (tooltip) return tooltip;

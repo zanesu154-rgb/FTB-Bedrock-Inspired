@@ -233,7 +233,8 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
           ...data, ...commands,
         ] }) },
         { inner: panel({ ...box(innerX, top, across(innerWidth), down(portHeight)), layer: 1, controls: [
-          { canvas_shade: image("textures/tzgq/chest_panel_shade", 0, 0, full ? "100%" : innerWidth, full ? "100%" : portHeight) },
+          // It reaches the wooden side, or a strip of the frame would show between them.
+          { canvas_shade: image("textures/tzgq/chest_panel_shade", side.x + side.width - innerX, 0, full ? `100% + ${innerX - side.x - side.width}px` : innerWidth + innerX - side.x - side.width, full ? "100%" : portHeight) },
           { signs_port: { ...box(1, 1, full ? "100% - 2px" : innerWidth - 2, full ? "100% - 2px" : portHeight - 2), type: "panel", layer: 2, clips_children: true, controls: [{
             "scroll@common.scrolling_panel": {
               ...box(0, 0, 1, 1), size: ["100%", "100%"],
