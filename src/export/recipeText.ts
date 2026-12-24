@@ -11,9 +11,9 @@ const MATERIAL_LINES = 2;
 
 type CellName = (cell: RecipeCell) => string;
 
-/** "Crafting Table", with the author's own name for the result, such as which potion is brewed. */
-export function recipeTitle(recipe: Recipe, locale: SiteLocale, name: CellName) {
-  const station = message(locale, "ui.recipe.station." + recipe.station);
+/** "Crafting Table" or the name of a custom station, with the author's own name for the result, such as which potion is brewed. */
+export function recipeTitle(recipe: Recipe, locale: SiteLocale, name: CellName, custom?: string) {
+  const station = recipe.station === "custom" ? custom ?? "" : message(locale, "ui.recipe.station." + recipe.station);
   const title = recipe.shapeless ? message(locale, "ui.recipe.shapelessTitle", { station }) : station;
   // Only a name the picture cannot tell apart is worth the room.
   return recipe.output?.textKey || recipe.output?.items[0].potion ? message(locale, "ui.recipe.titleItem", { station: title, item: name(recipe.output) }) : title;

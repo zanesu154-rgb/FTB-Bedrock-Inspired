@@ -1,6 +1,6 @@
-import type { Quest, Recipe } from "../schema/quest";
+import type { Quest, Recipe, Station } from "../schema/quest";
 import { carouselKey } from "../schema/anyOf";
-import { cellAt, recipeArt, recipeWays, slotCarousel, stationLayouts, type CellSlot } from "../schema/recipe";
+import { cellAt, isOutput, layoutOf, layoutSlots, recipeArt, recipeWays, slotCarousel, type CellSlot, type Stations } from "../schema/recipe";
 import { itemTexture } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { UiControl } from "./jsonUi";
@@ -8,7 +8,7 @@ import { MATERIAL_SCALE, RECIPE_WIDTH } from "./recipeText";
 import { textWidth } from "./tooltipText";
 
 type Group = Record<string, UiControl>;
-type Art = { textures?: ReadonlyMap<string, string>; strips?: IconStripRegistry; animations?: UsedFlipAnimations };
+type Art = { stations?: readonly Station[]; textures?: ReadonlyMap<string, string>; strips?: IconStripRegistry; animations?: UsedFlipAnimations };
 
 export const RECIPE_CONTENT = "detail_recipes_";
 export const recipeContentName = (id: string) => RECIPE_CONTENT + id.replaceAll("-", "_");
@@ -24,11 +24,12 @@ const box = (x: number, y: number, width: number | string, height: number | stri
   anchor_from: "top_left", anchor_to: "top_left", offset: [x, y], size: [width, height],
 });
 
-export const recipeHeight = (recipe: Recipe) => TITLE + stationLayouts[recipe.station].size[1] + 1 + MATERIALS;
+export const recipeHeight = (recipe: Recipe, stations?: Stations) => TITLE + layoutOf(recipe, stations).size[1] + 1 + MATERIALS;
 
 /** Icons only: no slots, buttons or hover boxes, so a recipe adds little to the time a book takes to open. */
-function recipePanel(recipe: Recipe, key: string, width: number, { textures, strips, animations }: Art, ink?: UiControl["color"]): UiControl {
-  const { inputs, output, size: [artWidth, artHeight] } = stationLayouts[recipe.station];
+function recipePanel(recipe: Recipe, key: string, width: number, { stations, textures, strips, animations }: Art, ink?: UiControl["color"]): UiControl {
+  const layout = layoutOf(recipe, stations);
+  const [artWidth, artHeight] = layout.size;
   const left = Math.floor((width - artWidth) / 2);
   const text = { type: "label", localize: true, text_alignment: "center", layer: 3, ...(ink ? { color: ink, shadow: false } : {}) } satisfies UiControl;
   const icon = (name: string, slot: CellSlot, [x, y]: readonly [number, number]): Group[] => {
@@ -36,7 +37,7 @@ function recipePanel(recipe: Recipe, key: string, width: number, { textures, str
     const texture = (carousel && textures?.get(carouselKey(carousel.kind, carousel.ids))) ?? (cell && itemTexture(cell.items[0], textures));
     if (!texture) return [];
     // A number cannot change with the picture, so it shows only when every way uses the same.
-    const fixed = slot === "output" || recipeWays(recipe).every(inputs => inputs[slot]?.count === cell?.count);
+    const fixed = isOutput(slot) || recipeWays(recipe).every(inputs => inputs[slot]?.count === cell?.count);
     const count = fixed && cell?.count && cell.count > 1 ? String(cell.count) : undefined;
     const advance = count ? textWidth(count) : 0;
     return [
@@ -49,12 +50,11 @@ function recipePanel(recipe: Recipe, key: string, width: number, { textures, str
     ];
   };
   return {
-    ...box(0, 0, width, recipeHeight(recipe)), type: "panel",
+    ...box(0, 0, width, recipeHeight(recipe, stations)), type: "panel",
     controls: [
       { station: { ...text, ...box(0, 0, width, 10), text: `${key}.title` } },
-      { picture: { ...box(left, TITLE, artWidth, artHeight), type: "image", texture: recipeArt(recipe.station), layer: 2 } },
-      ...inputs.flatMap((places, i) => places.flatMap((place, j) => icon(`item_${i}${j ? `_${j}` : ""}`, i, place))),
-      ...icon("item_output", "output", output),
+      { picture: { ...box(left, TITLE, artWidth, artHeight), type: "image", texture: recipeArt(layout), layer: 2 } },
+      ...layoutSlots(layout).flatMap(([slot, places]) => places.flatMap((place, j) => icon(`item_${slot}${j ? `_${j}` : ""}`, slot, place))),
       { materials: { ...text, ...box(0, TITLE + artHeight + 1, width, MATERIALS), text: `${key}.materials`,
         // No allow_clipping: false here: such labels stay visible outside the scroll area.
         font_scale_factor: MATERIAL_SCALE } },
@@ -78,7 +78,7 @@ export function recipeDetailContent(quest: Quest, id: string, art: Art): UiContr
   const rows = (quest.recipes ?? []).map((recipe, i): Group => {
     const row = recipePanel(recipe, recipeKey(id, i), RECIPE_WIDTH, art);
     row.offset = [0, y];
-    y += recipeHeight(recipe) + GAP;
+    y += recipeHeight(recipe, art.stations) + GAP;
     return { [`recipe_${i}`]: row };
   });
   return {

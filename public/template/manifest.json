@@ -271,5 +271,11 @@
   "Quests_RP/textures/tzgq/recipe/crafting.png",
   "Quests_RP/textures/tzgq/recipe/furnace.png",
   "Quests_RP/textures/tzgq/recipe/grindstone.png",
+  "Quests_RP/textures/tzgq/recipe/parts/arrow.png",
+  "Quests_RP/textures/tzgq/recipe/parts/energy.png",
+  "Quests_RP/textures/tzgq/recipe/parts/flame.png",
+  "Quests_RP/textures/tzgq/recipe/parts/plus.png",
+  "Quests_RP/textures/tzgq/recipe/parts/slot.png",
+  "Quests_RP/textures/tzgq/recipe/parts/slot_large.png",
   "Quests_RP/textures/tzgq/recipe/smithing.png"
 ]

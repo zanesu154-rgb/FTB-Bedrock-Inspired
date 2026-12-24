@@ -282,15 +282,47 @@ const recipeCell = z.object({
 }).strict();
 /** Shown to players only: it never makes anything craftable (docs/spec/recipe-display.md). */
 const recipe = z.object({
-  id: configId, station: z.enum(recipeStations),
+  id: configId, station: z.enum([...recipeStations, "custom"]),
+  /** Which of the project's own stations, for "custom" (docs/spec/custom-stations.md). */
+  stationId: configId.optional(),
   /** One entry per input of the station (src/schema/recipe.ts). */
   inputs: z.array(recipeCell.nullable()), output: recipeCell.nullable(),
+  /** What a custom station makes besides `output`, one entry per further output slot. */
+  moreOutputs: z.array(recipeCell.nullable()).min(1).optional(),
   shapeless: z.literal(true).optional(),
   /** The author's own words under the picture, instead of the list of materials. */
   textKey: langKey.optional(),
   /** Other inputs that make the same thing at the same station. The picture takes turns showing them. */
   ways: z.array(z.array(recipeCell.nullable())).min(1).optional(),
 }).strict();
+const pixel = z.number().int().min(-1024).max(1024);
+const pixels = z.number().int().min(1).max(1024);
+const stationSlot = z.object({
+  /** Top left of the 16×16 icon. */
+  x: pixel, y: pixel,
+  /** The frame drawn around it. A picture that already shows the slot needs none. */
+  frame: z.enum(["none", "slot", "large"]),
+  required: z.literal(true).optional(),
+}).strict();
+const stationPart = z.discriminatedUnion("kind", [
+  /** Clockwise quarter turns; x and y are the top left of the turned picture. */
+  z.object({ kind: z.literal("arrow"), x: pixel, y: pixel, turn: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional() }).strict(),
+  z.object({ kind: z.enum(["plus", "flame", "energy"]), x: pixel, y: pixel }).strict(),
+  /** A picture of the author's, stored with the project's background images. */
+  z.object({ kind: z.literal("image"), assetId: configId, x: pixel, y: pixel, width: pixels, height: pixels }).strict(),
+]);
+/** A machine page of the author's own, for showing recipes. */
+const station = z.object({
+  id: configId, titleKey: langKey,
+  /** Item or block shown in the station list. */
+  icon: resourceId.optional(),
+  size: z.tuple([pixels, pixels]),
+  /** Later parts cover earlier ones; slot frames come last. */
+  parts: z.array(stationPart), inputs: z.array(stationSlot), outputs: z.array(stationSlot),
+}).strict();
+export type Station = z.infer<typeof station>;
+export type StationSlot = z.infer<typeof stationSlot>;
+export type StationPart = z.infer<typeof stationPart>;
 export type RecipeStation = (typeof recipeStations)[number];
 export type RecipeCell = z.infer<typeof recipeCell>;
 export type Recipe = z.infer<typeof recipe>;
@@ -535,6 +567,7 @@ export const questConfigSchema = questConfigV1Schema.extend({
   backgroundLayers,
   background: backgroundConfig.optional(),
   bounties: z.array(bountyBoardSchema).max(8).optional(),
+  stations: z.array(station).min(1).optional(),
   /** Before several boards (docs/spec/multi-bounty.md §7). */
   bounty: bountyBoardSchema.optional(),
 }).transform(({ includeMainPackDependencies, bounty, bounties, ...rest }) => {

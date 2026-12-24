@@ -4,7 +4,7 @@ import type { QuestConfig, Reward } from "../schema/quest";
 import { recipeTextKeys } from "../schema/recipe";
 
 export type CaptionParts = {
-  type: "ui.packName" | "ui.campaign" | "ui.group" | "ui.chapter" | "ui.page" | "ui.quest" | "ui.bounty";
+  type: "ui.packName" | "ui.campaign" | "ui.group" | "ui.chapter" | "ui.page" | "ui.quest" | "ui.bounty" | "ui.recipe.station";
   name: string;
   field: "ui.packName" | "ui.title" | "ui.description" | "ui.conditions" | "ui.rewards" | "ui.recipes";
 };
@@ -42,6 +42,7 @@ export function languageCaption(config: QuestConfig, lang: LangPack, locale: str
       if (quest.rewards.some(reward => rewardMatches(reward, key))) return { type: "ui.quest", name, field: "ui.rewards" };
     }
   }
+  if (config.stations?.some(station => station.titleKey === key)) return { type: "ui.recipe.station", name: titled(lang, locale, key, key), field: "ui.title" };
   for (const board of config.bounties ?? []) {
     if (board.titleKey === key) return { type: "ui.bounty", name: titled(lang, locale, board.titleKey, "bounty"), field: "ui.title" };
     for (const pool of board.pools) for (const bounty of pool.bounties) {

@@ -31,7 +31,7 @@ import { JOURNAL_BOOK } from "./journal";
 import { recipeMaterialsText, recipeTitle } from "./recipeText";
 import { recipeContentName } from "./recipeUi";
 import { potionName, potionTexture } from "../schema/potions";
-import type { Bounty, RecipeCell } from "../schema/quest";
+import type { Bounty, RecipeCell, Station } from "../schema/quest";
 
 export const DETAIL_PIN_SLOT = 38;
 export const DETAIL_SLOTS = DETAIL_PIN_SLOT + 1;
@@ -1194,7 +1194,7 @@ function routeNames(rivals: Quest[], quest: Quest, title: (key: string) => strin
   return `${name}...`;
 }
 
-export function detailLanguage(quests: { id: string; quest: Quest; rivals?: Quest[] }[], lang: LangPack, itemNames?: ItemNames, target?: SiteLocale): LangPack {
+export function detailLanguage(quests: { id: string; quest: Quest; rivals?: Quest[] }[], lang: LangPack, itemNames?: ItemNames, target?: SiteLocale, stations?: readonly Station[]): LangPack {
   const result: LangPack = { en_US: { ...lang.en_US }, zh_CN: { ...lang.zh_CN } };
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
     if (target && index !== 0) continue;
@@ -1233,7 +1233,7 @@ export function detailLanguage(quests: { id: string; quest: Quest; rivals?: Ques
             ?? (potion && potionName(itemId, potion, target ?? locale, plain => message(target ?? locale, "ui.recipe.longPotion", { potion: plain })))
             ?? detailName(itemId, "item", itemNames)?.[index] ?? itemId).replace(/[\r\n]+/g, " ");
         };
-        strings[`${prefix}.recipe.${i}.title`] = recipeTitle(recipe, target ?? locale, name);
+        strings[`${prefix}.recipe.${i}.title`] = recipeTitle(recipe, target ?? locale, name, recipe.station === "custom" ? format(stations?.find(station => station.id === recipe.stationId)?.titleKey ?? "", []) : undefined);
         strings[`${prefix}.recipe.${i}.materials`] = recipeMaterialsText(recipe, target ?? locale, name,
           recipe.textKey && strings[recipe.textKey]?.trim() ? format(recipe.textKey, []) : undefined);
       });

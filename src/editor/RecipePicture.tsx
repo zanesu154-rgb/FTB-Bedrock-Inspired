@@ -2,10 +2,11 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { catalogLocale, type SiteLocale } from "../i18n/registry";
 import { publicUrl } from "../publicUrl";
 import { resolveProjectText } from "../schema/projectText";
-import type { Recipe, RecipeCell } from "../schema/quest";
+import type { Recipe, RecipeCell, Station } from "../schema/quest";
 import { message } from "../i18n/messages";
 import { potionName } from "../schema/potions";
-import { cellAt, itemKey, itemOf, type CellSlot, slotCarousel, stationLayouts } from "../schema/recipe";
+import { cellAt, itemKey, itemOf, type CellSlot, layoutOf, layoutSlots, slotCarousel, type StationLayout } from "../schema/recipe";
+import { stationLayers, type StationArt } from "../schema/station";
 import { editorIconUrl } from "../skin/itemArt";
 import { useEditor } from "../store/editorStore";
 import { useAnimatedIconSequence, useIconFrame } from "./entityArtMotion";
@@ -15,19 +16,32 @@ import { ResourceArt } from "./ResourcePicker";
 import { useResourceNames } from "./useResourceNames";
 import "./recipe.css";
 
+const art = (name: string) => publicUrl(`template/Quests_RP/textures/tzgq/recipe/${name}.png`);
+export const partUrl = (name: StationArt) => art("parts/" + name);
+
+export const stationPicture = (station: Pick<Station, "parts" | "inputs" | "outputs">, images: Readonly<Record<string, string>>): PictureLayer[] =>
+  stationLayers(station).map(({ x, y, width, height, turn, ...source }) =>
+    ({ url: "art" in source ? partUrl(source.art) : images[source.assetId] ?? "", x, y, width, height, ...(turn ? { turn } : {}) }));
+
+/** What a station looks like without its items. */
+export const layoutPicture = (layout: StationLayout, images: Readonly<Record<string, string>>): PictureLayer[] =>
+  layout.custom ? stationPicture(layout.custom, images)
+    : layout.art ? [{ url: art(layout.art), x: 0, y: 0, width: layout.size[0], height: layout.size[1] }] : [];
+
 /** The station's picture with its slots, in GUI units times `scale`. */
 export function RecipePicture({ recipe, scale = 1, children }: {
   recipe: Recipe; scale?: number;
   /** Draws one slot. `frames` are the pictures taking turns in it. */
   children: (slot: CellSlot, cell: RecipeCell | null, style: CSSProperties, place: number, frames?: string[]) => ReactNode;
 }) {
-  const { art, size, inputs, output } = stationLayouts[recipe.station];
+  const { config, backgroundUrls } = useEditor();
+  const layout = layoutOf(recipe, config.stations);
+  const { size } = layout;
   const at = ([x, y]: readonly [number, number]): CSSProperties =>
     ({ left: x * scale, top: y * scale, width: 16 * scale, height: 16 * scale });
   return <div className="recipe-picture" data-recipe-station={recipe.station} style={{ width: size[0] * scale, height: size[1] * scale }}>
-    <img className="recipe-art" alt="" src={publicUrl(`template/Quests_RP/textures/tzgq/recipe/${art}.png`)} />
-    {inputs.flatMap((places, i) => places.map((place, j) => children(i, cellAt(recipe, i), at(place), j, slotCarousel(recipe, i)?.ids)))}
-    {children("output", recipe.output, at(output), 0, slotCarousel(recipe, "output")?.ids)}
+    <LayeredPicture width={size[0]} height={size[1]} scale={scale} layers={layoutPicture(layout, backgroundUrls)} />
+    {layoutSlots(layout).flatMap(([slot, places]) => places.map((place, j) => children(slot, cellAt(recipe, slot), at(place), j, slotCarousel(recipe, slot)?.ids)))}
   </div>;
 }
 
@@ -83,13 +97,15 @@ function picture(url: string) {
 
 /** Item art is 64 pixels for 16 units. */
 const DETAIL = 4;
-export type PictureLayer = { url: string; x: number; y: number; width: number; height: number; crop?: { x: number; size: number } };
+export type PictureLayer = { url: string; x: number; y: number; width: number; height: number; crop?: { x: number; size: number };
+  /** Clockwise quarter turns. Width and height are those of the turned picture. */
+  turn?: 1 | 2 | 3 };
 
 /**
  * Several textures painted into one bitmap. As separate images the browser rounds each to whole screen pixels by
  * itself, and at some zoom levels the items sit a pixel beside their slots.
  */
-export function LayeredPicture({ width, height, layers }: { width: number; height: number; layers: PictureLayer[] }) {
+export function LayeredPicture({ width, height, scale = 1, layers }: { width: number; height: number; scale?: number; layers: PictureLayer[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawn = JSON.stringify(layers);
   useEffect(() => {
@@ -101,15 +117,22 @@ export function LayeredPicture({ width, height, layers }: { width: number; heigh
       context.imageSmoothingEnabled = false;
       context.clearRect(0, 0, context.canvas.width, context.canvas.height);
       images.forEach((image, i) => {
-        const { x, y, width, height, crop } = parts[i];
+        const { x, y, width, height, crop, turn } = parts[i];
         const place = [x * DETAIL, y * DETAIL, width * DETAIL, height * DETAIL] as const;
-        if (image && crop) context.drawImage(image, crop.x, 0, crop.size, crop.size, ...place);
+        if (image && turn) {
+          const [w, h] = turn % 2 ? [place[3], place[2]] : [place[2], place[3]];
+          context.save();
+          context.translate(place[0] + place[2] / 2, place[1] + place[3] / 2);
+          context.rotate(turn * Math.PI / 2);
+          context.drawImage(image, -w / 2, -h / 2, w, h);
+          context.restore();
+        } else if (image && crop) context.drawImage(image, crop.x, 0, crop.size, crop.size, ...place);
         else if (image) context.drawImage(image, ...place);
       });
     });
     return () => { current = false; };
   }, [drawn]);
-  return <canvas ref={canvas} className="recipe-art" data-recipe-canvas="" width={width * DETAIL} height={height * DETAIL} style={{ width, height }} />;
+  return <canvas ref={canvas} className="recipe-art" data-recipe-canvas="" width={width * DETAIL} height={height * DETAIL} style={{ width: width * scale, height: height * scale }} />;
 }
 
 /** A recipe to look at, for the journal. */
@@ -117,9 +140,10 @@ export function RecipeCanvas({ recipe }: { recipe: Recipe }) {
   const describe = useItemDescription();
   const release = useReleaseArt();
   const animate = useEditor(state => state.animateIconSequences);
-  const { art, size, inputs, output } = stationLayouts[recipe.station];
-  const slots: [CellSlot, readonly (readonly [number, number])[]][] = [...inputs.map((places, i): [CellSlot, typeof places] => [i, places]), ["output", [output]]];
-  const items = slots.flatMap(([slot, places]) => {
+  const { config, backgroundUrls } = useEditor();
+  const layout = layoutOf(recipe, config.stations);
+  const { size } = layout;
+  const items = layoutSlots(layout).flatMap(([slot, places]) => {
     const cell = cellAt(recipe, slot);
     const keys = slotCarousel(recipe, slot)?.ids ?? (cell ? [itemKey(cell.items[0])] : []);
     const looks = keys.length === 1 ? releaseItemIcons(release, keys[0]) : [];
@@ -129,7 +153,7 @@ export function RecipeCanvas({ recipe }: { recipe: Recipe }) {
   const frame = useIconFrame(animate && items.some(item => item.frames.length > 1));
   return <div className="recipe-picture" data-recipe-station={recipe.station} style={{ width: size[0], height: size[1] }}>
     <LayeredPicture width={size[0]} height={size[1]} layers={[
-      { url: publicUrl(`template/Quests_RP/textures/tzgq/recipe/${art}.png`), x: 0, y: 0, width: size[0], height: size[1] },
+      ...layoutPicture(layout, backgroundUrls),
       ...items.map(({ at: [x, y], frames }) => ({ url: frames.length ? frames[frame % frames.length] : "", x, y, width: 16, height: 16 })),
     ]} />
     {items.map(({ at: [x, y], cell }, i) => cell?.count && cell.count > 1

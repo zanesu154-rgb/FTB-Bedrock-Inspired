@@ -1,0 +1,313 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { backgroundDigest } from "../export/background";
+import type { LangPack } from "../schema/lang";
+import { resolveProjectText } from "../schema/projectText";
+import { recipeStations, type Station, type StationPart, type StationSlot } from "../schema/quest";
+import { stationLayouts } from "../schema/recipe";
+import { contentBox, moveStation, partBox, slotBox, slotsOverlap, stationArt, STATION_INPUT_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, stationImages, stationUsers, trimStation, type SlotMoves } from "../schema/station";
+import { useEditor } from "../store/editorStore";
+import { MiddleSelect } from "../ui/MiddleSelect";
+import { Modal } from "../ui/Modal";
+import { uiText } from "../ui/siteLanguage";
+import { pngSize } from "./nineSlice";
+import { LayeredPicture, partUrl, stationPicture, useItemDescription } from "./RecipePicture";
+import { fetchAsset } from "../export/loadTemplate";
+import { ResourceArt, ResourcePicker } from "./ResourcePicker";
+import { StationImageDialog, type CroppedImage } from "./StationImageDialog";
+
+type Role = "input" | "output";
+type Item = { key: string } & ({ role: "part"; part: StationPart } | { role: Role; slot: StationSlot; from?: number });
+type Draft = Pick<Station, "parts" | "inputs" | "outputs">;
+
+let sequence = 0;
+const newKey = () => `item_${++sequence}`;
+const isSlot = (item: Item): item is Extract<Item, { slot: StationSlot }> => item.role !== "part";
+const boxOf = (item: Item) => isSlot(item) ? slotBox(item.slot) : partBox(item.part);
+const at = (item: Item) => isSlot(item) ? item.slot : item.part;
+const place = (item: Item, x: number, y: number): Item => isSlot(item) ? { ...item, slot: { ...item.slot, x, y } } : { ...item, part: { ...item.part, x, y } };
+
+/** Moves an item, but keeps all of it on the board. */
+function moved(item: Item, x: number, y: number): Item {
+  const now = at(item), box = boxOf(item);
+  const [left, top] = [now.x - box.x, now.y - box.y];
+  const keep = (value: number, size: number, limit: number) => Math.max(0, Math.min(Math.max(0, limit - size), Math.round(value)));
+  return place(item, keep(x - left, box.width, STATION_SIZE[0]) + left, keep(y - top, box.height, STATION_SIZE[1]) + top);
+}
+
+function toItems(draft: Draft, saved: boolean): Item[] {
+  const { width, height } = contentBox(draft);
+  const { parts, inputs, outputs } = moveStation(draft, Math.floor((STATION_SIZE[0] - width) / 2), Math.floor((STATION_SIZE[1] - height) / 2));
+  const slots = (role: Role, list: StationSlot[]) => list.map((slot, from): Item => ({ key: newKey(), role, slot, ...(saved ? { from } : {}) }));
+  return [...parts.map((part): Item => ({ key: newKey(), role: "part", part })), ...slots("input", inputs), ...slots("output", outputs)];
+}
+
+function toDraft(items: Item[]): Draft {
+  const slots = (role: Role) => items.flatMap(item => item.role === role ? item.slot : []);
+  return { parts: items.flatMap(item => item.role === "part" ? item.part : []), inputs: slots("input"), outputs: slots("output") };
+}
+
+const gridSlots = [1, 19, 37].flatMap(y => [1, 19, 37].map((x): StationSlot => ({ x, y, frame: "slot" })));
+/** These two are easy to take apart. The other stations keep their picture in one piece. */
+const vanilla: Partial<Record<string, Draft>> = {
+  crafting: { parts: [{ kind: "arrow", x: 61, y: 19 }], inputs: gridSlots, outputs: [{ x: 95, y: 19, frame: "large" }] },
+  furnace: { parts: [{ kind: "flame", x: 2, y: 21 }, { kind: "arrow", x: 25, y: 19 }], inputs: [{ x: 1, y: 1, frame: "slot", required: true }, { x: 1, y: 37, frame: "slot" }],
+    outputs: [{ x: 61, y: 19, frame: "large" }] },
+};
+
+function boardScale() {
+  return Math.min(3, Math.floor((Math.min(window.innerWidth, 540) - 48) / STATION_SIZE[0] * 4) / 4);
+}
+
+/** One machine page. It is saved as a step of its own, for every recipe that uses it. */
+export function StationDialog({ station, onClose, onSaved, onDeleted }: {
+  station?: Station; onClose: () => void; onSaved: (station: Station, moves: SlotMoves) => void; onDeleted: (id: string) => void;
+}) {
+  const { config, lang, locale, backgroundUrls, saveBackground, saveStation, deleteStation } = useEditor();
+  const describe = useItemDescription();
+  const [id] = useState(() => station?.id ?? `st_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`);
+  const titleKey = station?.titleKey ?? `tzgq.station.${id}.title`;
+  const [name, setName] = useState(lang[locale]?.[titleKey] ?? "");
+  const fallbackName = resolveProjectText(lang, locale, titleKey).value;
+  const [icon, setIcon] = useState(station?.icon);
+  const [items, setItems] = useState(() => station ? toItems(station, true) : []);
+  const [selected, select] = useState<string>();
+  const [picking, pick] = useState(false);
+  const [uploading, upload] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  /** Pictures that are not in the project yet. */
+  const [images, setImages] = useState<Record<string, { bytes: Uint8Array; url: string }>>({});
+  const opened = useRef(images);
+  opened.current = images;
+  useEffect(() => () => { for (const { url } of Object.values(opened.current)) URL.revokeObjectURL(url); }, []);
+  const urls = { ...backgroundUrls, ...Object.fromEntries(Object.entries(images).map(([key, { url }]) => [key, url])) };
+  const drag = useRef<{ key: string; pointer: number; x: number; y: number; from: { x: number; y: number } }>(undefined);
+  const board = useRef<HTMLDivElement>(null);
+  const [scale] = useState(boardScale);
+
+  const draft = toDraft(items);
+  const current = items.find(item => item.key === selected);
+  const users = station ? stationUsers(config, station.id) : [];
+  const edit = (key: string, change: (item: Item) => Item) => setItems(list => list.map(item => item.key === key ? change(item) : item));
+  const count = (role: Item["role"]) => items.filter(item => item.role === role).length;
+  const limits = { part: STATION_PART_LIMIT, input: STATION_INPUT_LIMIT, output: STATION_OUTPUT_LIMIT };
+  const room = (role: Item["role"]) => count(role) < limits[role];
+  /** Free space near the middle, so that parts added one after another do not hide each other. */
+  const add = (item: Item) => {
+    const box = boxOf(item), start = at(item);
+    let next = moved(item, start.x + (STATION_SIZE[0] - box.width) / 2 - box.x, start.y + (STATION_SIZE[1] - box.height) / 2 - box.y);
+    const taken = (candidate: Item) => items.some(other => at(other).x === at(candidate).x && at(other).y === at(candidate).y);
+    for (let i = 0; i < 12 && taken(next); i++) next = moved(next, at(next).x + 6, at(next).y + 6);
+    setItems([...items, next]);
+    select(item.key);
+  };
+  const addSlot = (frame: "slot" | "large") => {
+    // A small slot usually takes a material and a large one shows the result.
+    const wanted: Role = frame === "large" ? "output" : "input";
+    const role = room(wanted) ? wanted : wanted === "output" ? "input" : "output";
+    add({ key: newKey(), role, slot: { x: 0, y: 0, frame } });
+  };
+  const addPart = (kind: "arrow" | "plus" | "flame" | "energy") => add({ key: newKey(), role: "part", part: { kind, x: 0, y: 0 } });
+  const keepImage = async (bytes: Uint8Array) => {
+    const assetId = "img_" + (await backgroundDigest(bytes)).slice(0, 28);
+    setImages(list => list[assetId] ? list : { ...list, [assetId]: { bytes, url: URL.createObjectURL(new Blob([bytes.slice()], { type: "image/png" })) } });
+    return assetId;
+  };
+  const addImage = async ({ bytes, width, height }: CroppedImage) => {
+    const item: Item = { key: newKey(), role: "part", part: { kind: "image", assetId: await keepImage(bytes), x: 0, y: 0, width, height } };
+    // A picture usually is the background, so it goes under everything else.
+    setItems(list => [moved(item, (STATION_SIZE[0] - width) / 2, (STATION_SIZE[1] - height) / 2), ...list]);
+    select(item.key);
+    upload(false);
+  };
+  const startFrom = async (source: string) => {
+    setError("");
+    const custom = config.stations?.find(entry => entry.id === source);
+    if (custom) return setItems(toItems(custom, false));
+    if (vanilla[source]) return setItems(toItems(vanilla[source], false));
+    const layout = stationLayouts[source as keyof typeof stationLayouts];
+    if (!layout) return;
+    setBusy(true);
+    try {
+      const assetId = await keepImage(await fetchAsset(`template/Quests_RP/textures/tzgq/recipe/${layout.art}.png`));
+      const [width, height] = layout.size;
+      setItems(toItems({
+        parts: [{ kind: "image", assetId, x: 0, y: 0, width, height }],
+        inputs: layout.inputs.flatMap((places, i) => places.map(([x, y], j): StationSlot => ({ x, y, frame: "none", ...(layout.required.includes(i) && !j ? { required: true } : {}) }))),
+        outputs: [{ x: layout.output[0], y: layout.output[1], frame: "none" }],
+      }, false));
+    } catch { setError(uiText("ui.station.loadFailed")); }
+    setBusy(false);
+  };
+  const remove = (key: string) => { setItems(items.filter(item => item.key !== key)); select(undefined); };
+  const order = (key: string, by: number) => setItems(list => {
+    const from = list.findIndex(item => item.key === key);
+    const parts = list.flatMap((item, i) => item.role === "part" ? i : []);
+    const to = parts[parts.indexOf(from) + by];
+    if (to === undefined) return list;
+    const next = [...list];
+    [next[from], next[to]] = [next[to], next[from]];
+    return next;
+  });
+  const setSlot = (change: (slot: StationSlot) => StationSlot) => current && edit(current.key, item => {
+    if (!isSlot(item)) return item;
+    const next = { ...item, slot: change(item.slot) };
+    return moved(next, next.slot.x, next.slot.y);
+  });
+  const setPart = (change: (part: StationPart) => StationPart) => current && edit(current.key, item => {
+    if (isSlot(item)) return item;
+    const next = { ...item, part: change(item.part) };
+    return moved(next, next.part.x, next.part.y);
+  });
+
+  const press = (event: PointerEvent<HTMLButtonElement>, item: Item) => {
+    if (event.button) return;
+    select(item.key);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { key: item.key, pointer: event.pointerId, x: event.clientX, y: event.clientY, from: { x: at(item).x, y: at(item).y } };
+  };
+  const pull = (event: PointerEvent) => {
+    const start = drag.current;
+    if (!start || start.pointer !== event.pointerId) return;
+    // The dialog may be scaled, so measure the board instead of trusting the factor.
+    const unit = (board.current?.getBoundingClientRect().width || STATION_SIZE[0] * scale) / STATION_SIZE[0];
+    const x = start.from.x + (event.clientX - start.x) / unit, y = start.from.y + (event.clientY - start.y) / unit;
+    edit(start.key, item => moved(item, x, y));
+  };
+  const drop = (event: PointerEvent) => { if (drag.current?.pointer === event.pointerId) drag.current = undefined; };
+  const nudge = (event: KeyboardEvent, item: Item) => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if (step) edit(item.key, entry => moved(entry, at(entry).x + step[0], at(entry).y + step[1]));
+    else if (event.key === "Delete" || event.key === "Backspace") remove(item.key);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const problem = !name.trim() && !fallbackName ? uiText("ui.station.needName")
+    : !draft.inputs.length ? uiText("ui.station.needInput")
+    : !draft.outputs.length ? uiText("ui.station.needOutput") : "";
+  const submit = async () => {
+    if (problem) return setError(problem);
+    setBusy(true);
+    const saved: Station = { id, titleKey, ...(icon ? { icon } : {}), ...trimStation(draft) };
+    const stations = config.stations ?? [];
+    const prospective = { ...config, stations: [...stations.filter(entry => entry.id !== id), saved] };
+    for (const assetId of new Set(stationImages(saved))) {
+      if (!images[assetId] || useEditor.getState().backgroundFiles[assetId]) continue;
+      const issue = await saveBackground(assetId, images[assetId].bytes, prospective);
+      if (issue) { setError(issue); setBusy(false); return; }
+    }
+    const from = (role: Role) => items.flatMap(item => item.role === role ? [item.from] : []);
+    const moves = { inputs: from("input"), outputs: from("output") };
+    saveStation(saved, moves, (name.trim() || !fallbackName ? { [locale]: { [titleKey]: name.trim() } } : {}) as LangPack);
+    onSaved(saved, moves);
+  };
+  const label = (item: Item) => {
+    if (!isSlot(item)) return uiText("ui.station.part." + item.part.kind);
+    const n = items.filter(entry => entry.role === item.role).indexOf(item) + 1;
+    return uiText(item.role === "input" ? "ui.recipe.input" : "ui.recipe.moreOutput").replace("{n}", String(n));
+  };
+  const number = (field: "x" | "y", item: Item) => <label className="station-number">{field.toUpperCase()}
+    <input type="number" inputMode="numeric" data-station-field={field} value={at(item)[field]}
+      onChange={event => { const value = event.target.valueAsNumber; if (Number.isFinite(value)) edit(item.key, entry => moved(entry, field === "x" ? value : at(entry).x, field === "y" ? value : at(entry).y)); }} /></label>;
+  const resize = (width: number) => setPart(part => {
+    if (part.kind !== "image" || !Number.isFinite(width)) return part;
+    const [w, h] = images[part.assetId] ? pngSize(images[part.assetId].bytes) : useEditor.getState().backgroundSizes[part.assetId] ?? [part.width, part.height];
+    const next = Math.max(1, Math.min(STATION_SIZE[0], Math.floor(STATION_SIZE[1] * w / h), Math.round(width)));
+    return { ...part, width: next, height: Math.max(1, Math.min(STATION_SIZE[1], Math.round(next * h / w))) };
+  });
+
+  return <><Modal title={uiText(station ? "ui.station.edit" : "ui.station.new")} busy={busy} onClose={onClose} onSubmit={() => void submit()}
+    footer={<button className="primary" disabled={busy}>{uiText("ui.confirm")}</button>}>
+    <div className="recipe-dialog station-dialog" data-station-dialog={id}>
+      <div className="station-title">
+        <button type="button" className="station-icon" data-station-icon aria-label={uiText("ui.station.icon")} title={uiText("ui.station.icon")} onClick={() => pick(true)}>
+          {icon ? <ResourceArt icon={describe(icon).icon} label={describe(icon).name} /> : <span aria-hidden="true">+</span>}</button>
+        <label className="field">{uiText("ui.station.name")}
+          <input data-station-name value={name} maxLength={40} placeholder={fallbackName || uiText("ui.station.namePlaceholder")} onChange={event => { setName(event.target.value); setError(""); }} /></label>
+      </div>
+      {!station && <label className="field">{uiText("ui.station.startFrom")}
+        <MiddleSelect data-station-start defaultValue="" onChange={event => { select(undefined); if (event.target.value) void startFrom(event.target.value); else setItems([]); }}>
+          <option value="">{uiText("ui.station.startEmpty")}</option>
+          {recipeStations.map(entry => <option key={entry} value={entry}>{uiText("ui.recipe.station." + entry)}</option>)}
+          {config.stations?.map(entry => <option key={entry.id} value={entry.id}>{resolveProjectText(lang, locale, entry.titleKey).value || entry.id}</option>)}
+        </MiddleSelect></label>}
+      {users.length > 0 && <small className="field-hint" data-station-users>{uiText("ui.station.users").replace("{count}", String(users.length))}</small>}
+      <div className="station-palette" role="group" aria-label={uiText("ui.station.parts")}>
+        {(["slot", "large"] as const).map(frame => <button key={frame} type="button" data-station-add={frame} disabled={!room("input") && !room("output")} onClick={() => addSlot(frame)}>
+          <img alt="" src={partUrl(frame === "large" ? "slot_large" : "slot")} /><span>{uiText("ui.station.part." + frame)}</span></button>)}
+        {(["arrow", "plus", "flame", "energy"] as const).map(kind => <button key={kind} type="button" data-station-add={kind} disabled={!room("part")} onClick={() => addPart(kind)}>
+          <img alt="" src={partUrl(kind)} /><span>{uiText("ui.station.part." + kind)}</span></button>)}
+        <button type="button" data-station-add="image" disabled={!room("part")} onClick={() => upload(true)}><span className="station-plus" aria-hidden="true">+</span><span>{uiText("ui.station.part.image")}</span></button>
+      </div>
+      <div className="recipe-board station-frame" onPointerDown={event => { if (event.target === event.currentTarget) select(undefined); }}>
+        <div ref={board} className="station-board recipe-picture" style={{ width: STATION_SIZE[0] * scale, height: STATION_SIZE[1] * scale }}
+          onPointerDown={event => { if (!(event.target as Element).closest("button")) select(undefined); }}>
+          <LayeredPicture width={STATION_SIZE[0]} height={STATION_SIZE[1]} scale={scale} layers={stationPicture(draft, urls)} />
+          {[...items.filter(item => !isSlot(item)), ...items.filter(isSlot)].map(item => {
+            const { x, y, width, height } = boxOf(item);
+            return <button key={item.key} type="button" className="station-item" data-station-item={item.role} aria-pressed={item.key === selected} aria-label={label(item)} title={label(item)}
+              style={{ left: x * scale, top: y * scale, width: width * scale, height: height * scale }}
+              onPointerDown={event => press(event, item)} onPointerMove={pull} onPointerUp={drop} onPointerCancel={drop}
+              onFocus={() => select(item.key)} onKeyDown={event => nudge(event, item)}>
+              {isSlot(item) && <span>{item.role === "output" ? "→" : ""}{items.filter(entry => entry.role === item.role).indexOf(item) + 1}</span>}
+            </button>;
+          })}
+        </div>
+      </div>
+      <small className="field-hint">{uiText("ui.station.hint").replace("{width}", String(STATION_SIZE[0])).replace("{height}", String(STATION_SIZE[1]))}</small>
+      {current && <div className="station-tools" data-station-tools>
+        <strong>{label(current)}</strong>
+        <div className="station-row">{number("x", current)}{number("y", current)}
+          {!isSlot(current) && current.part.kind === "image" && <label className="station-number">{uiText("ui.width")}
+            <input type="number" inputMode="numeric" min={1} max={STATION_SIZE[0]} data-station-field="width" value={current.part.width} onChange={event => resize(event.target.valueAsNumber)} /></label>}
+        </div>
+        {isSlot(current) && <>
+          <div className="station-row" role="group" aria-label={uiText("ui.station.use")}>
+            {(["input", "output"] as const).map(role => <button key={role} type="button" data-station-role={role} aria-pressed={current.role === role} disabled={current.role !== role && !room(role)}
+              onClick={() => current.role !== role && edit(current.key, item => {
+                if (!isSlot(item)) return item;
+                const { required: _required, ...slot } = item.slot;
+                return { key: item.key, role, slot };
+              })}>{uiText(role === "input" ? "ui.station.useInput" : "ui.station.useOutput")}</button>)}
+            {current.role === "input" && <label className="modal-check"><input type="checkbox" data-station-required checked={!!current.slot.required}
+              onChange={event => setSlot(({ required: _required, ...slot }) => event.target.checked ? { ...slot, required: true } : slot)} />{uiText("ui.station.required")}</label>}
+          </div>
+          <div className="station-row" role="group" aria-label={uiText("ui.station.frame")}><span>{uiText("ui.station.frame")}</span>
+            {(["none", "slot", "large"] as const).map(frame => <button key={frame} type="button" data-station-frame={frame} aria-pressed={current.slot.frame === frame}
+              onClick={() => setSlot(slot => ({ ...slot, frame }))}>{uiText("ui.station.frame." + frame)}</button>)}</div>
+        </>}
+        <div className="station-row">
+          {!isSlot(current) && current.part.kind === "arrow" && <button type="button" data-station-rotate onClick={() => setPart(part => {
+            if (part.kind !== "arrow") return part;
+            const { turn = 0, ...rest } = part;
+            const next = (turn + 1) % 4;
+            // Turns around its middle.
+            const shift = (stationArt.arrow[0] - stationArt.arrow[1]) / 2 * (next % 2 ? 1 : -1);
+            return { ...rest, x: Math.round(rest.x + shift), y: Math.round(rest.y - shift), ...(next ? { turn: next as 1 | 2 | 3 } : {}) };
+          })}>{uiText("ui.station.rotate")}</button>}
+          {!isSlot(current) && <>
+            <button type="button" onClick={() => order(current.key, 1)}>{uiText("ui.station.forward")}</button>
+            <button type="button" onClick={() => order(current.key, -1)}>{uiText("ui.station.back")}</button></>}
+          <button type="button" data-station-copy disabled={!room(current.role)} onClick={() => {
+            const { key: _key, ...rest } = current;
+            const copy = { ...rest, key: newKey() } as Item;
+            if (isSlot(copy)) delete copy.from;
+            setItems([...items, moved(copy, at(copy).x + boxOf(copy).width, at(copy).y)]);
+            select(copy.key);
+          }}>{uiText("ui.station.copy")}</button>
+          <button type="button" className="ghost" data-station-remove onClick={() => remove(current.key)}>{uiText("ui.delete")}</button>
+        </div>
+      </div>}
+      {slotsOverlap(draft) && <small className="field-hint" data-station-overlap>{uiText("ui.station.overlap")}</small>}
+      {error && <small role="alert" className="error">{error}</small>}
+      {station && (users.length
+        ? <small className="field-hint">{uiText("ui.station.inUse").replace("{names}", () => users.slice(0, 5).map(user => resolveProjectText(lang, locale, user.titleKey).value || user.id).join(uiText("validation.separator")) + (users.length > 5 ? "…" : ""))}</small>
+        : <button type="button" className="ghost station-delete" data-station-delete onClick={() => { deleteStation(station.id); onDeleted(station.id); }}>{uiText("ui.station.delete")}</button>)}
+    </div>
+  </Modal>
+  {picking && <ResourcePicker target={{ kind: "item", id: icon ?? "" }} onClose={() => pick(false)} onCommit={id => setIcon(id)} />}
+  {uploading && <StationImageDialog onClose={() => upload(false)} onDone={image => void addImage(image)} />}
+  </>;
+}
