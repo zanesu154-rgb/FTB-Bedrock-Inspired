@@ -16,6 +16,10 @@
 
 - 条件「附近机器的能量」（[规范](docs/spec/energy-condition.md)）：检测附近的 UtilityCraft 机器、电池或发电机存够多少能量，也可以指定某种方块。只看单台，不消耗能量。
 
+### 修复
+
+- 任务完成弹窗出现时，内容日志报「JSON UI binding loop detected」。
+
 ## [1.11.0] - 2026-12-24
 
 ### 新增
