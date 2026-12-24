@@ -2307,5 +2307,9 @@
   "ui.station.tanks": "液体槽",
   "ui.station.tankInput": "液体槽 {n}",
   "ui.station.tankOutput": "产物液体槽 {n}",
-  "ui.station.tankFrame": "画出槽"
+  "ui.station.tankFrame": "画出槽",
+  "ui.station.manage": "自定义工作台",
+  "ui.station.manageHint": "做好的工作台可以在任务的配方里选用。",
+  "ui.station.usedBy": "{count} 个任务使用",
+  "ui.station.unused": "未使用"
 }

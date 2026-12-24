@@ -7,7 +7,7 @@ import { recipeStations, type Quest, type Recipe, type RecipeCell, type RecipeFl
 import type { SiteLocale } from "../i18n/registry";
 import { isBuiltinFluid, recipeImages, moveCells, STATION_LIMIT, type SlotMoves } from "../schema/station";
 import { isPotion, potionTypes } from "../schema/potions";
-import { blankRecipe, cellAt, isBlank, recipeFluids, withFluid, itemKey, isOutput, layoutOf, sameStation, type StationRef, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeWays, singleWay, stationLayouts, withCell, withStation, withWays, type CellSlot } from "../schema/recipe";
+import { blankRecipe, cellAt, isBlank, recipeFluids, withFluid, itemKey, isOutput, layoutOf, sameStation, type StationRef, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeWays, singleWay, stationLayouts, withCell, withWays, type CellSlot } from "../schema/recipe";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
@@ -17,6 +17,7 @@ import { pngText } from "./stationSource";
 import { fromSources, type SourceRecipe } from "./recipeSource";
 import { RecipeSourceDialog } from "./RecipeSourceDialog";
 import { FluidDialog, type ChosenFluid } from "./FluidDialog";
+import { StationManagerButton } from "./StationManager";
 import { StationDialog, tankLabel } from "./StationDialog";
 import { useFitScale } from "./useFitScale";
 import { ResourceArt, ResourcePicker } from "./ResourcePicker";
@@ -76,8 +77,8 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
   const [error, setError] = useState("");
   /** The station window: a new one, or the one of this recipe. */
   const [building, build] = useState<"new" | Station>();
-  /** The 3×3 grids left behind by a station change, so that trying other stations loses nothing. */
-  const [grids, setGrids] = useState<Record<string, Recipe["inputs"][]>>({});
+  /** What was filled in at the other stations. Each keeps its own items, so trying another one loses nothing. */
+  const [drafts, setDrafts] = useState<Recipe[]>([]);
   const recipe = recipes[index];
   /** Which way of the recipe is on the board. */
   const [wayIndex, setWay] = useState(0);
@@ -100,21 +101,28 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
     list.splice(index + by, 0, moved);
     open(index + by, list);
   };
-  const changeStation = (station: StationRef, known: readonly Station[] | undefined = stations, list = recipes) => {
-    if (recipe.station === "crafting") setGrids({ ...grids, [recipe.id]: ways });
+  const changeStation = (station: StationRef, known: readonly Station[] | undefined = stations, list = recipes, kept = drafts) => {
     const current = list[index];
-    const next = withStation(current, station, known);
-    const changed = station.station === "crafting" && grids[recipe.id] && current.station !== "crafting" ? withWays(next, grids[recipe.id]) : next;
-    setRecipes(list.map((entry, i) => i === index ? changed : entry));
+    if (!sameStation(current, station)) {
+      const mine = (entry: Recipe) => entry.id === current.id && sameStation(entry, station);
+      setDrafts([...kept.filter(entry => entry.id !== current.id || !sameStation(entry, current) && !mine(entry)), current]);
+      setRecipes(list.map((entry, i) => i === index ? kept.find(mine) ?? blankRecipe(current.id, station, known) : entry));
+      showWay(0);
+    } else {
+      setDrafts(kept);
+      setRecipes(list);
+    }
     select(undefined);
+    setBrush(undefined);
   };
   const stationSaved = (station: Station, moves: SlotMoves) => {
     const list = recipes.map(entry => moveCells(entry, station.id, moves));
-    changeStation({ station: "custom", stationId: station.id }, [...(stations ?? []).filter(entry => entry.id !== station.id), station], list);
+    changeStation({ station: "custom", stationId: station.id }, [...(stations ?? []).filter(entry => entry.id !== station.id), station], list, drafts.map(entry => moveCells(entry, station.id, moves)));
     build(undefined);
   };
   const stationDeleted = (id: string) => {
-    setRecipes(recipes.map(entry => entry.stationId === id ? withStation(entry, "crafting") : entry));
+    setRecipes(recipes.map(entry => entry.stationId === id ? drafts.find(draft => draft.id === entry.id && draft.station !== "custom") ?? blankRecipe(entry.id) : entry));
+    setDrafts(drafts.filter(entry => entry.stationId !== id));
     select(undefined);
     build(undefined);
   };
@@ -140,7 +148,7 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
   };
   const fill = (sources: SourceRecipe[]) => {
     change(fromSources(sources, recipe.id));
-    setGrids(({ [recipe.id]: _old, ...rest }) => rest);
+    setDrafts(drafts.filter(entry => entry.id !== recipe.id));
     showWay(0);
   };
   const setFluid = async ({ picture, name, amount }: ChosenFluid) => {
@@ -332,6 +340,7 @@ export function RecipeList({ owner }: { owner: RecipeOwner }) {
       <button type="button" className="ghost" aria-label={uiText("ui.delete")} title={uiText("ui.delete")} onClick={() => save(recipes.filter(entry => entry !== recipe))}>×</button>
     </div>)}
     {recipes.length < RECIPE_LIMIT && <button type="button" data-recipe-new onClick={() => setOpen("new")}>+ {uiText("ui.recipe.add")}</button>}
+    <StationManagerButton className="ghost" />
     {open !== undefined && <RecipeDialog owner={owner} start={open} onClose={() => setOpen(undefined)} />}
   </div>;
 }

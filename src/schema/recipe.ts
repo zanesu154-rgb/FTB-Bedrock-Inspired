@@ -118,19 +118,6 @@ export const singleWay = (recipe: Recipe, way: number): Recipe => withWays(recip
 export const withFuel = (station: Recipe["station"], inputs: Inputs): Inputs =>
   station === "furnace" && !inputs[1] ? [inputs[0] ?? null, { items: [{ itemId: "minecraft:coal" }] }] : inputs;
 
-/** Changes the station and keeps what still has a place: cells stay put unless the 3×3 grid is involved. */
-export function withStation(recipe: Recipe, target: StationRef | RecipeStation, stations?: Stations): Recipe {
-  const { station, stationId } = typeof target === "string" ? { station: target } as StationRef : target;
-  if (sameStation(recipe, { station, stationId })) return recipe;
-  const layout = layoutOf({ station, stationId }, stations);
-  const { shapeless: _shapeless, stationId: _stationId, ...rest } = recipe;
-  const moved = withFluids(withMore({ ...rest, station, ...(stationId ? { stationId } : {}) }, (layout.moreOutputs ?? []).map((_, i) => recipe.moreOutputs?.[i] ?? null)), (layout.tanks ?? []).map((_, i) => recipe.fluids?.[i] ?? null));
-  return withWays(moved, recipeWays(recipe).map(inputs => {
-    const cells = recipe.station === "crafting" ? inputs.filter(Boolean) : inputs;
-    return withFuel(station, Array.from({ length: layout.inputs.length }, (_, i) => cells[i] ?? null));
-  }));
-}
-
 export const isBlank = (recipe: Recipe) => !recipeCells(recipe).length && !recipe.fluids?.some(Boolean);
 
 export function recipeCells(recipe: Recipe): RecipeCell[] {

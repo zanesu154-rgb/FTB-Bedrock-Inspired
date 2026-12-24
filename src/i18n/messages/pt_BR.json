@@ -2307,5 +2307,9 @@
   "ui.station.tanks": "Tanques",
   "ui.station.tankInput": "Tanque {n}",
   "ui.station.tankOutput": "Tanque de resultado {n}",
-  "ui.station.tankFrame": "Desenhar o tanque"
+  "ui.station.tankFrame": "Desenhar o tanque",
+  "ui.station.manage": "Estações personalizadas",
+  "ui.station.manageHint": "Uma estação pronta pode ser escolhida nas receitas de uma missão.",
+  "ui.station.usedBy": "Usada em {count} missões",
+  "ui.station.unused": "Ainda não usada"
 }

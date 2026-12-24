@@ -3,6 +3,25 @@ import { expect, it } from "vitest";
 import { cubeIcon, decodeTexture, flatIcon } from "../../src/editor/textureAsset";
 import { atlasTexture, blockFaces, isPartialBlock } from "../../src/editor/textureAtlas";
 
+import { blockGeometryIcon, defaultBlockVisual } from "../../src/editor/blockGeometry";
+import { opaqueBox } from "../../src/editor/stationSource";
+
+it("draws a full block of an addon as tall as the cubes of the game", async () => {
+  const pixel = { width: 16, height: 16, rgba: new Uint8Array(16 * 16 * 4).fill(255) };
+  const model = { description: { texture_width: 16, texture_height: 16 }, bones: [{ name: "block", cubes: [{ origin: [-8, 0, -8], size: [16, 16, 16],
+    uv: Object.fromEntries(["north", "south", "east", "west", "up", "down"].map(side => [side, { uv: [0, 0], uv_size: [16, 16] }])) }] }] };
+  const visual = defaultBlockVisual({}, { "minecraft:material_instances": { "*": { texture: "a" } } });
+  const extent = (bytes: Uint8Array) => {
+    const box = opaqueBox([decodeTexture(bytes)])!;
+    return [box.width, box.height];
+  };
+  const [width, height] = extent((await blockGeometryIcon(model, visual, async () => pixel))!);
+  const [cubeWidth, cubeHeight] = extent(cubeIcon(pixel, pixel, pixel));
+  expect(Math.abs(width - cubeWidth)).toBeLessThanOrEqual(1);
+  expect(Math.abs(height - cubeHeight)).toBeLessThanOrEqual(1);
+  expect(height).toBeGreaterThan(width);
+});
+
 it("keeps pixels sharp and shades cube faces separately", () => {
   const pixel = { width: 1, height: 1, rgba: Uint8Array.of(200, 100, 50, 255) };
   const flat = decodeTexture(flatIcon(pixel));

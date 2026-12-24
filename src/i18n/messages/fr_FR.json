@@ -2307,5 +2307,9 @@
   "ui.station.tanks": "Réservoirs",
   "ui.station.tankInput": "Réservoir {n}",
   "ui.station.tankOutput": "Réservoir de résultat {n}",
-  "ui.station.tankFrame": "Dessiner le réservoir"
+  "ui.station.tankFrame": "Dessiner le réservoir",
+  "ui.station.manage": "Stations personnalisées",
+  "ui.station.manageHint": "Une station terminée se choisit dans les recettes d’une quête.",
+  "ui.station.usedBy": "Utilisée par {count} quêtes",
+  "ui.station.unused": "Pas encore utilisée"
 }

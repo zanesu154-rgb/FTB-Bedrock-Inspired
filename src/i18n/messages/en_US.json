@@ -2307,5 +2307,9 @@
   "ui.station.tanks": "Tanks",
   "ui.station.tankInput": "Tank {n}",
   "ui.station.tankOutput": "Result tank {n}",
-  "ui.station.tankFrame": "Draw the tank"
+  "ui.station.tankFrame": "Draw the tank",
+  "ui.station.manage": "Custom stations",
+  "ui.station.manageHint": "Choose a finished station in the recipes of a quest.",
+  "ui.station.usedBy": "Used by {count} quests",
+  "ui.station.unused": "Not used yet"
 }

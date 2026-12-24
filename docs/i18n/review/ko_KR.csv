@@ -2308,3 +2308,7 @@
 "ui.station.tankInput","ui","Tank {n}","액체 탱크 {n}","pending","","","","","液体槽 {n}","sha256:2784d17cbe6bcfcd07ad8388cb7792b0cc1db9e11ac676229d285fafc7394430"
 "ui.station.tankOutput","ui","Result tank {n}","결과 탱크 {n}","pending","","","","","产物液体槽 {n}","sha256:d608289815690e292caed44e438e729c4af4713d4ff9d3707be8e4f8521a9311"
 "ui.station.tankFrame","ui","Draw the tank","탱크 그리기","pending","","","","","画出槽","sha256:ddc6f8090ccec28a381baa0613eb4eec942962018465ae7b4d26858334a11e13"
+"ui.station.manage","ui","Custom stations","사용자 지정 작업대","pending","","","","","自定义工作台","sha256:65d07e65a822f7c575a8f6f1dfc94b4065a05c93571024a7d2ce4a6a13a5c695"
+"ui.station.manageHint","ui","Choose a finished station in the recipes of a quest.","만든 작업대는 퀘스트의 조합법에서 선택할 수 있습니다.","pending","","","","","做好的工作台可以在任务的配方里选用。","sha256:16df999a4e01795fe881ea08ae57ecaa187a4037b8738cb161b6a271a456663f"
+"ui.station.usedBy","ui","Used by {count} quests","퀘스트 {count}개에서 사용","pending","","","","","{count} 个任务使用","sha256:ae992f72481df5376a72b94006b7235d56986dcb19c11a9e4496bc0795112dc3"
+"ui.station.unused","ui","Not used yet","사용 안 함","pending","","","","","未使用","sha256:0004299a85b2cd30c67dcfcc515a489a385f01ab8c9c28673315134b67c1f5ae"

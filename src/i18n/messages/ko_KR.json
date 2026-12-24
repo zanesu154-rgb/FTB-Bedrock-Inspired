@@ -2307,5 +2307,9 @@
   "ui.station.tanks": "액체 탱크",
   "ui.station.tankInput": "액체 탱크 {n}",
   "ui.station.tankOutput": "결과 탱크 {n}",
-  "ui.station.tankFrame": "탱크 그리기"
+  "ui.station.tankFrame": "탱크 그리기",
+  "ui.station.manage": "사용자 지정 작업대",
+  "ui.station.manageHint": "만든 작업대는 퀘스트의 조합법에서 선택할 수 있습니다.",
+  "ui.station.usedBy": "퀘스트 {count}개에서 사용",
+  "ui.station.unused": "사용 안 함"
 }

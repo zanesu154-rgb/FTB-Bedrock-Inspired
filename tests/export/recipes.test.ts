@@ -12,7 +12,7 @@ import { pngSize } from "../../src/editor/nineSlice";
 import { questConfigSchema, recipeStations, type Recipe, type RecipeCell, type RecipeStation } from "../../src/schema/quest";
 import { decode } from "fast-png";
 import { encodePNG } from "../../src/export/png";
-import { blankRecipe, missingCells, slotCarousel, recipeMaterials, stationLayouts, withCell, withoutRecipes, withStation } from "../../src/schema/recipe";
+import { blankRecipe, missingCells, slotCarousel, recipeMaterials, stationLayouts, withCell, withoutRecipes } from "../../src/schema/recipe";
 import { validate } from "../../src/schema/validate";
 import { newIdentity } from "../../src/store/progressMode";
 import { loadPublicFrame, loadSampleConfig, loadTemplate, withLang } from "../helpers";
@@ -198,13 +198,10 @@ it("shortens a materials line that needs more than two rows", () => {
   expect(line.match(/×1/g)!.length).toBeLessThan(5);
 });
 
-it("counts equal ingredients together and keeps cells when the station changes", () => {
+it("counts equal ingredients together", () => {
   const recipe = withCell(withCell(blankRecipe("a"), 0, cell("stick")), 5, cell("stick", 2));
   expect(recipeMaterials(recipe).map(entry => entry.count)).toEqual([3]);
-  expect(withStation(withCell(blankRecipe("b"), 4, cell("iron_ore")), "furnace").inputs).toEqual([cell("iron_ore"), cell("coal")]);
-  expect(withStation(recipe, "furnace").inputs).toEqual([cell("stick"), cell("stick", 2)]);
-  expect(withStation({ ...recipe, shapeless: true }, "anvil").shapeless).toBeUndefined();
-  expect(withStation(filled("furnace"), "smithing").inputs).toEqual([cell("iron_ingot"), cell("iron_ingot"), null]);
+  expect(blankRecipe("b", "furnace").inputs).toEqual([null, cell("coal")]);
   expect(missingCells(blankRecipe("a"))).toEqual([0, "output"]);
   expect(missingCells(blankRecipe("a", "brewing"))).toEqual([0, 1, "output"]);
   expect(recipeStations.flatMap(station => missingCells(filled(station)))).toEqual([]);

@@ -6,7 +6,7 @@ import { buildPackFiles } from "../../src/export/mcaddon";
 import { encodePNG } from "../../src/export/png";
 import { paintStation } from "../../src/export/stationArt";
 import { questConfigSchema, type QuestConfig, type Recipe, type RecipeCell, type Station } from "../../src/schema/quest";
-import { blankRecipe, cellAt, missingCells, withCell, withFluid, withStation, withoutRecipes } from "../../src/schema/recipe";
+import { blankRecipe, cellAt, missingCells, withCell, withFluid, withoutRecipes } from "../../src/schema/recipe";
 import { contentBox, moveCells, partBox, slotsOverlap, stationArt, stationUsers, trimStation } from "../../src/schema/station";
 import { validate } from "../../src/schema/validate";
 import { newIdentity } from "../../src/store/progressMode";
@@ -109,17 +109,12 @@ it("keeps items with their slot when slots are removed, added or reordered", () 
   expect(moveCells(full, "other", { inputs: [], outputs: [] })).toBe(full);
 });
 
-it("fills further outputs and keeps what fits when the station changes", () => {
+it("fills further outputs", () => {
   const blank = blankRecipe("r", ref, [crusher]);
   expect(missingCells(blank, [crusher])).toEqual([0, "output"]);
   const filled = withCell(blank, "output1", cell("gravel"), [crusher]);
   expect(cellAt(filled, "output1")).toEqual(cell("gravel"));
   expect(withCell(filled, "output1", null, [crusher])).toEqual(blank);
-  const furnace = withStation(recipe, "furnace", [crusher]);
-  expect(furnace).not.toHaveProperty("stationId");
-  expect(furnace).not.toHaveProperty("moreOutputs");
-  expect(furnace.inputs[0]).toEqual(cell("iron_ore"));
-  expect(withStation(furnace, ref, [crusher])).toMatchObject({ ...ref, inputs: [cell("iron_ore")], output: cell("raw_iron", 2) });
 });
 
 it("shows liquids under the marks of their tank, and hints only in empty slots", async () => {
