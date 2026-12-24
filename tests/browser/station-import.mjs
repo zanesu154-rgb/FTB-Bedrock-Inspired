@@ -33,6 +33,13 @@ async function addon(page) {
     { "input@common.container_item": { size: [18, 18], ...at(76, 30) } }, { "progress@common.item_renderer": { size: [32, 32], ...at(95, 23) } },
     { "output@common.container_item": { size: [26, 26], ...at(128, 26) } },
   ] } }));
+  zip.file("bp/blocks/electrolyzer.json", JSON.stringify({ "minecraft:block": { description: { identifier: "mill:electrolyzer" } } }));
+  zip.file("rp/ui/electrolyzer.json", JSON.stringify({ namespace: "electrolyzer", electrolyzer_top: { type: "panel", size: [162, 72], controls: [
+    { "liquid_input@common.item_renderer": { size: [48, 48], ...at(20, 10) } }, { "progress@common.item_renderer": { size: [32, 32], ...at(70, 20) } },
+    { "liquid_output@common.item_renderer": { size: [48, 48], ...at(100, 10) } },
+  ] } }));
+  for (let i = 0; i <= 8; i++) zip.file(`rp/textures/ui/water/f_0${i}.png`, await png(48, 48, "#33c", [16, 48 - i * 6, 16, i * 6]), { base64: true });
+  for (let i = 0; i <= 8; i++) zip.file(`rp/textures/ui/hydrogen_gas/f_0${i}.png`, await png(48, 48, "#9cf", [16, 48 - i * 6, 16, i * 6]), { base64: true });
   for (let i = 0; i <= 6; i++) zip.file(`rp/textures/ui/energy/f_0${i}.png`, await png(48, 48, "#0cc", [16, 48 - i * 8, 16, i * 8]), { base64: true });
   zip.file("rp/textures/ui/big.png", await png(80, 20, "#c0c"), { base64: true });
   return zip.generateAsync({ type: "nodebuffer" });
@@ -40,7 +47,7 @@ async function addon(page) {
 
 try {
   for (const phone of [false, true]) {
-    const context = await browser.newContext(phone ? { locale: "zh-CN", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
+    const context = await browser.newContext(phone ? { locale: "zh-CN", viewport: { width: 344, height: 760 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
       : { locale: "zh-CN", viewport: { width: 1500, height: 980 } });
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
@@ -161,6 +168,42 @@ try {
     assert.equal(await recipes.locator('[data-recipe-slot="0"]').count(), 1);
     await page.waitForTimeout(300);
     await shot(page, phone ? "recipe-phone" : "recipe");
+
+    // A machine that only moves liquids: tanks are filled like slots, and nothing sticks out of the board.
+    await press(recipes.locator("[data-station-new]"));
+    await press(station.locator("[data-station-import]"));
+    await press(page.locator('[data-station-source="electrolyzer.electrolyzer_top"]'));
+    await station.locator("[data-station-notice]").waitFor();
+    const outer = await station.locator(".station-frame").boundingBox(), inner = await station.locator(".station-board").boundingBox();
+    assert.ok(inner.x >= outer.x && inner.x + inner.width <= outer.x + outer.width, JSON.stringify([outer, inner]));
+    await shot(page, phone ? "tanks-phone" : "tanks");
+    await press(page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }));
+    await station.waitFor({ state: "hidden" });
+    const tanks = recipes.locator("[data-recipe-tank]");
+    const fluid = page.locator("[data-fluid-dialog]");
+    const count = await tanks.count();
+    assert.equal(count, real ? 4 : 2);
+    await press(tanks.first());
+    await press(fluid.locator('[data-fluid="water"]').first());
+    assert.equal(await fluid.locator("[data-fluid-name]").inputValue(), "水");
+    await fluid.locator("[data-fluid-amount]").fill("1000");
+    await shot(page, phone ? "fluid-phone" : "fluid");
+    await press(page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }));
+    await press(tanks.last());
+    await press(fluid.locator('[data-fluid="hydrogen_gas"]'));
+    await press(page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }));
+    await fluid.waitFor({ state: "hidden" });
+    assert.equal(await recipes.locator(".recipe-materials").innerText(), "水 1000 mB");
+    assert.match(await tanks.last().getAttribute("aria-label"), /hydrogen gas/);
+    const place = await recipes.locator(".recipe-board").boundingBox(), drawn = await recipes.locator(".recipe-board .recipe-picture").boundingBox();
+    assert.ok(drawn.x >= place.x && drawn.x + drawn.width <= place.x + place.width, JSON.stringify([place, drawn]));
+    await shot(page, phone ? "poured-phone" : "poured");
+    await press(page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }));
+    await recipes.waitFor({ state: "hidden" });
+    if (phone) await page.evaluate(() => window.dispatchEvent(new Event("tzgq:edit-detail")));
+    await page.locator('.package-shell [data-ui-control="recipe_0"]').first().waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, phone ? "poured-detail-phone" : "poured-detail");
     assert.deepEqual(errors, []);
     await context.close();
   }

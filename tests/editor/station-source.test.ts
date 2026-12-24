@@ -88,6 +88,34 @@ it("paints stretched pictures at their size and takes the full state of a bar", 
   expect(Object.keys(ui.pictures)).toContain("textures/ui/energy/f_3");
 });
 
+it("takes tanks as slots of their own, and one faded frame of a strip as the hint of its slot", async () => {
+  const cell = { namespace: "cell",
+    strip: { anim_type: "flip_book", frame_count: 3, fps: 1, initial_uv: [16, 0] },
+    // No item slot at all: this machine only moves liquids.
+    cell_top: { type: "panel", size: [162, 72], controls: [
+      { "liquid_input@common.item_renderer": { size: [48, 48], ...at(10, 10) } }, { "progress@common.item_renderer": { size: [32, 32], ...at(60, 20) } },
+      { "liquid_output@common.item_renderer": { size: [48, 48], ...at(90, 10) } },
+    ] },
+    sieve_top: { type: "panel", size: [162, 72], controls: [
+      { "mesh_input@common.container_item": { size: [18, 18], ...at(20, 20) } },
+      { mesh: { type: "image", texture: "textures/ui/meshes", uv: "@cell.strip", uv_size: [16, 16], alpha: 0.5, size: [16, 16], layer: 4, ...at(21, 21) } },
+      { "output@common.container_item": { size: [18, 18], ...at(80, 20) } },
+    ] } };
+  const strip = encodePNG(Uint8Array.from({ length: 48 * 16 * 4 }, (_, i) => [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]][Math.floor((i >> 2) % 48 / 16)][i % 4]), 48, 16);
+  const water = Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`rp/textures/ui/water/f_${i}.png`, solid(48, 48, [0, 0, 200, 255], (x, y) => x >= 16 && x < 32 && y >= (4 - i) * 12)]));
+  const ui = await read({ "rp/ui/cell.json": JSON.stringify(cell), "rp/textures/ui/meshes.png": strip, ...water });
+  const electrolyzer = ui.stations.find(station => station.id === "cell.cell_top")!;
+  expect([electrolyzer.inputs, electrolyzer.outputs]).toEqual([[], []]);
+  // Without an own look for an empty tank a plain one is drawn. The liquid itself is up to the recipe.
+  expect(electrolyzer.tanks).toEqual([{ x: 1, y: 1, width: 16, height: 48, frame: true }, { x: 81, y: 1, width: 16, height: 48, output: true, frame: true }]);
+  expect(electrolyzer.parts.map(part => part.kind)).toEqual(["arrow"]);
+  const sieve = ui.stations.find(station => station.id === "cell.sieve_top")!;
+  expect(sieve.parts).toEqual([]);
+  const hint = decode(pngBytes(ui.art[sieve.inputs[0].hint!]));
+  expect([hint.width, hint.height, ...hint.data.slice(0, 4)]).toEqual([16, 16, 0, 255, 0, 128]);
+  expect(sieve.outputs[0]).not.toHaveProperty("hint");
+});
+
 it("imports a pack whose screens cannot be read", async () => {
   const { catalog, interfaces } = await readPackImport([await pack({ "rp/ui/press.json": "{ broken", "rp/ui/parts.json": JSON.stringify({ namespace: "mill", "loop@mill.loop": { size: [100, 100], controls: [{ "a@mill.loop": {} }, { "b@mill.loop": {} }] } }) })]);
   expect(catalog["mill:press"]).toBeTruthy();

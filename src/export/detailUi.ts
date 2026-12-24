@@ -28,7 +28,8 @@ import { releaseIdFor, resolveForeground, VANILLA_ICONS } from "../skin/vanilla-
 import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
 import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
 import { JOURNAL_BOOK } from "./journal";
-import { recipeMaterialsText, recipeTitle } from "./recipeText";
+import { recipeFluids } from "../schema/recipe";
+import { fluidText, recipeMaterialsText, recipeTitle } from "./recipeText";
 import { recipeContentName } from "./recipeUi";
 import { potionName, potionTexture } from "../schema/potions";
 import type { Bounty, RecipeCell, Station } from "../schema/quest";
@@ -1235,7 +1236,8 @@ export function detailLanguage(quests: { id: string; quest: Quest; rivals?: Ques
         };
         strings[`${prefix}.recipe.${i}.title`] = recipeTitle(recipe, target ?? locale, name, recipe.station === "custom" ? format(stations?.find(station => station.id === recipe.stationId)?.titleKey ?? "", []) : undefined);
         strings[`${prefix}.recipe.${i}.materials`] = recipeMaterialsText(recipe, target ?? locale, name,
-          recipe.textKey && strings[recipe.textKey]?.trim() ? format(recipe.textKey, []) : undefined);
+          recipe.textKey && strings[recipe.textKey]?.trim() ? format(recipe.textKey, []) : undefined,
+          recipeFluids(recipe, stations).map(fluid => fluidText(fluid, target ?? locale, fluid.textKey && format(fluid.textKey, []))).filter(Boolean));
       });
       // With a rarity only the keyword takes its colour (docs/spec/ftb-parity.md §5): the item or loot table
       // name, the XP amount, or the whole text when it is the author's own. The rarity code follows any

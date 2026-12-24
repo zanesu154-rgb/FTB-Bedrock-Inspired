@@ -2,11 +2,11 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { catalogLocale, type SiteLocale } from "../i18n/registry";
 import { publicUrl } from "../publicUrl";
 import { resolveProjectText } from "../schema/projectText";
-import type { Recipe, RecipeCell, Station } from "../schema/quest";
+import type { Recipe, RecipeCell, RecipeFluid, Station } from "../schema/quest";
 import { message } from "../i18n/messages";
 import { potionName } from "../schema/potions";
 import { cellAt, itemKey, itemOf, type CellSlot, layoutOf, layoutSlots, slotCarousel, type StationLayout } from "../schema/recipe";
-import { stationLayers, type StationArt } from "../schema/station";
+import { isBuiltinFluid, stationLayers, tankOverlay, type StationArt, type StationLayer } from "../schema/station";
 import { editorIconUrl } from "../skin/itemArt";
 import { useEditor } from "../store/editorStore";
 import { useAnimatedIconSequence, useIconFrame } from "./entityArtMotion";
@@ -19,28 +19,48 @@ import "./recipe.css";
 const art = (name: string) => publicUrl(`template/Quests_RP/textures/tzgq/recipe/${name}.png`);
 export const partUrl = (name: StationArt) => art("parts/" + name);
 
-export const stationPicture = (station: Pick<Station, "parts" | "inputs" | "outputs">, images: Readonly<Record<string, string>>): PictureLayer[] =>
-  stationLayers(station).map(({ x, y, width, height, turn, ...source }) =>
+type Images = Readonly<Record<string, string>>;
+const paintedLayers = (layers: StationLayer[], images: Images): PictureLayer[] => layers.map(({ x, y, width, height, turn, ...source }) =>
     ({ url: "art" in source ? partUrl(source.art) : images[source.assetId] ?? "", x, y, width, height, ...(turn ? { turn } : {}) }));
+export const stationPicture = (station: Pick<Station, "parts" | "inputs" | "outputs" | "tanks">, images: Images) => paintedLayers(stationLayers(station), images);
+
+export const fluidUrl = (picture: string, images: Images) => isBuiltinFluid(picture) ? partUrl(picture) : images[picture] ?? "";
+/** The liquids of a recipe, under the marks of their tanks, and what an empty slot shows. */
+function filling(recipe: Recipe, layout: StationLayout, images: Images): PictureLayer[] {
+  const fluids = (layout.tanks ?? []).flatMap(({ x, y, width, height }, i): PictureLayer[] => {
+    const fluid = recipe.fluids?.[i];
+    return fluid ? [{ url: fluidUrl(fluid.picture, images), x, y, width, height }] : [];
+  });
+  const hints = layoutSlots(layout).flatMap(([slot, places]): PictureLayer[] => {
+    const hint = layout.hints?.[slot];
+    return hint && !cellAt(recipe, slot) ? places.map(([x, y]) => ({ url: images[hint] ?? "", x, y, width: 16, height: 16 })) : [];
+  });
+  return [...fluids, ...(fluids.length && layout.custom ? paintedLayers(tankOverlay(layout.custom), images) : []), ...hints];
+}
 
 /** What a station looks like without its items. */
-export const layoutPicture = (layout: StationLayout, images: Readonly<Record<string, string>>): PictureLayer[] =>
+const layoutPicture = (layout: StationLayout, images: Images): PictureLayer[] =>
   layout.custom ? stationPicture(layout.custom, images)
     : layout.art ? [{ url: art(layout.art), x: 0, y: 0, width: layout.size[0], height: layout.size[1] }] : [];
 
 /** The station's picture with its slots, in GUI units times `scale`. */
-export function RecipePicture({ recipe, scale = 1, children }: {
+export function RecipePicture({ recipe, scale = 1, images = {}, children, tank }: {
   recipe: Recipe; scale?: number;
+  /** Pictures that are not saved in the project yet. */
+  images?: Images;
+  tank?: (index: number, fluid: RecipeFluid | null, style: CSSProperties, output: boolean) => ReactNode;
   /** Draws one slot. `frames` are the pictures taking turns in it. */
   children: (slot: CellSlot, cell: RecipeCell | null, style: CSSProperties, place: number, frames?: string[]) => ReactNode;
 }) {
   const { config, backgroundUrls } = useEditor();
   const layout = layoutOf(recipe, config.stations);
   const { size } = layout;
+  const urls = { ...backgroundUrls, ...images };
   const at = ([x, y]: readonly [number, number]): CSSProperties =>
     ({ left: x * scale, top: y * scale, width: 16 * scale, height: 16 * scale });
   return <div className="recipe-picture" data-recipe-station={recipe.station} style={{ width: size[0] * scale, height: size[1] * scale }}>
-    <LayeredPicture width={size[0]} height={size[1]} scale={scale} layers={layoutPicture(layout, backgroundUrls)} />
+    <LayeredPicture width={size[0]} height={size[1]} scale={scale} layers={[...layoutPicture(layout, urls), ...filling(recipe, layout, urls)]} />
+    {layout.tanks?.map(({ x, y, width, height, output }, i) => tank?.(i, recipe.fluids?.[i] ?? null, { left: x * scale, top: y * scale, width: width * scale, height: height * scale }, !!output))}
     {layoutSlots(layout).flatMap(([slot, places]) => places.map((place, j) => children(slot, cellAt(recipe, slot), at(place), j, slotCarousel(recipe, slot)?.ids)))}
   </div>;
 }
@@ -153,7 +173,7 @@ export function RecipeCanvas({ recipe }: { recipe: Recipe }) {
   const frame = useIconFrame(animate && items.some(item => item.frames.length > 1));
   return <div className="recipe-picture" data-recipe-station={recipe.station} style={{ width: size[0], height: size[1] }}>
     <LayeredPicture width={size[0]} height={size[1]} layers={[
-      ...layoutPicture(layout, backgroundUrls),
+      ...layoutPicture(layout, backgroundUrls), ...filling(recipe, layout, backgroundUrls),
       ...items.map(({ at: [x, y], frames }) => ({ url: frames.length ? frames[frame % frames.length] : "", x, y, width: 16, height: 16 })),
     ]} />
     {items.map(({ at: [x, y], cell }, i) => cell?.count && cell.count > 1

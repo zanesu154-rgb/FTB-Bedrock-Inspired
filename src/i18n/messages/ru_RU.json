@@ -2263,8 +2263,8 @@
   "ui.station.copy": "Дублировать",
   "ui.station.overlap": "Две ячейки перекрываются, предметы закроют друг друга.",
   "ui.station.needName": "Введите название станции.",
-  "ui.station.needInput": "Нужна хотя бы 1 ячейка материала.",
-  "ui.station.needOutput": "Нужна хотя бы 1 ячейка результата. Выберите ячейку и укажите назначение «Результат».",
+  "ui.station.needInput": "Нужна хотя бы 1 ячейка материала или резервуар.",
+  "ui.station.needOutput": "Нужен хотя бы 1 результат. Выберите ячейку или резервуар и укажите «Результат».",
   "ui.station.crop.choose": "Выбрать изображение или снимок экрана",
   "ui.station.crop.hint": "Выделите нужную часть и подправьте за углы. Увеличьте двумя пальцами или колесом, чтобы видеть края. Перед снимком освободите машину.",
   "ui.station.crop.width": "Ширина на странице (до {max})",
@@ -2296,5 +2296,16 @@
   "ui.station.crop.zoomIn": "Увеличить",
   "ui.station.crop.zoomOut": "Уменьшить",
   "ui.station.crop.showAll": "Показать всё",
-  "ui.station.source.search": "Поиск по названию машины"
+  "ui.station.source.search": "Поиск по названию машины",
+  "ui.fluid": "Жидкость или газ",
+  "ui.fluid.water": "Вода",
+  "ui.fluid.lava": "Лава",
+  "ui.fluid.current": "Текущая",
+  "ui.fluid.amount": "Объём в mB (необязательно)",
+  "ui.fluid.search": "Поиск, например steam",
+  "ui.station.part.tank": "Резервуар",
+  "ui.station.tanks": "Резервуары",
+  "ui.station.tankInput": "Резервуар {n}",
+  "ui.station.tankOutput": "Резервуар результата {n}",
+  "ui.station.tankFrame": "Рисовать резервуар"
 }

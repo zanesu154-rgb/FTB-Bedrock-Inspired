@@ -1,4 +1,4 @@
-import type { Quest, QuestConfig, Recipe, RecipeCell, RecipeStation, Station } from "./quest";
+import type { Quest, QuestConfig, Recipe, RecipeCell, RecipeFluid, RecipeStation, Station, StationTank } from "./quest";
 
 export const RECIPE_LIMIT = 4;
 export const RECIPE_CELL_LIMIT = 8;
@@ -14,16 +14,19 @@ export type StationLayout = {
   size: readonly [width: number, height: number];
   /** Top left of the 16×16 icon of each input. A brewing stand shows its potion in all three bottles. */
   inputs: readonly (readonly Point[])[];
-  output: Point;
+  output?: Point;
   moreOutputs?: readonly Point[];
   required: readonly number[];
+  tanks?: readonly StationTank[];
+  /** Pictures for empty slots of a custom station. */
+  hints?: Partial<Record<CellSlot, string>>;
   /** Block shown in the station picker. */
   block?: string;
 };
 
 const grid = [1, 19, 37].flatMap(y => [1, 19, 37].map(x => [[x, y]] as const));
 
-export const stationLayouts: Record<RecipeStation, StationLayout> = {
+export const stationLayouts: Record<RecipeStation, StationLayout & { output: Point }> = {
   // Any one cell will do, so none is required by itself.
   crafting: { art: "crafting", size: [116, 54], inputs: grid, output: [95, 19], required: [], block: "minecraft:crafting_table" },
   // Blast furnaces and smokers look the same, so they are shown as a furnace.
@@ -40,12 +43,14 @@ export type Stations = readonly Station[] | undefined;
 
 const at = ({ x, y }: { x: number; y: number }): Point => [x, y];
 export function customLayout(station: Station): StationLayout {
-  const [output = [0, 0] as const, ...moreOutputs] = station.outputs.map(at);
+  const [output, ...moreOutputs] = station.outputs.map(at);
+  const hints = Object.fromEntries([...station.inputs.map((slot, i) => [i, slot.hint]), ...station.outputs.map((slot, i) => [i ? `output${i}` : "output", slot.hint])].filter(([, hint]) => hint));
   return { art: `custom_${station.id}`, custom: station, size: station.size, inputs: station.inputs.map(slot => [at(slot)]), output, moreOutputs,
-    required: station.inputs.flatMap((slot, i) => slot.required ? i : []), block: station.icon };
+    required: station.inputs.flatMap((slot, i) => slot.required ? i : []), block: station.icon,
+    ...(station.tanks ? { tanks: station.tanks } : {}), ...(Object.keys(hints).length ? { hints } : {}) };
 }
 /** Validation reports a station that is gone; until it is fixed the recipe takes no room. */
-const missingLayout: StationLayout = { art: "", size: [1, 1], inputs: [], output: [0, 0], required: [] };
+const missingLayout: StationLayout = { art: "", size: [1, 1], inputs: [], required: [] };
 
 export function layoutOf({ station, stationId }: StationRef, stations: Stations): StationLayout {
   if (station !== "custom") return stationLayouts[station];
@@ -65,7 +70,7 @@ const moreSlot = (_: unknown, i: number): CellSlot => `output${i + 1}`;
 /** Every slot of a station with its places, in reading order. */
 export const layoutSlots = (layout: StationLayout): [CellSlot, readonly Point[]][] => [
   ...layout.inputs.map((places, i): [CellSlot, readonly Point[]] => [i, places]),
-  ["output", [layout.output]],
+  ...(layout.output ? [["output", [layout.output]] as [CellSlot, readonly Point[]]] : []),
   ...(layout.moreOutputs ?? []).map((place, i): [CellSlot, readonly Point[]] => [moreSlot(place, i), [place]]),
 ];
 const recipeSlots = (recipe: Recipe): CellSlot[] => [...recipe.inputs.keys(), "output", ...(recipe.moreOutputs ?? []).map(moreSlot)];
@@ -82,6 +87,14 @@ export function withCell(recipe: Recipe, slot: CellSlot, cell: RecipeCell | null
   if (typeof slot === "string") return withMore(recipe, (moreOutputs ?? []).map((_, i) => i === moreIndex(slot) ? cell : recipe.moreOutputs?.[i] ?? null));
   return { ...recipe, inputs: inputs.map((_, i) => i === slot ? cell : recipe.inputs[i] ?? null) };
 }
+
+const withFluids = ({ fluids: _old, ...recipe }: Recipe, fluids: (RecipeFluid | null)[]): Recipe => fluids.some(Boolean) ? { ...recipe, fluids } : recipe;
+export function withFluid(recipe: Recipe, index: number, fluid: RecipeFluid | null, stations?: Stations): Recipe {
+  return withFluids(recipe, (layoutOf(recipe, stations).tanks ?? []).map((_, i) => i === index ? fluid : recipe.fluids?.[i] ?? null));
+}
+/** The liquids a recipe needs, or those it makes. */
+export const recipeFluids = (recipe: Recipe, stations: Stations, output = false): RecipeFluid[] =>
+  (layoutOf(recipe, stations).tanks ?? []).flatMap((tank, i) => !!tank.output === output ? recipe.fluids?.[i] ?? [] : []);
 
 export function blankRecipe(id: string, station: StationRef | RecipeStation = "crafting", stations?: Stations): Recipe {
   const ref = typeof station === "string" ? { station } : station;
@@ -111,12 +124,14 @@ export function withStation(recipe: Recipe, target: StationRef | RecipeStation, 
   if (sameStation(recipe, { station, stationId })) return recipe;
   const layout = layoutOf({ station, stationId }, stations);
   const { shapeless: _shapeless, stationId: _stationId, ...rest } = recipe;
-  const moved = withMore({ ...rest, station, ...(stationId ? { stationId } : {}) }, (layout.moreOutputs ?? []).map((_, i) => recipe.moreOutputs?.[i] ?? null));
+  const moved = withFluids(withMore({ ...rest, station, ...(stationId ? { stationId } : {}) }, (layout.moreOutputs ?? []).map((_, i) => recipe.moreOutputs?.[i] ?? null)), (layout.tanks ?? []).map((_, i) => recipe.fluids?.[i] ?? null));
   return withWays(moved, recipeWays(recipe).map(inputs => {
     const cells = recipe.station === "crafting" ? inputs.filter(Boolean) : inputs;
     return withFuel(station, Array.from({ length: layout.inputs.length }, (_, i) => cells[i] ?? null));
   }));
 }
+
+export const isBlank = (recipe: Recipe) => !recipeCells(recipe).length && !recipe.fluids?.some(Boolean);
 
 export function recipeCells(recipe: Recipe): RecipeCell[] {
   return [...recipeWays(recipe).flat(), recipe.output, ...recipe.moreOutputs ?? []].filter(cell => cell !== null);
@@ -124,7 +139,7 @@ export function recipeCells(recipe: Recipe): RecipeCell[] {
 
 /** Everything in the recipes that has a text of its own. */
 export const recipeTextKeys = (quest: Pick<Quest, "recipes">) =>
-  (quest.recipes ?? []).flatMap(recipe => [recipe, ...recipeCells(recipe)]).flatMap(entry => entry.textKey ?? []);
+  (quest.recipes ?? []).flatMap(recipe => [recipe, ...recipeCells(recipe), ...(recipe.fluids ?? []).filter(fluid => fluid !== null)]).flatMap(entry => entry.textKey ?? []);
 
 export const questCells = (quest: Pick<Quest, "recipes">) => (quest.recipes ?? []).flatMap(recipeCells);
 /** The cells drawn when nothing rotates. */
@@ -165,11 +180,14 @@ export const questSlotCarousels = (quest: Pick<Quest, "recipes">) => (quest.reci
 
 /** Places a way still needs, in reading order. An empty grid needs its first cell. */
 export function missingCells(recipe: Recipe, stations?: Stations): CellSlot[] {
+  const layout = layoutOf(recipe, stations);
+  const poured = recipeFluids(recipe, stations).length > 0;
+  const dry = layout.tanks?.some((tank, i) => tank.required && !tank.output && !recipe.fluids?.[i]);
   const missing: CellSlot[] = [...new Set(recipeWays(recipe).flatMap(inputs => [
-    ...layoutOf(recipe, stations).required.filter(i => !inputs[i]),
-    ...((recipe.station === "crafting" || recipe.station === "custom") && !inputs.some(Boolean) ? [0] : []),
+    ...layout.required.filter(i => !inputs[i]), ...(dry ? [0] : []),
+    ...((recipe.station === "crafting" || recipe.station === "custom") && !poured && !inputs.some(Boolean) ? [0] : []),
   ]))];
-  if (!recipe.output) missing.push("output");
+  if (!recipe.output && !recipeFluids(recipe, stations, true).length) missing.push("output");
   return missing;
 }
 

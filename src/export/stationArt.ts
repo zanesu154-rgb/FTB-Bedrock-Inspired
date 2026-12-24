@@ -1,14 +1,14 @@
 import { decodeTexture } from "../editor/textureAsset";
 import type { Station } from "../schema/quest";
-import { STATION_DETAIL, stationLayers, type StationArt } from "../schema/station";
+import { STATION_DETAIL, stationLayers, type StationArt, type StationLayer } from "../schema/station";
 import { encodePNG } from "./png";
 
 /**
  * Paints a station into one texture, so that a book opens equally fast however many parts it has.
  * Pictures that are sharper than the parts make the whole texture larger.
  */
-export function paintStation(station: Station, art: (name: StationArt) => Uint8Array, image: (assetId: string) => Uint8Array | undefined): Uint8Array {
-  const layers = stationLayers(station).flatMap(layer => {
+export function paintStation(station: Station, art: (name: StationArt) => Uint8Array, image: (assetId: string) => Uint8Array | undefined, content: StationLayer[] = stationLayers(station)): Uint8Array {
+  const layers = content.flatMap(layer => {
     const bytes = "art" in layer ? art(layer.art) : image(layer.assetId);
     return bytes ? [{ ...layer, source: decodeTexture(bytes) }] : [];
   });

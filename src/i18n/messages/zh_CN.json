@@ -2263,8 +2263,8 @@
   "ui.station.copy": "复制",
   "ui.station.overlap": "有两个格子重叠，物品会互相遮挡。",
   "ui.station.needName": "请填写工作台名称。",
-  "ui.station.needInput": "至少需要一个材料格。",
-  "ui.station.needOutput": "至少需要一个产物格。选中格子后，把用途改为产物。",
+  "ui.station.needInput": "至少需要一个材料格或液体槽。",
+  "ui.station.needOutput": "至少需要一个产物。选中格子或液体槽后，把用途改为产物。",
   "ui.station.crop.choose": "选择图片或截图",
   "ui.station.crop.hint": "拖出要用的部分，拖四角可以调整。双指或滚轮放大后能看清边缘。截图前先清空机器里的物品。",
   "ui.station.crop.width": "显示宽度（最宽 {max}）",
@@ -2296,5 +2296,16 @@
   "ui.station.crop.zoomIn": "放大",
   "ui.station.crop.zoomOut": "缩小",
   "ui.station.crop.showAll": "显示全图",
-  "ui.station.source.search": "按机器名称搜索"
+  "ui.station.source.search": "按机器名称搜索",
+  "ui.fluid": "液体或气体",
+  "ui.fluid.water": "水",
+  "ui.fluid.lava": "熔岩",
+  "ui.fluid.current": "当前",
+  "ui.fluid.amount": "数量（mB，可不填）",
+  "ui.fluid.search": "搜索液体，例如 steam",
+  "ui.station.part.tank": "液体槽",
+  "ui.station.tanks": "液体槽",
+  "ui.station.tankInput": "液体槽 {n}",
+  "ui.station.tankOutput": "产物液体槽 {n}",
+  "ui.station.tankFrame": "画出槽"
 }

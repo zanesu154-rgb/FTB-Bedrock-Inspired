@@ -2263,8 +2263,8 @@
   "ui.station.copy": "Duplicate",
   "ui.station.overlap": "Two slots overlap, so their items cover each other.",
   "ui.station.needName": "Enter a name for the station.",
-  "ui.station.needInput": "Add at least 1 material slot.",
-  "ui.station.needOutput": "Add at least 1 result slot. Select a slot and set its use to Result.",
+  "ui.station.needInput": "Add at least 1 material slot or tank.",
+  "ui.station.needOutput": "Add at least 1 result. Select a slot or tank and set its use to Result.",
   "ui.station.crop.choose": "Choose an image or screenshot",
   "ui.station.crop.hint": "Drag over the part to use and adjust it by its corners. Pinch or use the wheel to zoom in on the edges. Empty the machine before taking a screenshot.",
   "ui.station.crop.width": "Width on the page (up to {max})",
@@ -2296,5 +2296,16 @@
   "ui.station.crop.zoomIn": "Zoom in",
   "ui.station.crop.zoomOut": "Zoom out",
   "ui.station.crop.showAll": "Show all",
-  "ui.station.source.search": "Search by machine name"
+  "ui.station.source.search": "Search by machine name",
+  "ui.fluid": "Liquid or gas",
+  "ui.fluid.water": "Water",
+  "ui.fluid.lava": "Lava",
+  "ui.fluid.current": "Current",
+  "ui.fluid.amount": "Amount in mB (optional)",
+  "ui.fluid.search": "Search, for example steam",
+  "ui.station.part.tank": "Tank",
+  "ui.station.tanks": "Tanks",
+  "ui.station.tankInput": "Tank {n}",
+  "ui.station.tankOutput": "Result tank {n}",
+  "ui.station.tankFrame": "Draw the tank"
 }

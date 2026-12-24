@@ -280,6 +280,8 @@ const recipeCell = z.object({
   count: z.number().int().min(1).max(64).optional(),
   textKey: langKey.optional(),
 }).strict();
+/** What is in a tank of a custom station: "water", "lava" or a picture of the author's. */
+const recipeFluid = z.object({ picture: configId, textKey: langKey.optional(), /** In mB. */ amount: z.number().int().min(1).max(1_000_000_000).optional() }).strict();
 /** Shown to players only: it never makes anything craftable (docs/spec/recipe-display.md). */
 const recipe = z.object({
   id: configId, station: z.enum([...recipeStations, "custom"]),
@@ -289,6 +291,8 @@ const recipe = z.object({
   inputs: z.array(recipeCell.nullable()), output: recipeCell.nullable(),
   /** What a custom station makes besides `output`, one entry per further output slot. */
   moreOutputs: z.array(recipeCell.nullable()).min(1).optional(),
+  /** One entry per tank of a custom station. */
+  fluids: z.array(recipeFluid.nullable()).min(1).optional(),
   shapeless: z.literal(true).optional(),
   /** The author's own words under the picture, instead of the list of materials. */
   textKey: langKey.optional(),
@@ -303,6 +307,15 @@ const stationSlot = z.object({
   /** The frame drawn around it. A picture that already shows the slot needs none. */
   frame: z.enum(["none", "slot", "large"]),
   required: z.literal(true).optional(),
+  /** A 16×16 picture that says what belongs here. It gives way to the item. */
+  hint: configId.optional(),
+}).strict();
+/** Holds a liquid or gas. The box is where the liquid shows. */
+const stationTank = z.object({
+  x: pixel, y: pixel, width: pixels, height: pixels,
+  output: z.literal(true).optional(), required: z.literal(true).optional(),
+  /** Draws a plain tank around it, for pages without one of their own. */
+  frame: z.literal(true).optional(),
 }).strict();
 const quarterTurns = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 const stationPart = z.discriminatedUnion("kind", [
@@ -322,11 +335,14 @@ const station = z.object({
   size: z.tuple([pixels, pixels]),
   /** Later parts cover earlier ones; slot frames come last. */
   parts: z.array(stationPart), inputs: z.array(stationSlot), outputs: z.array(stationSlot),
+  tanks: z.array(stationTank).min(1).optional(),
 }).strict();
 export type Station = z.infer<typeof station>;
+export type StationTank = z.infer<typeof stationTank>;
 export type StationSlot = z.infer<typeof stationSlot>;
 export type StationPart = z.infer<typeof stationPart>;
 export type RecipeStation = (typeof recipeStations)[number];
+export type RecipeFluid = z.infer<typeof recipeFluid>;
 export type RecipeCell = z.infer<typeof recipeCell>;
 export type Recipe = z.infer<typeof recipe>;
 // Before release the three furnaces were separate stations and there was a cartography table.

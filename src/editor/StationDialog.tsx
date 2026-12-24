@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { backgroundDigest } from "../export/background";
 import type { LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
-import { recipeStations, type Station, type StationPart, type StationSlot } from "../schema/quest";
+import { recipeStations, type Station, type StationPart, type StationSlot, type StationTank } from "../schema/quest";
 import { stationLayouts } from "../schema/recipe";
-import { type Box, contentBox, moveStation, partBox, slotBox, slotsOverlap, STATION_INPUT_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, stationImages, stationUsers, trimStation, type SlotMoves } from "../schema/station";
+import { type Box, contentBox, moveStation, partBox, slotBox, slotsOverlap, STATION_INPUT_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, STATION_TANK_LIMIT, stationImages, tankBox, stationUsers, trimStation, type SlotMoves } from "../schema/station";
 import { useEditor } from "../store/editorStore";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { Modal } from "../ui/Modal";
@@ -16,18 +16,20 @@ import { ResourceArt, ResourcePicker } from "./ResourcePicker";
 import { PackPictureDialog } from "./PackPictureDialog";
 import { pngBytes, type ImportedStation, type PackUi } from "./stationSource";
 import { StationSourceDialog } from "./StationSourceDialog";
+import { useFitScale } from "./useFitScale";
 import { StationImageDialog, type CroppedImage } from "./StationImageDialog";
 
 type Role = "input" | "output";
-type Item = { key: string } & ({ role: "part"; part: StationPart } | { role: Role; slot: StationSlot; from?: number });
-type Draft = Pick<Station, "parts" | "inputs" | "outputs">;
+type Item = { key: string } & ({ role: "part"; part: StationPart } | { role: Role; slot: StationSlot; from?: number } | { role: "tank"; tank: StationTank; from?: number });
+type Draft = Pick<Station, "parts" | "inputs" | "outputs" | "tanks">;
 
 let sequence = 0;
 const newKey = () => `item_${++sequence}`;
-const isSlot = (item: Item): item is Extract<Item, { slot: StationSlot }> => item.role !== "part";
-const boxOf = (item: Item) => isSlot(item) ? slotBox(item.slot) : partBox(item.part);
-const at = (item: Item) => isSlot(item) ? item.slot : item.part;
-const place = (item: Item, x: number, y: number): Item => isSlot(item) ? { ...item, slot: { ...item.slot, x, y } } : { ...item, part: { ...item.part, x, y } };
+const isSlot = (item: Item): item is Extract<Item, { slot: StationSlot }> => item.role === "input" || item.role === "output";
+const isPart = (item: Item): item is Extract<Item, { part: StationPart }> => item.role === "part";
+const boxOf = (item: Item) => isSlot(item) ? slotBox(item.slot) : isPart(item) ? partBox(item.part) : tankBox(item.tank);
+const at = (item: Item) => isSlot(item) ? item.slot : isPart(item) ? item.part : item.tank;
+const place = (item: Item, x: number, y: number): Item => isSlot(item) ? { ...item, slot: { ...item.slot, x, y } } : isPart(item) ? { ...item, part: { ...item.part, x, y } } : { ...item, tank: { ...item.tank, x, y } };
 
 /** Moves an item, but keeps all of it on the board. */
 function moved(item: Item, x: number, y: number): Item {
@@ -39,14 +41,16 @@ function moved(item: Item, x: number, y: number): Item {
 
 function toItems(draft: Draft, saved: boolean): Item[] {
   const { width, height } = contentBox(draft);
-  const { parts, inputs, outputs } = moveStation(draft, Math.floor((STATION_SIZE[0] - width) / 2), Math.floor((STATION_SIZE[1] - height) / 2));
+  const { parts, inputs, outputs, tanks = [] } = moveStation(draft, Math.floor((STATION_SIZE[0] - width) / 2), Math.floor((STATION_SIZE[1] - height) / 2));
   const slots = (role: Role, list: StationSlot[]) => list.map((slot, from): Item => ({ key: newKey(), role, slot, ...(saved ? { from } : {}) }));
-  return [...parts.map((part): Item => ({ key: newKey(), role: "part", part })), ...slots("input", inputs), ...slots("output", outputs)];
+  return [...parts.map((part): Item => ({ key: newKey(), role: "part", part })), ...slots("input", inputs), ...slots("output", outputs),
+    ...tanks.map((tank, from): Item => ({ key: newKey(), role: "tank", tank, ...(saved ? { from } : {}) }))];
 }
 
 function toDraft(items: Item[]): Draft {
   const slots = (role: Role) => items.flatMap(item => item.role === role ? item.slot : []);
-  return { parts: items.flatMap(item => item.role === "part" ? item.part : []), inputs: slots("input"), outputs: slots("output") };
+  const tanks = items.flatMap(item => item.role === "tank" ? item.tank : []);
+  return { ...(tanks.length ? { tanks } : {}), parts: items.flatMap(item => item.role === "part" ? item.part : []), inputs: slots("input"), outputs: slots("output") };
 }
 
 const gridSlots = [1, 19, 37].flatMap(y => [1, 19, 37].map((x): StationSlot => ({ x, y, frame: "slot" })));
@@ -57,22 +61,20 @@ const vanilla: Partial<Record<string, Draft>> = {
     outputs: [{ x: 61, y: 19, frame: "large" }] },
 };
 
-function boardScale() {
-  return Math.min(3, Math.floor((Math.min(window.innerWidth, 540) - 48) / STATION_SIZE[0] * 4) / 4);
-}
-
 /** Pictures lying exactly on an item, such as the coloured outline of a slot. They go wherever it goes. */
 function attached(items: Item[], item: Item): Item[] {
   const box = boxOf(item);
-  return items.filter(other => other !== item && !isSlot(other) && other.part.kind === "image" && (["x", "y", "width", "height"] as const).every(side => Math.abs(boxOf(other)[side] - box[side]) <= 1));
+  return items.filter(other => other !== item && isPart(other) && other.part.kind === "image" && (["x", "y", "width", "height"] as const).every((side, i) => Math.abs(boxOf(other)[side] - box[side]) <= (i < 2 ? 1 : 2)));
 }
 
 /** Large pictures first, so that whatever lies on them can be reached. */
 function reachable(items: Item[]) {
   const area = (item: Item) => { const { width, height } = boxOf(item); return width * height; };
-  const front = (item: Item) => Number(!isSlot(item) && item.part.kind === "image" && !!item.part.front);
-  return [...items.filter(item => !isSlot(item)).sort((a, b) => area(b) - area(a) || front(b) - front(a)), ...items.filter(isSlot)];
+  const front = (item: Item) => Number(isPart(item) && item.part.kind === "image" && !!item.part.front);
+  return [...items.filter(isPart).sort((a, b) => area(b) - area(a) || front(b) - front(a)), ...items.filter(item => !isPart(item))];
 }
+
+export const tankLabel = (index: number, output: boolean) => uiText(output ? "ui.station.tankOutput" : "ui.station.tankInput").replace("{n}", String(index + 1));
 
 type Guide = { axis: "x" | "y"; at: number };
 /** Lines along which an item touches or lines up with another one. */
@@ -82,11 +84,11 @@ function guidesOf(items: Item[], key?: string): Guide[] {
   const box = boxOf(current);
   const edges = (of: Box, axis: "x" | "y") => axis === "x" ? [of.x, of.x + of.width] : [of.y, of.y + of.height];
   // An uploaded picture is usually the backdrop, whose edges say nothing about the slots.
-  const others = items.filter(item => item !== current && (isSlot(item) || item.part.kind !== "image" || item.part.front)).map(boxOf);
+  const others = items.filter(item => item !== current && (!isPart(item) || item.part.kind !== "image" || item.part.front)).map(boxOf);
   return (["x", "y"] as const).flatMap(axis => [...new Set(edges(box, axis).filter(edge => others.some(other => edges(other, axis).includes(edge))))].map(at => ({ axis, at })));
 }
 
-const likeState = { energy: /energy|power|liquid|water|fluid/i, arrow: /progress|arrow/i, flame: /fuel|flame|burn|fire/i } as const;
+const likeState = { energy: /energy|power/i, arrow: /progress|arrow/i, flame: /fuel|flame|burn|fire/i } as const;
 
 /** One machine page. It is saved as a step of its own, for every recipe that uses it. */
 export function StationDialog({ station, onClose, onSaved, onDeleted }: {
@@ -120,7 +122,7 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
   const urls = { ...backgroundUrls, ...Object.fromEntries(Object.entries(images).map(([key, { url }]) => [key, url])) };
   const drag = useRef<{ key: string; pointer: number; x: number; y: number; from: { x: number; y: number } }>(undefined);
   const board = useRef<HTMLDivElement>(null);
-  const [scale] = useState(boardScale);
+  const { place: boardPlace, scale } = useFitScale(STATION_SIZE[0]);
   /** Guide lines show while something moves, and shortly after. */
   const [moving, setMoving] = useState(false);
   const calm = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -146,7 +148,7 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
     stir();
   };
   const count = (role: Item["role"]) => items.filter(item => item.role === role).length;
-  const limits = { part: STATION_PART_LIMIT, input: STATION_INPUT_LIMIT, output: STATION_OUTPUT_LIMIT };
+  const limits = { part: STATION_PART_LIMIT, input: STATION_INPUT_LIMIT, output: STATION_OUTPUT_LIMIT, tank: STATION_TANK_LIMIT };
   const room = (role: Item["role"]) => count(role) < limits[role];
   /** Free space near the middle, so that parts added one after another do not hide each other. */
   const add = (item: Item) => {
@@ -163,6 +165,7 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
     const role = room(wanted) ? wanted : wanted === "output" ? "input" : "output";
     add({ key: newKey(), role, slot: { x: 0, y: 0, frame } });
   };
+  const addTank = () => add({ key: newKey(), role: "tank", tank: { x: 0, y: 0, width: 16, height: 48, frame: true } });
   const addPart = (kind: "arrow" | "plus" | "flame" | "energy") => add({ key: newKey(), role: "part", part: { kind, x: 0, y: 0 } });
   const keepImage = async (bytes: Uint8Array) => {
     const assetId = "img_" + (await backgroundDigest(bytes)).slice(0, 28);
@@ -182,7 +185,7 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
     const ratio = Math.min(1, STATION_SIZE[0] / width, STATION_SIZE[1] / height);
     const size = { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
     const assetId = await keepImage(bytes);
-    if (!old || isSlot(old)) return add({ key: newKey(), role: "part", part: { kind: "image", assetId, x: 0, y: 0, ...size } });
+    if (!old || !isPart(old)) return add({ key: newKey(), role: "part", part: { kind: "image", assetId, x: 0, y: 0, ...size } });
     // Another state of the same picture keeps its size, turn and place.
     const { part } = old, box = partBox(part);
     const turn = "turn" in part && part.turn || 0;
@@ -202,12 +205,17 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
       parts.push({ ...rest, assetId: await keepImage(pngBytes(art[key])) });
     }
     select(undefined);
-    setItems(toItems({ parts, inputs: page.inputs, outputs: page.outputs }, false));
+    const hinted = async (slots: StationSlot[]) => {
+      const kept: StationSlot[] = [];
+      for (const slot of slots) kept.push(slot.hint ? { ...slot, hint: await keepImage(pngBytes(art[slot.hint])) } : slot);
+      return kept;
+    };
+    setItems(toItems({ parts, inputs: await hinted(page.inputs), outputs: await hinted(page.outputs), ...(page.tanks ? { tanks: page.tanks } : {}) }, false));
     setNames(page.names);
     setName((locale.startsWith("zh") ? page.names.zh_CN : page.names.en_US) ?? page.names.en_US ?? "");
     if (page.icon) setIcon(page.icon);
     setNotice([uiText("ui.station.source.check"), page.unsure ? uiText("ui.station.source.unsure").replace("{count}", String(page.unsure)) : "",
-      page.left ? uiText("ui.station.source.left").replace("{count}", String(page.left)) : "", page.outputs.length ? "" : uiText("ui.station.source.noOutput")].filter(Boolean).join(" "));
+      page.left ? uiText("ui.station.source.left").replace("{count}", String(page.left)) : "", page.outputs.length || page.tanks?.some(tank => tank.output) ? "" : uiText("ui.station.source.noOutput")].filter(Boolean).join(" "));
     setError("");
     setBusy(false);
   };
@@ -251,9 +259,15 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
     return moved(next, next.slot.x, next.slot.y);
   });
   const setPart = (change: (part: StationPart) => StationPart) => current && edit(current.key, item => {
-    if (isSlot(item)) return item;
+    if (!isPart(item)) return item;
     const next = { ...item, part: change(item.part) };
     return moved(next, next.part.x, next.part.y);
+  });
+
+  const setTank = (change: (tank: StationTank) => StationTank) => current && edit(current.key, item => {
+    if (item.role !== "tank") return item;
+    const next = { ...item, tank: change(item.tank) };
+    return moved(next, next.tank.x, next.tank.y);
   });
 
   const press = (event: PointerEvent<HTMLButtonElement>, item: Item) => {
@@ -281,8 +295,8 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
   };
 
   const problem = !name.trim() && !fallbackName ? uiText("ui.station.needName")
-    : !draft.inputs.length ? uiText("ui.station.needInput")
-    : !draft.outputs.length ? uiText("ui.station.needOutput") : "";
+    : !draft.inputs.length && !draft.tanks?.some(tank => !tank.output) ? uiText("ui.station.needInput")
+    : !draft.outputs.length && !draft.tanks?.some(tank => tank.output) ? uiText("ui.station.needOutput") : "";
   const submit = async () => {
     if (problem) return setError(problem);
     setBusy(true);
@@ -295,14 +309,15 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
       if (issue) { setError(issue); setBusy(false); return; }
     }
     const from = (role: Role) => items.flatMap(item => item.role === role ? [item.from] : []);
-    const moves = { inputs: from("input"), outputs: from("output") };
+    const moves = { inputs: from("input"), outputs: from("output"), tanks: items.flatMap(item => item.role === "tank" ? [item.from] : []) };
     saveStation(saved, moves, {
       ...Object.fromEntries(Object.entries(names).filter(([id, text]) => text && id !== locale).map(([id, text]) => [id, { [titleKey]: text }])),
       ...(name.trim() || !fallbackName ? { [locale]: { [titleKey]: name.trim() } } : {}) } as LangPack);
     onSaved(saved, moves);
   };
   const label = (item: Item) => {
-    if (!isSlot(item)) return uiText("ui.station.part." + item.part.kind);
+    if (isPart(item)) return uiText("ui.station.part." + item.part.kind);
+    if (!isSlot(item)) return tankLabel(items.filter(entry => entry.role === "tank").indexOf(item), !!item.tank.output);
     const n = items.filter(entry => entry.role === item.role).indexOf(item) + 1;
     return uiText(item.role === "input" ? "ui.recipe.input" : "ui.recipe.moreOutput").replace("{n}", String(n));
   };
@@ -338,12 +353,13 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
       <div className="station-palette" role="group" aria-label={uiText("ui.station.parts")}>
         {(["slot", "large"] as const).map(frame => <button key={frame} type="button" data-station-add={frame} disabled={!room("input") && !room("output")} onClick={() => addSlot(frame)}>
           <img alt="" src={partUrl(frame === "large" ? "slot_large" : "slot")} /><span>{uiText("ui.station.part." + frame)}</span></button>)}
+        <button type="button" data-station-add="tank" disabled={!room("tank")} onClick={addTank}><img alt="" src={partUrl("tank")} /><span>{uiText("ui.station.part.tank")}</span></button>
         {(["arrow", "plus", "flame", "energy"] as const).map(kind => <button key={kind} type="button" data-station-add={kind} disabled={!room("part")} onClick={() => addPart(kind)}>
           <img alt="" src={partUrl(kind)} /><span>{uiText("ui.station.part." + kind)}</span></button>)}
         <button type="button" data-station-add="image" disabled={!room("part")} onClick={() => upload(true)}><span className="station-plus" aria-hidden="true">+</span><span>{uiText("ui.station.part.image")}</span></button>
         <button type="button" data-station-add="picture" disabled={!room("part")} onClick={() => browse("new")}><span className="station-plus" aria-hidden="true">+</span><span>{uiText("ui.station.pictures")}</span></button>
       </div>
-      <div className="recipe-board station-frame" onPointerDown={event => { if (event.target === event.currentTarget) select(undefined); }}>
+      <div ref={boardPlace} className="recipe-board station-frame" onPointerDown={event => { if (event.target === event.currentTarget) select(undefined); }}>
         <div ref={board} className="station-board recipe-picture" style={{ width: STATION_SIZE[0] * scale, height: STATION_SIZE[1] * scale }}
           onPointerDown={event => { if (!(event.target as Element).closest("button")) select(undefined); }}>
           <LayeredPicture width={STATION_SIZE[0]} height={STATION_SIZE[1]} scale={scale} layers={stationPicture(draft, urls)} />
@@ -354,6 +370,7 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
               onPointerDown={event => press(event, item)} onPointerMove={pull} onPointerUp={drop} onPointerCancel={drop}
               onFocus={() => select(item.key)} onKeyDown={event => nudge(event, item)}>
               {isSlot(item) && <span>{item.role === "output" ? "→" : ""}{items.filter(entry => entry.role === item.role).indexOf(item) + 1}</span>}
+              {item.role === "tank" && <span>{item.tank.output ? "→" : ""}{items.filter(entry => entry.role === "tank").indexOf(item) + 1}</span>}
             </button>;
           })}
           {moving && guidesOf(items, selected).map(({ axis, at }) => <i key={axis + at} className="station-guide" data-station-guide={axis} style={axis === "x" ? { left: at * scale } : { top: at * scale }} />)}
@@ -363,7 +380,7 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
       {current && <div className="station-tools" data-station-tools>
         <strong>{label(current)}</strong>
         <div className="station-row">
-          {!isSlot(current) && (current.part.kind === "arrow" || current.part.kind === "image") && <button type="button" data-station-rotate onClick={() => setPart(part => {
+          {isPart(current) && (current.part.kind === "arrow" || current.part.kind === "image") && <button type="button" data-station-rotate onClick={() => setPart(part => {
             if (part.kind !== "arrow" && part.kind !== "image") return part;
             const { turn: old = 0, ...rest } = part;
             const turn = (old + 1) % 4 as 0 | 1 | 2 | 3;
@@ -373,16 +390,16 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
             // Turns around its middle.
             return { ...next, x: Math.round(box.x + (box.width - size.width) / 2), y: Math.round(box.y + (box.height - size.height) / 2) };
           })}>⟳ {uiText("ui.station.rotate")}</button>}
-          {!isSlot(current) && current.part.kind !== "plus" && <button type="button" data-station-replace onClick={() => browse("replace")}>{uiText("ui.station.pictures.replace")}</button>}
-          {!isSlot(current) && <>
+          {isPart(current) && current.part.kind !== "plus" && <button type="button" data-station-replace onClick={() => browse("replace")}>{uiText("ui.station.pictures.replace")}</button>}
+          {isPart(current) && <>
             <button type="button" onClick={() => order(current.key, 1)}>{uiText("ui.station.forward")}</button>
             <button type="button" onClick={() => order(current.key, -1)}>{uiText("ui.station.back")}</button></>}
           <button type="button" data-station-copy disabled={!room(current.role)} onClick={() => {
             const { key: _key, ...rest } = current;
             const copy = { ...rest, key: newKey() } as Item;
-            if (isSlot(copy)) delete copy.from;
+            if (!isPart(copy)) delete copy.from;
             const next = moved(copy, at(copy).x + boxOf(copy).width, at(copy).y);
-            const along = attached(items, current).slice(0, STATION_PART_LIMIT - count("part") - (isSlot(copy) ? 0 : 1))
+            const along = attached(items, current).slice(0, STATION_PART_LIMIT - count("part") - (isPart(copy) ? 1 : 0))
               .map((item): Item => ({ ...place(item, at(item).x + at(next).x - at(current).x, at(item).y + at(next).y - at(current).y), key: newKey() }));
             setItems([...items, next, ...along]);
             select(copy.key);
@@ -391,9 +408,26 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
           <button type="button" className="ghost" data-station-remove onClick={() => remove(current.key)}>{uiText("ui.delete")}</button>
         </div>
         <div className="station-row">{number("x", current)}{number("y", current)}
-          {!isSlot(current) && current.part.kind === "image" && <label className="station-number">{uiText("ui.width")}
+          {isPart(current) && current.part.kind === "image" && <label className="station-number">{uiText("ui.width")}
             <input type="number" inputMode="numeric" min={1} max={STATION_SIZE[0]} data-station-field="width" value={current.part.width} onChange={event => resize(event.target.valueAsNumber)} /></label>}
         </div>
+        {current.role === "tank" && <>
+          <div className="station-row" role="group" aria-label={uiText("ui.station.use")}>
+            {([false, true] as const).map(output => <button key={String(output)} type="button" data-station-role={output ? "output" : "input"} aria-pressed={!!current.tank.output === output}
+              onClick={() => setTank(({ output: _output, required, ...tank }) => output ? { ...tank, output: true } : { ...tank, ...(required ? { required } : {}) })}>{uiText(output ? "ui.station.useOutput" : "ui.station.useInput")}</button>)}
+            {!current.tank.output && <label className="modal-check"><input type="checkbox" data-station-required checked={!!current.tank.required}
+              onChange={event => setTank(({ required: _required, ...tank }) => event.target.checked ? { ...tank, required: true } : tank)} />{uiText("ui.station.required")}</label>}
+          </div>
+          <div className="station-row">
+            {(["width", "height"] as const).map((side, i) => <label key={side} className="station-number">{uiText("ui." + side)}
+              <input type="number" inputMode="numeric" min={4} max={STATION_SIZE[i]} data-station-field={side} value={current.tank[side]} onChange={event => {
+                const value = Math.round(event.target.valueAsNumber);
+                if (Number.isFinite(value)) setTank(tank => ({ ...tank, [side]: Math.max(4, Math.min(STATION_SIZE[i] - 2, value)) }));
+              }} /></label>)}
+            <label className="modal-check"><input type="checkbox" data-station-tank-frame checked={!!current.tank.frame}
+              onChange={event => setTank(({ frame: _frame, ...tank }) => event.target.checked ? { ...tank, frame: true } : tank)} />{uiText("ui.station.tankFrame")}</label>
+          </div>
+        </>}
         {isSlot(current) && <>
           <div className="station-row" role="group" aria-label={uiText("ui.station.use")}>
             {(["input", "output"] as const).map(role => <button key={role} type="button" data-station-role={role} aria-pressed={current.role === role} disabled={current.role !== role && !room(role)}
@@ -419,7 +453,7 @@ export function StationDialog({ station, onClose, onSaved, onDeleted }: {
   </Modal>
   {picking && <ResourcePicker target={{ kind: "item", id: icon ?? "" }} onClose={() => pick(false)} onCommit={id => setIcon(id)} />}
   {sourcing && <StationSourceDialog onClose={() => source(false)} onPick={(page, art) => void importPage(page, art)} />}
-  {browsing && <PackPictureDialog like={browsing === "replace" && current && !isSlot(current) && current.part.kind in likeState ? likeState[current.part.kind as keyof typeof likeState] : undefined}
+  {browsing && <PackPictureDialog like={browsing === "replace" && current && isPart(current) && current.part.kind in likeState ? likeState[current.part.kind as keyof typeof likeState] : undefined}
     onClose={() => browse(undefined)} onPick={picture => void pickPicture(picture)} />}
   {uploading && <StationImageDialog onClose={() => upload(false)} onDone={image => void addImage(image)} />}
   </>;

@@ -1,6 +1,7 @@
 import { message } from "../i18n/messages";
 import type { SiteLocale } from "../i18n/registry";
-import type { Recipe, RecipeCell } from "../schema/quest";
+import type { Recipe, RecipeCell, RecipeFluid } from "../schema/quest";
+import { isBuiltinFluid } from "../schema/station";
 import { recipeMaterials } from "../schema/recipe";
 import { wrapTooltipText } from "./tooltipText";
 
@@ -19,8 +20,14 @@ export function recipeTitle(recipe: Recipe, locale: SiteLocale, name: CellName, 
   return recipe.output?.textKey || recipe.output?.items[0].potion ? message(locale, "ui.recipe.titleItem", { station: title, item: name(recipe.output) }) : title;
 }
 
+/** "Water 1000 mB". A liquid without a name of its own is only drawn. */
+export function fluidText({ picture, amount }: RecipeFluid, locale: SiteLocale, own?: string) {
+  const name = own?.trim() || (isBuiltinFluid(picture) ? message(locale, "ui.fluid." + picture) : "");
+  return name && amount ? `${name} ${amount} mB` : name;
+}
+
 /** The line under the picture: the author's own text, or the materials. What does not fit in two lines is cut, ending in "…". */
-export function recipeMaterialsText(recipe: Recipe, locale: SiteLocale, name: CellName, own?: string) {
+export function recipeMaterialsText(recipe: Recipe, locale: SiteLocale, name: CellName, own?: string, fluids: string[] = []) {
   const separator = message(locale, "validation.separator");
   const width = RECIPE_WIDTH / MATERIAL_SCALE;
   const fits = (text: string) => wrapTooltipText(text, width).split("\n").length <= MATERIAL_LINES;
@@ -31,6 +38,6 @@ export function recipeMaterialsText(recipe: Recipe, locale: SiteLocale, name: Ce
     return text();
   };
   if (own?.trim()) return fit([...own.trim().replace(/\s*[\r\n]+\s*/g, " ")], "");
-  return fit(recipeMaterials(recipe).map(({ cell, count, varies }) =>
-    `${varies ? message(locale, "ui.recipe.orSimilar", { item: name(cell) }) : name(cell)} ×${count}`), separator);
+  return fit([...recipeMaterials(recipe).map(({ cell, count, varies }) =>
+    `${varies ? message(locale, "ui.recipe.orSimilar", { item: name(cell) }) : name(cell)} ×${count}`), ...fluids], separator);
 }
