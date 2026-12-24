@@ -259,10 +259,13 @@
 }
 .journal-state {
   position: absolute;
+  /* The highlight starts under the circle's edge, as in game. */
+  z-index: 1;
   left: 9px;
   top: 1px;
   width: 9px;
   height: 9px;
+  transform-origin: 0 0;
 }
 .journal-name {
   display: -webkit-box;

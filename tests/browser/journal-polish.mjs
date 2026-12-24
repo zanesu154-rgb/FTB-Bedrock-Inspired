@@ -78,6 +78,20 @@ try {
   await page.setViewportSize({width:1600,height:980});
   same(desktop,await capture("desktop-player"));
   same(phone,phonePlayer);
+  // At a game's real proportions the book has a fractional scale, but every circle keeps the same whole pixels.
+  await page.locator(".proof-tools summary").click();
+  await page.waitForTimeout(450);
+  const circles = await book.locator(".journal-state").evaluateAll(images => images.map(image => {
+    const box = image.getBoundingClientRect();
+    return { left: box.left * devicePixelRatio, top: box.top * devicePixelRatio, size: box.width * devicePixelRatio };
+  }));
+  const { width: scaled } = await book.boundingBox();
+  assert.ok(Math.abs(scaled * 2 / 320 - Math.round(scaled * 2 / 320)) > 0.01, "the scale should be fractional here");
+  assert.ok(circles.length > 2);
+  for (const { left, top, size } of circles) {
+    assert.ok(Math.abs(size - circles[0].size) < 0.05 && Math.abs(size / 9 - Math.round(size / 9)) < 0.01, String(size));
+    for (const edge of [left, top]) assert.ok(Math.abs(edge - Math.round(edge)) < 0.05, String(edge));
+  }
 } finally {
   await browser.close();
   await server.close();

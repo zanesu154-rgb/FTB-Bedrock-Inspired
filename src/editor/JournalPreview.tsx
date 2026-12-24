@@ -2,6 +2,7 @@ import { isAt, linkedNode, pageNodes, placeOf, type PageNode } from "../schema/l
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { QuestState } from "../export/contract";
+import { useSnapToPixels } from "./snapToPixels";
 import { RecipeCanvas } from "./RecipePicture";
 import { DetailEditor, type DetailTarget, type JournalFields } from "./DetailEditor";
 import { conditionArt, rewardArt, rewardCountText } from "../export/detailUi";
@@ -192,6 +193,7 @@ export function JournalPreview(props: Props) {
   const [confirm, setConfirm] = useState<{ quest: Quest; prompt: string }>();
   const campaigns = props.campaigns ?? [campaign];
   const book = useRef<HTMLDivElement>(null);
+  useSnapToPixels(book, ".journal-state");
   const chapters = [...campaign.chapters].sort((a, b) => a.order - b.order);
   const pools = props.board?.pools;
   const scoped = pools?.open ? undefined : chapters.find(c => scope === c.id && unlocked(c));
