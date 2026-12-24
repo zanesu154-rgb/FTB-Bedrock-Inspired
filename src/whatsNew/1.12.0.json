@@ -1,0 +1,62 @@
+{
+  "version": "1.12.0",
+  "date": "2026-12-24",
+  "items": {
+    "zh_CN": [
+      "新增全屏任务书：任务书自动铺满屏幕，同一个包在电脑和手机上都能用。适用于默认皮肤和 BTB 极简。",
+      "新项目默认使用全屏。已有项目不变，想改的话把「目标设备」选成「全屏（自动适应）」。",
+      "画布上的点线是手机能看到的宽度，虚线是电脑能看到的宽度。",
+      "游戏里的提示框宽度跟随当前语言，不再留出多余的空白。",
+      "「日志」版式的任务列表里，每一章末尾可以直接点「新建任务」。拖动页面边框时，任务不再跟着移动。"
+    ],
+    "en_US": [
+      "New: full-screen book. It fills the screen by itself, and one pack works on computers and phones. Available for the default and BTB Minimal skins.",
+      "New projects use it from the start. Existing projects stay as they are. To switch, set “Target device” to “Full screen (adapts by itself)”.",
+      "On the canvas, dotted lines mark the width a phone shows, and dashed lines the width a computer shows.",
+      "Tooltips in game now fit the text of the current language, without extra blank space.",
+      "In the journal skin, each chapter in the quest list now ends with “New quest”. Quests also stay in place while you drag a page edge."
+    ],
+    "ja_JP": [
+      "新機能「全画面の本」：本が画面いっぱいに自動で広がり、1つのパックをパソコンでもスマホでも使えます。デフォルトと BTB ミニマルのスキンに対応しています。",
+      "新しいプロジェクトは最初から全画面です。既存のプロジェクトは変わりません。切り替えるには「対象デバイス」で「全画面（自動調整）」を選んでください。",
+      "キャンバスの点線はスマホ、破線はパソコンで見える幅です。",
+      "ゲーム内のツールチップの幅が、使用中の言語の文字に合うようになりました。余分な空白は出ません。",
+      "「日誌」スキンでは、クエスト一覧の各章の最後に「新しいクエスト」が付きました。ページの端をドラッグしても、クエストは動きません。"
+    ],
+    "ko_KR": [
+      "새 기능: 전체 화면 책. 책이 화면을 자동으로 가득 채우며, 팩 하나를 컴퓨터와 휴대폰에서 모두 사용할 수 있습니다. 기본 스킨과 BTB 미니멀 스킨에서 쓸 수 있습니다.",
+      "새 프로젝트는 처음부터 전체 화면입니다. 기존 프로젝트는 그대로입니다. 바꾸려면 ‘대상 기기’에서 ‘전체 화면(자동 맞춤)’을 선택하세요.",
+      "캔버스의 점선은 휴대폰, 파선은 컴퓨터에서 보이는 너비입니다.",
+      "게임 안의 도움말 상자 너비가 현재 언어의 글자에 맞춰지며, 불필요한 빈 공간이 없어졌습니다.",
+      "일지 스킨의 퀘스트 목록에서 각 장 끝에 ‘새 퀘스트’가 생겼습니다. 페이지 가장자리를 끌어도 퀘스트가 움직이지 않습니다."
+    ],
+    "vi_VN": [
+      "Mới: sách toàn màn hình. Sách tự lấp đầy màn hình, một gói dùng được cho cả máy tính và điện thoại. Có cho giao diện mặc định và BTB tối giản.",
+      "Dự án mới dùng sẵn chế độ này. Dự án cũ giữ nguyên. Muốn đổi, hãy đặt “Thiết bị đích” thành “Toàn màn hình (tự điều chỉnh)”.",
+      "Trên vùng vẽ, đường chấm là chiều rộng điện thoại hiển thị, đường gạch là chiều rộng máy tính hiển thị.",
+      "Khung chú thích trong game giờ vừa với chữ của ngôn ngữ đang dùng, không còn khoảng trống thừa.",
+      "Với giao diện nhật ký, mỗi chương trong danh sách nhiệm vụ nay có mục “Nhiệm vụ mới” ở cuối. Khi kéo mép trang, các nhiệm vụ cũng đứng yên."
+    ],
+    "ru_RU": [
+      "Новое: книга во весь экран. Она сама заполняет экран, и один набор подходит для компьютеров и телефонов. Доступно для стандартного оформления и BTB Минимализм.",
+      "В новых проектах она включена сразу. Старые проекты не меняются. Чтобы переключить, выберите «Во весь экран (автоматически)» в поле «Целевое устройство».",
+      "На холсте точечные линии отмечают ширину, видимую на телефоне, а штриховые — на компьютере.",
+      "Подсказки в игре теперь подстраиваются под текст текущего языка, без лишнего пустого места.",
+      "В оформлении «Журнал» каждая глава в списке заданий теперь заканчивается пунктом «Новое задание». При перетаскивании края страницы задания остаются на месте."
+    ],
+    "fr_FR": [
+      "Nouveau : le livre en plein écran. Il remplit l’écran tout seul, et un seul pack convient aux ordinateurs et aux téléphones. Disponible pour l’habillage par défaut et BTB minimaliste.",
+      "Les nouveaux projets l’utilisent d’office. Les projets existants ne changent pas. Pour passer en plein écran, réglez « Appareil cible » sur « Plein écran (adaptation automatique) ».",
+      "Sur le canevas, les pointillés indiquent la largeur visible sur un téléphone, et les tirets celle visible sur un ordinateur.",
+      "En jeu, les infobulles s’ajustent au texte de la langue utilisée, sans espace vide inutile.",
+      "Avec l’habillage Journal, chaque chapitre de la liste se termine désormais par « Nouvelle quête ». Les quêtes restent aussi en place quand vous faites glisser un bord de page."
+    ],
+    "pt_BR": [
+      "Novo: livro em tela cheia. Ele preenche a tela sozinho, e um único pacote serve para computadores e celulares. Disponível para o visual padrão e o BTB minimalista.",
+      "Projetos novos já usam a tela cheia. Os existentes não mudam. Para trocar, defina “Dispositivo de destino” como “Tela cheia (ajuste automático)”.",
+      "Na área de edição, as linhas pontilhadas marcam a largura visível no celular, e as tracejadas, a do computador.",
+      "As dicas no jogo agora se ajustam ao texto do idioma atual, sem espaço vazio sobrando.",
+      "No visual de diário, cada capítulo da lista de missões agora termina com “Nova missão”. As missões também ficam no lugar quando você arrasta a borda da página."
+    ]
+  }
+}
