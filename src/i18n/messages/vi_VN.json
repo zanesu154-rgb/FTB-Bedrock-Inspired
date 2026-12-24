@@ -2263,8 +2263,8 @@
   "ui.station.copy": "Nhân đôi",
   "ui.station.overlap": "Hai ô chồng lên nhau nên vật phẩm che nhau.",
   "ui.station.needName": "Hãy nhập tên bàn.",
-  "ui.station.needInput": "Cần ít nhất 1 ô nguyên liệu.",
-  "ui.station.needOutput": "Cần ít nhất 1 ô thành phẩm. Chọn một ô rồi đổi công dụng thành Thành phẩm.",
+  "ui.station.needInput": "Cần ít nhất 1 ô nguyên liệu hoặc bình chứa.",
+  "ui.station.needOutput": "Cần ít nhất 1 thành phẩm. Chọn một ô hoặc bình rồi đổi công dụng thành Thành phẩm.",
   "ui.station.crop.choose": "Chọn ảnh hoặc ảnh chụp màn hình",
   "ui.station.crop.hint": "Kéo để chọn phần cần dùng rồi chỉnh bằng các góc. Chụm hai ngón hoặc lăn chuột để phóng to các cạnh. Hãy lấy hết vật phẩm khỏi máy trước khi chụp.",
   "ui.station.crop.width": "Chiều rộng hiển thị (tối đa {max})",
@@ -2296,5 +2296,16 @@
   "ui.station.crop.zoomIn": "Phóng to",
   "ui.station.crop.zoomOut": "Thu nhỏ",
   "ui.station.crop.showAll": "Hiện toàn bộ",
-  "ui.station.source.search": "Tìm theo tên máy"
+  "ui.station.source.search": "Tìm theo tên máy",
+  "ui.fluid": "Chất lỏng hoặc khí",
+  "ui.fluid.water": "Nước",
+  "ui.fluid.lava": "Dung nham",
+  "ui.fluid.current": "Hiện tại",
+  "ui.fluid.amount": "Lượng (mB, không bắt buộc)",
+  "ui.fluid.search": "Tìm, ví dụ steam",
+  "ui.station.part.tank": "Bình chứa",
+  "ui.station.tanks": "Bình chứa",
+  "ui.station.tankInput": "Bình chứa {n}",
+  "ui.station.tankOutput": "Bình thành phẩm {n}",
+  "ui.station.tankFrame": "Vẽ bình"
 }

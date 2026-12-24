@@ -5,7 +5,13 @@ import { itemTexture } from "./detailUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { UiControl } from "./jsonUi";
 import { MATERIAL_SCALE, RECIPE_WIDTH } from "./recipeText";
+import { isBuiltinFluid, tankOverlay } from "../schema/station";
 import { textWidth } from "./tooltipText";
+
+/** A picture of the author's that is drawn by itself. */
+export const imageTexture = (assetId: string) => `textures/tzgq/recipe/${assetId}`;
+export const fluidTexture = (picture: string) => isBuiltinFluid(picture) ? imageTexture("fluid_" + picture) : imageTexture(picture);
+export const FRONT = "_front";
 
 type Group = Record<string, UiControl>;
 type Art = { stations?: readonly Station[]; textures?: ReadonlyMap<string, string>; strips?: IconStripRegistry; animations?: UsedFlipAnimations };
@@ -35,7 +41,8 @@ function recipePanel(recipe: Recipe, key: string, width: number, { stations, tex
   const icon = (name: string, slot: CellSlot, [x, y]: readonly [number, number]): Group[] => {
     const cell = cellAt(recipe, slot), carousel = slotCarousel(recipe, slot);
     const texture = (carousel && textures?.get(carouselKey(carousel.kind, carousel.ids))) ?? (cell && itemTexture(cell.items[0], textures));
-    if (!texture) return [];
+    const hint = layout.hints?.[slot];
+    if (!texture) return !cell && hint ? [{ [name]: { ...box(left + x, TITLE + y, 16, 16), type: "image", texture: imageTexture(hint), layer: 3 } }] : [];
     // A number cannot change with the picture, so it shows only when every way uses the same.
     const fixed = isOutput(slot) || recipeWays(recipe).every(inputs => inputs[slot]?.count === cell?.count);
     const count = fixed && cell?.count && cell.count > 1 ? String(cell.count) : undefined;
@@ -54,6 +61,13 @@ function recipePanel(recipe: Recipe, key: string, width: number, { stations, tex
     controls: [
       { station: { ...text, ...box(0, 0, width, 10), text: `${key}.title` } },
       { picture: { ...box(left, TITLE, artWidth, artHeight), type: "image", texture: recipeArt(layout), layer: 2 } },
+      ...(layout.tanks ?? []).flatMap((tank, i): Group[] => {
+        const fluid = recipe.fluids?.[i];
+        return fluid ? [{ [`picture_fluid_${i}`]: { ...box(left + tank.x, TITLE + tank.y, tank.width, tank.height), type: "image", texture: fluidTexture(fluid.picture), layer: 3 } }] : [];
+      }),
+      // The tank's own marks go over the liquid.
+      ...(recipe.fluids && layout.custom && tankOverlay(layout.custom).length
+        ? [{ picture_front: { ...box(left, TITLE, artWidth, artHeight), type: "image", texture: recipeArt(layout) + FRONT, layer: 4 } as UiControl }] : []),
       ...layoutSlots(layout).flatMap(([slot, places]) => places.flatMap((place, j) => icon(`item_${slot}${j ? `_${j}` : ""}`, slot, place))),
       { materials: { ...text, ...box(0, TITLE + artHeight + 1, width, MATERIALS), text: `${key}.materials`,
         // No allow_clipping: false here: such labels stay visible outside the scroll area.

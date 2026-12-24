@@ -44,7 +44,9 @@ import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./icon
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import { signAssets, signBoard } from "./bountySigns";
-import { layoutOf, questSlotCarousels, withoutRecipes } from "../schema/recipe";
+import { isBuiltinFluid, tankOverlay, type StationLayer } from "../schema/station";
+import { FRONT, fluidTexture, imageTexture } from "./recipeUi";
+import { cellAt, type CellSlot, layoutOf, questSlotCarousels, withoutRecipes } from "../schema/recipe";
 import { exclusiveGroups } from "../schema/exclusive";
 import { hasLinks, linkedNode, pageNodes } from "../schema/links";
 import { CHEST_UI_WARNING_BYTES, detailLanguage } from "./detailUi";
@@ -537,10 +539,23 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   const reelTextures = reelFrames.size ? new Map([...releaseTextures, ...reelFrames]) : releaseTextures;
   putText(files, "Quests_BP/scripts/generated/lottery.js", lotteryArtSource(artConfig.campaigns, reelTextures));
-  const layouts = artConfig.campaigns.flatMap(c => c.quests.flatMap(q => q.recipes ?? [])).map(recipe => layoutOf(recipe, input.config.stations));
+  const partTexture = (name: string) => templateTexture(input, `recipe/parts/${name}.png`);
+  const shownRecipes = artConfig.campaigns.flatMap(c => c.quests.flatMap(q => q.recipes ?? []));
+  const layouts = shownRecipes.map(recipe => layoutOf(recipe, input.config.stations));
+  for (const picture of new Set(shownRecipes.flatMap(recipe => (recipe.fluids ?? []).flatMap(fluid => fluid?.picture ?? [])))) {
+    const bytes = isBuiltinFluid(picture) ? partTexture(picture) : backgroundBytes.get(picture);
+    if (bytes) put(`Quests_RP/${fluidTexture(picture)}.png`, bytes);
+  }
+  for (const [i, { hints = {} }] of layouts.entries()) for (const [slot, hint] of Object.entries(hints)) {
+    const bytes = hint && !cellAt(shownRecipes[i], /^\d/.test(slot) ? Number(slot) : slot as CellSlot) && backgroundBytes.get(hint);
+    if (bytes) put(`Quests_RP/${imageTexture(hint)}.png`, bytes);
+  }
   for (const { art, custom } of new Map(layouts.map(layout => [layout.art, layout])).values()) {
     if (custom) {
-      put(`Quests_RP/textures/tzgq/recipe/${art}.png`, paintStation(custom, name => templateTexture(input, `recipe/parts/${name}.png`), id => backgroundBytes.get(id)));
+      const paint = (layers?: StationLayer[]) => paintStation(custom, partTexture, id => backgroundBytes.get(id), layers);
+      put(`Quests_RP/textures/tzgq/recipe/${art}.png`, paint());
+      const over = tankOverlay(custom);
+      if (over.length && shownRecipes.some(recipe => recipe.fluids && recipe.stationId === custom.id)) put(`Quests_RP/textures/tzgq/recipe/${art}${FRONT}.png`, paint(over));
     } else if (art) copyTexture(input, put, `recipe/${art}.png`);
   }
   if (bounty) {

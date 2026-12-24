@@ -1,19 +1,24 @@
 import { useState } from "react";
-import { recipeMaterialsText } from "../export/recipeText";
+import { backgroundDigest } from "../export/background";
+import { fluidText, recipeMaterialsText } from "../export/recipeText";
 import type { LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
-import { recipeStations, type Quest, type Recipe, type RecipeCell, type Station } from "../schema/quest";
-import { moveCells, STATION_LIMIT, type SlotMoves } from "../schema/station";
+import { recipeStations, type Quest, type Recipe, type RecipeCell, type RecipeFluid, type Station } from "../schema/quest";
+import type { SiteLocale } from "../i18n/registry";
+import { isBuiltinFluid, recipeImages, moveCells, STATION_LIMIT, type SlotMoves } from "../schema/station";
 import { isPotion, potionTypes } from "../schema/potions";
-import { blankRecipe, cellAt, itemKey, isOutput, layoutOf, sameStation, type StationRef, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeCells, recipeWays, singleWay, stationLayouts, withCell, withStation, withWays, type CellSlot } from "../schema/recipe";
+import { blankRecipe, cellAt, isBlank, recipeFluids, withFluid, itemKey, isOutput, layoutOf, sameStation, type StationRef, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeWays, singleWay, stationLayouts, withCell, withStation, withWays, type CellSlot } from "../schema/recipe";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
-import { CellArt, RecipePicture, useCellName, useItemDescription } from "./RecipePicture";
+import { CellArt, fluidUrl, RecipePicture, useCellName, useItemDescription } from "./RecipePicture";
+import { pngText } from "./stationSource";
 import { fromSources, type SourceRecipe } from "./recipeSource";
 import { RecipeSourceDialog } from "./RecipeSourceDialog";
-import { StationDialog } from "./StationDialog";
+import { FluidDialog, type ChosenFluid } from "./FluidDialog";
+import { StationDialog, tankLabel } from "./StationDialog";
+import { useFitScale } from "./useFitScale";
 import { ResourceArt, ResourcePicker } from "./ResourcePicker";
 
 export type SaveRecipes = (recipes: Recipe[], strings: LangPack) => void;
@@ -37,14 +42,18 @@ export function useStationName() {
 const newId = () => `recipe_${crypto.randomUUID().slice(0, 8)}`;
 const blankText = (table?: string) => !table?.trim();
 
-function pictureScale(width: number) {
-  return Math.min(3, Math.floor((Math.min(window.innerWidth, 540) - 52) / width * 2) / 2);
+const ownText = (fluid: RecipeFluid, lang: LangPack, locale: string, names: Record<string, string> = {}) =>
+  fluid.textKey && (names[fluid.textKey] ?? resolveProjectText(lang, locale, fluid.textKey).value);
+export function useFluidTexts() {
+  const { lang, locale, config: { stations } } = useEditor();
+  return (recipe: Recipe, names?: Record<string, string>) => recipeFluids(recipe, stations).map(fluid => fluidText(fluid, locale as SiteLocale, ownText(fluid, lang, locale, names))).filter(Boolean);
 }
 
 /** All recipes of one quest. Nothing is saved until it is confirmed, so the whole edit is one step to undo. */
 export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose }: { owner: RecipeOwner; start: number | "new"; onClose: () => void }) {
-  const { lang, locale, config: { stations } } = useEditor();
+  const { lang, locale, config: { stations }, backgroundUrls, saveBackground } = useEditor();
   const stationName = useStationName();
+  const fluidTexts = useFluidTexts();
   const cellName = useCellName();
   const describe = useItemDescription();
   const [recipes, setRecipes] = useState<Recipe[]>(() => {
@@ -58,6 +67,13 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
   const [brush, setBrush] = useState<RecipeCell>();
   const [names, setNames] = useState<Record<string, string>>({});
   const [listed, setListed] = useState(false);
+  /** The tank whose liquid is being chosen. */
+  const [pouring, pour] = useState<number>();
+  /** Pictures of liquids that are not in the project yet. */
+  const [images, setImages] = useState<Record<string, { bytes: Uint8Array; url: string }>>({});
+  const urls = Object.fromEntries(Object.entries(images).map(([id, { url }]) => [id, url]));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   /** The station window: a new one, or the one of this recipe. */
   const [building, build] = useState<"new" | Station>();
   /** The 3×3 grids left behind by a station change, so that trying other stations loses nothing. */
@@ -103,6 +119,7 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
     build(undefined);
   };
   const layout = layoutOf(recipe, stations);
+  const { place: boardPlace, scale } = useFitScale(layout.size[0]);
   const cell = selected === undefined || !recipe ? null : cellAt(shown, selected);
   const text = recipe.textKey && (names[recipe.textKey] ?? resolveProjectText(lang, locale, recipe.textKey).value);
   const slotLabel = (slot: CellSlot) => typeof slot === "number" ? uiText("ui.recipe.input").replace("{n}", String(slot + 1))
@@ -126,7 +143,28 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
     setGrids(({ [recipe.id]: _old, ...rest }) => rest);
     showWay(0);
   };
-  const submit = () => {
+  const setFluid = async ({ picture, name, amount }: ChosenFluid) => {
+    if (pouring === undefined) return;
+    let id = typeof picture === "string" ? picture : "";
+    if (typeof picture !== "string") {
+      id = "img_" + (await backgroundDigest(picture)).slice(0, 28);
+      const url = "data:image/png;base64," + pngText(picture);
+      setImages(list => ({ ...list, [id]: { bytes: picture, url } }));
+    }
+    const old = recipe.fluids?.[pouring]?.textKey;
+    const builtin = isBuiltinFluid(id) && name === uiText("ui.fluid." + id);
+    const textKey = name && !builtin ? old ?? newKey() : undefined;
+    if (textKey) setNames({ ...names, [textKey]: name });
+    change(withFluid(recipe, pouring, { picture: id, ...(textKey ? { textKey } : {}), ...(amount ? { amount } : {}) }, stations));
+    pour(undefined);
+  };
+  const submit = async () => {
+    setBusy(true);
+    for (const id of new Set(recipeImages({ recipes }))) {
+      if (!images[id] || useEditor.getState().backgroundFiles[id]) continue;
+      const issue = await saveBackground(id, images[id].bytes);
+      if (issue) { setError(issue); setBusy(false); return; }
+    }
     const strings: Record<string, Record<string, string>> = {};
     const settle = <T extends { textKey?: string } | null>(entry: T): T => {
       if (!entry?.textKey) return entry;
@@ -137,13 +175,13 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
       if (value !== undefined) (strings[locale] ??= {})[textKey] = value.trim();
       return entry;
     };
-    save(recipes.filter(entry => recipeCells(entry).length)
-      .map(settle).map(entry => withWays({ ...entry, output: settle(entry.output), ...(entry.moreOutputs ? { moreOutputs: entry.moreOutputs.map(settle) } : {}) }, recipeWays(entry).map(inputs => inputs.map(settle)))), strings as LangPack);
+    save(recipes.filter(entry => !isBlank(entry))
+      .map(settle).map(entry => withWays({ ...entry, output: settle(entry.output), ...(entry.moreOutputs ? { moreOutputs: entry.moreOutputs.map(settle) } : {}), ...(entry.fluids ? { fluids: entry.fluids.map(settle) } : {}) }, recipeWays(entry).map(inputs => inputs.map(settle)))), strings as LangPack);
     onClose();
   };
   const target = picking === undefined ? null : cellAt(shown, picking);
   const targetItems = target ? [...new Set(target.items.map(item => item.itemId))] : [];
-  return <><Modal title={uiText("ui.recipes")} onClose={onClose} onSubmit={submit} footer={<button className="primary">{uiText("ui.confirm")}</button>}>
+  return <><Modal title={uiText("ui.recipes")} busy={busy} onClose={onClose} onSubmit={() => void submit()} footer={<button className="primary">{uiText("ui.confirm")}</button>}>
     <div className="recipe-dialog" data-recipe-dialog={quest.id}>
       <small className="field-hint">{uiText("ui.recipe.displayOnly")}</small>
       <div className="recipe-tabs">
@@ -178,8 +216,11 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
       {recipe.station === "custom" && (layout.custom
         ? <button type="button" className="recipe-from-list" data-station-edit onClick={() => build(layout.custom)}>{uiText("ui.station.edit")}</button>
         : <small role="alert">{uiText("ui.station.gone")}</small>)}
-      <div className="recipe-board">
-        <RecipePicture recipe={shown} scale={pictureScale(layout.size[0])}>
+      <div ref={boardPlace} className="recipe-board">
+        <RecipePicture recipe={shown} scale={scale} images={urls} tank={(i, fluid, style, output) => {
+          const name = tankLabel(i, output) + (fluid ? " · " + fluidText(fluid, locale as SiteLocale, ownText(fluid, lang, locale, names)) : "");
+          return <button key={`tank_${i}`} type="button" className="recipe-slot" style={style} data-recipe-tank={i} aria-label={name} title={name} onClick={() => { select(undefined); pour(i); }} />;
+        }}>
           {(slot, entry, style, place, frames) => <button key={`${slot}_${place}`} type="button" className="recipe-slot" style={style}
             data-recipe-slot={place ? undefined : slot} aria-pressed={selected === slot && !!entry}
             aria-label={entry ? `${slotLabel(slot)} · ${cellName(entry, names)}` : slotLabel(slot)} title={entry ? cellName(entry, names) : slotLabel(slot)}
@@ -188,11 +229,12 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
             {entry ? <CellArt cell={entry} frames={frames} /> : null}
           </button>}
         </RecipePicture>
-        <p className="recipe-materials">{recipeMaterialsText(shown, locale, entry => cellName(entry, names), text)}</p>
+        <p className="recipe-materials">{recipeMaterialsText(shown, locale, entry => cellName(entry, names), text, fluidTexts(shown, names))}</p>
       </div>
+      {error && <small role="alert" className="error">{error}</small>}
       <label className="field">{uiText("ui.recipe.text")}
         <input data-recipe-text key={recipe.id} value={recipe.textKey ? names[recipe.textKey] ?? lang[locale]?.[recipe.textKey] ?? "" : ""}
-          placeholder={recipe.textKey && names[recipe.textKey] === undefined && text || recipeMaterialsText(shown, locale, entry => cellName(entry, names))}
+          placeholder={recipe.textKey && names[recipe.textKey] === undefined && text || recipeMaterialsText(shown, locale, entry => cellName(entry, names), undefined, fluidTexts(shown, names))}
           onChange={event => {
             const textKey = recipe.textKey ?? newKey();
             setNames({ ...names, [textKey]: event.target.value });
@@ -238,6 +280,12 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
     </div>
   </Modal>
   {building && <StationDialog station={building === "new" ? undefined : building} onClose={() => build(undefined)} onSaved={stationSaved} onDeleted={stationDeleted} />}
+  {pouring !== undefined && (() => {
+    const fluid = recipe.fluids?.[pouring];
+    return <FluidDialog value={fluid ?? undefined} name={fluid ? fluidText({ picture: fluid.picture }, locale as SiteLocale, ownText(fluid, lang, locale, names)) : ""}
+      url={fluid ? fluidUrl(fluid.picture, { ...backgroundUrls, ...urls }) : undefined} onSave={next => void setFluid(next)} onClose={() => pour(undefined)}
+      onClear={fluid ? () => { change(withFluid(recipe, pouring, null, stations)); pour(undefined); } : undefined} />;
+  })()}
   {listed && <RecipeSourceDialog quest={quest} onClose={() => setListed(false)} onPick={fill} />}
   {picking !== undefined && <ResourcePicker onClose={() => pick(undefined)}
     target={{ kind: "item", id: targetItems[0] ?? "", alternatives: targetItems.slice(1), selectionLimit: RECIPE_CELL_LIMIT, count: target?.count ?? 1 }}
@@ -262,7 +310,9 @@ export function RecipeList({ owner }: { owner: RecipeOwner }) {
   const [open, setOpen] = useState<number | "new">();
   const cellName = useCellName();
   const stationName = useStationName();
-  const { lang, locale } = useEditor();
+  const { lang, locale, backgroundUrls, config: { stations } } = useEditor();
+  const fluidTexts = useFluidTexts();
+  const made = (recipe: Recipe) => recipe.output ? undefined : recipeFluids(recipe, stations, true)[0];
   const save = (next: Recipe[]) => owner.save(next, {});
   const move = (index: number, by: number) => {
     const list = [...recipes];
@@ -273,9 +323,9 @@ export function RecipeList({ owner }: { owner: RecipeOwner }) {
   return <div className="recipe-list">
     {recipes.map((recipe, i) => <div key={recipe.id} className="recipe-row" data-recipe-row={i}>
       <button type="button" className="recipe-open" onClick={() => setOpen(i)}>
-        <span className="recipe-row-art"><CellArt cell={recipe.output} /></span>
-        <span><strong>{recipe.output ? cellName(recipe.output) : uiText("ui.recipe.number").replace("{n}", String(i + 1))}</strong>
-          <small>{stationName(recipe)}{" · "}{recipeMaterialsText(recipe, locale, cell => cellName(cell), recipe.textKey && resolveProjectText(lang, locale, recipe.textKey).value)}</small></span>
+        <span className="recipe-row-art">{made(recipe) ? <img className="recipe-row-fluid" alt="" src={fluidUrl(made(recipe)!.picture, backgroundUrls)} /> : <CellArt cell={recipe.output} />}</span>
+        <span><strong>{recipe.output ? cellName(recipe.output) : made(recipe) && fluidText({ picture: made(recipe)!.picture }, locale as SiteLocale, ownText(made(recipe)!, lang, locale)) || uiText("ui.recipe.number").replace("{n}", String(i + 1))}</strong>
+          <small>{stationName(recipe)}{" · "}{recipeMaterialsText(recipe, locale, cell => cellName(cell), recipe.textKey && resolveProjectText(lang, locale, recipe.textKey).value, fluidTexts(recipe))}</small></span>
       </button>
       <button type="button" className="ghost" disabled={!i} aria-label={uiText("ui.moveUp")} title={uiText("ui.moveUp")} onClick={() => move(i, -1)}>↑</button>
       <button type="button" className="ghost" disabled={i === recipes.length - 1} aria-label={uiText("ui.moveDown")} title={uiText("ui.moveDown")} onClick={() => move(i, 1)}>↓</button>

@@ -2263,8 +2263,8 @@
   "ui.station.copy": "Duplicar",
   "ui.station.overlap": "Dois espaços se sobrepõem, e os itens se cobrem.",
   "ui.station.needName": "Digite um nome para a estação.",
-  "ui.station.needInput": "Adicione pelo menos 1 espaço de material.",
-  "ui.station.needOutput": "Adicione pelo menos 1 espaço de resultado. Selecione um espaço e mude o uso para Resultado.",
+  "ui.station.needInput": "Adicione pelo menos 1 espaço de material ou tanque.",
+  "ui.station.needOutput": "Adicione pelo menos 1 resultado. Selecione um espaço ou tanque e mude o uso para Resultado.",
   "ui.station.crop.choose": "Escolher imagem ou captura de tela",
   "ui.station.crop.hint": "Arraste sobre a parte desejada e ajuste pelos cantos. Use dois dedos ou a roda para ampliar as bordas. Esvazie a máquina antes da captura.",
   "ui.station.crop.width": "Largura exibida (até {max})",
@@ -2296,5 +2296,16 @@
   "ui.station.crop.zoomIn": "Ampliar",
   "ui.station.crop.zoomOut": "Reduzir",
   "ui.station.crop.showAll": "Mostrar tudo",
-  "ui.station.source.search": "Buscar pelo nome da máquina"
+  "ui.station.source.search": "Buscar pelo nome da máquina",
+  "ui.fluid": "Líquido ou gás",
+  "ui.fluid.water": "Água",
+  "ui.fluid.lava": "Lava",
+  "ui.fluid.current": "Atual",
+  "ui.fluid.amount": "Quantidade em mB (opcional)",
+  "ui.fluid.search": "Buscar, por exemplo steam",
+  "ui.station.part.tank": "Tanque",
+  "ui.station.tanks": "Tanques",
+  "ui.station.tankInput": "Tanque {n}",
+  "ui.station.tankOutput": "Tanque de resultado {n}",
+  "ui.station.tankFrame": "Desenhar o tanque"
 }

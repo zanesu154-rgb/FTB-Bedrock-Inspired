@@ -38,7 +38,7 @@ import { backgroundReferences, canonicalBytes, backgroundFileError, backgroundTo
 import { toolWarnings } from "./useOnBlock";
 import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type Quest, type QuestConfig } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
-import { contentBox, STATION_INPUT_LIMIT, STATION_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, stationImages } from "./station";
+import { contentBox, STATION_INPUT_LIMIT, STATION_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, STATION_TANK_LIMIT, recipeImages, recipeOwners, stationImages } from "./station";
 import { missingCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeCells, recipeTextKeys, recipeWays, withoutRecipes } from "./recipe";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
 import { bountyArtConfig, boardSlots, BOARD_LIMIT, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
@@ -1168,8 +1168,9 @@ function stationIssues(config: QuestConfig, ctx: ValidateContext, site: SiteLoca
   for (const station of stations) {
     const name = resolveProjectText(ctx.lang, site, station.titleKey).value || station.id;
     const { inputs, outputs, parts, size: [width, height] } = station;
-    if (!inputs.length || !outputs.length) issues.push({ severity: "error", code: "station.slots", message: message(site, "validation.station.slots", { name }), loc });
-    for (const [key, list, max] of [["ui.station.inputs", inputs, STATION_INPUT_LIMIT], ["ui.station.outputs", outputs, STATION_OUTPUT_LIMIT], ["ui.station.parts", parts, STATION_PART_LIMIT]] as const) {
+    const tanks = station.tanks ?? [];
+    if (!inputs.length && !tanks.some(tank => !tank.output) || !outputs.length && !tanks.some(tank => tank.output)) issues.push({ severity: "error", code: "station.slots", message: message(site, "validation.station.slots", { name }), loc });
+    for (const [key, list, max] of [["ui.station.inputs", inputs, STATION_INPUT_LIMIT], ["ui.station.outputs", outputs, STATION_OUTPUT_LIMIT], ["ui.station.parts", parts, STATION_PART_LIMIT], ["ui.station.tanks", tanks, STATION_TANK_LIMIT]] as const) {
       if (list.length > max) issues.push({ severity: "error", code: "station.count", message: message(site, "validation.station.count", { name, what: message(site, key), count: list.length, max }), loc });
     }
     const box = contentBox(station);
@@ -1205,6 +1206,7 @@ function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8A
   for (const station of config.stations ?? []) for (const assetId of stationImages(station)) {
     check({ assetId }, { field: "stations" }, message(site, "ui.station.label", { name: station.id }));
   }
+  for (const owner of recipeOwners(config)) for (const assetId of recipeImages(owner)) check({ assetId }, { questId: owner.id, field: "recipes" }, owner.id);
   let total = 0;
   let crossing = "";
   for (const [file, labels] of counted) {

@@ -2263,8 +2263,8 @@
   "ui.station.copy": "복제",
   "ui.station.overlap": "칸이 겹쳐 아이템이 서로 가려집니다.",
   "ui.station.needName": "작업대 이름을 입력하세요.",
-  "ui.station.needInput": "재료 칸이 1개 이상 필요합니다.",
-  "ui.station.needOutput": "결과 칸이 1개 이상 필요합니다. 칸을 선택하고 용도를 결과로 바꾸세요.",
+  "ui.station.needInput": "재료 칸 또는 액체 탱크가 1개 이상 필요합니다.",
+  "ui.station.needOutput": "결과가 1개 이상 필요합니다. 칸이나 탱크를 선택하고 용도를 결과로 바꾸세요.",
   "ui.station.crop.choose": "이미지 또는 스크린샷 선택",
   "ui.station.crop.hint": "사용할 부분을 끌어서 선택하고 모서리로 조절하세요. 두 손가락이나 휠로 확대하면 가장자리가 잘 보입니다. 스크린샷을 찍기 전에 기계를 비우세요.",
   "ui.station.crop.width": "표시 너비(최대 {max})",
@@ -2296,5 +2296,16 @@
   "ui.station.crop.zoomIn": "확대",
   "ui.station.crop.zoomOut": "축소",
   "ui.station.crop.showAll": "전체 보기",
-  "ui.station.source.search": "기계 이름으로 검색"
+  "ui.station.source.search": "기계 이름으로 검색",
+  "ui.fluid": "액체 또는 기체",
+  "ui.fluid.water": "물",
+  "ui.fluid.lava": "용암",
+  "ui.fluid.current": "현재",
+  "ui.fluid.amount": "양(mB, 선택)",
+  "ui.fluid.search": "검색(예: steam)",
+  "ui.station.part.tank": "액체 탱크",
+  "ui.station.tanks": "액체 탱크",
+  "ui.station.tankInput": "액체 탱크 {n}",
+  "ui.station.tankOutput": "결과 탱크 {n}",
+  "ui.station.tankFrame": "탱크 그리기"
 }

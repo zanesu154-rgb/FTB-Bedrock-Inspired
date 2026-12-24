@@ -1,6 +1,6 @@
 import { encodePNG } from "../export/png";
-import type { StationPart, StationSlot } from "../schema/quest";
-import { contentBox, STATION_INPUT_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, stationArt, trimStation, type Box } from "../schema/station";
+import type { StationPart, StationSlot, StationTank } from "../schema/quest";
+import { contentBox, STATION_INPUT_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, STATION_TANK_LIMIT, stationArt, trimStation, type Box } from "../schema/station";
 import { renderNineSlice, type TextureMetadata } from "./nineSlice";
 import type { Pixels } from "./textureAsset";
 import { fields } from "./textureAtlas";
@@ -15,7 +15,8 @@ export type ImportedStation = {
   names: { zh_CN?: string; en_US?: string };
   icon?: string;
   size: [number, number];
-  parts: ImportedPart[]; inputs: StationSlot[]; outputs: StationSlot[];
+  /** `hint` names art here, like the parts do. */
+  parts: ImportedPart[]; inputs: StationSlot[]; outputs: StationSlot[]; tanks?: StationTank[];
   /** Slots whose use the file does not tell. They count as materials. */
   unsure?: number;
   /** Slots beyond what a station can have. */
@@ -122,7 +123,7 @@ const DISPLAY = /(?:^|\.)(?:item_renderer|inventory_item_renderer)$/;
 type Role = "input" | "output";
 type Slot = { box: Box; role?: Role; layer: number };
 type Display = { box: Box; path: string; layer: number };
-type Picture = { box: Box; texture: string; layer: number };
+type Picture = { box: Box; texture: string; layer: number; alpha: number; /** One frame of a strip, in pixels. */ frame?: { at: [number, number]; size: [number, number] } };
 type Found = { slots: Slot[]; displays: Display[]; pictures: Picture[] };
 
 /** The innermost name that tells what a slot is for. */
@@ -171,7 +172,14 @@ function walk(all: Map<string, Definition>, key: string, own: Json, place: Place
   if (external) return;
   if (type === "image") {
     const texture = get("texture");
-    if (typeof texture === "string" && texture.startsWith("textures/")) found.pictures.push({ box, texture, layer });
+    if (typeof texture === "string" && texture.startsWith("textures/")) {
+      const alpha = Number(get("alpha") ?? 1), uv = get("uv"), size = get("uv_size");
+      // An animated picture is a strip; its definition says where the first frame is.
+      const start = typeof uv === "string" && uv.startsWith("@") ? fields(all.get(uv.slice(1).includes(".") ? uv.slice(1) : `${home}.${uv.slice(1)}`)?.body).initial_uv ?? [0, 0] : uv ?? [0, 0];
+      const pair = (raw: unknown): raw is [number, number] => Array.isArray(raw) && raw.length === 2 && raw.every(entry => typeof entry === "number" && entry >= 0);
+      found.pictures.push({ box, texture, layer, alpha: alpha >= 0 && alpha <= 1 ? alpha : 1,
+        ...(pair(size) && size[0] >= 1 && size[1] >= 1 && pair(start) ? { frame: { at: start, size } } : {}) });
+    }
   }
   const inner = { layer, vars, path, namespace: home };
   if (type === "grid") {
@@ -289,6 +297,14 @@ export const pngText = (bytes: Uint8Array) => {
 };
 export const pngBytes = (text: string) => Uint8Array.from(atob(text), char => char.charCodeAt(0));
 
+/** Whether the middle is left open, as in a border around a slot. */
+function isOutline({ width, height, rgba }: Pixels) {
+  const [left, top] = [Math.floor(width / 4), Math.floor(height / 4)];
+  let filled = 0, all = 0;
+  for (let y = top; y < height - top; y++) for (let x = left; x < width - left; x++) { all++; if (rgba[(y * width + x) * 4 + 3] > 8) filled++; }
+  return filled < all / 10;
+}
+
 /** Definitions that lay out slots themselves, without the ones other pages are made of. */
 function pages(all: Map<string, Definition>) {
   const candidates = new Map<string, Found>();
@@ -299,7 +315,7 @@ function pages(all: Map<string, Definition>) {
     if (!Array.isArray(size) || !size.every(entry => typeof entry === "number" && entry >= 40 && entry <= 400) || children.length < 2) continue;
     const found: Found = { slots: [], displays: [], pictures: [] };
     walk(all, id.slice(id.indexOf(".") + 1), { ...body, offset: [0, 0], anchor_from: "top_left", anchor_to: "top_left" }, { box: { x: 0, y: 0, width: Number(size[0]), height: Number(size[1]) }, layer: 0, vars: {}, path: [], namespace }, found);
-    if (found.slots.length && found.slots.length <= 40) candidates.set(id, found);
+    if ((found.slots.length || found.displays.some(({ path }) => stateOf(path) === "liquid")) && found.slots.length <= 40) candidates.set(id, found);
   }
   // A 3×3 grid used by several machines is not a machine.
   const used = new Set<string>();
@@ -344,12 +360,22 @@ export async function readStations({ files, texture, textures, text, ids, prefix
     return pending;
   };
 
+  /** The pack's own look of a tank with nothing in it. */
+  const emptyTank = async (size: number) => {
+    for (const path of textures) if (/(?:^|[/_])empty_(?:fluid|liquid|gas|tank)[^/]*$/i.test(path)) {
+      const found = await texture(path);
+      if (found?.pixels.width === size) return found.pixels;
+    }
+  };
+
   const stations: ImportedStation[] = [];
   for (const [id, { slots: allSlots, displays, pictures }] of pages(all)) {
     const slots = allSlots.filter((slot, i) => slot.box.width <= 40 && allSlots.findIndex(other => same(other.box, slot.box)) === i);
-    if (!slots.length || !displays.length && !pictures.length || /upgrade|inventory|hotbar/i.test(id)) continue;
+    if (!displays.length && !pictures.length || /upgrade|inventory|hotbar/i.test(id)) continue;
     type Piece = { box: Box; part: ImportedPart; bar?: boolean };
     const pieces: Piece[] = [];
+    const tanks: { box: Box; role?: Role; frame?: true }[] = [];
+    const empty: { layer: number; part: ImportedPart }[] = [];
     for (const [i, { box, path }] of displays.entries()) {
       if (displays.findIndex(other => same(other.box, box)) !== i) continue;
       // An item shown on top of a slot is that slot's own.
@@ -357,19 +383,34 @@ export async function readStations({ files, texture, textures, text, ids, prefix
       const state = stateOf(path);
       const own = state && await stateArt(state, Math.round(box.width));
       const scale = own ? box.width / own.full.width : 1;
+      if (state === "liquid") {
+        // A machine is given its liquid, so a tank is a slot of its own. What is in it belongs to the recipe.
+        const inner = own ? { x: box.x + own.box.x * scale, y: box.y + own.box.y * scale, width: own.box.width * scale, height: own.box.height * scale }
+          : box.height > box.width * 1.6 ? box : { x: box.x + box.width / 3, y: box.y, width: box.width / 3, height: box.height };
+        const x = Math.round(inner.x), y = Math.round(inner.y), width = Math.max(4, Math.round(inner.width)), height = Math.max(4, Math.round(inner.height));
+        const bare = await emptyTank(Math.round(box.width));
+        if (bare && own) empty.push({ layer: 0.5, part: { kind: "image", art: keep(cutPixels(bare, own.box)), x, y, width, height } });
+        tanks.push({ box: { x, y, width, height }, role: roleOf(path.split("/")), ...(bare && own ? {} : { frame: true }) });
+        continue;
+      }
       if (own) {
         const at = { x: Math.round(box.x + own.box.x * scale), y: Math.round(box.y + own.box.y * scale), width: Math.round(own.box.width * scale), height: Math.round(own.box.height * scale) };
         pieces.push({ box: at, part: { kind: "image", art: own.art, ...at }, bar: at.height > at.width * 1.6 });
         continue;
       }
-      const kind = state === "energy" || state === "liquid" ? "energy" : state === "flame" ? "flame" : "arrow";
+      const kind = state === "energy" ? "energy" : state === "flame" ? "flame" : "arrow";
       const [width, height] = stationArt[kind];
       const at = { x: Math.round(box.x + (box.width - width) / 2), y: Math.round(box.y + (box.height - height) / 2), width, height };
+      // Our arrow is wider than the small ones some packs use; it must not run into the next slot.
+      const next = slots.find(slot => common(slot.box, at) && slot.box.x > at.x);
+      if (next && kind === "arrow") at.x = Math.round(next.box.x) - width;
       pieces.push({ box: at, part: { kind, x: at.x, y: at.y }, bar: kind === "energy" });
     }
+    if (!slots.length && !tanks.length) continue;
     const bars = pieces.filter(piece => piece.bar);
-    const hull = union([...slots.map(slot => slot.box), ...pieces.filter(piece => !piece.bar).map(piece => piece.box)]);
-    const base = Math.min(...slots.map(slot => slot.layer));
+    const hull = union([...slots.map(slot => slot.box), ...tanks.map(tank => tank.box), ...pieces.filter(piece => !piece.bar).map(piece => piece.box)]);
+    const base = Math.min(1, ...slots.map(slot => slot.layer));
+    const hints = new Map<Slot, string>();
     // Pictures that belong to a bar move together with it.
     const framed = new Map<Picture, Piece>();
     for (const picture of pictures) {
@@ -389,7 +430,7 @@ export async function readStations({ files, texture, textures, text, ids, prefix
     }
     const placed = (box: Box, piece?: Piece): Box => ({ ...box, x: box.x + (piece && moves.get(piece) || 0) });
     let page = union([hull, ...bars.map(bar => placed(bar.box, bar))]);
-    const parts: { layer: number; part: ImportedPart }[] = [];
+    const parts: { layer: number; part: ImportedPart }[] = [...empty];
     for (const picture of [...pictures].sort((a, b) => a.layer - b.layer)) {
       const bar = framed.get(picture);
       const box = placed(picture.box, bar);
@@ -407,8 +448,15 @@ export async function readStations({ files, texture, textures, text, ids, prefix
       if (!source) continue;
       const [x, y] = [Math.round(view.x), Math.round(view.y)];
       const [width, height] = [Math.max(1, Math.round(view.width)), Math.max(1, Math.round(view.height))];
-      const painted = paint(source.pixels, source.slice, box.width, box.height, { x: view.x - box.x, y: view.y - box.y, width, height });
+      const { frame, alpha } = picture;
+      const shown = frame && frame.at[0] + frame.size[0] <= source.pixels.width && frame.at[1] + frame.size[1] <= source.pixels.height
+        ? cutPixels(source.pixels, { x: frame.at[0], y: frame.at[1], width: frame.size[0], height: frame.size[1] }) : source.pixels;
+      const painted = paint(shown, source.slice, box.width, box.height, { x: view.x - box.x, y: view.y - box.y, width, height });
+      if (alpha < 1) for (let i = 3; i < painted.rgba.length; i += 4) painted.rgba[i] = Math.round(painted.rgba[i] * alpha);
       if (!opaqueBox([painted])) continue;
+      // A faded picture of what belongs in a slot, which the game takes away once something is there.
+      const holder = width <= 18 && height <= 18 && slots.find(slot => Math.abs(slot.box.x + slot.box.width / 2 - x - width / 2) <= 1 && Math.abs(slot.box.y + slot.box.height / 2 - y - height / 2) <= 1);
+      if (holder && !isOutline(painted)) { hints.set(holder, keep(painted)); continue; }
       if (fits) page = whole;
       parts.push({ layer: picture.layer, part: { kind: "image", art: keep(painted), x, y, width, height, ...(picture.layer > base ? { front: true } : {}) } });
     }
@@ -417,13 +465,15 @@ export async function readStations({ files, texture, textures, text, ids, prefix
       parts.push({ layer: 0.5, part: { ...piece.part, x: piece.part.x + by } });
     }
     const place = ({ box }: Slot): StationSlot => ({ x: Math.round(box.x + (box.width - 16) / 2), y: Math.round(box.y + (box.height - 16) / 2), frame: box.width >= 24 ? "large" : "slot" });
+    const placeHint = (slot: Slot): StationSlot => ({ ...place(slot), ...(hints.has(slot) ? { hint: hints.get(slot)! } : {}) });
     const reading = [...slots].sort((a, b) => Math.abs(a.box.y - b.box.y) > 4 ? a.box.y - b.box.y : a.box.x - b.box.x);
     const outputs = reading.filter(slot => slot.role === "output"), inputs = reading.filter(slot => slot.role !== "output");
-    const unsure = inputs.filter(slot => !slot.role).length;
-    const left = Math.max(0, inputs.length - STATION_INPUT_LIMIT) + Math.max(0, outputs.length - STATION_OUTPUT_LIMIT) + Math.max(0, parts.length - STATION_PART_LIMIT);
+    const unsure = [...inputs, ...tanks].filter(slot => !slot.role).length;
+    const left = Math.max(0, inputs.length - STATION_INPUT_LIMIT) + Math.max(0, outputs.length - STATION_OUTPUT_LIMIT) + Math.max(0, parts.length - STATION_PART_LIMIT) + Math.max(0, tanks.length - STATION_TANK_LIMIT);
     const draft = {
       parts: parts.sort((a, b) => a.layer - b.layer).slice(0, STATION_PART_LIMIT).map(({ part }) => part),
-      inputs: inputs.slice(0, STATION_INPUT_LIMIT).map(place), outputs: outputs.slice(0, STATION_OUTPUT_LIMIT).map(place),
+      inputs: inputs.slice(0, STATION_INPUT_LIMIT).map(placeHint), outputs: outputs.slice(0, STATION_OUTPUT_LIMIT).map(placeHint),
+      ...(tanks.length ? { tanks: tanks.sort((a, b) => a.box.x - b.box.x).slice(0, STATION_TANK_LIMIT).map(({ box, role, frame }): StationTank => ({ ...box, ...(role === "output" ? { output: true } : {}), ...(frame ? { frame } : {}) })) } : {}),
     };
     // The geometry helpers do not look at which picture it is.
     const asParts = draft.parts.map((part): StationPart => part.kind === "image" ? { kind: "image", assetId: part.art, x: part.x, y: part.y, width: part.width, height: part.height, ...(part.front ? { front: true } : {}) } : part);
@@ -442,7 +492,7 @@ export async function readStations({ files, texture, textures, text, ids, prefix
     const [zh_CN, en_US] = [key && text.zh_CN[key], key && text.en_US[key]];
     stations.push({
       id, names: { ...(zh_CN ? { zh_CN } : {}), en_US: en_US || names[0].replaceAll("_", " ") }, ...(icon ? { icon } : {}),
-      size: trimmed.size, inputs: trimmed.inputs, outputs: trimmed.outputs,
+      size: trimmed.size, inputs: trimmed.inputs, outputs: trimmed.outputs, ...(trimmed.tanks ? { tanks: trimmed.tanks } : {}),
       parts: trimmed.parts.map((part): ImportedPart => {
         if (part.kind !== "image") return part;
         const { assetId, ...rest } = part;
@@ -452,6 +502,6 @@ export async function readStations({ files, texture, textures, text, ids, prefix
     });
   }
   // Drop pictures of pages that did not make it.
-  const needed = new Set(stations.flatMap(station => station.parts.flatMap(part => part.kind === "image" ? part.art : [])));
+  const needed = new Set(stations.flatMap(station => [...station.parts.flatMap(part => part.kind === "image" ? part.art : []), ...[...station.inputs, ...station.outputs].flatMap(slot => slot.hint ?? [])]));
   return { stations, art: Object.fromEntries(Object.entries(art).filter(([key]) => needed.has(key))) };
 }

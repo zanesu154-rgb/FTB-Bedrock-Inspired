@@ -6,7 +6,7 @@ import { buildPackFiles } from "../../src/export/mcaddon";
 import { encodePNG } from "../../src/export/png";
 import { paintStation } from "../../src/export/stationArt";
 import { questConfigSchema, type QuestConfig, type Recipe, type RecipeCell, type Station } from "../../src/schema/quest";
-import { blankRecipe, cellAt, missingCells, withCell, withStation, withoutRecipes } from "../../src/schema/recipe";
+import { blankRecipe, cellAt, missingCells, withCell, withFluid, withStation, withoutRecipes } from "../../src/schema/recipe";
 import { contentBox, moveCells, partBox, slotsOverlap, stationArt, stationUsers, trimStation } from "../../src/schema/station";
 import { validate } from "../../src/schema/validate";
 import { newIdentity } from "../../src/store/progressMode";
@@ -30,9 +30,9 @@ const art = (name: string) => loadTemplate().get(`Quests_RP/textures/tzgq/recipe
 const find = (control: UiControl, name: RegExp): [string, UiControl][] => (control.controls ?? []).flatMap(group =>
   Object.entries(group).flatMap(([key, child]) => [...(name.test(key) ? [[key, child] as [string, UiControl]] : []), ...find(child, name)]));
 
-async function build(id: "adrift" | "btb" | "journal", config: QuestConfig, backgrounds?: Map<string, Uint8Array>) {
+async function build(id: "adrift" | "btb" | "journal", config: QuestConfig, backgrounds?: Map<string, Uint8Array>, extra: Record<string, string> = {}) {
   const { lang, skin } = withLang(config);
-  Object.assign(lang.en_US, { [crusher.titleKey]: "Crusher" });
+  Object.assign(lang.en_US, { [crusher.titleKey]: "Crusher", ...extra });
   Object.assign(lang.zh_CN, { [crusher.titleKey]: "粉碎机" });
   const { files } = await buildPackFiles({ config, lang, skin: { ...skin, id }, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame, backgrounds });
   const read = (path: string) => new TextDecoder().decode(files.get(path));
@@ -120,6 +120,33 @@ it("fills further outputs and keeps what fits when the station changes", () => {
   expect(furnace).not.toHaveProperty("moreOutputs");
   expect(furnace.inputs[0]).toEqual(cell("iron_ore"));
   expect(withStation(furnace, ref, [crusher])).toMatchObject({ ...ref, inputs: [cell("iron_ore")], output: cell("raw_iron", 2) });
+});
+
+it("shows liquids under the marks of their tank, and hints only in empty slots", async () => {
+  const solid = (width: number, height: number) => encodePNG(new Uint8Array(width * height * 4).fill(255), width, height);
+  const cellar: Station = { id: "st_cell", titleKey: crusher.titleKey, size: [80, 50],
+    parts: [{ kind: "image", assetId: "img_marks", x: 1, y: 1, width: 16, height: 48, front: true }], inputs: [{ x: 30, y: 1, frame: "slot", hint: "img_hint" }], outputs: [],
+    tanks: [{ x: 1, y: 1, width: 16, height: 48, frame: true }, { x: 63, y: 1, width: 16, height: 48, output: true, frame: true }] };
+  const at = { station: "custom", stationId: cellar.id } as const;
+  const poured: Recipe = { ...blankRecipe("r", at, [cellar]), fluids: [{ picture: "water", amount: 1000 }, { picture: "img_gas", textKey: "t.gas" }] };
+  expect(missingCells(poured, [cellar])).toEqual([]);
+  expect(missingCells(blankRecipe("r", at, [cellar]), [cellar])).toEqual([0, "output"]);
+  expect(withFluid(withFluid(poured, 0, null, [cellar]), 1, null, [cellar])).not.toHaveProperty("fluids");
+  const files = new Map([["img_marks", solid(16, 48)], ["img_hint", solid(16, 16)], ["img_gas", solid(16, 48)]]);
+  const config = sample([poured], [cellar]);
+  expect(usedBackgroundIds(config).sort()).toEqual(["img_gas", "img_hint", "img_marks"]);
+  for (const id of ["adrift", "journal"] as const) {
+    const pack = await build(id, config, files, { "t.gas": "Steam" });
+    const paths = [...pack.files.keys()].filter(path => path.includes("/recipe/")).map(path => path.split("/").at(-1)).sort();
+    expect(paths).toEqual(["custom_st_cell.png", "custom_st_cell_front.png", "fluid_water.png", "img_gas.png", "img_hint.png"]);
+    const row = Object.values(pack.raw).filter(value => typeof value === "object").flatMap(control => find(control, /^recipe_0$/))[0][1];
+    expect(find(row, /^(?:picture|item_)/).map(([name]) => name)).toEqual(["picture", "picture_fluid_0", "picture_fluid_1", "picture_front", "item_0"]);
+    expect(pack.read("Quests_RP/texts/en_US.lang")).toMatch(/recipe\.0\.materials=Water 1000 mB\s/);
+  }
+  const filled = await build("adrift", sample([{ ...poured, inputs: [cell("sand")] }], [cellar]), files, { "t.gas": "Steam" });
+  expect([...filled.files.keys()].some(path => path.endsWith("img_hint.png"))).toBe(false);
+  // Liquids stay in their tank when tanks are reordered.
+  expect(moveCells(poured, cellar.id, { inputs: [0], outputs: [], tanks: [1, undefined] }).fluids).toEqual([poured.fluids![1], null]);
 });
 
 it("checks stations and what they refer to", () => {

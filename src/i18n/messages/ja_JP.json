@@ -2263,8 +2263,8 @@
   "ui.station.copy": "複製",
   "ui.station.overlap": "スロットが重なっているため、アイテムが隠れます。",
   "ui.station.needName": "作業台の名前を入力してください。",
-  "ui.station.needInput": "材料スロットが 1 つ以上必要です。",
-  "ui.station.needOutput": "完成品スロットが 1 つ以上必要です。スロットを選び、用途を「完成品」にしてください。",
+  "ui.station.needInput": "材料スロットまたは液体タンクが 1 つ以上必要です。",
+  "ui.station.needOutput": "完成品が 1 つ以上必要です。スロットかタンクを選び、用途を「完成品」にしてください。",
   "ui.station.crop.choose": "画像またはスクリーンショットを選択",
   "ui.station.crop.hint": "使う部分をドラッグで囲み、四隅で調整します。ピンチやホイールで拡大すると端がよく見えます。撮影前に機械の中身を空にしてください。",
   "ui.station.crop.width": "表示幅（最大 {max}）",
@@ -2296,5 +2296,16 @@
   "ui.station.crop.zoomIn": "拡大",
   "ui.station.crop.zoomOut": "縮小",
   "ui.station.crop.showAll": "全体を表示",
-  "ui.station.source.search": "機械の名前で検索"
+  "ui.station.source.search": "機械の名前で検索",
+  "ui.fluid": "液体・気体",
+  "ui.fluid.water": "水",
+  "ui.fluid.lava": "溶岩",
+  "ui.fluid.current": "現在",
+  "ui.fluid.amount": "量（mB・省略可）",
+  "ui.fluid.search": "検索（例：steam）",
+  "ui.station.part.tank": "液体タンク",
+  "ui.station.tanks": "液体タンク",
+  "ui.station.tankInput": "液体タンク {n}",
+  "ui.station.tankOutput": "完成品タンク {n}",
+  "ui.station.tankFrame": "タンクを描く"
 }

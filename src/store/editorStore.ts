@@ -609,7 +609,8 @@ export const useEditor = create<EditorState>((set, get) => {
             const cell = (entry: RecipeCell | null, slot: string) => entry?.textKey ? { ...entry, textKey: copyKey(entry.textKey, `_recipe${index}_${slot}`) } : entry;
             return { ...recipe, ...(recipe.textKey ? { textKey: copyKey(recipe.textKey, `_recipe${index}_text`) } : {}), inputs: recipe.inputs.map((entry, i) => cell(entry, String(i))),
               ...(recipe.ways ? { ways: recipe.ways.map((inputs, way) => inputs.map((entry, i) => cell(entry, `${way + 1}_${i}`))) } : {}), output: cell(recipe.output, "output"),
-              ...(recipe.moreOutputs ? { moreOutputs: recipe.moreOutputs.map((entry, i) => cell(entry, `output${i + 1}`)) } : {}) };
+              ...(recipe.moreOutputs ? { moreOutputs: recipe.moreOutputs.map((entry, i) => cell(entry, `output${i + 1}`)) } : {}),
+              ...(recipe.fluids ? { fluids: recipe.fluids.map((fluid, i) => fluid?.textKey ? { ...fluid, textKey: copyKey(fluid.textKey, `_recipe${index}_fluid${i}`) } : fluid) } : {}) };
           }) } : {}),
           rewards: node.rewards.map((entry, index) => {
             const suffix = `_r${index}`;

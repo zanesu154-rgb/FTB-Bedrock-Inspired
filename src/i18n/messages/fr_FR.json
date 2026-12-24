@@ -2263,8 +2263,8 @@
   "ui.station.copy": "Dupliquer",
   "ui.station.overlap": "Deux emplacements se chevauchent, leurs objets se cachent.",
   "ui.station.needName": "Saisissez un nom pour la station.",
-  "ui.station.needInput": "Ajoutez au moins 1 emplacement de matériau.",
-  "ui.station.needOutput": "Ajoutez au moins 1 emplacement de résultat. Sélectionnez un emplacement et choisissez l’usage Résultat.",
+  "ui.station.needInput": "Ajoutez au moins 1 emplacement de matériau ou réservoir.",
+  "ui.station.needOutput": "Ajoutez au moins 1 résultat. Sélectionnez un emplacement ou un réservoir et choisissez l’usage Résultat.",
   "ui.station.crop.choose": "Choisir une image ou une capture d’écran",
   "ui.station.crop.hint": "Faites glisser sur la partie à utiliser, puis ajustez avec les coins. Pincez ou utilisez la molette pour agrandir les bords. Videz la machine avant la capture.",
   "ui.station.crop.width": "Largeur affichée (max. {max})",
@@ -2296,5 +2296,16 @@
   "ui.station.crop.zoomIn": "Agrandir",
   "ui.station.crop.zoomOut": "Réduire",
   "ui.station.crop.showAll": "Tout afficher",
-  "ui.station.source.search": "Rechercher par nom de machine"
+  "ui.station.source.search": "Rechercher par nom de machine",
+  "ui.fluid": "Liquide ou gaz",
+  "ui.fluid.water": "Eau",
+  "ui.fluid.lava": "Lave",
+  "ui.fluid.current": "Actuel",
+  "ui.fluid.amount": "Quantité en mB (facultatif)",
+  "ui.fluid.search": "Rechercher, par exemple steam",
+  "ui.station.part.tank": "Réservoir",
+  "ui.station.tanks": "Réservoirs",
+  "ui.station.tankInput": "Réservoir {n}",
+  "ui.station.tankOutput": "Réservoir de résultat {n}",
+  "ui.station.tankFrame": "Dessiner le réservoir"
 }
