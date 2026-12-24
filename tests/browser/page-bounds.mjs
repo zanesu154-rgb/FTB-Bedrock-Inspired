@@ -57,12 +57,11 @@ try {
     clientX: desktopRect.x + desktopRect.width / 2, clientY: desktopRect.y + desktopRect.height / 2 });
   assert.equal(await page.getByTitle("恢复到 100%").textContent(), "25%");
   assert.ok(await svg.evaluate(node => {
-    const { x, y, width, height } = node.viewBox.baseVal;
+    const { x, y, height } = node.viewBox.baseVal;
     const lines = [...node.querySelectorAll(".page-warning-line:not(.page-phone-line)")];
     const near = (line, name, value) => Math.abs(Number(line.getAttribute(name)) - value) < 0.01;
-    return lines.length === 3 &&
-      lines.slice(0, 2).every(line => near(line, "y1", y) && near(line, "y2", y + height)) &&
-      lines.slice(2).every(line => near(line, "x1", x) && near(line, "x2", x + width));
+    return lines.length === 2 &&
+      lines.every(line => near(line, "y1", y) && near(line, "y2", y + height));
   }));
   const guideSpan = async () => svg.locator(".page-warning-line:not(.page-phone-line)").evaluateAll(lines => {
     const xs = lines.slice(0, 2).map(line => Number(line.getAttribute("x1")));
@@ -142,12 +141,11 @@ try {
   const zoomed = await handles.first().boundingBox();
   assert.ok(Math.abs(zoomed.width - 6) < 0.15 && Math.abs(zoomed.height - 6) < 0.15);
   assert.ok(await svg.evaluate(node => {
-    const { x, y, width, height } = node.viewBox.baseVal;
+    const { x, y, height } = node.viewBox.baseVal;
     const lines = [...node.querySelectorAll(".page-warning-line:not(.page-phone-line)")];
     const near = (line, name, value) => Math.abs(Number(line.getAttribute(name)) - value) < 0.01;
-    return x < 0 && y < 0 && lines.length === 3 &&
-      lines.slice(0, 2).every(line => near(line, "y1", y) && near(line, "y2", y + height)) &&
-      lines.slice(2).every(line => near(line, "x1", x) && near(line, "x2", x + width));
+    return x < 0 && y < 0 && lines.length === 2 &&
+      lines.every(line => near(line, "y1", y) && near(line, "y2", y + height));
   }));
   const headingLabel = page.locator(".phone-width-header");
   await stage.evaluate(node => { node.scrollLeft = 0; });

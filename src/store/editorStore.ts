@@ -23,9 +23,9 @@ import { DESKTOP_TARGET, FULL_TARGET, defaultPageSize, canvasViewport, projectBo
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
-import { NODE_SIZE, boxesOverlap, frameSize, pageContentBounds, type Point } from "../editor/geometry";
+import { NODE_HALF, NODE_SIZE, boxesOverlap, frameSize, pageContentBounds, type Point } from "../editor/geometry";
 import { MAX_ROW_STEP, NODE_STEP, arrangePoints, canPlace, chainPoints, pastePoints } from "../editor/editGeometry";
-import { clampJournalPage } from "../editor/journalLines";
+import { JOURNAL_COLUMN_STEP, JOURNAL_NODE_MIN_Y, JOURNAL_ROW_STEP, clampJournalPage } from "../editor/journalLines";
 import type { PreviewMode } from "../editor/preview";
 import { newPageTitleKey, projectKeys } from "../schema/projectText";
 import { loadNameShards, pickerName } from "../editor/resourceNames";
@@ -178,6 +178,8 @@ type EditorState = {
   finishDrag: () => Point | undefined;
   moveQuest: (id: string, x: number, y: number) => boolean;
   nudge: (dx: number, dy: number) => void;
+  /** Adds a quest to the first free spot of a journal page, which grows downwards when it is full. */
+  addQuestToPage: () => string | undefined;
   addQuest: (x: number, y: number, condition?: Quest["conditions"][number]) => string | undefined;
   clearWaypoints: (index: number) => void;
   deleteTreeEntry: (kind: "chapter" | "page") => void;
@@ -1087,6 +1089,25 @@ export const useEditor = create<EditorState>((set, get) => {
       const quest = pageQuests(get()).find(({ id }) => id === selection.id);
       if (!quest) return;
       get().moveQuest(quest.id, quest.x + dx, quest.y + dy);
+    },
+    addQuestToPage() {
+      const state = get();
+      const page = currentPage(state.config, state.campaignId, state.chapterId, state.pageId);
+      if (!page) return;
+      const occupied = pageQuests(state);
+      const spots = (from: number, to: number) => {
+        const points: Point[] = [];
+        for (let y = from; y <= to; y += JOURNAL_ROW_STEP)
+          for (let x = NODE_HALF; x <= page.width - NODE_HALF; x += JOURNAL_COLUMN_STEP) points.push({ x, y });
+        return points;
+      };
+      const free = spots(JOURNAL_NODE_MIN_Y, page.height - NODE_HALF).find(point => canPlace([point], occupied, page));
+      const spot = free ?? { x: Math.min(NODE_HALF, page.width / 2),
+        y: Math.ceil(Math.max(JOURNAL_NODE_MIN_Y, ...occupied.map(quest => quest.y + frameSize(quest) / 2 + NODE_HALF + 4))) };
+      const height = Math.max(page.height, spot.y + NODE_HALF);
+      addNodes(free ? state : { ...state, config: resizePageConfig(state, page.width, height, { x: 0, y: 0 }) }, [spot], undefined, false);
+      const selection = get().selection;
+      return selection?.kind === "quest" ? selection.id : undefined;
     },
     addQuest(x, y, condition = { id: "confirm", type: "checkmark" }) {
       const state = get();

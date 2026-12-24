@@ -178,6 +178,8 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
   const pinching = useRef(false);
   const drag = useRef<{ kind: "pan" | "node" | "link" | "point" | "marquee" | "resize-page"; id?: string; ids?: string[]; index?: number; point?: number; edge?: ResizeDirection; screenToPage?: DOMMatrix; px: number; py: number; ox: number; oy: number } | null>(null);
   const [pageSize, setPageSize] = useState<ReturnType<typeof resizePageBounds> | null>(null);
+  /** Where the lines stood when a page edge was released, counted from the page's new corner. */
+  const [heldFrame, setHeldFrame] = useState<{ key: string; x: number } | null>(null);
   const [hoverHandle, setHoverHandle] = useState<number | null>(null);
   const [oversized, setOversized] = useState(false);
   const [handleSize, setHandleSize] = useState({ x: 6, y: 6 });
@@ -207,9 +209,13 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
     setPageSize(null);
   }
   useEffect(() => {
-    if (!demoFrame) return releaseNode;
-    const leave = () => { if (capture.current) cancelPointer(); };
+    // Switching to another app can swallow the release, which would leave the drag hanging.
+    const leave = () => { if (capture.current || drag.current) cancelPointer(); };
     window.addEventListener("blur", leave);
+    if (!demoFrame) return () => {
+      window.removeEventListener("blur", leave);
+      releaseNode();
+    };
     document.documentElement.addEventListener("pointerleave", leave);
     return () => {
       window.removeEventListener("blur", leave);
@@ -292,7 +298,6 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
     : pageOnly && page ? { ...viewportBook, width: page.width, height: page.height } : viewportBook;
   const authored = page ?? book;
   const inset = pageInset(book, authored);
-  if (bookTarget.kind === "phone") inset.x = 0;
   const chapter = campaign?.chapters.find(entry => entry.id === chapterId);
   const layers = useMemo(() => effectiveLayers(config, layerScope === "book" ? undefined : chapter,
     layerScope === "page" ? page : undefined), [config, chapter, page, layerScope]);
@@ -325,8 +330,17 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
   const left = startX - book.width / zoom;
   const top = startY - book.height / zoom;
   const desktop = bookTarget.kind === "desktop";
-  const guide = journal ? { x: 0, y: 0, width: JOURNAL_FLOW.inner.width, height: JOURNAL_FLOW.inner.height }
-    : visibleCanvasGuide(bookTarget, skinId, page ?? undefined);
+  const guideWidth = journal ? JOURNAL_FLOW.inner.width : visibleCanvasGuide(bookTarget, skinId, page ?? undefined).width;
+  const frameKey = `${campaignId}/${chapterId}/${pageId}/${skinId}/${JSON.stringify(bookTarget)}/${page?.width}`;
+  // The game centres every page. The lines stay put while an edge is dragged. In a book of fixed size they only
+  // limit the width, so they also stay after the release and move just enough to contain the page.
+  // In a full-screen book they show what each screen cuts off, which depends on the middle of the page.
+  // A page wider than a phone or custom book starts at its left edge.
+  const guideMiddle = ((page?.width ?? 0) - guideWidth) / 2;
+  const guideHome = !full && heldFrame?.key === frameKey ? heldFrame.x : full || desktop ? guideMiddle : Math.min(0, guideMiddle);
+  const guideX = full || !pageSize || pageSize.width > guideWidth ? guideHome
+    : Math.max(pageSize.x + pageSize.width - guideWidth, Math.min(guideHome, pageSize.x));
+  const guide = { x: guideX, width: guideWidth };
   // The book grows with its widest page up to the largest canvas, so a page may reach the guide line.
   const maxWidth = desktop || full || bookTarget.kind === "phone" ? guide.width : undefined;
   const phoneLimit = guide.x + guide.width;
@@ -334,7 +348,8 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
   const phoneHalf = full ? fullGuides(skinId).phone.width / 2 : 0;
   const pageMiddle = (page?.width ?? 0) / 2;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
-  const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + (journal ? 0 : book.height / zoom);
+  // The flowchart scrolls no farther than its page, but a short page can still stand anywhere in the view.
+  const editingHeight = (journal ? Math.max(bounds.bottom, book.height / zoom) : Math.max(bounds.bottom, book.height - inset.y) + book.height / zoom) - top;
   const phoneLabel = uiText("ui.phoneViewWidthWidth").replace("{width}", String(guide.width));
   const updatePhoneLabel = () => {
     const node = viewport.current;
@@ -673,6 +688,8 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
       }}
       onPointerLeave={() => setCursor(undefined)}
       onPointerMove={(event) => {
+        // The button went up while another window had the pointer.
+        if (event.isTrusted && event.pointerType === "mouse" && !event.buttons && drag.current) return cancelPointer();
         if (event.pointerType !== "touch" && viewport.current?.querySelector(".quest-map-svg")) setCursor(pointOf(event));
         if (capture.current) {
           if (capture.current.id !== event.pointerId) return;
@@ -817,6 +834,7 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
             if (current.kind === "resize-page" && pageSize) {
               shift = { x: -pageSize.x, y: -pageSize.y };
               resizePage(pageSize.width, pageSize.height, shift);
+              setHeldFrame({ key: `${frameKey.slice(0, frameKey.lastIndexOf("/"))}/${pageSize.width}`, x: guide.x + shift.x });
               setPageSize(null);
             } else {
               shift = finishDrag();
@@ -870,7 +888,7 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
             </mask>;
           })}</defs>
           {!journal && paintLayers(false)}
-          {!journal && exported && <foreignObject className="exported-page-layer exported-edge-layer" x={draftPage.x} y={draftPage.y}
+          {!journal && exported && <foreignObject className="exported-page-layer exported-edge-layer" x={0} y={0}
             width={exported.width} height={exported.height} pointerEvents="none">
             <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.edges}</div>
           </foreignObject>}
@@ -941,7 +959,7 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
             );
           })}
           {journal && <JournalLines paths={edgePaths.filter(path => !path.hidden)} />}
-          {!journal && exported && <foreignObject ref={textures.ref} className="exported-page-layer exported-node-layer" x={draftPage.x} y={draftPage.y}
+          {!journal && exported && <foreignObject ref={textures.ref} className="exported-page-layer exported-node-layer" x={0} y={0}
             width={exported.width} height={exported.height} pointerEvents="none">
             <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.nodes}</div>
           </foreignObject>}
@@ -956,7 +974,8 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
             const metrics = journal ? journalMetrics(quest.frameSize) : undefined;
             const frame = metrics?.frame ?? frameSize(quest);
             const nodeSize = metrics?.hit ?? frame;
-            const overflow = Math.ceil(Math.max(placed.x + frame / 2 - (guide.x + guide.width), full ? guide.x - placed.x + frame / 2 : -Infinity));
+            const overflow = Math.ceil(full
+              ? Math.max(placed.x + frame / 2 - (guide.x + guide.width), guide.x - placed.x + frame / 2) : placed.x + frame / 2 - guide.width);
             const artSize = journal ? nodeSize : NODE_SIZE;
             const artHalf = artSize / 2;
             return (
@@ -1053,19 +1072,16 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
             <defs><pattern id="page-overflow-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="9" stroke="var(--game-overflow)" strokeOpacity={0.12} strokeWidth={4} />
             </pattern></defs>
-            <rect x={left} y={top} width={-left} height={editingHeight} fill="url(#page-overflow-hatch)" />
-            <rect x={0} y={top} width={left + editingWidth} height={-top} fill="url(#page-overflow-hatch)" />
-            {guide.x > (full ? 0 : left) && <rect x={left} y={0} width={guide.x - left} height={top + editingHeight} fill="url(#page-overflow-hatch)" />}
-            <rect x={guide.x + guide.width} y={0} width={Math.max(0, left + editingWidth - guide.x - guide.width)}
-              height={top + editingHeight} fill="url(#page-overflow-hatch)" />
+            {/* Only the width is limited: pages scroll vertically in game. */}
+            <rect x={left} y={top} width={Math.max(0, guide.x - left)} height={editingHeight} fill="url(#page-overflow-hatch)" />
+            <rect x={guide.x + guide.width} y={top} width={Math.max(0, left + editingWidth - guide.x - guide.width)}
+              height={editingHeight} fill="url(#page-overflow-hatch)" />
             {[guide.x, guide.x + guide.width].map(x => <line key={x} data-canvas-x={x}
               x1={x} x2={x} y1={top} y2={top + editingHeight} className="page-warning-line" />)}
             {full && [pageMiddle - phoneHalf, pageMiddle + phoneHalf].map(x => <line key={"phone" + x} data-phone-x={x}
               x1={x} x2={x} y1={top} y2={top + editingHeight} className="page-warning-line page-phone-line" />)}
             {full && ([["ui.phone", phoneHalf], ["ui.desktop", guide.width / 2]] as const).map(([name, half]) => <text key={name} className="canvas-guide-label"
               x={pageMiddle + half - 3} y={page.height + 10}>{uiText(name)}</text>)}
-            {/* Pages scroll vertically in game, so there is no bottom line. */}
-            <line data-canvas-y={guide.y} x1={left} x2={left + editingWidth} y1={guide.y} y2={guide.y} className="page-warning-line" />
           </g>
         </g>
         {resizeHandles.map(({ edge, cursor }, index) => {

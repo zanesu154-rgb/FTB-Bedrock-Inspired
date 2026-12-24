@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useLayoutEffect, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { QuestState } from "../export/contract";
 import { useSnapToPixels } from "./snapToPixels";
+import { usePixelRatio } from "../ui/usePixelRatio";
 import { RecipeCanvas } from "./RecipePicture";
 import { DetailEditor, type DetailTarget, type JournalFields } from "./DetailEditor";
 import { conditionArt, rewardArt, rewardCountText } from "../export/detailUi";
@@ -56,6 +57,8 @@ type Props = {
     /** Settings below a bounty's rewards. */
     settings: ReactNode;
   };
+  /** Edit view: adds a quest to the end of this chapter. */
+  addQuest?: (chapterId: string) => void;
   /** Player view: reports the opened quest so the sidebar can follow. */
   follow?: (quest: Quest) => void;
   flowPages?: BuiltPage[];
@@ -194,6 +197,7 @@ export function JournalPreview(props: Props) {
   const campaigns = props.campaigns ?? [campaign];
   const book = useRef<HTMLDivElement>(null);
   useSnapToPixels(book, ".journal-state");
+  const pixelRatio = usePixelRatio();
   const chapters = [...campaign.chapters].sort((a, b) => a.order - b.order);
   const pools = props.board?.pools;
   const scoped = pools?.open ? undefined : chapters.find(c => scope === c.id && unlocked(c));
@@ -279,6 +283,8 @@ export function JournalPreview(props: Props) {
     setFilter("all");
     setLinked(new Set(related?.map(q => q.id)));
   };
+  // A filtered list could hide the quest right after it is added.
+  const addsQuests = !!props.addQuest && filter === "all" && !linked;
   const label = (id: string) => text("tzgq.ui.journal_" + (id === "complete" ? "done" : id));
   const scopeTitle = linked ? label("related") : scoped ? text(scoped.titleKey) : props.board ? text(props.board.titleKey) : label("all_quests");
   const shownFilters = props.board ? filters.filter(id => id !== "complete") : filters;
@@ -314,7 +320,7 @@ export function JournalPreview(props: Props) {
       closeFlow();
     },
   }));
-  return <><div className="journal-book" inert={!!dialog} data-editing={props.edit ? "" : undefined} ref={book} style={sprites as CSSProperties}>
+  return <><div className="journal-book" inert={!!dialog} data-editing={props.edit ? "" : undefined} ref={book} style={{ ...sprites, ...wholePixels(pixelRatio) } as CSSProperties}>
     {chapters.filter(c => !props.board || props.board.ribbons.includes(c.id)).slice(0, JOURNAL_RIBBONS).map((chapter, i) => {
       const enabled = unlocked(chapter);
       if (!enabled && chapter.hiddenUntilUnlocked) return null;
@@ -357,8 +363,8 @@ export function JournalPreview(props: Props) {
           <span className="journal-name">{label("board_info")}</span>
           <img className="journal-arrow" src={art("arrow_r")} alt="" />
         </button></div>}
-        {!pools?.open && groups.filter(g => g.locked || g.rows.length || props.board && g.id !== "@pins").map(g => {
-          const add = props.board?.add;
+        {!pools?.open && groups.filter(g => g.locked || g.rows.length || (props.board || addsQuests) && g.id !== "@pins").map(g => {
+          const add = props.board ? props.board.add : addsQuests && !g.locked && g.id !== "@pins" ? props.addQuest : undefined;
           const chapterLines = Math.max(g.titleKey ? journalPreviewLines(primary(g.titleKey), JOURNAL_WRAP.chapter) : 1, journalPreviewLines(g.label, JOURNAL_WRAP.chapter));
           return <div className="journal-group" key={g.id}>
             <button data-journal-fold={g.id} data-lines={chapterLines} disabled={g.locked}
@@ -396,7 +402,7 @@ export function JournalPreview(props: Props) {
             {add && !folded.has(g.id) && <button type="button" data-journal-add={g.id} style={{ height: ROW }} onClick={() => add(g.id)}>
               <img className="journal-tree" data-last="" src={art("tree_l")} alt="" />
               <img className="journal-state" src={publicUrl("skin/ui/journal_state_add.png")} alt="" />
-              <span className="journal-name">{defaultText("bounty", siteLocale)}</span>
+              <span className="journal-name">{props.board ? defaultText("bounty", siteLocale) : uiText("ui.newQuest")}</span>
             </button>}
           </div>;
         })}
@@ -445,6 +451,15 @@ export function JournalPreview(props: Props) {
       </div>
     </div>}
   </div>{dialog}</>;
+}
+
+/**
+ * With a display scale such as 125% or 150%, the browser rounds every picture to whole screen pixels before
+ * the book is enlarged, so equal pictures end up with different sizes. Laying the book out at one screen
+ * pixel per unit keeps every edge whole; the scale brings it back to its size.
+ */
+function wholePixels(ratio: number): CSSProperties {
+  return Number.isInteger(ratio) ? {} : { zoom: 1 / ratio, transform: `scale(${ratio})` };
 }
 
 function PoolRow({ name, selected, last, art, open }: { name: string; selected?: boolean; last: boolean; art: (id: string) => string | undefined; open: () => void }) {

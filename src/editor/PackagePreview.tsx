@@ -1616,6 +1616,13 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
             : journal ? artifact
               ? <JournalPreview key={campaign.id + ":" + journalVisit} hasBounty={!!config.bounties?.length} campaign={campaign} campaigns={config.campaigns} text={text} textures={artifact.textures}
                   edit={editing && activeDetail ? { quest: activeDetail, phone: !!phone, select: navigatePreviewQuest } : undefined} claimed={claimed}
+                  addQuest={editing && activeDetail ? chapterId => {
+                    const here = placeOf(activeDetail);
+                    const pageId = here.chapterId === chapterId ? here.pageId : campaign.chapters.find(entry => entry.id === chapterId)!.pages.at(-1)!.id;
+                    state.openPage(campaign.id, chapterId, pageId);
+                    const added = useEditor.getState().addQuestToPage();
+                    if (added) setDetail(added);
+                  } : undefined}
                   follow={followQuest}
                   flowPages={artifact.built.pages.filter(p => p.campaignId === campaign.id && p.flow)}
                   drawFlow={flow => {
