@@ -20,8 +20,19 @@ function dimension(value: number | string, available: number) {
 
 export function controlRect(parent: Rect, control: UiControl, intrinsic?: { width: number; height: number }): Rect {
   const [w, h] = control.size ?? ["100%", "100%"];
-  const width = w === "default" ? intrinsic?.width ?? parent.width : dimension(w, parent.width);
-  const height = h === "default" ? intrinsic?.height ?? parent.height : dimension(h, parent.height);
+  let width = w === "default" ? intrinsic?.width ?? parent.width : dimension(w, parent.width);
+  // "56.25%x" is a share of the control's own width.
+  const ofWidth = typeof h === "string" && /^([\d.]+)%x$/.exec(h);
+  let height = ofWidth ? width * Number(ofWidth[1]) / 100 : h === "default" ? intrinsic?.height ?? parent.height : dimension(h, parent.height);
+  if (Array.isArray(control.min_size)) {
+    width = Math.max(width, dimension(control.min_size[0], parent.width));
+    height = Math.max(height, dimension(control.min_size[1], parent.height));
+  }
+  // Labels use max_size to wrap, which the browser does itself.
+  if (Array.isArray(control.max_size) && control.type !== "label") {
+    width = Math.min(width, dimension(control.max_size[0], parent.width));
+    height = Math.min(height, dimension(control.max_size[1], parent.height));
+  }
   const from = anchors[control.anchor_from ?? "center"];
   const to = anchors[control.anchor_to ?? "center"];
   if (!from || !to) throw new Error(uiText("error.uiLayout.10"));

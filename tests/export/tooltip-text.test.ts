@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { DEFAULT_TOOLTIP_VIEWPORT, tooltipBounds, tooltipContents, tooltipContentWidth } from "../../src/export/detailUi";
+import { DEFAULT_TOOLTIP_VIEWPORT, tooltipBounds, tooltipContents, tooltipContentWidth, wrapTooltipKeys } from "../../src/export/detailUi";
 import { textWidth, TOOLTIP_MAX_WIDTH, wrapTooltipText } from "../../src/export/tooltipText";
 import type { LangPack } from "../../src/schema/lang";
 
@@ -24,12 +24,25 @@ it("shares the same wrapped column for localized tooltip labels while keeping th
   const input = [{ label: { type: "label", text: "label", localize: true } }];
   const contents = tooltipContents(input, "top_left", 58, language);
   const label = contents[1].body_text.controls?.[0].label;
-  expect(contents[0].background.size).toEqual([66, "100%sm + 8px"]);
-  expect(label?.size).toEqual(["100%", "default"]);
+  // The game fits the frame to the lines of the language in use.
+  expect(contents[0].background.size).toEqual(["100%sm + 8px", "100%sm + 8px"]);
+  expect(contents[1].body_text.size).toEqual(["100%c", "100%c"]);
+  expect(label?.size).toBeUndefined();
+  expect(label?.max_size).toEqual([58, 400]);
   expect(label?.text).toBe("tzgq.hover.58.label");
   expect(language.zh_CN[label!.text!]).toContain("\n");
   expect(language.en_US[label!.text!]).toContain("\n");
   expect(language.zh_CN.label).toBe("扣掉 1 声望之后会成为一个陷阱。");
+  // Languages generated after the layout wrap their own text, not a copy of the English one.
+  const french = { label: "Perdez 1 point de réputation en déclenchant le piège.", "tzgq.hover.58.label": language.en_US["tzgq.hover.58.label"] };
+  wrapTooltipKeys(french, Object.keys(language.en_US));
+  expect(french["tzgq.hover.58.label"].replaceAll("\n", " ")).toBe(french.label);
+});
+
+it("breaks lines between words in every alphabet", () => {
+  for (const text of ["Перезарядка после завершения контракта", "Nhiệm vụ thưởng đã được làm mới", "Récompense déjà récupérée après l’échec"]) {
+    expect(wrapTooltipText(text, 70).split(/\s+/)).toEqual(text.split(" "));
+  }
 });
 
 it("measures Bedrock glyph advances consistently across styles and languages", () => {

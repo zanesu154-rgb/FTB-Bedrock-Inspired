@@ -18,7 +18,7 @@ import { QuestSearch } from "./QuestSearch";
 import type { Condition } from "../schema/quest";
 import { useDependencyHighlight } from "./forms/dependencyHighlight";
 import { layerPlacement, effectiveLayers, resolveBackground, type BackgroundPlacement } from "../export/background";
-import { canvasViewport, pageInset, projectBook, visibleCanvasGuide } from "./canvasFit";
+import { backgroundArea, canvasViewport, fullGuides, pageInset, projectBook, visibleCanvasGuide } from "./canvasFit";
 import { uiText } from "../ui/siteLanguage";
 import { edgeLabelPoint, edgePolyline } from "./edgeGeometry";
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -43,7 +43,7 @@ const resizeHandles: { edge: ResizeDirection; cursor: string }[] = [
   { edge: { x: 0, y: 1 }, cursor: "ns-resize" }, { edge: { x: 1, y: 1 }, cursor: "nwse-resize" },
 ];
 
-export function GraphCanvas({ pageOnly = false } = {}) {
+export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /** The visible area of a full-screen book. */ view?: { width: number; height: number } } = {}) {
   const release = useReleaseArt();
   const highlighted = useDependencyHighlight(state => state.id);
   const config = useEditor((state) => state.config);
@@ -285,7 +285,9 @@ export function GraphCanvas({ pageOnly = false } = {}) {
     return () => node.removeEventListener("wheel", onWheel);
   }, [page]);
 
-  const viewportBook = canvasViewport(projectBook(config.campaigns, bookTarget, skinId), skinId);
+  const full = !journal && bookTarget.kind === "full";
+  const projected = canvasViewport(projectBook(config.campaigns, bookTarget, skinId), skinId);
+  const viewportBook = full && view ? { ...projected, ...view } : projected;
   const book = journal ? { ...viewportBook, width: JOURNAL_FLOW.inner.width, height: JOURNAL_FLOW.inner.height, border: 0 }
     : pageOnly && page ? { ...viewportBook, width: page.width, height: page.height } : viewportBook;
   const authored = page ?? book;
@@ -301,10 +303,12 @@ export function GraphCanvas({ pageOnly = false } = {}) {
       const url = backgroundUrls[layer.assetId];
       const pixels = backgroundSizes[layer.assetId];
       if (!url || !pixels || !layer.visible) return [];
-      const box = layerPlacement(chosen, pixels, book);
+      const area = backgroundArea(full ? bookTarget : { kind: "desktop" }, skinId, book, page, chosen.scroll);
+      const whole = full && chosen.scroll === "fixed" && !chosen.placement && chosen.fit !== "original";
+      const box = whole ? { x: (area.width - book.width) / 2, y: 0, width: book.width, height: book.height } : layerPlacement(chosen, pixels, area);
       return [{ ...layer, ...chosen, url, pixels, box }];
     });
-  }, [chapter, page, layers, backgroundUrls, backgroundSizes, book.width, book.height]);
+  }, [chapter, page, layers, backgroundUrls, backgroundSizes, book.width, book.height, full, bookTarget, skinId]);
   const bounds = canvasContentBounds(authored, quests);
   // Off-page stickers need room in the editor only. Keep the actual page,
   // guide and export bounds independent of their placement.
@@ -324,8 +328,11 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const guide = journal ? { x: 0, y: 0, width: JOURNAL_FLOW.inner.width, height: JOURNAL_FLOW.inner.height }
     : visibleCanvasGuide(bookTarget, skinId, page ?? undefined);
   // The book grows with its widest page up to the largest canvas, so a page may reach the guide line.
-  const maxWidth = desktop || bookTarget.kind === "phone" ? guide.width : undefined;
+  const maxWidth = desktop || full || bookTarget.kind === "phone" ? guide.width : undefined;
   const phoneLimit = guide.x + guide.width;
+  // The page stays in the middle of a full-screen book, so the phone's edges are as far from the middle on both sides.
+  const phoneHalf = full ? fullGuides(skinId).phone.width / 2 : 0;
+  const pageMiddle = (page?.width ?? 0) / 2;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + (journal ? 0 : book.height / zoom);
   const phoneLabel = uiText("ui.phoneViewWidthWidth").replace("{width}", String(guide.width));
@@ -399,14 +406,17 @@ export function GraphCanvas({ pageOnly = false } = {}) {
   const draftPage = pageSize ?? { x: 0, y: 0, width: page.width, height: page.height };
   const selected = layers.find(l => l.id === activeLayer) ?? layers.filter(l => l.aboveGraph).at(-1) ?? layers.at(-1);
   const scrollBackground = pictures.find(l => l.id === selected?.id);
-  const origin = (scroll?: string) => scroll === "fixed" ? { x: 0, y: 0 } : draftPage;
+  // Placements of fixed pictures count from the desktop canvas in the middle of a full-screen book.
+  const fixedShift = full ? (book.width - fullGuides(skinId).desktop.width) / 2 : 0;
+  const origin = (scroll?: string) => scroll === "fixed" ? { x: fixedShift, y: 0 } : draftPage;
   const fixedClass = (scroll?: string) => scroll === "fixed" ? "fixed-layer-origin" : undefined;
   const paintLayers = (above: boolean) => <g pointerEvents="none">
     {pictures.filter(l => l.aboveGraph === above).map(l => {
       const box = l === scrollBackground && layerPreview ? layerPreview : l.box;
       const offset = origin(l.scroll);
       const limit = l.scroll === "fixed" ? book : draftPage;
-      const overflow = box.x < 0 || box.y < 0 || box.x + box.width > limit.width || box.y + box.height > limit.height;
+      const left = box.x + (l.scroll === "fixed" ? fixedShift : 0);
+      const overflow = left < 0 || box.y < 0 || left + box.width > limit.width || box.y + box.height > limit.height;
       return <g key={l.id} data-layer={l.id} mask={overflow ? `url(#${layerMask}-${l.scroll})` : undefined}>
         <g className={fixedClass(l.scroll)}>
           <ScrollBackground background={l} url={l.url} x={offset.x + box.x} y={offset.y + box.y} width={box.width} height={box.height} />
@@ -856,7 +866,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             return <mask key={mode} id={`${layerMask}-${mode}`} maskUnits="userSpaceOnUse"
               x={left} y={top} width={editingWidth} height={editingHeight}>
               <rect x={left} y={top} width={editingWidth} height={editingHeight} fill="white" opacity={0.35} />
-              <rect className={fixedClass(mode)} x={origin(mode).x} y={origin(mode).y} width={area.width} height={area.height} fill="white" />
+              <rect className={fixedClass(mode)} x={mode === "fixed" ? 0 : origin(mode).x} y={origin(mode).y} width={area.width} height={area.height} fill="white" />
             </mask>;
           })}</defs>
           {!journal && paintLayers(false)}
@@ -946,7 +956,7 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             const metrics = journal ? journalMetrics(quest.frameSize) : undefined;
             const frame = metrics?.frame ?? frameSize(quest);
             const nodeSize = metrics?.hit ?? frame;
-            const overflow = Math.ceil(placed.x + frame / 2 - (guide.x + guide.width));
+            const overflow = Math.ceil(Math.max(placed.x + frame / 2 - (guide.x + guide.width), full ? guide.x - placed.x + frame / 2 : -Infinity));
             const artSize = journal ? nodeSize : NODE_SIZE;
             const artHalf = artSize / 2;
             return (
@@ -1045,11 +1055,15 @@ export function GraphCanvas({ pageOnly = false } = {}) {
             </pattern></defs>
             <rect x={left} y={top} width={-left} height={editingHeight} fill="url(#page-overflow-hatch)" />
             <rect x={0} y={top} width={left + editingWidth} height={-top} fill="url(#page-overflow-hatch)" />
-            {guide.x > left && <rect x={left} y={0} width={guide.x - left} height={top + editingHeight} fill="url(#page-overflow-hatch)" />}
+            {guide.x > (full ? 0 : left) && <rect x={left} y={0} width={guide.x - left} height={top + editingHeight} fill="url(#page-overflow-hatch)" />}
             <rect x={guide.x + guide.width} y={0} width={Math.max(0, left + editingWidth - guide.x - guide.width)}
               height={top + editingHeight} fill="url(#page-overflow-hatch)" />
             {[guide.x, guide.x + guide.width].map(x => <line key={x} data-canvas-x={x}
               x1={x} x2={x} y1={top} y2={top + editingHeight} className="page-warning-line" />)}
+            {full && [pageMiddle - phoneHalf, pageMiddle + phoneHalf].map(x => <line key={"phone" + x} data-phone-x={x}
+              x1={x} x2={x} y1={top} y2={top + editingHeight} className="page-warning-line page-phone-line" />)}
+            {full && ([["ui.phone", phoneHalf], ["ui.desktop", guide.width / 2]] as const).map(([name, half]) => <text key={name} className="canvas-guide-label"
+              x={pageMiddle + half - 3} y={page.height + 10}>{uiText(name)}</text>)}
             {/* Pages scroll vertically in game, so there is no bottom line. */}
             <line data-canvas-y={guide.y} x1={left} x2={left + editingWidth} y1={guide.y} y2={guide.y} className="page-warning-line" />
           </g>

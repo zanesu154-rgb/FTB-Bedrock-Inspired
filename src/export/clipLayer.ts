@@ -15,6 +15,25 @@ function tileAxis(start: number, length: number, origin: number, period: number)
   return pieces;
 }
 
+/**
+ * A fixed layer of a full-screen book, whose viewport has no known size. Placed pictures keep their size
+ * around the middle of the reference area; the others follow the viewport, which clips them.
+ */
+export function fullFixedLayer(bg: PageBackground, area: Extent) {
+  if (!bg.placement && bg.fit !== "original") {
+    const whole = { offset: [0, 0] as Pair, size: ["100%", "100%"] as [string, string] };
+    if (bg.fit === "tile") return [{ ...whole, tiled: true }];
+    if (bg.fit !== "cover") return [whole];
+    // Keep the proportions by width; only a picture that is still too short is stretched to the full height.
+    return [{ offset: whole.offset, size: ["100%", `${Number((bg.pixels[1] / bg.pixels[0] * 100).toFixed(3))}%x`] as [string, string],
+      min_size: whole.size, anchor_from: "center", anchor_to: "center" }];
+  }
+  const { x, y, width, height } = layerPlacement(bg, bg.pixels, area);
+  const shift = x - area.width / 2;
+  return [{ offset: [`50% ${shift < 0 ? "-" : "+"} ${Math.abs(shift)}px`, y] as [string, number], size: [width, height] as Pair,
+    ...(bg.fit === "tile" ? { tiled: true } : bg.fit === "cover" ? coverCrop(bg.pixels, [width, height]) : {}) }];
+}
+
 /** Clip in layer coordinates. The caller supplies page bounds for scrolling
  * layers and viewport bounds for fixed ones. UV coordinates are source pixels. */
 export function clipLayer(bg: PageBackground, bounds: Extent, view: Extent): Fragment[] {

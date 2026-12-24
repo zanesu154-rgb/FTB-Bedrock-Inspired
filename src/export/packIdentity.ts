@@ -1,6 +1,6 @@
 import type { ExportIdentity } from "../store/progressMode";
 
-export type PackKind = "desktop" | "phone" | "custom";
+export type PackKind = "full" | "desktop" | "phone" | "custom";
 
 /**
  * Resource-pack files that follow the target device. They stay out of the content hash.
@@ -58,7 +58,8 @@ export function phoneResourceIds(bpHeader: string) {
  */
 export function identityForTarget(identity: ExportIdentity, target: PackKind, savedFor: PackKind = identity.rpTarget ?? "desktop"): ExportIdentity {
   const owner = identity.rpTarget ?? savedFor;
-  if (owner === target) return identity;
+  // A full-screen pack replaces the one players already have, so two books never compete in a world.
+  if (owner === target || target === "full") return identity;
   return { ...identity, ...resourceIdsFor(identity.bpHeader, target) };
 }
 

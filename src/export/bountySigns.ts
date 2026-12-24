@@ -1,7 +1,7 @@
 import { BOUNTY_SLOT_LIMIT, boardSlots, bountyPage } from "../schema/bounty";
 import type { BountyBoard } from "../schema/quest";
 import type { SkinId } from "../skin/frames";
-import { active, bountyAssets as assets, box, button, costTooltip, details, goalTooltip, hover, image, keyed, label, panel, rerollPrices, texture, view, BOUNTY_FAILED_TEXTURE } from "./bountyUi";
+import { active, bountyAssets as assets, boardLength, box, button, closeHighlight, costTooltip, details, goalTooltip, hover, image, keyed, label, panel, rerollPrices, texture, view, BOUNTY_FAILED_TEXTURE } from "./bountyUi";
 import { hasTag, rewardArt } from "./detailUi";
 import type { LangPack } from "../schema/lang";
 import { textWidth as glyphs, TOOLTIP_MAX_WIDTH } from "./tooltipText";
@@ -138,7 +138,7 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
 }
 
 export function bountySignsUi(board: BountyBoard, metadataStart: number,
-  { width, height, innerX, innerWidth, top }: { width: number; height: number; innerX: number; innerWidth: number; top: number },
+  { width, height, innerX, innerWidth, top, full }: { full?: UiControl["size"]; width: number; height: number; innerX: number; innerWidth: number; top: number },
   releaseTextures: ReadonlyMap<string, string>, language: LangPack | undefined, index: number): { root: UiControl; content: UiControl } {
   const count = Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board));
   const side = { x: 7, y: 7, width: innerX - 11, height: height - 14 };
@@ -149,13 +149,19 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
   const dark = inks.dark;
   // Planks keep their proportions and run one unit under the next; the last one is cut to the space left.
   const plankHeight = side.width * 10 / 14;
-  const planks = Array.from({ length: Math.ceil(side.height / plankHeight) }, (_, i): Group =>
+  // A full-screen board can be any height, so its planks run past the bottom and are clipped there.
+  const wood = full ? 1100 : side.height;
+  const across = (value: number) => boardLength(full, width, value), down = (value: number) => boardLength(full, height, value);
+  /** The same inside the wooden side. */
+  const sideDown = (value: number) => boardLength(full, side.height, value);
+  const boards = Array.from({ length: Math.ceil(wood / plankHeight) }, (_, i): Group =>
   {
-    const part = Math.min(1, (side.height - i * plankHeight) / plankHeight);
-    return { [`plank_${i}`]: { ...image(assets + "hanging_sign_oak_no_chains", 0, i * plankHeight, side.width, part < 1 ? plankHeight * part : Math.min(plankHeight + 1, side.height - i * plankHeight), 1),
+    const part = Math.min(1, (wood - i * plankHeight) / plankHeight);
+    return { [`plank_${i}`]: { ...image(assets + "hanging_sign_oak_no_chains", 0, i * plankHeight, side.width, part < 1 ? plankHeight * part : Math.min(plankHeight + 1, wood - i * plankHeight), 1),
       ...(part < 1 ? { uv: [0, 0], uv_size: [14, Math.max(1, Math.round(10 * part))] } : {}) } };
   });
-  const edge = (x: number, y: number, w: number, h: number): UiControl => ({ ...image(shade, x, y, w, h, 2), alpha: 0.5 });
+  const planks = full ? [{ planks: panel({ ...box(0, 0, "100%", "100%"), layer: 0, clips_children: true, controls: boards }) }] : boards;
+  const edge = (x: number, y: number | string, w: number, h: number | string): UiControl => ({ ...image(shade, x, y, w, h, 2), alpha: 0.5 });
   // Caption on the left, value on the right, all in one size. The captions are kept short for this in every language.
   const datum = (name: string, caption: string, y: number, value: Group[]): Group => ({ [`side_${name}`]: panel({
     ...box(inset, y, textWidth, 11), layer: 4, controls: [{ caption: { ...label(caption, 0, 1, textWidth), ...dark } }, ...value],
@@ -177,7 +183,7 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
     ])] : []),
   ];
   const price = () => costTooltip(prices, 160, index, language, 19);
-  const command = (name: string, slot: number, caption: string, at: number, gated = false): Group => {
+  const command = (name: string, slot: number, caption: string, at: number | string, gated = false): Group => {
     const size = [textWidth, 17] as const;
     const face = image(assets + "sign_button", 0, 0, ...size);
     const text: UiControl = { ...label(caption, 0, 4, size[0], true), layer: 8, shadow: true };
@@ -202,32 +208,34 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
     ] }) };
   };
   // The buttons stand at the bottom, counted from the last one.
-  const bottom = (nth: number) => side.height - 5 - 17 - nth * 20;
+  const bottom = (nth: number) => sideDown(side.height - 5 - 17 - nth * 20);
   const commands = [
     ...(cost ? [command("reroll", 19, "tzgq.ui.bounty_reroll", bottom(2), true)] : []),
     command("campaigns", 20, "tzgq.ui.switch_campaign", bottom(1)),
     command("return", 30, "tzgq.ui.back", bottom(0)),
   ];
   const closeX = width - 7 - 16;
+  const cards = Array.from({ length: count }, (_, position): Group => ({ [`bounty_slot_${position + 1}`]: card(board, position, metadataStart, layout, language) }));
   const content: UiControl = {
     ...box(0, 0, 1, layout.contentHeight), size: ["100%", layout.contentHeight], type: "collection_panel", collection_name: "container_items",
-    controls: Array.from({ length: count }, (_, position): Group => ({ [`bounty_slot_${position + 1}`]: card(board, position, metadataStart, layout, language) })),
+    controls: full ? [{ bounty_grid: panel({ anchor_from: "top_middle", anchor_to: "top_middle", size: [innerWidth - 2, layout.contentHeight], controls: cards }) }] : cards,
   };
   const root: UiControl = {
     ...keyed(0, panel({
-      anchor_from: "center", anchor_to: "center", size: [width, height], layer: 2,
+      anchor_from: "center", anchor_to: "center", size: full ?? [width, height], layer: 2,
       controls: [
-        { frame: image("textures/tzgq/start_canvas", 0, 0, width, height, 0) },
-        { heading: { ...label(board.titleKey, innerX, 8, innerWidth - 20, true), color: [0.16, 0.16, 0.16], shadow: false } },
-        { sidebar: panel({ ...box(side.x, side.y, side.width, side.height), layer: 1, controls: [
+        { frame: image("textures/tzgq/start_canvas", 0, 0, across(width), down(height), 0) },
+        { heading: { ...label(board.titleKey, innerX, 8, across(innerWidth - 20), true), color: [0.16, 0.16, 0.16], shadow: false } },
+        { sidebar: panel({ ...box(side.x, side.y, side.width, down(side.height)), layer: 1, controls: [
           ...planks,
-          { edge_top: edge(0, 0, side.width, 2) }, { edge_bottom: edge(0, side.height - 2, side.width, 2) },
-          { edge_left: edge(0, 2, 2, side.height - 4) }, { edge_right: edge(side.width - 2, 2, 2, side.height - 4) },
+          { edge_top: edge(0, 0, side.width, 2) }, { edge_bottom: edge(0, sideDown(side.height - 2), side.width, 2) },
+          { edge_left: edge(0, 2, 2, sideDown(side.height - 4)) }, { edge_right: edge(side.width - 2, 2, 2, sideDown(side.height - 4)) },
           ...data, ...commands,
         ] }) },
-        { inner: panel({ ...box(innerX, top, innerWidth, portHeight), layer: 1, controls: [
-          { canvas_shade: image("textures/tzgq/chest_panel_shade", 0, 0, innerWidth, portHeight) },
-          { signs_port: { ...box(1, 1, innerWidth - 2, portHeight - 2), type: "panel", layer: 2, clips_children: true, controls: [{
+        { inner: panel({ ...box(innerX, top, across(innerWidth), down(portHeight)), layer: 1, controls: [
+          // It reaches the wooden side, or a strip of the frame would show between them.
+          { canvas_shade: image("textures/tzgq/chest_panel_shade", side.x + side.width - innerX, 0, full ? `100% + ${innerX - side.x - side.width}px` : innerWidth + innerX - side.x - side.width, full ? "100%" : portHeight) },
+          { signs_port: { ...box(1, 1, full ? "100% - 2px" : innerWidth - 2, full ? "100% - 2px" : portHeight - 2), type: "panel", layer: 2, clips_children: true, controls: [{
             "scroll@common.scrolling_panel": {
               ...box(0, 0, 1, 1), size: ["100%", "100%"],
               $show_background: false, $scrolling_content: `chest.${signsContent(index)}`,
@@ -241,7 +249,7 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
             } as UiControl,
           }] } },
         ] }) },
-        { close: button(29, closeX, 4, 16, 16, [{ icon: image("textures/tzgq/start_close", 5, 5, 6, 6) }]) },
+        { close: button(29, across(closeX), 4, 16, 16, [{ highlight: closeHighlight(false) }, { icon: image("textures/tzgq/start_close", 5, 5, 6, 6, 2) }]) },
       ],
     }), bountyPage(index)),
     bindings: [details, hover, view(hasTag(bountyPage(index)), "#visible"), view(active, "#enabled")],

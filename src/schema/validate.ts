@@ -24,7 +24,7 @@ import { sidebarLabel } from "../export/sidebarText";
 import { FONT_FALLBACK_MARKS } from "../export/fontSafe";
 import { signBoard, signLayout } from "../export/bountySigns";
 import { textWidth } from "../export/tooltipText";
-import { bookSize, projectBook, canvasViewport, pageInset, canvasOverflows, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
+import { bookSize, projectBook, canvasViewport, pageInset, canvasOverflows, fullGuides, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { CONTAINER_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { edgeHidden, visibleEdges, pageEdges, samePageDepEdges } from "./edges";
@@ -908,7 +908,16 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         if (ctx.skin.id !== "journal") {
           const bounds = pageContentBounds(onPage, drawn, ctx.edgeWidth ?? STROKE);
           const guide = visibleCanvasGuide(book.target, ctx.skin.id, page);
-          if (bounds) {
+          if (bounds && book.target.kind === "full") {
+            // The page stays in the middle of the screen, so the farther side decides.
+            const farthest = Math.max(page.width / 2 - bounds.left, bounds.right - page.width / 2);
+            const guides = fullGuides(ctx.skin.id);
+            const desktop = Math.ceil(farthest - guides.desktop.width / 2), phone = Math.ceil(farthest - guides.phone.width / 2);
+            if (desktop > 0) push({ severity: "warning", code: "layout.canvas", loc: ploc,
+              message: message(site, "validation.fullDesktopWidth", { page: chapter.id + "/" + page.id, width: guides.desktop.width, amount: desktop }) });
+            else if (phone > 0) push({ severity: "info", code: "layout.fullPhone", loc: ploc,
+              message: message(site, "validation.fullPhoneWidth", { page: chapter.id + "/" + page.id, width: guides.phone.width, amount: phone }) });
+          } else if (bounds) {
             const inset = pageInset(canvas, page);
             const excess = bounds.right + inset.x - canvas.width;
             if (book.target.kind === "phone" && excess > 0) {

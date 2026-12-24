@@ -49,13 +49,11 @@ describe("reward rarity colours", () => {
     const random = find(find(ui, "reward_target_2")!, "highlight")!;
     for (const tooltip of [highlight, random]) {
       const content = find(tooltip, "body_text")!;
-      const width = Number(content.size?.[0]);
-      expect(width).toBeGreaterThan(0);
-      expect(content.size?.[1]).toBe("100%c");
-      expect(find(tooltip, "background")?.size).toEqual([width + 8, "100%sm + 8px"]);
+      expect(content.size).toEqual(["100%c", "100%c"]);
+      expect(find(tooltip, "background")?.size).toEqual(["100%sm + 8px", "100%sm + 8px"]);
       for (const group of content.controls!) for (const row of Object.values(group)) {
-        expect(row.size).toEqual(["100%", "default"]);
-        expect(row.max_size).toBeUndefined();
+        expect(row.size).toBeUndefined();
+        expect(row.max_size).toEqual([expect.any(Number), 400]);
       }
     }
     expect(choice.line_0).toMatchObject({ type: "label", localize: true, text: "tzgq.detail.q1.reward.1.option.0.line" });

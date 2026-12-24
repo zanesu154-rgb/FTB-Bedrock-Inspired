@@ -18,18 +18,19 @@ export const bountyAssets = "textures/tzgq/bounty/";
 const assets = bountyAssets;
 export const hover = { binding_type: "collection", binding_collection_name: "container_items", binding_name: "#hover_text" };
 export const details = { binding_type: "collection_details", binding_collection_name: "container_items", binding_condition: "once" };
-export const box = (x: number, y: number, w: number, h: number): UiControl => ({
+type Length = number | string;
+export const box = (x: Length, y: Length, w: Length, h: Length): UiControl => ({
   offset: [x, y], size: [w, h], anchor_from: "top_left", anchor_to: "top_left",
 });
 export const view = (source_property_name: string, target_property_name: string) => ({ binding_type: "view", source_property_name, target_property_name });
 export const keyed = (slot: number, control: UiControl, marker?: string): UiControl => ({
   ...control, collection_index: slot, bindings: [details, hover, ...(marker ? [view(hasTag(marker), "#visible")] : [])],
 });
-export const label = (text: string, x: number, y: number, width: number, centered = false): UiControl => ({
+export const label = (text: string, x: Length, y: Length, width: Length, centered = false): UiControl => ({
   ...box(x, y, width, 12), type: "label", text, localize: true, layer: 5,
   text_alignment: centered ? "center" : "left",
 });
-export const image = (texture: string, x: number, y: number, w: number, h: number, layer = 1): UiControl => ({
+export const image = (texture: string, x: Length, y: Length, w: Length, h: Length, layer = 1): UiControl => ({
   ...box(x, y, w, h), type: "image", texture, layer, keep_ratio: false,
 });
 export const panel = (ctrl: UiControl): UiControl => ({ type: "collection_panel", collection_name: "container_items", ...ctrl });
@@ -41,7 +42,7 @@ export const texture = (slot: number, control: UiControl, expression = NORMALIZE
   ...keyed(slot, control), bindings: [details, hover, view(expression, "#texture"), view(hasTag(marker), "#visible")],
 });
 
-export function button(slot: number, x: number, y: number, w: number, h: number, controls: Record<string, UiControl>[] = [], marker?: string): UiControl {
+export function button(slot: number, x: Length, y: Length, w: Length, h: Length, controls: Record<string, UiControl>[] = [], marker?: string): UiControl {
   return keyed(slot, {
     ...box(x, y, w, h), type: "button", layer: 6, consume_hover_events: true,
     ...(controls.some(child => child.highlight) ? { hover_control: "highlight" } : {}), sound_name: "random.click",
@@ -98,9 +99,21 @@ export function goalTooltip(offers: Bounty[], slot: number, side: number, y: num
   }) });
 }
 
+/** A length that grows with a full-screen frame; the numbers describe the frame's smallest size. */
+export const boardLength = (full: UiControl["size"], frame: number, value: number): Length =>
+  !full ? value : value === frame ? "100%" : `100% - ${frame - value}px`;
+/** The bounties keep one size and stay in the middle of a full-screen board. */
+const centred = (full: UiControl["size"], width: number, height: number, controls: Record<string, UiControl>[]) =>
+  !full ? controls : [{ bounty_grid: panel({ anchor_from: "center", anchor_to: "center", size: [width, height], layer: 2, allow_clipping: false, controls }) }];
+
+export const closeHighlight = (tiny: boolean): UiControl => tiny
+  ? image(btbTexture("btn_hover"), 0, 0, "100%", "100%")
+  : { ...image("textures/tzgq/start_hover", 0, 0, "100%", "100%"), alpha: 0.2 };
+
 export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: number,
-  { width, height, inset, innerX, innerWidth, top, footer, footerY }: {
-    width: number; height: number; inset: number; innerX: number; innerWidth: number; top: number; footer: number; footerY: number;
+  { width, height, inset, innerX, innerWidth, top, footer, footerY, full }: {
+    /** Size of the frame of a full-screen book; the numbers then describe the smallest screen. */
+    full?: UiControl["size"]; width: number; height: number; inset: number; innerX: number; innerWidth: number; top: number; footer: number; footerY: number;
   }, language?: LangPack, index = 0): UiControl {
   // The game never opens more slots than this (scripts/bounty/board.js).
   const count = Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board));
@@ -122,15 +135,19 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   const refreshLabelX = refreshTimeX - 3 - refreshLabelWidth;
   const headingX = Math.max(width * .27, reputationX + reputationWidth + 4);
   const headingEnd = Math.min(width * .73, refreshLabelX - 4);
-  const footerButton = (slot: number, x: number, caption: string, showCost = false) => {
-    const buttonFace = image(face, 0, 0, w, footer);
-    const buttonLabel = { ...label(caption, 0, (footer - 12) / 2, w, true), layer: 8 };
-    return panel({ ...box(x, footerY, w, footer), controls: [
+  // Everything on the right and at the bottom keeps its distance from that edge.
+  const across = (value: number) => boardLength(full, width, value), down = (value: number) => boardLength(full, height, value);
+  const face100: Length = full ? "100%" : w;
+  const footerButton = (slot: number, side: 0 | 1, caption: string, showCost = false) => {
+    const buttonFace = image(face, 0, 0, face100, footer);
+    const buttonLabel = { ...label(caption, 0, (footer - 12) / 2, face100, true), layer: 8 };
+    const place = full ? box(side ? "50%" : left, down(footerY), `50% - ${left}px`, footer) : box(left + side * w, footerY, w, footer);
+    return panel({ ...place, controls: [
       { face: showCost ? keyed(slot, buttonFace, "|enabled|") : buttonFace },
       { caption: showCost ? keyed(slot, buttonLabel, "|enabled|") : buttonLabel },
-      { press: button(slot, 0, 0, w, footer, [
-        { highlight: panel({ ...box(0, 0, w, footer), allow_clipping: false, controls: [
-          { surface: image(hoverFace, 0, 0, w, footer) },
+      { press: button(slot, 0, 0, face100, footer, [
+        { highlight: panel({ ...box(0, 0, face100, footer), allow_clipping: false, controls: [
+          { surface: image(hoverFace, 0, 0, face100, footer) },
           ...(showCost ? [{ tooltip: costTooltip(prices, w, index, language) }] : []),
         ] }) },
       ], showCost ? "|enabled|" : undefined) },
@@ -138,7 +155,7 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
         { inactive_face: keyed(slot, { ...buttonFace, alpha: 0.55 }, "|disabled|") },
         { inactive_caption: keyed(slot, { ...buttonLabel, color: [0.58, 0.58, 0.58] }, "|disabled|") },
         { inactive: keyed(slot, {
-          ...box(0, 0, w, footer), type: "button", layer: 6, consume_hover_events: true, hover_control: "highlight",
+          ...box(0, 0, face100, footer), type: "button", layer: 6, consume_hover_events: true, hover_control: "highlight",
           controls: [{ highlight: costTooltip(prices, w, index, language) }],
         }, "|disabled|") },
       ] : []),
@@ -146,18 +163,18 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   };
   return {
     ...keyed(0, panel({
-      anchor_from: "center", anchor_to: "center", size: [width, height], layer: 2,
+      anchor_from: "center", anchor_to: "center", size: full ?? [width, height], layer: 2,
       controls: [
-        { frame: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/start_canvas", 0, 0, width, height, 0) },
-        { heading: label(board.titleKey, headingX, 5, Math.max(0, headingEnd - headingX), true) },
+        { frame: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/start_canvas", 0, 0, across(width), down(height), 0) },
+        { heading: label(board.titleKey, headingX, 5, across(Math.max(0, headingEnd - headingX)), true) },
         { reputation_label: label("tzgq.ui.bounty_reputation", innerX + 5, 5, 56) },
         { reputation: keyed(17, { ...label("#hover_text", reputationX, 5, reputationWidth), localize: false }) },
-        { refresh_label: label("tzgq.ui.bounty_refresh", refreshLabelX, 5, refreshLabelWidth) },
-        { refresh_time: keyed(18, { ...label("#hover_text", refreshTimeX, 5, 42), localize: false }) },
+        { refresh_label: label("tzgq.ui.bounty_refresh", across(refreshLabelX), 5, refreshLabelWidth) },
+        { refresh_time: keyed(18, { ...label("#hover_text", across(refreshTimeX), 5, 42), localize: false }) },
         { inner: panel({
-          ...box(innerX, top, innerWidth, innerHeight), allow_clipping: false, controls: [
-            { canvas_shade: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", 0, 0, innerWidth, innerHeight) },
-            ...Array.from({ length: count }, (_, position) => {
+          ...box(innerX, top, across(innerWidth), down(innerHeight)), allow_clipping: false, controls: [
+            { canvas_shade: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", 0, 0, full ? "100%" : innerWidth, full ? "100%" : innerHeight) },
+            ...centred(full, innerWidth, innerHeight, Array.from({ length: count }, (_, position) => {
               const slot = position + 1;
               const x = position % columns * stepX + (stepX - size) / 2;
               const y = Math.floor(position / columns) * stepY + (stepY - size - 12) / 2;
@@ -195,13 +212,14 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
                   ] }) },
                 ], "|bty:") },
               ] }) };
-            }),
+            })),
           ],
         }) },
-        { campaigns: footerButton(20, left, "tzgq.ui.switch_campaign") },
-        ...(board.reroll ? [{ reroll: footerButton(19, left + w, "tzgq.ui.bounty_reroll", true) }] : []),
-        { close: button(29, closeX, 1, 16, 16, [
-          { icon: image(tiny ? BTB_CLOSE : "textures/tzgq/start_close", tiny ? 1 : 5, tiny ? 1 : 5, tiny ? 14 : 6, tiny ? 14 : 6) },
+        { campaigns: footerButton(20, 0, "tzgq.ui.switch_campaign") },
+        ...(board.reroll ? [{ reroll: footerButton(19, 1, "tzgq.ui.bounty_reroll", true) }] : []),
+        { close: button(29, across(closeX), 1, 16, 16, [
+          { highlight: closeHighlight(tiny) },
+          { icon: image(tiny ? BTB_CLOSE : "textures/tzgq/start_close", tiny ? 1 : 5, tiny ? 1 : 5, tiny ? 14 : 6, tiny ? 14 : 6, 2) },
         ]) },
       ],
     }), bountyPage(index)),

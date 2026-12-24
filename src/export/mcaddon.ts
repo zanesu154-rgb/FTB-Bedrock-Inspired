@@ -369,7 +369,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const campaign = input.config.campaigns.find((entry) => entry.id === page.campaignId);
     const quests = pageNodes(campaign, page.chapterId, page.pageId);
     const geometry = exportedEdges(input.config, page.campaignId, page.chapterId, page.pageId);
-    if (book.target.kind !== "desktop" && page.width > canvas.width) {
+    if (book.target.kind !== "desktop" && book.target.kind !== "full" && page.width > canvas.width) {
       const bounds = pageContentBounds(quests, geometry, input.edgeWidth ?? STROKE);
       if (!bounds || (bounds.left >= 0 && bounds.right <= canvas.width)) page.width = canvas.width;
     }

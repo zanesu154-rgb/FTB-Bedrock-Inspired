@@ -2,7 +2,8 @@ import { newIdentity } from "../../src/store/progressMode";
 import { parseLang } from "../../src/schema/lang";
 import { expect, it } from "vitest";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
-import { bountyBoardUi } from "../../src/export/bountyUi";
+import { bountySignsUi } from "../../src/export/bountySigns";
+import { bountyBoardUi, costTooltip } from "../../src/export/bountyUi";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { bountyBoardSchema } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
@@ -60,7 +61,6 @@ it.each([
 ])("reserves room for the English refresh label without overlapping the header at width $width", metrics => {
   const { board } = fixture();
   const controls = Object.assign({}, ...bountyBoardUi(board, "btb", 80, metrics).controls!);
-  expect(controls.close.hover_control).toBeUndefined();
   const occupied = ["reputation", "heading", "refresh_label", "refresh_time", "close"].map(key => {
     const control = controls[key];
     return { left: Number(control.offset[0]), width: Number(control.size[0]) };
@@ -191,4 +191,33 @@ it("checks every board, and limits that span boards", () => {
   expect(codes().map(issue => issue.code)).not.toContain("bounty.shared_reputation");
   config.bounties = Array.from({ length: 9 }, (_, i) => ({ ...board, id: "b" + i }));
   expect(codes().map(issue => issue.code)).toContain("bounty.boards");
+});
+
+it.each(["btb", "prototype"] as const)("shows that the close button of a %s board can be pressed", skin => {
+  const { board } = fixture();
+  const metrics = { width: 506, height: 318, inset: 7, innerX: 19, innerWidth: 480, top: 23, footer: 18, footerY: 293 };
+  const root = skin === "btb" ? bountyBoardUi(board, skin, 80, metrics) : bountySignsUi(board, 80, metrics, new Map(), undefined, 0).root;
+  const close = Object.assign({}, ...root.controls!).close;
+  expect(close.hover_control).toBe("highlight");
+  const { highlight, icon } = Object.assign({}, ...close.controls);
+  expect(highlight.size).toEqual(["100%", "100%"]);
+  // The cross stays visible above it.
+  expect(icon.layer).toBeGreaterThan(highlight.layer);
+});
+
+it("fits the refresh price to the language in use, even when another one has to wrap", async () => {
+  const { config, lang, skin, board } = fixture();
+  board.reroll = { cost: { type: "xp", unit: "levels", amount: 1 } };
+  board.pools[0].bounties.push(...Array.from({ length: 3 }, (_, i) => ({ ...board.pools[0].bounties[0], id: `more_${i}` })));
+  const { files } = await buildPackFiles({ config, lang, skin: { ...skin, id: "prototype" }, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame });
+  const text = (locale: string) => parseLang(new TextDecoder().decode(files.get(`Quests_RP/texts/${locale}.lang`)));
+  const key = Object.keys(text("en_US")).find(entry => /^tzgq\.hover\.\d+\.tzgq\.bounty\.reroll_need\.1$/.test(entry))!;
+  expect(key).toBeTruthy();
+  for (const locale of ["en_US", "zh_CN", "fr_FR", "ja_JP", "ru_RU"]) {
+    const strings = text(locale);
+    expect(strings[key].replace(/\s+/g, ""), locale).toBe(strings["tzgq.bounty.reroll_need.1"].replace(/\s+/g, ""));
+  }
+  const tooltip = JSON.stringify(costTooltip([1], 160, 0, { en_US: text("en_US"), zh_CN: text("zh_CN") }));
+  expect(tooltip).toContain('"size":["100%c","100%c"]');
+  expect(tooltip).not.toMatch(/"size":\[1\d\d,/);
 });

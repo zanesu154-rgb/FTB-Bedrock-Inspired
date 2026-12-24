@@ -6,6 +6,7 @@ import { siteLanguages, type SiteLocale } from "../i18n/registry";
 import { dictionaries, uiText } from "../i18n/messages";
 import type { LangPack } from "../schema/lang";
 import { parseLang, renderLang } from "../schema/lang";
+import { wrapTooltipKeys } from "./detailUi";
 
 export const gameLocales = [...new Set<SiteLocale>(["en_US", "zh_CN", ...siteLanguages.map(row => row.id)])];
 export type TranslationStatus = {
@@ -59,7 +60,9 @@ export function writeLanguages(files: Map<string, Uint8Array>, template: Map<str
       const resolved = languageTemplate(template, locale, base);
       const fallback = { ...base.zh_CN };
       for (const [key, text] of Object.entries(base.en_US)) if (text.trim()) fallback[key] = text;
-      output.set(locale, generate(locale, { ...fallback, ...resolved }));
+      const table = generate(locale, { ...fallback, ...resolved });
+      wrapTooltipKeys(table, Object.keys(base.en_US));
+      output.set(locale, table);
     }
     for (const key of Object.keys(output.get(locale)!)) {
       if (key.startsWith("tzgq.") && (base.en_US[key]?.trim() || base.zh_CN[key]?.trim())) required.add(key);

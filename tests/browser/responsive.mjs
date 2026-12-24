@@ -161,6 +161,13 @@ try {
     assert(await desktop.locator(".prop-col").isVisible());
     assert.equal(await desktop.locator(".mobile-panel-tabs").isVisible(), false);
     assert.equal(await desktop.locator('[data-quest="ready"]').getAttribute("transform"), worldPosition);
+    // The sizes below are those of a desktop book. fullscreen-book.mjs covers the default one.
+    const useDesktopBook = async () => {
+      await desktop.locator("#details-panel .prop-tabs button").last().click();
+      await desktop.locator("label").filter({ hasText: "目标设备" }).locator("select").selectOption("desktop");
+      await desktop.locator("#details-panel .prop-tabs button").first().click();
+    };
+    await useDesktopBook();
     const assertPageRatio = (w, h) => desktop.waitForFunction(({ w, h }) => {
       const layer = document.querySelector("[data-ui-control=page_layer]");
       if (layer?.offsetWidth !== w || layer?.offsetHeight !== h) return false;
@@ -443,6 +450,10 @@ try {
     await create.getByLabel("项目名").fill("空白测试");
     await create.getByRole("button", { name: "新建", exact: true }).click();
     await desktop.getByText("还没有任务，双击画布添加").waitFor();
+    await useDesktopBook();
+    // A page added now has the size of the desktop canvas.
+    await desktop.locator(".editor-tree").getByRole("button", { name: "+ 新页面" }).click();
+    await desktop.locator('.quest-page-boundary[width="480"]').waitFor({ state: "attached" });
     await desktop.locator(".graph-embedded").dblclick();
     assert.equal(await desktop.locator("[data-quest]").count(), 1);
     assert.equal(await desktop.locator(".inspector-quest").getByLabel("ID", { exact: true }).count(), 0);
@@ -483,6 +494,7 @@ try {
     await sample.getByRole("button", { name: "新建", exact: true }).click();
     const readyNode = graph.locator('[data-quest="ready"]');
     await readyNode.waitFor();
+    await useDesktopBook();
     const original = await readyNode.boundingBox();
     const originalPosition = await readyNode.getAttribute("transform");
     const full = await graph.boundingBox();

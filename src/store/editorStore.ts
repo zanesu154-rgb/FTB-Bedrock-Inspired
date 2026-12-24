@@ -19,7 +19,7 @@ import { deadlockPath } from "../schema/dependencies";
 import { newExclusiveGroup, tidyExclusiveGroups } from "../schema/exclusive";
 import { conditionTextKey, isConditionTextKey } from "../schema/conditionText";
 import { mergePackResources, type PackCatalog, ITEM_CATALOG, MAIN_PACK_CATALOG, importedNames, readPackImport, readStoredCatalog, readStoredItemNames, type ImportedResources, type ItemNames } from "../editor/mainPack";
-import { DESKTOP_TARGET, defaultPageSize, canvasViewport, projectBook, pageInset, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
+import { DESKTOP_TARGET, FULL_TARGET, defaultPageSize, canvasViewport, projectBook, pageInset, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
 import { firstSafeCenter, inPageSafeArea } from "../editor/safeArea";
 import { create } from "zustand";
 import { edgePolyline, nearestSegment } from "../editor/edgeGeometry";
@@ -518,8 +518,18 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!page || (after && !parent) || !Number.isSafeInteger(count) || count < 1 || count > 100) return false;
       const points = chainPoints(parent ?? at ?? firstSafeCenter, count, axis, !!parent, step)
         .map(point => state.skinId === "journal" ? { ...point, y: Math.max(22, point.y) } : point);
-      if (!canPlace(points, occupied, page)) return false;
-      addNodes(state, points, parent?.id, true);
+      if (canPlace(points, occupied, page)) {
+        addNodes(state, points, parent?.id, true);
+        return true;
+      }
+      // Pages of a full-screen book start small, so they grow with the row, up to the width a computer shows.
+      if (state.bookTarget.kind !== "full" || state.skinId === "journal") return false;
+      const size = {
+        width: Math.max(page.width, Math.min(visibleCanvasGuide(state.bookTarget, state.skinId).width, Math.max(...points.map(({ x }) => x)) + NODE_SIZE)),
+        height: Math.min(4096, Math.max(page.height, Math.max(...points.map(({ y }) => y)) + NODE_SIZE)),
+      };
+      if (!canPlace(points, occupied, size)) return false;
+      addNodes({ ...state, config: resizePageConfig(state, size.width, size.height, { x: 0, y: 0 }) }, points, parent?.id, true);
       return true;
     },
     addFork(after, columnStep, rowStep) {
@@ -881,7 +891,7 @@ export const useEditor = create<EditorState>((set, get) => {
         campaigns: [{
           id: "main", titleKey, progressMode: "solo", quests: [],
           chapters: [{ id: "start", titleKey: chapterKey, icon: "book", order: 1,
-            pages: [{ id: "page_1", ...defaultPageSize() }] }],
+            pages: [{ id: "page_1", ...defaultPageSize(FULL_TARGET) }] }],
         }],
       };
       for (const campaign of config.campaigns) for (const chapter of campaign.chapters) {
@@ -891,7 +901,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const lang = template === "sample" ? sampleLang : Object.fromEntries(defaultLocales(sourceLocale).map(locale => [
         locale, { [titleKey]: defaultText("book", locale), [chapterKey]: defaultText("chapter", locale) },
       ]));
-      await db.projects.add(rowFrom(id, name, config, lang));
+      await db.projects.add({ ...rowFrom(id, name, config, lang), bookTarget: FULL_TARGET });
       set({ projects: [...get().projects, { id, name, updatedAt: Date.now() }] });
       await get().selectProject(id);
       if (get().projectId === id) get().setLocale(sourceLocale);
@@ -2043,7 +2053,7 @@ async function openEditor() {
     const id = crypto.randomUUID();
     const config = loadSampleConfig();
     config.sounds = { questComplete: { source: "vanilla", id: "random.orb" } };
-    await db.projects.add(rowFrom(id, defaultText("sample", boot.locale), config, sampleLang));
+    await db.projects.add({ ...rowFrom(id, defaultText("sample", boot.locale), config, sampleLang), bookTarget: FULL_TARGET });
     rows = await db.projects.toArray();
   }
   useEditor.setState({ projects: rows.map((row) => ({ id: row.id, name: row.name, updatedAt: row.updatedAt })), publicAssets: true });
@@ -2195,6 +2205,15 @@ function currentPage(config: QuestConfig, campaignId: string, chapterId: string,
 function placementInBook(state: EditorState, page: { width: number; height: number }, node: { x: number; y: number; frameSize?: number }) {
   const { config, campaignId, chapterId, pageId } = state;
   if (inPageSafeArea(node, page)) return { config, x: node.x, y: node.y };
+  if (state.bookTarget.kind === "full") {
+    // Centred on every screen, so the page only grows as far as the new node needs.
+    const half = frameSize(node) / 2 + 8;
+    const x = Math.max(0, Math.ceil(half - node.x)), y = Math.max(0, Math.ceil(half - node.y));
+    const width = Math.max(page.width, Math.ceil(node.x + half)) + x, height = Math.max(page.height, Math.ceil(node.y + half)) + y;
+    if (width > Math.max(page.width, visibleCanvasGuide(state.bookTarget, state.skinId).width) || height > 4096) return;
+    const grown = resizePageConfig(state, width, height, { x, y });
+    return { x: node.x + x, y: node.y + y, config: grown };
+  }
   const book = canvasViewport(projectBook(config.campaigns, state.bookTarget, state.skinId), state.skinId);
   if (page.height > book.height || (book.target.kind !== "desktop" && page.width > book.width)) return;
   const offset = pageInset(book, page);

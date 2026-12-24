@@ -12,8 +12,36 @@ export const BOOK_EXTRA_WIDTH = BOOK_SIDEBAR_WIDTH + 15;
 export const BOOK_EXTRA_HEIGHT = 52;
 const SCREEN_PADDING = 16;
 
-export type BookTarget = { kind: "desktop" | "phone" } | { kind: "custom"; width: number; height: number };
+export type BookTarget = { kind: "full" | "desktop" | "phone" } | { kind: "custom"; width: number; height: number };
 export const DESKTOP_TARGET: BookTarget = { kind: "desktop" };
+/** The book fills the screen (docs/spec/fullscreen-book.md). New projects start with it. */
+export const FULL_TARGET: BookTarget = { kind: "full" };
+/** Screens in GUI units: a phone at 100% (measured in game on 2026-12-24) and a 16:9 computer at the default scale. */
+export const FULL_SCREENS = { phone: { width: 482, height: 216 }, desktop: { width: 640, height: 360 } } as const;
+/** What the frame, title and footer take besides the canvas. BTB uses its compact chrome at every size. */
+const FULL_CHROME = { default: { width: BOOK_EXTRA_WIDTH, height: BOOK_EXTRA_HEIGHT }, btb: { width: 20, height: 39 } };
+
+/** The canvas of a full-screen book on one screen. The exported pack never contains these numbers. */
+export function fullCanvas(screen: { width: number; height: number }, skin?: SkinId) {
+  const chrome = skin === "btb" ? FULL_CHROME.btb : FULL_CHROME.default;
+  return { width: Math.max(1, screen.width - SCREEN_PADDING - chrome.width), height: Math.max(1, screen.height - SCREEN_PADDING - chrome.height) };
+}
+
+/** Quests farther than half of these widths from the middle of the page are cut off on that screen. */
+export function fullGuides(skin: SkinId) {
+  const visible = (screen: { width: number; height: number }) => canvasViewport(fullCanvas(screen, skin), skin);
+  return { phone: visible(FULL_SCREENS.phone), desktop: visible(FULL_SCREENS.desktop) };
+}
+
+/**
+ * The area background placements refer to. A full-screen canvas has no size of its own: pictures that
+ * scroll belong to the page, and fixed ones are placed around the middle of the desktop canvas.
+ */
+export function backgroundArea(target: BookTarget, skin: SkinId, canvas: { width: number; height: number },
+  page: { width: number; height: number } | undefined, scroll?: string) {
+  if (target.kind !== "full") return canvas;
+  return scroll === "scroll" && page ? page : fullGuides(skin).desktop;
+}
 export const PHONE_GUI = { width: 427, height: 240 };
 export const DESKTOP_CANVAS = { width: 480, height: 270 };
 export const PHONE_CANVAS = { width: 360, height: 170 };
@@ -35,7 +63,7 @@ export const PHONE_CANVAS = { width: 360, height: 170 };
 export const DESKTOP_MAX_CANVAS = { width: 512, height: 292 };
 
 export function defaultPageSize(target: BookTarget = DESKTOP_TARGET) {
-  return target.kind === "phone" ? PHONE_CANVAS : target.kind === "custom" ? { width: target.width, height: target.height } : DESKTOP_CANVAS;
+  return target.kind === "full" ? { width: 340, height: 140 } : target.kind === "phone" ? PHONE_CANVAS : target.kind === "custom" ? { width: target.width, height: target.height } : DESKTOP_CANVAS;
 }
 
 export function projectBook(campaigns: readonly {
@@ -50,7 +78,8 @@ export function projectBook(campaigns: readonly {
   const grown = Math.max(DESKTOP_CANVAS.width, ...pages.map(page => page.width + 2 * border));
   const width = Math.min(DESKTOP_MAX_CANVAS.width, grown);
   const minimumHeight = Math.min(280, Math.floor(width * 0.55));
-  const size = target.kind === "custom" ? { width: target.width, height: target.height } :
+  // A full-screen book is designed for the smallest screen; the pack turns the frame into percentages.
+  const size = target.kind === "full" ? fullCanvas(FULL_SCREENS.phone, skin) : target.kind === "custom" ? { width: target.width, height: target.height } :
     target.kind === "phone" ? PHONE_CANVAS : {
       width, height: Math.min(DESKTOP_MAX_CANVAS.height, Math.max(DESKTOP_CANVAS.height, minimumHeight)),
     };
@@ -95,7 +124,7 @@ export function pageInset(canvas: { width: number; height: number; target?: Book
   const center = (available: number, authored: number) => Math.floor((available - authored) / 2);
   const x = center(canvas.width, page.width);
   const y = center(canvas.height, page.height);
-  return { x: canvas.target && canvas.target.kind !== "desktop" ? Math.max(0, x) : x, y: Math.max(0, y) };
+  return { x: canvas.target && canvas.target.kind !== "desktop" && canvas.target.kind !== "full" ? Math.max(0, x) : x, y: Math.max(0, y) };
 }
 
 /**
@@ -103,7 +132,11 @@ export function pageInset(canvas: { width: number; height: number; target?: Book
  * grows. Pages scroll vertically in game, so with a page the bottom line follows the page
  * height instead of capping it.
  */
-export function visibleCanvasGuide(target: BookTarget, skin: SkinId, page?: { height: number }) {
+export function visibleCanvasGuide(target: BookTarget, skin: SkinId, page?: { width?: number; height: number }) {
+  if (target.kind === "full") {
+    const { desktop } = fullGuides(skin);
+    return { x: page?.width === undefined ? 0 : (page.width - desktop.width) / 2, y: 0, width: desktop.width, height: Math.max(desktop.height, page?.height ?? 0) };
+  }
   const size = target.kind === "phone" ? PHONE_CANVAS
     : target.kind === "custom" ? { width: target.width, height: target.height }
     : DESKTOP_MAX_CANVAS;

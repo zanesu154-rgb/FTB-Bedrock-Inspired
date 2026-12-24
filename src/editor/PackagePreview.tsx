@@ -17,7 +17,7 @@ import { closedRoutes, exclusivePeers, type ClosedRoutes } from "../schema/exclu
 import { questVisibility } from "./visibility";
 import { useAnimatedEntityIcon, useAnimatedIconSequence, useIconFrame } from "./entityArtMotion";
 import { LayeredPicture } from "./RecipePicture";
-import { frameSize } from "./geometry";
+import { CANVAS_Y, frameSize } from "./geometry";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
@@ -43,7 +43,7 @@ import { demoClocks, demoFrame } from "./tour/demo";
 import { publicUrl } from "../publicUrl";
 import { expandChestControl } from "../export/chestTemplates";
 import type { useComparison } from "./useComparison";
-import { GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, canvasViewport, pageInset, projectBook } from "./canvasFit";
+import { FULL_SCREENS, GUI_SCALES, PHONE_GUI, SCREEN_PRESETS, bookSize, canvasViewport, fullCanvas, pageInset, projectBook } from "./canvasFit";
 import { Fragment, useContext, useLayoutEffect, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { controlRect } from "./uiLayout";
 import { simulationMetrics, type GuiScale, type Simulation } from "./guiLayout";
@@ -285,6 +285,12 @@ function bookQuest(state: ReturnType<typeof useEditor.getState>, current?: strin
   return (quests.find(quest => quest.id === selected) ?? here.find(quest => quest.id === current) ?? here[0])?.id ?? null;
 }
 
+/** Phone screens measured in game, in GUI units, by the interface size in the game's settings. Shown at GUI scale 3. */
+const fullPhones = [
+  { id: "phone100", scale: "100%", ...FULL_SCREENS.phone },
+  { id: "phone80", scale: "80%", width: 603, height: 270 },
+];
+
 export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proofOpen, setProofOpen, comparison, proofPanel, proofHost, phone, previewLocale, reference, referenceControls, simulation, setSimulation, zoom, bountyOpen, onBounty }: {
   onSkippedPages: (ids: string[]) => void;
   resetSimulation: number; liveOnly?: boolean; proofOpen: boolean; setProofOpen: (open: boolean) => void; comparison: ReturnType<typeof useComparison>;
@@ -315,8 +321,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const previewConfig = artifact ? ready?.inputs.config : undefined;
   const [error, setError] = useTransientError();
   const { resolution, guiScale } = simulation;
-  const defaultPreset = resolution.width === PHONE_GUI.width && resolution.height === PHONE_GUI.height ? "phone" : SCREEN_PRESETS.some(preset => preset.width === resolution.width && preset.height === resolution.height)
-    ? `${resolution.width}x${resolution.height}` : "custom";
+  const defaultPreset = fullPhones.find(entry => entry.width * 3 === resolution.width && entry.height * 3 === resolution.height)?.id ?? (resolution.width === PHONE_GUI.width && resolution.height === PHONE_GUI.height ? "phone" : SCREEN_PRESETS.some(preset => preset.width === resolution.width && preset.height === resolution.height)
+    ? `${resolution.width}x${resolution.height}` : "custom");
   const [preset, setPreset] = useState(defaultPreset);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const setResolution = (value: Simulation["resolution"]) => setSimulation({ ...simulation, resolution: value });
@@ -578,7 +584,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   }, [campaign, fallbackChapter, state.openPage]);
   const authored = chapter?.pages.find(({ id }) => id === state.pageId);
   const book = projectBook(config.campaigns, bookTarget, skinId);
-  const canvas = canvasViewport(book, skinId);
+  const fullBook = bookTarget.kind === "full" && skinId !== "journal";
+  let canvas = canvasViewport(book, skinId);
   const artifactPage = artifact?.built.pages.find((entry) =>
     entry.campaignId === state.campaignId && entry.chapterId === state.chapterId && entry.pageId === state.pageId);
   // Before the first pack exists (or for a page it does not have yet) draw the shell live.
@@ -1449,7 +1456,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     if (isControl(control)) {
       // Edit and player views share one surface so every control sits where the game puts it.
       const journalBook = paperBoard || journal && (!editing || !!activeDetail);
-      const fitFrame = journalBook ? { width: JOURNAL_BOOK[0] + 16, height: JOURNAL_BOOK[1] + 16 } : skinId === "btb" && bookTarget.kind === "phone" ? btbPhoneFit(book) : undefined;
+      const fitFrame = journalBook ? { width: JOURNAL_BOOK[0] + 16, height: JOURNAL_BOOK[1] + 16 } : fullBook ? FULL_SCREENS.phone : skinId === "btb" && bookTarget.kind === "phone" ? btbPhoneFit(book) : undefined;
       const { gui } = simulationMetrics(space, screen, scale, book, fitFrame);
       // Use the same GUI bounds that determine the phone canvas height.
       // Without proof tools the journal fills the canvas instead of simulating a whole game screen.
@@ -1457,6 +1464,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const surface = (journal || paperBoard) ? !journalFit ? screen : { width: JOURNAL_FRAME.width * gui.scale, height: JOURNAL_FRAME.height * gui.scale } : tools.frame && !tools.taskFit ? {
         width: tools.frame.width * gui.scale, height: tools.frame.height * gui.scale,
       } : screen;
+      // The frame follows this screen, so the canvas does too.
+      if (fullBook) canvas = canvasViewport({ ...book, ...fullCanvas({ width: surface.width / gui.scale, height: surface.height / gui.scale }, skinId) }, skinId);
       const fit = Math.min(space.width / surface.width, space.height / surface.height, phone ? Infinity : 1);
       // Snap the combined GUI and viewport scale to whole device pixels, unless even 1× cannot fit.
       // Browser zoom changes the CSS pixel, so snapping to CSS pixels would shrink the book when zooming in.
@@ -1466,7 +1475,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const rect = controlRect({ x: 0, y: 0, width: surface.width / gui.scale, height: surface.height / gui.scale }, control);
       // Only the detail body should occupy the preview width, independent of book chrome.
       const layer = editedLayer || detailEntry && control.controls?.find(group => group[`tzgq_detail_${detailEntry.id}`])?.[`tzgq_detail_${detailEntry.id}`];
-      const body = layer && layer.controls?.find(group => group.body)?.body;
+      const drawnBody = layer && layer.controls?.find(group => group.body)?.body;
+      const body = drawnBody?.max_size && (editing || boardEditing) ? { ...drawnBody, size: drawnBody.max_size as UiControl["size"] } : drawnBody;
       const crop = widthFit && body && layer ? controlRect(controlRect(rect, layer), body)
         : undefined;
       const frameRect = crop ?? rect;
@@ -1483,7 +1493,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         textures: liveShell ? liveTextures : artifact!.textures, slots, page,
         text: key => claimLabel && key === "tzgq.ui.inspect" ? uiText("ui.simulateClaim", previewLocale) : text(key),
         act, contextQuest, rootData, bounty: bountyOpen, paperBoard,
-        phone: preset === "phone", phoneTarget: bookTarget.kind === "phone",
+        phone: preset.startsWith("phone"), phoneTarget: bookTarget.kind === "phone", full: fullBook, editingDetail: editing || boardEditing,
         phoneOverflowNodes: new Map([...nodes.values()].map(quest => [quest.id, Math.ceil(
           quest.x + frameSize(quest) / 2 + offset.x - canvas.width,
         )])),
@@ -1493,18 +1503,23 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         const signs = signBoard(skinId);
         const inner = findControl(control, "inner");
         const card = inner && findControl(inner, "bounty_slot_1");
-        const [width, height] = (inner?.size ?? []) as number[];
+        const bookRect = findControl(control, boardControl("tzgq_bounty_board", boardIndex));
+        const area = inner && bookRect ? controlRect(controlRect(rect, bookRect), inner) : undefined;
+        const { width, height } = area ?? { width: 0, height: 0 };
+        // The signs of a full-screen board keep the size they have on the smallest screen.
+        const signArea = fullBook ? { width: book.width, height: bookSize(book).height - CANVAS_Y - 7 } : { width, height };
+        const signsX = (width - signArea.width) / 2;
         if (card) {
           const pool = openPool(openBoard, boardSelection.kind === "info" ? undefined : boardSelection.id);
-          const layout = signLayout(width, height, 0);
+          const layout = signLayout(signArea.width, signArea.height, 0);
           const [cardWidth, cardHeight] = signs ? [layout.width, layout.height] : card.size as number[];
-          const columns = signs ? 2 : Math.max(1, Math.min(4, Math.floor((width - 6) / (cardWidth + 12))));
-          const step = (width - 6) / columns, row = cardHeight + 6;
-          const at = signs ? layout.at : (index: number) => ({ x: index % columns * step + (step - cardWidth) / 2, y: 3 + Math.floor(index / columns) * row });
+          const columns = signs ? 2 : Math.max(1, Math.min(4, Math.floor((signArea.width - 6) / (cardWidth + 12))));
+          const step = (signArea.width - 6) / columns, row = cardHeight + 6;
+          const at = signs ? (index: number) => ({ x: layout.at(index).x + signsX, y: layout.at(index).y }) : (index: number) => ({ x: signsX + index % columns * step + (step - cardWidth) / 2, y: 3 + Math.floor(index / columns) * row });
           const m = bountyMetadataStart(d, page.detailSlots);
           sceneBase.boardEditor = <BoardList board={openBoard} pool={pool} selected={boardSelection.kind === "bounty" ? boardSelection.id : undefined}
             width={width} height={height} card={{ width: cardWidth, height: cardHeight }} columns={columns} at={at}
-            contentHeight={count => signs ? signLayout(width, height, count).contentHeight : 6 + Math.ceil(count / columns) * row}
+            contentHeight={count => signs ? signLayout(signArea.width, signArea.height, count).contentHeight : 6 + Math.ceil(count / columns) * row}
             caption={signs ? undefined : cardHeight - 12} open={id => { selectBounty({ kind: "bounty", id }); setDetail(id); }} add={() => { const id = addBounty(pool.id); if (id) setDetail(id); }}
             draw={(offer, activate) => {
               const wood = bountyWood(offer), sign = signStatus({ offer, status: "offered" }, 0);
@@ -1556,7 +1571,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const pageOnly = tools.taskFit && !activeDetail && !detailEditor && !proofOpen;
       const editor = editing && <>
         <ExportedLayerContext.Provider value={exportedLayer}>
-          <TouchGraph.Provider value={{ ...tools, detail: !!detail }}><GraphCanvas pageOnly={pageOnly} /></TouchGraph.Provider>
+          <TouchGraph.Provider value={{ ...tools, detail: !!detail }}><GraphCanvas pageOnly={pageOnly} view={fullBook ? canvas : undefined} /></TouchGraph.Provider>
         </ExportedLayerContext.Provider>
         {!nodes.size &&
           <div className="canvas-empty">{uiText("ui.doubleClickTheCanvasToAddYourFirst")}</div>}
@@ -1712,13 +1727,18 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       <label>{uiText("ui.screenSimulation")} <MiddleSelect aria-label={uiText("ui.screenSimulation")} value={preset} onChange={(event) => {
         const value = event.target.value;
         setPreset(value);
-        if (value === "phone") {
+        const phoneScreen = fullPhones.find(entry => entry.id === value);
+        if (phoneScreen) {
+          setSimulation({ resolution: { width: phoneScreen.width * 3, height: phoneScreen.height * 3 }, guiScale: 3 });
+        } else if (value === "phone") {
           setSimulation({ resolution: PHONE_GUI, guiScale: 1 });
         } else if (value !== "custom") {
           const [width, height] = value.split("x").map(Number);
-          setResolution({ width, height });
+          // Phone screens fix the scale, which would make a computer's book tiny.
+          setSimulation({ resolution: { width, height }, guiScale: preset.startsWith("phone") ? "auto" : guiScale });
         }
       }}>
+        {fullBook && fullPhones.map(({ id, width, height, scale }) => <option key={id} value={id}>{uiText("ui.phone")} {scale}（{width}×{height}）</option>)}
         {SCREEN_PRESETS.map(({ width, height }) => <option key={width} value={`${width}x${height}`}>{width}×{height}{skinId === "btb" && width === 1920 ? " · 16:9" : skinId === "btb" && width / height === 19.5 / 9 ? " · 19.5:9" : ""}</option>)}
         {skinId === "btb" && <>
           <option value="2340x1080">2340×1080 · 19.5:9</option>
@@ -1828,6 +1848,9 @@ type Scene = {
   paperBoard?: boolean;
   phone: boolean;
   phoneTarget: boolean;
+  /** The page stays in the middle of the screen and is cut off on both sides, as in game. */
+  full?: boolean;
+  editingDetail?: boolean;
   phoneOverflowNodes: Map<string, number>;
   drawerOpen: boolean;
   toggleDrawer: () => void;
@@ -1965,6 +1988,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const visible = control.bindings?.find(({ target_property_name }) => target_property_name === "#visible");
   if (visible && !previewVisible(visible.source_property_name ?? "",
     control.collection_index === 0 ? scene.rootData : slot?.data ?? slot?.texture ?? "")) return null;
+  // The editor lays its fields over a detail of full height, on any screen.
+  if (name === "body" && scene.editingDetail && control.max_size) control = { ...control, size: control.max_size as UiControl["size"] };
   if (scene.paperBoard) control = layoutPaperControl(control, parent, scene);
   const tooltip = drawTooltip(name, control, scene);
   if (tooltip) return tooltip;
@@ -1976,7 +2001,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const entryGroup = scene.entryShift && /^(condition|reward)_(?:[a-z]+_)?(\d+)(?:_[a-z]+)?$/.exec(name);
   // Export centers desktop pages, even when wider than the graph. The
   // browser needs a nonnegative origin to make the entire page reachable.
-  if (name === "page_layer" && !scene.editor) {
+  if (name === "page_layer" && !scene.editor && !scene.full) {
     placed.x = Math.max(0, placed.x);
     placed.width = scene.pageSize.width;
   }
@@ -2091,8 +2116,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const fixed = canScroll ? control.controls?.filter(g => Object.keys(g)[0].startsWith("custom_bg")) ?? [] : [];
   const moving = fixed.length ? { ...control, controls: control.controls?.filter(g => !fixed.includes(g)) } : control;
   const boardList = name === "inner" ? scene.boardEditor : undefined;
-  if (boardList) control = { ...control, controls: control.controls?.filter(group => !Object.keys(group).some(key => key === "signs_port" || key.startsWith("bounty_slot_"))) };
-  const horizontal = canScroll && !scene.phoneTarget;
+  if (boardList) control = { ...control, controls: control.controls?.filter(group => !Object.keys(group).some(key => key === "signs_port" || key === "bounty_grid" || key.startsWith("bounty_slot_"))) };
+  const horizontal = canScroll && !scene.phoneTarget && !scene.full;
   const fontScale = control.font_scale_factor === "$btb_title_scale" ? (scene.phone ? 0.8 : 1) : Number(control.font_scale_factor ?? 1);
   const about = name === "sign_about";
   // Signs grow their text with the planks, so their lines follow the font.
@@ -2136,8 +2161,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     }}>{label && <McText text={label} />}</div>}
     {/^recipe_\d+$/.test(name) ? <RecipePictures control={control} scene={scene} /> : null}
     {canScroll ? <div className="preview-scroll-extent" style={{
-      position: "relative", height: scene.pageSize.height, pointerEvents: "none",
-      width: horizontal ? scene.pageSize.width : Math.min(rect.width, scene.pageSize.width),
+      position: "relative", height: scene.full ? Math.max(rect.height, scene.pageSize.height) : scene.pageSize.height, pointerEvents: "none",
+      width: scene.full ? rect.width : horizontal ? scene.pageSize.width : Math.min(rect.width, scene.pageSize.width),
       overflow: scene.phoneTarget && scene.pageSize.width > rect.width ? "clip" : undefined,
     }}>
       {fixed.map(group => {
@@ -2149,7 +2174,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
           </div>
         </div>;
       })}
-      {drawChildren(moving, rect, scene, slot)}
+      {drawChildren(moving, scene.full ? { ...rect, height: Math.max(rect.height, scene.pageSize.height) } : rect, scene, slot)}
     </div> : name === "page_layer" && scene.editor ? null : drawChildren(/^recipe_\d+$/.test(name)
       ? { ...control, controls: control.controls?.filter(group => !isRecipePicture(group)) } : control, rect, scene, slot)}
     {boardList}
