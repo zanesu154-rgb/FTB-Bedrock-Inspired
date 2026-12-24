@@ -4,6 +4,7 @@ import { validate } from "../../src/schema/validate";
 import { context, loadSampleConfig } from "../helpers";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import aliases from "../../src/editor/itemArtAliases.json";
 import releaseIndex from "../fixtures/release-name-index.json";
 import { GENERATED_VANILLA_NAMES } from "../../src/skin/vanilla-icons.generated";
 import { detailName } from "../../src/export/detailUi";
@@ -32,6 +33,14 @@ it("has bilingual names for Release blocks and items outside the documented allo
   }).sort();
   console.log(`Release name coverage: ${ids.length - missing.length}/${ids.length}. Known missing: ${missing.filter(id => knownMissing.has(id)).join(", ") || "none"}`);
   expect(missing.filter(id => !knownMissing.has(id))).toEqual([]);
+});
+
+// The deployment checks the finished artwork, which is too late to find out about an alias.
+it("gives artwork only to IDs that have a name", () => {
+  expect(Object.keys(aliases).filter(id => {
+    const name = GENERATED_VANILLA_NAMES[`item/minecraft:${id}`];
+    return !knownMissing.has(id) && (!name?.en_US.trim() || !name.zh_CN.trim());
+  })).toEqual([]);
 });
 
 it("resolves legacy variants and honors imported names in the editor and export", () => {
