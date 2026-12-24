@@ -207,9 +207,13 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
     setPageSize(null);
   }
   useEffect(() => {
-    if (!demoFrame) return releaseNode;
-    const leave = () => { if (capture.current) cancelPointer(); };
+    // Switching to another app can swallow the release, which would leave the drag hanging.
+    const leave = () => { if (capture.current || drag.current) cancelPointer(); };
     window.addEventListener("blur", leave);
+    if (!demoFrame) return () => {
+      window.removeEventListener("blur", leave);
+      releaseNode();
+    };
     document.documentElement.addEventListener("pointerleave", leave);
     return () => {
       window.removeEventListener("blur", leave);
@@ -325,14 +329,16 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
   const left = startX - book.width / zoom;
   const top = startY - book.height / zoom;
   const desktop = bookTarget.kind === "desktop";
+  // The lines follow the page while its edges are dragged, so nothing jumps on release.
+  const sized = visibleCanvasGuide(bookTarget, skinId, pageSize ?? page ?? undefined);
   const guide = journal ? { x: 0, y: 0, width: JOURNAL_FLOW.inner.width, height: JOURNAL_FLOW.inner.height }
-    : visibleCanvasGuide(bookTarget, skinId, page ?? undefined);
+    : { ...sized, x: sized.x + (pageSize?.x ?? 0), y: sized.y + (pageSize?.y ?? 0) };
   // The book grows with its widest page up to the largest canvas, so a page may reach the guide line.
   const maxWidth = desktop || full || bookTarget.kind === "phone" ? guide.width : undefined;
   const phoneLimit = guide.x + guide.width;
   // The page stays in the middle of a full-screen book, so the phone's edges are as far from the middle on both sides.
   const phoneHalf = full ? fullGuides(skinId).phone.width / 2 : 0;
-  const pageMiddle = (page?.width ?? 0) / 2;
+  const pageMiddle = (pageSize?.x ?? 0) + (pageSize ?? page ?? { width: 0 }).width / 2;
   const editingWidth = Math.max(bounds.right, book.width - inset.x) - left + book.width / zoom;
   const editingHeight = Math.max(bounds.bottom, book.height - inset.y) - top + (journal ? 0 : book.height / zoom);
   const phoneLabel = uiText("ui.phoneViewWidthWidth").replace("{width}", String(guide.width));
@@ -673,6 +679,8 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
       }}
       onPointerLeave={() => setCursor(undefined)}
       onPointerMove={(event) => {
+        // The button went up while another window had the pointer.
+        if (event.isTrusted && event.pointerType === "mouse" && !event.buttons && drag.current) return cancelPointer();
         if (event.pointerType !== "touch" && viewport.current?.querySelector(".quest-map-svg")) setCursor(pointOf(event));
         if (capture.current) {
           if (capture.current.id !== event.pointerId) return;
@@ -870,7 +878,7 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
             </mask>;
           })}</defs>
           {!journal && paintLayers(false)}
-          {!journal && exported && <foreignObject className="exported-page-layer exported-edge-layer" x={draftPage.x} y={draftPage.y}
+          {!journal && exported && <foreignObject className="exported-page-layer exported-edge-layer" x={0} y={0}
             width={exported.width} height={exported.height} pointerEvents="none">
             <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.edges}</div>
           </foreignObject>}
@@ -941,7 +949,7 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
             );
           })}
           {journal && <JournalLines paths={edgePaths.filter(path => !path.hidden)} />}
-          {!journal && exported && <foreignObject ref={textures.ref} className="exported-page-layer exported-node-layer" x={draftPage.x} y={draftPage.y}
+          {!journal && exported && <foreignObject ref={textures.ref} className="exported-page-layer exported-node-layer" x={0} y={0}
             width={exported.width} height={exported.height} pointerEvents="none">
             <div className="json-ui-scene" style={{ position: "relative", width: exported.width, height: exported.height }}>{exported.nodes}</div>
           </foreignObject>}
@@ -1053,17 +1061,17 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
             <defs><pattern id="page-overflow-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="9" stroke="var(--game-overflow)" strokeOpacity={0.12} strokeWidth={4} />
             </pattern></defs>
-            <rect x={left} y={top} width={-left} height={editingHeight} fill="url(#page-overflow-hatch)" />
-            <rect x={0} y={top} width={left + editingWidth} height={-top} fill="url(#page-overflow-hatch)" />
-            {guide.x > (full ? 0 : left) && <rect x={left} y={0} width={guide.x - left} height={top + editingHeight} fill="url(#page-overflow-hatch)" />}
-            <rect x={guide.x + guide.width} y={0} width={Math.max(0, left + editingWidth - guide.x - guide.width)}
-              height={top + editingHeight} fill="url(#page-overflow-hatch)" />
+            {/* Everything past the lines: above, then left and right of them. */}
+            <rect x={left} y={top} width={editingWidth} height={Math.max(0, guide.y - top)} fill="url(#page-overflow-hatch)" />
+            <rect x={left} y={guide.y} width={Math.max(0, guide.x - left)} height={Math.max(0, top + editingHeight - guide.y)} fill="url(#page-overflow-hatch)" />
+            <rect x={guide.x + guide.width} y={guide.y} width={Math.max(0, left + editingWidth - guide.x - guide.width)}
+              height={Math.max(0, top + editingHeight - guide.y)} fill="url(#page-overflow-hatch)" />
             {[guide.x, guide.x + guide.width].map(x => <line key={x} data-canvas-x={x}
               x1={x} x2={x} y1={top} y2={top + editingHeight} className="page-warning-line" />)}
             {full && [pageMiddle - phoneHalf, pageMiddle + phoneHalf].map(x => <line key={"phone" + x} data-phone-x={x}
               x1={x} x2={x} y1={top} y2={top + editingHeight} className="page-warning-line page-phone-line" />)}
             {full && ([["ui.phone", phoneHalf], ["ui.desktop", guide.width / 2]] as const).map(([name, half]) => <text key={name} className="canvas-guide-label"
-              x={pageMiddle + half - 3} y={page.height + 10}>{uiText(name)}</text>)}
+              x={pageMiddle + half - 3} y={draftPage.y + draftPage.height + 10}>{uiText(name)}</text>)}
             {/* Pages scroll vertically in game, so there is no bottom line. */}
             <line data-canvas-y={guide.y} x1={left} x2={left + editingWidth} y1={guide.y} y2={guide.y} className="page-warning-line" />
           </g>
