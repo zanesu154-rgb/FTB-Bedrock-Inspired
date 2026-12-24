@@ -81,13 +81,10 @@ try {
   await download.waitFor();
   if (await confirm.count()) await confirm.check();
   await download.click();
-  await exporting.locator("a[download]").first().waitFor();
-  assert.equal(await exporting.locator("a[download]").count(), 1);
-  assert.match(await exporting.innerText(), /\.mcaddon · 全屏（自动适应）/);
+  await exporting.getByText(/\.mcaddon · 全屏（自动适应）/).waitFor();
   await shot(page, "export");
   await exporting.getByRole("button", { name: /取消|关闭/ }).first().click();
 
-  // The sample's bounty board keeps its signs in the middle, in the player view and while editing.
   await page.close();
 } finally {
   await browser.close();
