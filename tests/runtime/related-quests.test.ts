@@ -55,16 +55,16 @@ const parts = (text: string) => [text.split(/_{2,}/)[0].split("|").filter(Boolea
 it("lists prerequisites, unfinished ones first, and leaves out hidden quests", async () => {
   const { rows, preview, done, first, veiled, second } = await book({ deps: true });
   expect(rows().map((row: any) => row.id)).toEqual([undefined, first.id, undefined, undefined, undefined, undefined]);
-  expect(rows()[2].text).toBe("|blank|");
+  expect(rows()[2].text).toBe("n|blank|");
   done.add(first.id).add(second.id);
   expect(rows().map((row: any) => row.id)).toEqual([undefined, veiled.id, first.id, undefined, undefined, undefined]);
-  expect(rows()[2].text).toContain("|complete|");
+  expect(rows()[2].text).toMatch(/^c\|name\|/);
   expect(rows().map((row: any) => parts(row.text))).toEqual(preview().map(parts));
 });
 
 it("shows hidden prerequisites as ??? or names the first quest to finish", async () => {
   const secret = await book({ deps: true, hidden: "secret" });
-  expect(secret.rows()[2]).toEqual({ text: expect.stringContaining("|secret|"), id: undefined });
+  expect(secret.rows()[2]).toEqual({ text: expect.stringContaining("tzgq.rel.secret"), id: undefined });
   expect(secret.rows()[2].text).not.toContain("|need|");
   const hint = await book({ deps: true, hidden: "hint" });
   expect(hint.rows()[2]).toEqual({ text: expect.stringContaining(`tzgq.rel.need.trail.${hint.first.id}`), id: hint.first.id });

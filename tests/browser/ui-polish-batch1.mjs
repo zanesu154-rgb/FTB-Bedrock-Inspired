@@ -52,7 +52,7 @@ try {
     // 2. Quest inspector checkboxes: each on its own row, no overlap, vertical center diff <= 1px
     const checkSwitchRows = async (themeLabel) => {
       const rows = await page.evaluate(() => {
-        return [...document.querySelectorAll(".inspector-quest .switch-row")].map(label => {
+        return [...document.querySelectorAll(".inspector-quest .switch-row:not([data-related] *)")].map(label => {
           const input = label.querySelector('input[type="checkbox"]');
           const img = label.querySelector("img");
           const span = label.querySelector("span");

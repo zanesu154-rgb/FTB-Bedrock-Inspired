@@ -23,8 +23,8 @@ const TITLE = 10;
 const MATERIALS = 17;
 const GAP = 6;
 /** The description keeps to the left of the divider at x 175; the scroll area starts at x 9. */
-const DESCRIPTION_WIDTH = 160;
-const COLUMN = 170;
+export const DESCRIPTION_WIDTH = 160;
+export const COLUMN = 170;
 
 const box = (x: number, y: number, width: number | string, height: number | string): UiControl => ({
   anchor_from: "top_left", anchor_to: "top_left", offset: [x, y], size: [width, height],
@@ -86,7 +86,7 @@ export function recipeRows(quest: Quest, id: string, width: number, art: Art, in
   ]);
 }
 
-/** The description and the recipes or related quests side by side; both columns scroll together. */
+/** The description and the recipes side by side; both columns scroll together. Related quests go below the description. */
 export function recipeDetailContent(quest: Quest, id: string, art: Art, related?: Group[]): UiControl {
   let y = 0;
   const rows = (quest.recipes ?? []).map((recipe, i): Group => {
@@ -97,13 +97,13 @@ export function recipeDetailContent(quest: Quest, id: string, art: Art, related?
   });
   const description: Group = { description: { ...box(0, 0, DESCRIPTION_WIDTH, "default"), type: "label", text: quest.descriptionKey,
     localize: true, text_alignment: "center", layer: 3 } };
-  const stack = (x: number, width: number, controls: Group[]): UiControl => ({ ...box(x, 0, width, "100%c"), type: "stack_panel", orientation: "vertical", controls });
+  const left = related && { ...box(0, 0, DESCRIPTION_WIDTH, "100%c"), type: "stack_panel", orientation: "vertical",
+    controls: [description, { related_gap: { type: "panel", size: [DESCRIPTION_WIDTH, GAP] } }, ...related] } satisfies UiControl;
   return {
     // The taller column sets the height.
     ...box(0, 0, "100%", "100%cm"), type: "panel",
-    // Related quests take the right column, or go below the description when recipes need that.
-    controls: related && !rows.length ? [description, { related: stack(COLUMN, RECIPE_WIDTH, related) }] : [
-      related ? { left: stack(0, DESCRIPTION_WIDTH, [description, { related_gap: { type: "panel", size: [DESCRIPTION_WIDTH, GAP] } }, ...related]) } : description,
+    controls: [
+      left ? { left } : description,
       { recipes: { ...box(COLUMN, 0, RECIPE_WIDTH, Math.max(0, y - GAP)), type: "panel", controls: rows } },
     ],
   };

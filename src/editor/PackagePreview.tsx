@@ -1,6 +1,6 @@
 import "./journalRewardDialog.css";
 import { RELATED_FLAGS, relatedRows, relatedSetup, relatedSlotTexts } from "../schema/related";
-import { relatedStart } from "../export/relatedUi";
+import { RELATED_ICON, RELATED_TEXTURE, relatedStart } from "../export/relatedUi";
 import { linkAt, pageNodes, placeOf, type PageNode } from "../schema/links";
 import { signBoard, signInk, signKey, signLayout } from "../export/bountySigns";
 import { TOOLTIP_MAX_WIDTH, textWidth, wrapTooltipText } from "../export/tooltipText";
@@ -1045,7 +1045,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const relatedShown = detailEntry && !bountyDetail ? relatedOf(detailEntry.quest) : [];
     if (detailEntry?.quest.related && page.detailSlots) {
       const idle = !confirmBatch && !lotteryPreview && choicePreview === null;
-      relatedSlotTexts(relatedShown, campaign.id, idle).forEach((data, index) => addData(relatedStart(d, page.detailSlots!) + index, data));
+      relatedSlotTexts(relatedShown, campaign.id, idle, !!detailEntry.quest.recipes?.length).forEach((data, index) => addData(relatedStart(d, page.detailSlots!) + index, data));
     }
     if (detailEntry) {
       const { quest } = detailEntry;
@@ -2012,7 +2012,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     {control.controls?.flatMap(group => Object.entries(group)).map(([key, item]) => {
       const row = /^related_(\d+)$/.test(key) && Object.values(item.controls?.[0] ?? {})[0];
       const data = row ? scene.slots[Number(row.collection_index) - 1]?.data : undefined;
-      if (row && (!data || data === "|blank|")) return null;
+      if (row && (!data || data.includes("|blank|"))) return null;
       const height = row ? data!.includes("|need|") ? 22 : 12 : item.size?.[1];
       return drawControl(key, { ...item, size: [item.size![0], height!] }, { x: 0, y: 0, width: Number(control.size?.[0]), height: 10 }, scene, inherited);
     })}
@@ -2152,7 +2152,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const scrollPort = name === "graph_port" && !scene.editor;
   const previewGraph = name === "graph" && !scene.editor;
   const flowPort = !!scene.flowSlots && name === "viewport";
-  const descScroll = name === "signs_port" || scene.paperBoard && (name === "body" || name === "viewport") || name === "description_scroll" || name === "chapter_port" || flowPort;
+  const descScroll = name === "signs_port" || scene.paperBoard && (name === "body" || name === "viewport") || name === "description_scroll" || name === "related_scroll" || name === "chapter_port" || flowPort;
   const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
   const canScroll = scrollPort || directViewport;
   const fixed = canScroll ? control.controls?.filter(g => Object.keys(g)[0].startsWith("custom_bg")) ?? [] : [];
@@ -2235,7 +2235,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     </Fragment>;
   }
   const rendered = !canScroll && !descScroll ? element() : <PreviewScroll key={key} style={style}
-    horizontal={horizontal} thickness={flowPort ? 2 : name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
+    horizontal={horizontal} thickness={flowPort ? 2 : name === "description_scroll" || name === "related_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
     texture={scene.textures.get(scene.scrollThumb?.texture ?? "")} alpha={scene.scrollThumb?.alpha}>
     {element}
   </PreviewScroll>;
@@ -2272,6 +2272,7 @@ function RecipePictures({ control, scene }: { control: UiControl; scene: Scene }
  */
 function boundTexture(source: string | undefined, slot: { data?: string; texture?: string } | undefined) {
   if (source === STATUS_BADGE_TEXTURE) return `${STATUS_BADGE_PREFIX}${slot?.data?.[0] ?? "n"}`;
+  if (source === RELATED_TEXTURE) return RELATED_ICON + (slot?.data?.[0] ?? "n");
   if (source === NODE_FRAME_TEXTURE) return slot?.data?.slice(2);
   if (source?.endsWith(" + '_backing')")) return slot?.data?.replace(/_no_chains$/, "_backing");
   const prefix = source && /'%\.(\d+)s' \*/.exec(source);

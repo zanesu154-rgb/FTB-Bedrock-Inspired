@@ -38,7 +38,7 @@
 .recipe-sources .recipe-open { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .recipe-sources .recipe-open:is(:hover, :focus-visible) { border-color: var(--accent); }
 
-.recipe-list { display: grid; gap: 6px; }
+:is(.recipe-list, .related-list) { display: grid; gap: 6px; }
 .recipe-row { display: flex; align-items: center; gap: 2px; }
 .recipe-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; }
 .recipe-open > span:nth-child(2) { min-width: 0; display: grid; }

@@ -8,12 +8,13 @@ export const RELATED_LIMIT = 4;
 export const RELATED_SLOTS = RELATED_LIMIT + 2;
 /** Flags come first in a slot's text, padded to this width; the language key follows. Mirrored in ui/chest.js. */
 export const RELATED_FLAGS = 96;
-export const RELATED_KEYS = { deps: "tzgq.rel.deps", quests: "tzgq.rel.quests" } as const;
+export const RELATED_KEYS = { deps: "tzgq.rel.deps", quests: "tzgq.rel.quests", secret: "tzgq.rel.secret" } as const;
 export const relatedNeedKey = (campaignId: string, questId: string) => `tzgq.rel.need.${campaignId}.${questId}`;
 
 type Setting = NonNullable<Quest["related"]>;
 /** What the script needs: `quests` holds the author's picks and then the quests the description links to. */
-export type RelatedSetup = { deps?: true; quests?: string[]; hidden?: Setting["hidden"] };
+export type RelatedSetup = { deps?: true; quests?: string[]; hidden?: Setting["hidden"];
+  /** The section goes below the description, because recipes take the right column. */ below?: true };
 type Strings = { [locale: string]: Record<string, string> | undefined } | LangPack;
 
 /** Quests the description links to, in any language. */
@@ -34,7 +35,7 @@ export function relatedSetup(campaign: Pick<Campaign, "quests">, quest: Quest, l
   const quests = [...new Set([...quest.related.quests ?? [], ...linkedQuestIds(campaign, quest, lang)])]
     .filter(id => id !== quest.id && known.has(id) && !(deps && quest.deps.includes(id)));
   if (!deps && !quests.length) return undefined;
-  return { ...(deps ? { deps } : {}), ...(quests.length ? { quests } : {}), ...(quest.related.hidden ? { hidden: quest.related.hidden } : {}) };
+  return { ...(deps ? { deps } : {}), ...(quests.length ? { quests } : {}), ...(quest.related.hidden ? { hidden: quest.related.hidden } : {}), ...(quest.recipes?.length ? { below: true } : {}) };
 }
 
 /** The most rows this quest can fill, headings included. */
@@ -86,16 +87,19 @@ export function relatedRows(campaign: Pick<Campaign, "quests">, quest: Quest, se
 
 const flagged = (flags: string, key = "") => flags.padEnd(RELATED_FLAGS, "_") + key;
 
+/** The first letter of a row's text names its picture (relatedUi.ts); headings use the empty picture "n". */
+export const relatedCode = (state: string) => state === "claimable" ? "q" : state[0];
+
 /** Slot texts for the rows. A row that takes a second line is announced by the row above it as well, because
  * clicking a row takes its item away for a moment. */
-export function relatedSlotTexts(rows: readonly RelatedRow[], campaignId: string, clickable = true) {
+export function relatedSlotTexts(rows: readonly RelatedRow[], campaignId: string, clickable = true, below?: boolean) {
   return Array.from({ length: RELATED_SLOTS }, (_, index) => {
     const row = rows[index], next = rows[index + 1];
-    if (!row) return "|blank|";
+    if (!row) return "n|blank|";
     const after = next?.kind === "secret" && next.need ? "|nneed|" : "";
     const press = clickable ? "|press|" : "";
-    if (row.kind === "heading") return flagged("|head|" + after, row.key);
-    if (row.kind === "quest") return flagged(`|name|${press}|${row.state}|${after}`, row.quest.titleKey);
-    return row.need ? flagged(`|secret||need|${press}|locked|${after}`, relatedNeedKey(campaignId, row.need.id)) : flagged("|secret||locked|" + after);
+    if (row.kind === "heading") return flagged("n|head|" + (index || below ? "" : "|side|") + after, row.key);
+    if (row.kind === "quest") return flagged(relatedCode(row.state) + "|name|" + press + after, row.quest.titleKey);
+    return row.need ? flagged("l|need|" + press + after, relatedNeedKey(campaignId, row.need.id)) : flagged("l|name|" + after, RELATED_KEYS.secret);
   });
 }

@@ -50,7 +50,7 @@ export function RelatedQuests({ quest, onChange }: { quest: Quest; onChange: (pa
       </>}
     </div>;
   };
-  return <div className="recipe-list" {...attributes} data-related-form="">
+  return <div className="related-list" {...attributes} data-related-form="">
     <Switch checked={!!related} onChange={enabled => onChange({ related: enabled ? { deps: true } : undefined })}>{uiText("ui.related.show")}</Switch>
     {related && <>
       <Switch checked={!!related.deps} onChange={enabled => set({ deps: enabled || undefined })}>{uiText("ui.related.listDeps")}</Switch>

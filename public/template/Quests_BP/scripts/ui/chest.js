@@ -252,18 +252,21 @@ function relatedRows(view, quest, snapshot) {
     const target = campaign.questsById.get(id);
     if (!target) return [];
     const shown = visibility(target);
-    if (shown === "visible") return [{ id, flags: `|name||${stateFor(scope, campaign, target, undefined, snapshot)}|`, key: target.titleKey }];
+    if (shown === "visible") {
+      const state = stateFor(scope, campaign, target, undefined, snapshot);
+      return [{ id, flags: (state === "claimable" ? "q" : state[0]) + "|name|", key: target.titleKey }];
+    }
     if (shown === "hidden" && !setup.hidden) return [];
     // Names only a quest the player can already see, so nothing is given away.
     const need = setup.hidden === "hint" && (target.reveal?.quests ?? target.deps).map(id => campaign.questsById.get(id))
       .find(entry => entry && !complete(entry.id) && visibility(entry) === "visible");
-    return [need ? { id: need.id, flags: "|secret||need||locked|", key: `tzgq.rel.need.${campaign.id}.${need.id}`, need: true } : { flags: "|secret||locked|" }];
+    return [need ? { id: need.id, flags: "l|need|", key: `tzgq.rel.need.${campaign.id}.${need.id}`, need: true } : { flags: "l|name|", key: "tzgq.rel.secret" }];
   };
   const picks = (setup.quests ?? []).flatMap(show).slice(0, RELATED_LIMIT);
   const deps = setup.deps ? [...new Set(quest.deps)].sort((a, b) => complete(a) - complete(b)).flatMap(show).slice(0, RELATED_LIMIT - picks.length) : [];
   return [
-    ...(deps.length ? [{ flags: "|head|", key: "tzgq.rel.deps" }, ...deps] : []),
-    ...(picks.length ? [{ flags: "|head|", key: "tzgq.rel.quests" }, ...picks] : []),
+    ...(deps.length ? [{ flags: "n|head|", key: "tzgq.rel.deps" }, ...deps] : []),
+    ...(picks.length ? [{ flags: "n|head|", key: "tzgq.rel.quests" }, ...picks] : []),
   ];
 }
 
@@ -271,7 +274,8 @@ function relatedRows(view, quest, snapshot) {
 function fillRelated(view, snapshot) {
   const { detail } = view;
   // Quests without the section have no controls for these slots.
-  if (!layouts[view.campaign.id][detail.quest.chapterId][detail.quest.pageId].sections?.[detail.quest.id]) return;
+  const setup = layouts[view.campaign.id][detail.quest.chapterId][detail.quest.pageId].sections?.[detail.quest.id];
+  if (!setup) return;
   const rows = relatedRows(view, detail.quest, snapshot);
   const idle = !detail.pending && !detail.lottery && !Number.isInteger(detail.choice);
   for (let i = 0; i < RELATED_SLOTS; i++) {
@@ -279,9 +283,9 @@ function fillRelated(view, snapshot) {
     const pressable = idle && row?.id !== undefined;
     // The row above announces a second line, because a click takes this row's item for a moment.
     detail.slots[detail.slots.length - RELATED_SLOTS + i] = row ? {
-      text: relatedText(row.flags + (pressable ? "|press|" : "") + (rows[i + 1]?.need ? "|nneed|" : ""), row.key),
+      text: relatedText(row.flags + (i || setup.below ? "" : "|side|") + (pressable ? "|press|" : "") + (rows[i + 1]?.need ? "|nneed|" : ""), row.key),
       ...(pressable ? { action: { kind: "related_quest", id: row.id } } : {}),
-    } : { text: "|blank|" };
+    } : { text: "n|blank|" };
   }
 }
 

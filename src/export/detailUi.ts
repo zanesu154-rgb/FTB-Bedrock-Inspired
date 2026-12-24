@@ -30,7 +30,7 @@ import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
 import { JOURNAL_BOOK } from "./journal";
 import { recipeFluids } from "../schema/recipe";
 import { fluidText, recipeMaterialsText, recipeTitle } from "./recipeText";
-import { recipeContentName } from "./recipeUi";
+import { COLUMN, DESCRIPTION_WIDTH, recipeContentName } from "./recipeUi";
 import { RELATED_SLOTS } from "../schema/related";
 import { potionName, potionTexture } from "../schema/potions";
 import type { Bounty, RecipeCell, Station } from "../schema/quest";
@@ -481,6 +481,42 @@ export function countBadgeBase(x: number, y: number): UiControl {
 
 export const DETAIL_DESC_CONTENT = "detail_desc_content";
 
+/** The scrolling area between the goals and the buttons. */
+function detailScroll(x: number, width: number, content: string, variables: Partial<UiControl> = {}): UiControl {
+  return {
+    ...box(x, 104, width, 88), type: "panel", layer: 2, clips_children: true,
+    controls: [{
+      "scroll@common.scrolling_panel": {
+        ...box(0, 0, "100%", "100%"),
+        $show_background: false,
+        $scrolling_content: `chest.${content}`,
+        $scrolling_content_anchor_from: "top_left",
+        $scrolling_content_anchor_to: "top_left",
+        $allow_scrolling_even_when_content_fits: false,
+        ...variables,
+        $scroll_size: [5, "100%"],
+        $scroll_size_touch: [5, "100%"],
+        $scroll_bar_left_padding_size: [2, 0],
+        $scroll_bar_right_padding_size: [0, 0],
+        $scroll_bar_left_padding_size_touch: [2, 0],
+        $scroll_bar_right_padding_size_touch: [0, 0],
+        $scroll_bar_contained_touch: false,
+        $view_port_size_touch: ["fill", "100%"],
+        $scroll_box_visible_touch: false,
+        $scroll_track_image_control: "common.empty_panel",
+        $scroll_box_mouse_image_control: "chest.graph_scroll_thumb",
+        $scroll_box_touch_image_control: "chest.graph_scroll_thumb",
+        $scrolling_pane_size: ["100%", "100%"],
+        $scrolling_pane_offset: [0, 0],
+      },
+    }],
+  };
+}
+
+/** One section for every quest without recipes: the script fills in the rows, so a book pays for its controls once. */
+export const RELATED_CONTENT = "detail_recipes_related";
+const relatedSection = (slot: number): UiControl => gate("|side|", slot, detailScroll(9 + COLUMN, 332 - COLUMN, RELATED_CONTENT));
+
 export function detailDescContentTemplate(): UiControl {
   return {
     ...box(0, 0, "100%", "100%c"),
@@ -850,11 +886,11 @@ export function detailRewardDialogs(
   ];
 }
 
-export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipViewport) {
+export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipViewport, relatedSlot?: number) {
   const { shield, underlay, overlay } = sharedDetailControls(d, skin, viewport);
   return {
     underlay: detailLayer(DETAIL_PANEL_MARKER, skin, underlay, shield),
-    overlay: detailLayer(DETAIL_PANEL_MARKER, skin, overlay),
+    overlay: detailLayer(DETAIL_PANEL_MARKER, skin, relatedSlot === undefined ? overlay : [{ related_scroll: relatedSection(relatedSlot) }, ...overlay]),
   };
 }
 
@@ -906,34 +942,9 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
       ...box(175, 102, 1, 93), type: "image", texture: skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE,
       alpha: skin === "btb" ? 0.25 : 0.28, layer: 1, keep_ratio: false,
     } }] : []),
-    { description_scroll: {
-      ...box(9, 104, 332, 88), type: "panel", layer: 2, clips_children: true,
-      controls: [{
-        "scroll@common.scrolling_panel": {
-          ...box(0, 0, "100%", "100%"),
-          $show_background: false,
-          $scrolling_content: `chest.${columns ? recipeContentName(id) : DETAIL_DESC_CONTENT}`,
-          $scrolling_content_anchor_from: "top_left",
-          $scrolling_content_anchor_to: "top_left",
-          $allow_scrolling_even_when_content_fits: false,
-          ...(columns ? {} : { $desc_text: quest.descriptionKey }),
-          $scroll_size: [5, "100%"],
-          $scroll_size_touch: [5, "100%"],
-          $scroll_bar_left_padding_size: [2, 0],
-          $scroll_bar_right_padding_size: [0, 0],
-          $scroll_bar_left_padding_size_touch: [2, 0],
-          $scroll_bar_right_padding_size_touch: [0, 0],
-          $scroll_bar_contained_touch: false,
-          $view_port_size_touch: ["fill", "100%"],
-          $scroll_box_visible_touch: false,
-          $scroll_track_image_control: "common.empty_panel",
-          $scroll_box_mouse_image_control: "chest.graph_scroll_thumb",
-          $scroll_box_touch_image_control: "chest.graph_scroll_thumb",
-          $scrolling_pane_size: ["100%", "100%"],
-          $scrolling_pane_offset: [0, 0],
-        },
-      }],
-    } },
+    // Beside related quests the text keeps to the left; the scroll bar takes 7 units.
+    { description_scroll: detailScroll(9, quest.recipes || !routes?.related ? 332 : DESCRIPTION_WIDTH + 7,
+      quest.recipes ? recipeContentName(id) : DETAIL_DESC_CONTENT, quest.recipes ? {} : { $desc_text: quest.descriptionKey }) },
     ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
       const { x, y } = entryPosition(91, i, quest.conditions.length);
       const slot = d + entrySlot("condition", i);

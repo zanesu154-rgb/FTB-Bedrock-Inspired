@@ -20,7 +20,8 @@ import { addSelectedSeriesLanguage } from "./bookModals";
 import { journalRaster } from "./journalRaster";
 import { journalAssets, journalBaseAssets } from "../skin/journalAssets";
 import { colorDescriptions } from "./journalLinks";
-import { addRelatedLanguage, relatedSetups } from "./relatedUi";
+import { addRelatedLanguage, RELATED_ICON, relatedSetups } from "./relatedUi";
+import { relatedCode } from "../schema/related";
 import type { JournalLines } from "./journalUi";
 import { JOURNAL_WRAP, JOURNAL_WRAP_KEY, journalLines } from "./journal";
 import { journalLang } from "../skin/journalLang";
@@ -768,7 +769,13 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
   for (const name of ["detail_check_incomplete", "detail_check_ready", "start_badge_ready", "detail_divider", "detail_arrow_left", "detail_arrow_right", "vanilla_torch", "icon_lock", "secret_mark", "question_icon", "sidebar_current", "sidebar_group_open", "sidebar_group_closed", "sidebar_new"]) copyTexture(input, put, `${name}.png`);
-  if (!journal && related.length) for (const state of ["locked", "active", "claimable", "complete"]) copyTexture(input, put, `related_${state}.png`);
+  if (related.length) {
+    for (const state of ["locked", "active", "claimable", "complete"]) {
+      put(`Quests_RP/${RELATED_ICON}${relatedCode(state)}.png`, input.template.get(`Quests_RP/textures/tzgq/${journal ? "journal/journal_state_" : "related_"}${state}.png`)!);
+    }
+    // Headings, and the moment a clicked row has no item.
+    for (const none of ["n", ""]) put(`Quests_RP/${RELATED_ICON}${none}.png`, encodePNG(new Uint8Array(4), 1, 1));
+  }
   if (!journal && input.config.campaigns.some(campaign => campaign.quests.length)) {
     for (const [code, source] of Object.entries(STATUS_BADGE_SOURCES)) {
       put(`Quests_RP/${STATUS_BADGE_PREFIX}${code}.png`, files.get(`Quests_RP/textures/tzgq/${source}.png`)!);

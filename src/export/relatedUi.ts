@@ -9,7 +9,8 @@ import { subtractAll } from "./uiExpression";
 
 type Group = Record<string, UiControl>;
 /** What one quest's section can show; rows it can never fill are not exported. */
-export type RelatedRows = { rows: number; hint: boolean };
+export type RelatedRows = { rows: number; hint: boolean; /** Both groups are listed, so a row further down can be a heading. */ second: boolean };
+export const RELATED_ICON = "textures/tzgq/related_";
 
 /** The section's slots follow every other slot of the detail. */
 export const relatedStart = (detailStart: number, detailSlots: number) => detailStart + detailSlots - RELATED_SLOTS;
@@ -21,6 +22,8 @@ const details = { binding_type: "collection_details", binding_collection_name: c
 const hover = { binding_type: "collection", binding_collection_name: collection, binding_name: "#hover_text" };
 const view = (source_property_name: string, target_property_name = "#visible"): UiBinding => ({ binding_type: "view", source_property_name, target_property_name });
 const has = (tag: string) => `(not ((#hover_text - '${tag}') = #hover_text))`;
+// The first letter names the state, as on the nodes of the graph.
+export const RELATED_TEXTURE = `('${RELATED_ICON}' + ('%.1s' * ${NORMALIZED_HOVER}))`;
 // The language key follows a flag field of a fixed width, so the script decides which quest a row names.
 const rowText = subtractAll(NORMALIZED_HOVER, `('%.${RELATED_FLAGS}s' * ${NORMALIZED_HOVER})`);
 
@@ -36,14 +39,14 @@ const when = (slot: number, condition: string, control: UiControl): UiControl =>
 });
 
 const styles = {
-  dark: { icon: "textures/tzgq/related_", highlight: "textures/tzgq/start_hover", alpha: 0.25,
+  dark: { highlight: "textures/tzgq/start_hover", alpha: 0.25,
     text: [1, 1, 1], heading: [0.05, 0.9, 0.9], need: [1, 0.83, 0.35], shadow: true },
-  paper: { icon: "textures/tzgq/journal/journal_state_", highlight: "textures/tzgq/journal/journal_highlight", alpha: 0.5,
+  paper: { highlight: "textures/tzgq/journal/journal_highlight", alpha: 0.5,
     text: [0.2, 0.15, 0.11], heading: [168 / 255, 106 / 255, 0], need: [168 / 255, 106 / 255, 0], shadow: false },
 } as const;
 
 /** One panel per row, for a vertical stack. Unused rows take no height. */
-export function relatedControls(start: number, { rows, hint }: RelatedRows, width: number, style: keyof typeof styles): Group[] {
+export function relatedControls(start: number, { rows, hint, second }: RelatedRows, width: number, style: keyof typeof styles): Group[] {
   const look = styles[style];
   const label = (text: string, x: number, y: number, color: readonly number[]): UiControl => ({
     // One line: a longer name ends in "...".
@@ -62,18 +65,17 @@ export function relatedControls(start: number, { rows, hint }: RelatedRows, widt
   return Array.from({ length: rows }, (_, index): Group => {
     const slot = start + index;
     const leaf: Group[] = index ? [
-      ...["locked", "active", "claimable", "complete"].map((state): Group => ({
-        ["state_" + state]: when(slot, has(`|${state}|`), { ...place(1, 1, 9, 9, 2), type: "image", texture: look.icon + state }),
-      })),
+      { related_state: { ...place(1, 1, 9, 9, 2), type: "image", texture: RELATED_ICON + "n", collection_index: slot,
+        bindings: [hover, view(RELATED_TEXTURE, "#texture"), view(has("|"))] } },
       { related_name: bound(slot, "|name|", label("#text", 13, 1, look.text)) },
-      { related_secret: when(slot, has("|secret|"), label("???", 13, 1, look.text)) },
+      ...(hint ? [{ related_secret: when(slot, has("|need|"), label("???", 13, 1, look.text)) }] : []),
       { press: when(slot, has("|press|"), press(0, ROW)) },
     ] : [];
     return { ["related_" + index]: panel([width, "100%cm"], [
       // Clicking takes the row's item for a moment, so its height may not depend on that item: an empty slot
       // still counts as shown, and the row above asks for the second line as well.
       { line: when(slot, "((#hover_text - '|blank|') = #hover_text)", panel(["100%", ROW], [
-        { related_heading: bound(slot, "|head|", label("#text", 0, 1, look.heading)) },
+        ...(!index || second && index > 1 && index < rows - 1 ? [{ related_heading: bound(slot, "|head|", label("#text", 0, 1, look.heading)) }] : []),
         ...leaf,
       ])) },
       ...(hint && index ? [
@@ -96,6 +98,7 @@ export const relatedSetups = (config: QuestConfig, lang: LangPack): RelatedSetup
 export function addRelatedLanguage(strings: Record<string, string>, config: QuestConfig, setups: RelatedSetups, locale: SiteLocale) {
   if (!setups.length) return;
   strings[RELATED_KEYS.deps] = message(locale, "ui.related.deps");
+  strings[RELATED_KEYS.secret] = "???";
   strings[RELATED_KEYS.quests] = message(locale, "ui.related");
   for (const { campaignId, quest, setup } of setups) {
     const campaign = config.campaigns.find(entry => entry.id === campaignId)!;

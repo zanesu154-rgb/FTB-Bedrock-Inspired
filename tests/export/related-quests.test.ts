@@ -27,12 +27,20 @@ it.each(["adrift", "btb", "journal"] as const)("exports the section in the %s sk
   expect(script).not.toContain("@related");
   const ui = text(pack.files.get("Quests_RP/ui/chest_screen.json"));
   expect(ui.match(/"related_name"/g)!.length).toBeGreaterThan(0);
-  expect(pack.files.has("Quests_RP/textures/tzgq/related_active.png")).toBe(id !== "journal");
+  for (const code of ["l", "a", "q", "c", "n", ""]) expect(pack.files.has(`Quests_RP/textures/tzgq/related_${code}.png`)).toBe(true);
   const strings = text(pack.files.get("Quests_RP/texts/zh_CN.lang"));
   expect(strings).toContain("tzgq.rel.quests=相关任务");
   expect(strings).toContain(id === "journal" ? "§9准备物资§r" : "§b准备物资§r");
   expect(strings).toMatch(/tzgq\.rel\.need\.trail\.\w+=先完成：/);
   expect(text(pack.files.get("Quests_RP/texts/en_US.lang"))).toContain("tzgq.rel.deps=Required quests");
+});
+
+it.each(["adrift", "btb"] as const)("shares one section between all quests without recipes (%s)", async id => {
+  const source = book(), names = async () => text((await build(source, id)).files.get("Quests_RP/ui/chest_screen.json")).match(/"related_name"/g)!.length;
+  const one = await names();
+  for (const entry of source.config.campaigns[0].quests) if (entry.deps.length) entry.related = { deps: true, quests: ["nether"].filter(id => id !== entry.id && !entry.deps.includes(id)), hidden: "hint" };
+  for (const entry of source.config.campaigns[0].quests) if (entry.related && !entry.related.quests!.length) delete entry.related.quests;
+  expect(await names()).toBeLessThanOrEqual(one + 2);
 });
 
 it("adds nothing to books that do not use it", async () => {

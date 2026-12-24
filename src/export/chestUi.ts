@@ -21,7 +21,7 @@ import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { DETAIL_DESC_CONTENT, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailDescContentTemplate, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, questDetailUi, scrollBlocker, sharedDetailLayers } from "./detailUi";
+import { RELATED_CONTENT, DETAIL_DESC_CONTENT, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailDescContentTemplate, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, questDetailUi, scrollBlocker, sharedDetailLayers } from "./detailUi";
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { BuiltPage } from "./layout";
 import { PIN_START, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER } from "./contract";
@@ -405,7 +405,9 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons, { rivals, closable, related: !!related }),
   })));
   const firstDetailPage = pages.find(page => page.details?.length);
-  const sharedDetail = !journal && firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport);
+  const beside = journal ? [] : pages.flatMap(page => page.details ?? []).flatMap(({ quest, related }) => related && !quest.recipes ? [related] : []);
+  const relatedSlot = relatedStart(modalStart - detailSlots, detailSlots);
+  const sharedDetail = !journal && firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport, beside.length ? relatedSlot : undefined);
   const detailControls = sharedDetail ? [
     { [DETAIL_SHARED_UNDERLAY]: sharedDetail.underlay },
     ...details,
@@ -433,10 +435,14 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollContents: Record<string, UiControl> = {};
   if (!journal) {
     const offers = boards.flatMap(board => board.pools.flatMap(pool => pool.bounties)).map(offer => ({ id: bountyDetailId(offer.id), quest: bountyQuest(offer), related: undefined }));
-    for (const { id, quest, related } of [...pages.flatMap(page => page.details ?? []), ...offers]) if (quest.recipes || related) {
+    for (const { id, quest, related } of [...pages.flatMap(page => page.details ?? []), ...offers]) if (quest.recipes) {
       scrollContents[recipeContentName(id)] = recipeDetailContent(quest, id, { stations, textures: releaseTextures, strips: iconStrips, animations: usedAnims },
-        related && relatedControls(relatedStart(modalStart - detailSlots, detailSlots), related, RECIPE_WIDTH, "dark"));
+        related && relatedControls(relatedSlot, related, RECIPE_WIDTH, "dark"));
     }
+    if (beside.length) scrollContents[RELATED_CONTENT] = { ...box([0, 0], ["100%", "100%cm"]), type: "panel", controls: [{ related: {
+      ...box([0, 0], [RECIPE_WIDTH, "100%c"]), type: "stack_panel", orientation: "vertical",
+      controls: relatedControls(relatedSlot, { rows: Math.max(...beside.map(entry => entry.rows)), second: beside.some(entry => entry.second), hint: beside.some(entry => entry.hint) }, RECIPE_WIDTH, "dark"),
+    } }] };
   }
   const scrollChrome: Record<string, UiControl>[] = [];
   const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
