@@ -85,6 +85,9 @@ it("paints parts, pictures and frames in order", () => {
   expect(pixel(1, 1)).toEqual([200, 10, 10, 255]);
   expect(pixel(20, 2)).toEqual([55, 55, 55, 255]);
   expect(pixel(24, 8)).toEqual([139, 139, 139, 255]);
+  // Outlines from a pack go over the slot frame.
+  const over = decode(paintStation({ ...station, parts: [{ kind: "image", assetId: "img_a", x: 20, y: 2, width: 18, height: 18, front: true, turn: 1 }] }, art, () => solid(18, 18, [9, 9, 9, 255])));
+  expect([...over.data.slice((8 * over.width + 24) * 4, (8 * over.width + 24) * 4 + 4)]).toEqual([9, 9, 9, 255]);
 });
 
 it("cuts off empty space and notices slots on top of each other", () => {

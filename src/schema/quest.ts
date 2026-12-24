@@ -304,12 +304,15 @@ const stationSlot = z.object({
   frame: z.enum(["none", "slot", "large"]),
   required: z.literal(true).optional(),
 }).strict();
+const quarterTurns = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 const stationPart = z.discriminatedUnion("kind", [
   /** Clockwise quarter turns; x and y are the top left of the turned picture. */
-  z.object({ kind: z.literal("arrow"), x: pixel, y: pixel, turn: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional() }).strict(),
+  z.object({ kind: z.literal("arrow"), x: pixel, y: pixel, turn: quarterTurns.optional() }).strict(),
   z.object({ kind: z.enum(["plus", "flame", "energy"]), x: pixel, y: pixel }).strict(),
   /** A picture of the author's, stored with the project's background images. */
-  z.object({ kind: z.literal("image"), assetId: configId, x: pixel, y: pixel, width: pixels, height: pixels }).strict(),
+  z.object({ kind: z.literal("image"), assetId: configId, x: pixel, y: pixel, width: pixels, height: pixels,
+    /** Drawn over the slot frames instead of under them. */
+    front: z.literal(true).optional(), turn: quarterTurns.optional() }).strict(),
 ]);
 /** A machine page of the author's own, for showing recipes. */
 const station = z.object({

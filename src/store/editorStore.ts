@@ -37,6 +37,7 @@ import { samePageDepEdges, pageEdges } from "../schema/edges";
 import { isAt, linkAt, nodeAt, pageNodes, placeNode, pruneLinks, withLinks, type PageNode } from "../schema/links";
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { usesStructures, isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig, type Recipe, type RecipeCell, type Station } from "../schema/quest";
+import { mergeUi } from "../editor/stationSource";
 import { mapRecipes, moveCells, type SlotMoves } from "../schema/station";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
 import { backgroundFileError, backgroundTotalBytes, backgroundTotalError, usedBackgroundIds } from "../export/background";
@@ -926,11 +927,12 @@ export const useEditor = create<EditorState>((set, get) => {
     async removeProject(id = get().projectId ?? undefined) {
       if (!id) return;
       await waitForProjectSave(id);
-      await db.transaction("rw", db.projects, db.sessions, db.blobs, db.comparisons, async () => {
+      await db.transaction("rw", [db.projects, db.sessions, db.blobs, db.comparisons, db.packUi], async () => {
         await db.projects.delete(id);
         await db.sessions.delete(id);
         await db.blobs.where("projectId").equals(id).delete();
         await db.comparisons.delete(id);
+        await db.packUi.where("projectId").equals(id).delete();
       });
       pendingMigration.delete(id);
       savedCatalogs.delete(id);
@@ -1813,24 +1815,31 @@ export const useEditor = create<EditorState>((set, get) => {
       const singleFolder = folder && files.every(file => file.webkitRelativePath.startsWith(folder + "/"));
       if (!files.length || (!append && files.length !== 1 && !singleFolder)) throw new Error("ui.selectOnlyOneMainPack");
       const archives = files.filter(file => /\.(mcaddon|mcpack|zip)$/i.test(file.name));
-      const { catalog: imported, usedArchives, catalogs, references, structures, lootTables, recipes } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
+      const { catalog: imported, usedArchives, catalogs, references, structures, lootTables, recipes, interfaces } = await readPackImport(await Promise.all(archives.map(file => file.arrayBuffer())),
         files.filter(file => !archives.includes(file)));
       const names = singleFolder ? [folder] : archives.filter((_, i) => usedArchives.has(i)).map(file => file.name);
       const count = Object.keys(imported).length + [...structures.values()].reduce((sum, group) => sum + Object.keys(group).length, 0)
         || [...lootTables.values()].reduce((sum, group) => sum + Object.keys(group).length, 0)
-        || [...recipes.values()].reduce((sum, lines) => sum + lines.length, 0);
+        || [...recipes.values()].reduce((sum, lines) => sum + lines.length, 0)
+        || [...interfaces.values()].reduce((sum, ui) => sum + ui.stations.length, 0);
       if (!count || !names.length) throw new Error("ui.noItemBlockOrEntityDefinitionsFoundImport");
       const current = get().packCatalog;
       if (append && !current.packs.length) throw new Error("ui.importTheMainPackFirst");
-      const added = (singleFolder ? [{ name: folder, resources: imported, lootTables: Object.assign(Object.create(null), ...lootTables.values()), recipes: [...recipes.values()].flat(), structures: structures.get(0) ?? {}, references: [...references.values()].flat() }] : archives.flatMap((file, index) =>
-        usedArchives.has(index) ? [{ name: file.name, lootTables: lootTables.get(index), recipes: recipes.get(index) ?? [], structures: structures.get(index) ?? {}, resources: catalogs.get(index) ?? {}, references: references.get(index) ?? [] }] : [])).map((pack, index) => ({
-          ...pack, id: crypto.randomUUID(), importedAt: Date.now(), kind: (!append && index === 0 ? "main" : "addon") as "main" | "addon",
+      const added = (singleFolder ? [{ name: folder, resources: imported, lootTables: Object.assign(Object.create(null), ...lootTables.values()), recipes: [...recipes.values()].flat(), pages: interfaces.size ? mergeUi([...interfaces.values()]) : undefined, structures: structures.get(0) ?? {}, references: [...references.values()].flat() }] : archives.flatMap((file, index) =>
+        usedArchives.has(index) ? [{ name: file.name, lootTables: lootTables.get(index), recipes: recipes.get(index) ?? [], pages: interfaces.get(index), structures: structures.get(index) ?? {}, resources: catalogs.get(index) ?? {}, references: references.get(index) ?? [] }] : [])).map((pack, index) => ({
+          ...pack, ui: !!pack.pages, id: crypto.randomUUID(), importedAt: Date.now(), kind: (!append && index === 0 ? "main" : "addon") as "main" | "addon",
         }));
       if (projectId !== get().projectId) return count;
-      const packs = [...(append ? current.packs : []), ...added];
+      const packs = [...(append ? current.packs : []), ...added.map(({ pages: _pages, ...pack }) => pack)];
       const available = new Set(Object.keys(mergePackResources(packs)));
       const next = { packs, legacyAddons: append ? current.legacyAddons : [], removedIds: current.removedIds.filter(id => !available.has(id)) };
       await persistCatalog(projectId, next);
+      // Only custom stations need these, so a full disk must not undo the import.
+      await db.transaction("rw", db.packUi, async () => {
+        const kept = new Set(packs.map(pack => pack.id));
+        await db.packUi.where("projectId").equals(projectId).filter(row => !kept.has(row.id)).delete();
+        await db.packUi.bulkPut(added.flatMap(({ id, pages }) => pages ? { id, projectId, data: new Blob([JSON.stringify(pages)], { type: "application/json" }) } : []));
+      }).catch(() => undefined);
       if (projectId === get().projectId) {
         changePackCatalog(next);
       }
