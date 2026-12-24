@@ -7,14 +7,14 @@ import { subtractAll } from "./uiExpression";
 import { pagePanelLayer } from "./uiLayers";
 import { uiText } from "../i18n/messages";
 import { carouselKey, questCarousel } from "../schema/anyOf";
-import { clipLayer } from "./clipLayer";
+import { clipLayer, fullFixedLayer } from "./clipLayer";
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
 import { SIDEBAR_MARKER_WIDTH, SIDEBAR_NAME_SCALE, SIDEBAR_ROW, sidebarKey } from "./sidebarText";
 import { modalButtons, selectedSeriesKey, type BookModal } from "./bookModals";
 import { PANEL_TEXTURES } from "../skin/frames";
-import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, bookSize, canvasViewport, pageInset, projectBook } from "../editor/canvasFit";
+import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, backgroundArea, bookSize, canvasViewport, pageInset, projectBook } from "../editor/canvasFit";
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
@@ -100,8 +100,20 @@ function drawerVisibility(open: boolean): UiBinding {
   };
 }
 
-function drawerToggles(height: number, width: number, inset: number, top: number): Record<string, UiControl>[] {
-  const y = top + (height - 16) / 2;
+type Book = ReturnType<typeof projectBook>;
+type Frame = { width: number; height: number };
+const isFull = (book: Book) => book.target.kind === "full";
+/** A length that grows with a full-screen frame; the other targets keep the number. */
+const grow = (book: Book, frame: number, value: number): number | string =>
+  !isFull(book) ? value : value === frame ? "100%" : `100% - ${frame - value}px`;
+/** The size of everything that covers the whole frame. The default skin's data root already leaves the margin of 8. */
+const frameSize = (book: Book, frame: Frame, skin: SkinId): NonNullable<UiControl["size"]> =>
+  !isFull(book) ? [frame.width, frame.height] : skin === "btb" ? ["100% - 16px", "100% - 16px"] : FULL_SCREEN;
+
+function drawerToggles(book: Book, frame: number, width: number, inset: number, top: number): Record<string, UiControl>[] {
+  const middle = top + (book.height - 16) / 2;
+  const shift = middle - frame / 2;
+  const y = isFull(book) ? `50% ${shift < 0 ? "-" : "+"} ${Math.abs(shift)}px` : middle;
   return [false, true].map<Record<string, UiControl>>(closes => {
     const name = closes ? DRAWER_CLOSE_CONTROL : DRAWER_OPEN_CONTROL;
     const thumb = image(btbTexture(closes ? "drawer_toggle_close" : "drawer_toggle_open"), [0, 0], [8, 16]);
@@ -123,8 +135,9 @@ function drawerToggles(height: number, width: number, inset: number, top: number
   });
 }
 
+const compactBook = (book: Book) => book.target.kind === "phone" || isFull(book);
 function btbChromeDimensions(book: ReturnType<typeof projectBook>) {
-  return book.target.kind === "phone"
+  return compactBook(book)
     ? { inset: 4, top: 17, bottom: 4, footer: 18 }
     : { inset: 7, top: CANVAS_Y, bottom: BOOK_EXTRA_HEIGHT - CANVAS_Y - FOOTER_HEIGHT, footer: FOOTER_HEIGHT };
 }
@@ -132,7 +145,8 @@ function btbChromeDimensions(book: ReturnType<typeof projectBook>) {
 /** What a phone preview has to show: the compact BTB book is lower than the quest detail that opens over it. */
 export function btbPhoneFit(book: ReturnType<typeof projectBook>) {
   const frame = btbFrame(book);
-  return { width: frame.width, height: Math.max(frame.height, DETAIL_BODY_HEIGHT + 4) };
+  const margin = isFull(book) ? 16 : 0;
+  return { width: frame.width + margin, height: Math.max(frame.height + margin, DETAIL_BODY_HEIGHT + 4) };
 }
 
 export function btbFrame(book: ReturnType<typeof projectBook>) {
@@ -239,10 +253,10 @@ function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], conte
 }
 
 /** Every page of a campaign has the same sidebar slots, so one sidebar per campaign serves them all. */
-function sharedSidebars(pages: BuiltPage[], frame: { width: number; height: number }, foreground: (id: string, questKey?: string) => string,
+function sharedSidebars(pages: BuiltPage[], book: Book, frame: Frame, foreground: (id: string, questKey?: string) => string,
   iconStrips: IconStripRegistry | undefined, usedAnims: UsedFlipAnimations, contents: Record<string, UiControl>, addonHints: boolean): Record<string, UiControl>[] {
   return [...new Map(pages.map(page => [page.campaignId, page])).values()].map(page => ({ [`sidebar_campaign_${page.campaignId}`]: {
-    ...box([0, 0], [frame.width, frame.height], 320), anchor_from: "center", anchor_to: "center",
+    ...box([0, 0], frameSize(book, frame, "adrift"), 320), anchor_from: "center", anchor_to: "center",
     type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(hasTag(campaignTag(page.campaignId)), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
     controls: [{ sidebar_content: { ...sidebarContent(page, foreground, iconStrips, usedAnims, { height: frame.height - 31, contents }, addonHints), layer: 3 } }],
@@ -254,14 +268,14 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
   const { inset, top } = btbChromeDimensions(book);
   const width = Math.min(BOOK_SIDEBAR_WIDTH, book.width);
   return { btb_drawer_chrome: {
-    ...box([0, 0], [frame.width, frame.height], 340),
+    ...box([0, 0], frameSize(book, frame, "btb"), 340),
     anchor_from: "center", anchor_to: "center", type: "collection_panel",
     collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover],
     controls: [
-      { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [inset, top], [DRAWER_RAIL_WIDTH, book.height], 30), keep_ratio: false, bindings: [drawerVisibility(false)] } },
+      { btb_drawer_rail: { ...image(btbTexture("drawer_bg"), [inset, top], [DRAWER_RAIL_WIDTH, grow(book, frame.height, book.height)], 30), keep_ratio: false, bindings: [drawerVisibility(false)] } },
       { btb_drawer: {
-        ...box([inset, top], [width, book.height], 31), type: "collection_panel",
+        ...box([inset, top], [width, grow(book, frame.height, book.height)], 31), type: "collection_panel",
         collection_name: COLLECTION, clips_children: true, bindings: [drawerVisibility(true)],
         controls: [
           { drawer_opaque: { ...image(btbTexture("drawer_opaque"), [0, 0], FULL_SCREEN), alpha: 1, keep_ratio: false } },
@@ -285,7 +299,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
           } })),
         ],
       } },
-      ...drawerToggles(book.height, width, inset, top),
+      ...drawerToggles(book, frame.height, width, inset, top),
     ],
   } } satisfies Record<string, UiControl>;
 }
@@ -323,13 +337,13 @@ function btbChrome(root: UiControl) {
 export const CHEST_TITLE = "§r§0§f§d§r";
 const percent = (value: number) => `${Number(value.toFixed(6))}%`;
 
-function viewportSurfaces(pageHeight: number): Record<string, UiControl>[] {
+function viewportSurfaces(height: number | string): Record<string, UiControl>[] {
   const shade = "textures/tzgq/chest_panel_shade";
   const sidebar = BOOK_SIDEBAR_WIDTH;
   return [
     { sidebar_shade: { ...image(shade, [8, 23], [sidebar, "100% - 31px"]), alpha: 0.8, keep_ratio: false } },
     { sidebar: image("textures/tzgq/start_sidebar", [0, 0], [sidebar + 8, "100%"], 1) },
-    { shell: image("textures/tzgq/start_shell", [sidebar, 0], [`100% - ${sidebar}px`, pageHeight + BOOK_EXTRA_HEIGHT], 1) },
+    { shell: image("textures/tzgq/start_shell", [sidebar, 0], [`100% - ${sidebar}px`, height], 1) },
     { chapters: { ...label("tzgq.ui.chapters", [8, 5], [sidebar - 8, 14], true), color: [0.137, 0.137, 0.137] } },
   ];
 }
@@ -403,20 +417,21 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollChrome: Record<string, UiControl>[] = [];
   const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
   const pageControls = layout ? [{ tzgq_journal: layout.book }, ...journalFlowPages(pages, scrollContents, foreground, iconStrips, usedAnims)] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints) }));
-  const sidebars = skin === "btb" || journal ? [] : sharedSidebars(pages, frame, foreground, iconStrips, usedAnims, scrollContents, addonHints);
+  const sidebars = skin === "btb" || journal ? [] : sharedSidebars(pages, book, frame, foreground, iconStrips, usedAnims, scrollContents, addonHints);
   const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents, addonHints) : undefined;
   if (boards.length && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
   const drawerControl = drawer ? [btbFullscreen(), drawer] : [];
   const chrome = skin === "btb" ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
+  const fullFrame = isFull(book) ? frameSize(book, frame, skin) : undefined;
   const bountyControls = journal ? paperBoards.map((board, index) => ({ [boardControl("tzgq_journal_board", index)]: board.book }))
     : signBoard(skin) ? boards.map((board, index) => {
       const signs = bountySignsUi(board, bountyMetadataStart(modalStart - detailSlots, detailSlots),
-        { ...frame, innerX: chrome.inset + BOOK_SIDEBAR_WIDTH, innerWidth: book.width, top: chrome.top }, releaseTextures, language, index);
+        { ...frame, full: fullFrame, innerX: chrome.inset + BOOK_SIDEBAR_WIDTH, innerWidth: book.width, top: chrome.top }, releaseTextures, language, index);
       scrollContents[signsContent(index)] = signs.content;
       return { [boardControl("tzgq_bounty_board", index)]: signs.root };
     })
     : boards.map((board, index) => ({ [boardControl("tzgq_bounty_board", index)]: bountyBoardUi(board, skin, bountyMetadataStart(modalStart - detailSlots, detailSlots), {
-    ...frame, ...chrome, innerX: chrome.inset + (skin === "btb" ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH),
+    ...frame, ...chrome, full: fullFrame, innerX: chrome.inset + (skin === "btb" ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH),
     innerWidth: book.width, footerY: chrome.top + book.height,
   }, language, index) }));
   const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims) }));
@@ -498,11 +513,13 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const frame = minimal ? btbFrame(book) : bookSize(book);
   const canvas = canvasViewport(book, skin);
   const inset = pageInset(canvas, page);
-  const compact = minimal && book.target.kind === "phone";
+  const full = isFull(book);
+  const compact = minimal && compactBook(book);
+  const wide = (value: number) => grow(book, frame.width, value), tall = (value: number) => grow(book, frame.height, value);
   const chrome = minimal ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
   const canvasX = chrome.inset + (minimal ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH);
   const footerControl: UiControl = {
-    ...box([minimal ? chrome.inset : canvasX, chrome.top + book.height], [book.width + (minimal ? DRAWER_RAIL_WIDTH : 0), chrome.footer], 3), type: "panel",
+    ...box([minimal ? chrome.inset : canvasX, tall(chrome.top + book.height)], [wide(book.width + (minimal ? DRAWER_RAIL_WIDTH : 0)), chrome.footer], 3), type: "panel",
     controls: [
       ...(skin === "adrift" ? [{ footer_contrast: {
         ...image("textures/tzgq/chest_panel_shade", [0, 0], ["100%", "100%"]), alpha: 0.85,
@@ -521,14 +538,17 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     { footer: footerControl },
     { [`action_${close.index}`]: { ...closeControl, anchor_from: "top_right", anchor_to: "top_right" } },
   ];
-  const scrolling = page.height > canvas.height;
+  // The screen is unknown, so any page of a full-screen book may have to scroll. One that fits stays centred.
+  const scrolling = full || page.height > canvas.height;
   if (scrolling && scrollChrome) {
-    scrollChrome.push(...scrollInputChrome(page.layoutId, frame,
-      { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height }, chromeControls, skin));
+    const viewport = { x: canvasX + canvas.border, y: chrome.top + canvas.border, width: canvas.width, height: canvas.height };
+    if (full && !scrollChrome.some(group => group[FULL_SHIELD])) scrollChrome.push({ [FULL_SHIELD]: fullShield(frame, viewport, skin) });
+    scrollChrome.push(...scrollInputChrome(page.layoutId, book, frame, viewport, chromeControls, skin));
   }
   const base = pagePanelLayer(scrolling, !!scrollContents);
   const layers = (page.backgroundLayers ?? (background ? [background] : [])).flatMap(bg => {
-    const parts = clipLayer(bg, bg.scroll === "fixed" ? canvas : page, canvas);
+    const area = backgroundArea(book.target, skin, canvas, page, bg.scroll);
+    const parts = full && bg.scroll === "fixed" ? fullFixedLayer(bg, area) : clipLayer(bg, bg.scroll === "fixed" ? canvas : page, area);
     return parts.length ? [{ bg, parts }] : [];
   });
   const under = layers.filter(({ bg }) => !bg.aboveGraph);
@@ -550,6 +570,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     });
   const pageLayer: UiControl = {
     ...box([inset.x, inset.y], [page.width, page.height], 1),
+    ...(full ? { offset: [0, 0], anchor_from: "center", anchor_to: "center" } : {}),
     type: "collection_panel", collection_name: COLLECTION, clips_children: true,
     controls: [
       ...pictures(false, false),
@@ -584,14 +605,14 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     if (!name.startsWith("custom_bg")) child.layer = (child.layer ?? 0) + lift;
   }
   return {
-    ...box([0, 0], [frame.width, frame.height], 2),
+    ...box([0, 0], frameSize(book, frame, skin), 2),
     anchor_from: "center", anchor_to: "center",
     type: "collection_panel", collection_name: COLLECTION,
     collection_index: 0,
     bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
     controls: [
-      ...(minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(book.height)),
-      { title: { ...label(page.pageTitleKey ? pageHeadingKey(page.layoutId) : page.chapterTitleKey, [canvasX, compact ? 2 : 5], [book.width - 14, 14], true),
+      ...(minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(grow(book, frame.height, book.height + BOOK_EXTRA_HEIGHT))),
+      { title: { ...label(page.pageTitleKey ? pageHeadingKey(page.layoutId) : page.chapterTitleKey, [canvasX, compact ? 2 : 5], [wide(book.width - 14), 14], true),
         ...(compact ? {
           "$btb_title_scale|default": 1,
           variables: [{ requires: "$pocket_edition", $btb_title_scale: 0.8 }],
@@ -601,11 +622,11 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
       // The exported book shares one sidebar per campaign (sharedSidebars); only the live editing shell draws its own.
       ...(minimal || scrollChrome ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: frame.height - 31, contents: scrollContents }, addonHints) }]),
       { canvas_shade: {
-        ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [book.width, book.height], 1),
+        ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [wide(book.width), tall(book.height)], 1),
         ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
       } },
       { graph: {
-        ...box([canvasX + canvas.border, chrome.top + canvas.border], [canvas.width, canvas.height], 2),
+        ...box([canvasX + canvas.border, chrome.top + canvas.border], [wide(canvas.width), tall(canvas.height)], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
           ...pictures(true, false),
@@ -618,7 +639,31 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   };
 }
 
-function scrollInputChrome(id: string, frame: { width: number; height: number },
+/** The strips around the viewport lie in the same place on every page of a full-screen book, so all pages share them. */
+const FULL_SHIELD = "scroll_shield_all";
+function fullShield(frame: Frame, viewport: { x: number; y: number; width: number; height: number }, skin: SkinId): UiControl {
+  // The strips cover the whole screen; the frame starts 8 inside it.
+  const left = viewport.x + 8, top = viewport.y + 8;
+  const right = frame.width - viewport.x - viewport.width + 8, bottom = frame.height - viewport.y - viewport.height + 8;
+  const middle = `100% - ${top + bottom}px`;
+  return {
+    ...fullScreenOverlay(skin), layer: 300, type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
+    bindings: [details, hover, bind(hasTag("page:"), "#visible")],
+    controls: [
+      { scroll_shield_top: shieldStrip([0, 0], ["100%", top]) },
+      { scroll_shield_bottom: shieldStrip([0, `100% - ${bottom}px`], ["100%", bottom]) },
+      { scroll_shield_left: shieldStrip([0, top], [left, middle]) },
+      { scroll_shield_right: shieldStrip([`100% - ${right}px`, top], [right, middle]) },
+    ],
+  };
+}
+
+const shieldStrip = (offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]>): UiControl => ({
+  ...box(offset, size), type: "input_panel", consume_hover_events: true,
+  controls: [{ shield_scroll: scrollBlocker(0) }],
+});
+
+function scrollInputChrome(id: string, book: Book, frame: Frame,
   viewport: { x: number; y: number; width: number; height: number }, chrome: Record<string, UiControl>[], skin: SkinId): Record<string, UiControl>[] {
   const left = viewport.x - frame.width / 2;
   const top = viewport.y - frame.height / 2;
@@ -626,22 +671,18 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
   const bottom = top + viewport.height;
   const mid = (offset: number) => `50% ${offset < 0 ? "-" : "+"} ${Math.abs(offset)}px`;
   const bindings = [details, hover, bind(hasTag(`page:${id}`), "#visible")];
-  const shield = (offset: NonNullable<UiControl["offset"]>, size: NonNullable<UiControl["size"]>): UiControl => ({
-    ...box(offset, size), type: "input_panel", consume_hover_events: true,
-    controls: [{ shield_scroll: scrollBlocker(0) }],
-  });
   return [
-    { [`scroll_shield_${id}`]: {
+    ...(isFull(book) ? [] : [{ [`scroll_shield_${id}`]: {
       ...fullScreenOverlay(skin), layer: 300, type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings,
       controls: [
-        { scroll_shield_top: shield([0, 0], ["100%", mid(top)]) },
-        { scroll_shield_bottom: shield([0, mid(bottom)], ["100%", mid(-bottom)]) },
-        { scroll_shield_left: shield([0, mid(top)], [mid(left), viewport.height]) },
-        { scroll_shield_right: shield([mid(right), mid(top)], [mid(-right), viewport.height]) },
+        { scroll_shield_top: shieldStrip([0, 0], ["100%", mid(top)]) },
+        { scroll_shield_bottom: shieldStrip([0, mid(bottom)], ["100%", mid(-bottom)]) },
+        { scroll_shield_left: shieldStrip([0, mid(top)], [mid(left), viewport.height]) },
+        { scroll_shield_right: shieldStrip([mid(right), mid(top)], [mid(-right), viewport.height]) },
       ],
-    } },
+    } }]),
     { [`scroll_chrome_${id}`]: {
-      ...box([0, 0], [frame.width, frame.height], 320), anchor_from: "center", anchor_to: "center",
+      ...box([0, 0], frameSize(book, frame, skin), 320), anchor_from: "center", anchor_to: "center",
       type: "collection_panel", collection_name: COLLECTION, collection_index: 0, bindings, controls: chrome.map(group => Object.fromEntries(
         Object.entries(group).map(([name, control]) => [name, { ...control, layer: 3 }]))),
     } },
@@ -650,14 +691,15 @@ function scrollInputChrome(id: string, frame: { width: number; height: number },
 
 function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pageLayer: UiControl,
   content?: Record<string, UiControl>): UiControl {
+  const full = isFull(book);
   const viewport = {
-    ...box([0, 0], [book.width, book.height], 1), type: "panel", clips_children: true,
+    ...box([0, 0], full ? FULL_SCREEN : [book.width, book.height], 1), type: "panel", clips_children: true,
   };
   if (!content) return { ...viewport, controls: [{ page_layer: pageLayer }] };
 
   const name = `graph_scroll_content_${page.layoutId}`;
   content[name] = {
-    ...box([0, 0], [book.width, "100%c"]), type: "collection_panel", collection_name: COLLECTION,
+    ...box([0, 0], [full ? "100%" : book.width, "100%c"]), ...(full ? { min_size: FULL_SCREEN } : {}), type: "collection_panel", collection_name: COLLECTION,
     controls: [{ page_layer: pageLayer }],
   };
   return { ...viewport, controls: [{

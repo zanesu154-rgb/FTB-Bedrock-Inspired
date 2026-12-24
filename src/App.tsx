@@ -888,7 +888,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty, issue
     const shell = bookFrame;
     const screen = overlay?.enabled ? overlay : simulation.resolution;
     const scale = overlay?.enabled ? overlay.scale : simulation.guiScale;
-    const fit = state.skinId === "btb" && state.bookTarget.kind === "phone" ? shell : bookFitSize(book);
+    const fit = state.skinId === "btb" && (state.bookTarget.kind === "phone" || state.bookTarget.kind === "full") ? shell : bookFitSize(book);
     const gui = computeGuiLayout(screen, scale, fit);
     return { width: Math.max(shell.width, gui.screen.width), height: Math.max(shell.height, gui.screen.height) };
   }, [bookFrame, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId, proofOpen, overlay, simulation]);
@@ -1971,13 +1971,15 @@ export function SkinPanel() {
       <label className="field">{uiText("ui.targetDevice")}
         <MiddleSelect value={bookTarget.kind} onChange={event => {
           const kind = event.target.value;
-          setBookTarget(kind === "custom" ? { kind, width: 360, height: 170 } : { kind: kind === "phone" ? "phone" : "desktop" });
+          setBookTarget(kind === "custom" ? { kind, width: 360, height: 170 } : { kind: kind === "phone" || kind === "full" ? kind : "desktop" });
         }}>
+          <option value="full">{uiText("ui.fullScreenBook")}</option>
           <option value="desktop">{uiText("ui.desktop")}</option>
           <option value="phone">{uiText("ui.phone")}（360×170）</option>
           <option value="custom">{uiText("ui.custom")}</option>
         </MiddleSelect>
       </label>
+      {bookTarget.kind === "full" && <p className="text-xs text-[var(--muted)]">{uiText("ui.fullScreenBookHelp")}</p>}
       {bookTarget.kind === "desktop" && <p className="text-xs text-[var(--muted)]">{uiText("ui.desktopCanvasIsAtMost512292At")}</p>}
       {bookTarget.kind === "custom" && (["width", "height"] as const).map(axis =>
         <Field key={axis} label={uiText(axis === "width" ? "ui.canvasWidth" : "ui.canvasHeight")} value={String(bookTarget[axis])} onCommit={value => {
@@ -2128,9 +2130,10 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     >
       {controlsWarning(estimate, state.siteLocale) && <p role="status">{controlsWarning(estimate, state.siteLocale)}</p>}
       {siteLanguages.filter(row => row.notice).map(row => <p key={row.id}>{row.label} · {uiText(row.notice!)}</p>)}
-      <label className="modal-check"><input type="checkbox" checked={bothTargets} onChange={event => setBothTargets(event.target.checked)} />
+      {/* One full-screen pack suits every device. The journal ignores the target, but its two packs keep their own ids. */}
+      {state.bookTarget.kind !== "full" && <><label className="modal-check"><input type="checkbox" checked={bothTargets} onChange={event => setBothTargets(event.target.checked)} />
         {uiText(phone ? "ui.exportAlsoDesktop" : "ui.exportDesktopAndPhone")}</label>
-      <Caption text={phone ? "ui.exportDesktopHelp" : "ui.exportPhoneHelp"} />
+      <Caption text={phone ? "ui.exportDesktopHelp" : "ui.exportPhoneHelp"} /></>}
       <label className="mb-2 block">{uiText("ui.version")}
         <input className="mt-1 w-full px-2 py-1" value={version} aria-invalid={!!versionError}
           aria-describedby={versionError ? "export-version-error" : undefined} onChange={event => setManualVersion(event.target.value)} />
@@ -2505,7 +2508,8 @@ function exportSummary(result: ExportSummary, locale: SiteLocale) {
   const breakdown = Object.entries(components).map(([key, bytes]) => `${key} ${(bytes / total * 100).toFixed(1)}%`).join(" · ");
   const stats = message(locale, "ui.exportStats", { total, shared, graph, detail, averageDetail, maxDetail });
   const componentText = message(locale, "ui.components", { breakdown });
-  const sizes = result.files.map(file => `${file.name} · ${uiText("ui." + file.target)} ${file.width}×${file.height}`).join("\n");
+  const sizes = result.files.map(file => file.target === "full" ? `${file.name} · ${uiText("ui.fullScreenBook")}`
+    : `${file.name} · ${uiText("ui." + file.target)} ${file.width}×${file.height}`).join("\n");
   return `${sizes}\n${iconPackSummary(result.iconStats.count, result.iconStats.bytes)}\n${stats}\n${controlsWarning(result.uiStats.controls, locale)}\n${componentText}${warning ? uiText("ui.sizeWarning") : ""}${clipping}${mainPacks}`;
 }
 

@@ -237,7 +237,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     const sharedSize = [...controls].find(([key]) => key.startsWith("tzgq_page_"))?.[1].size;
     if (root?.anchor_from !== "center" || root.anchor_to !== "center" ||
         !graph?.size || !layer?.size || root.size?.some((size, axis) => size !== sharedSize?.[axis]) ||
-        [...graph.size, ...layer.size].some(size => !Number.isFinite(Number(size)) || Number(size) <= 0)) {
+        // A full-screen graph takes the rest of the screen, so only the page has a size of its own.
+        [...graph.size.every(size => /^100% - \d+px$/.test(String(size))) ? [] : graph.size, ...layer.size].some(size => !Number.isFinite(Number(size)) || Number(size) <= 0)) {
       fail(uiText("error.checkChestUi.22", { p0: name }));
     }
     const disabled = new Set<number>();

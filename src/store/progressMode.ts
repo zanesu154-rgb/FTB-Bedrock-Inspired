@@ -14,7 +14,7 @@ export type ExportIdentity = {
   rpHeader: string;
   rpModule: string;
   /** Which target the saved resource-pack UUIDs were exported for. */
-  rpTarget?: "desktop" | "phone" | "custom";
+  rpTarget?: "full" | "desktop" | "phone" | "custom";
   /** Hash of the last export, ignoring files that exist only for the target device. */
   contentHash?: string;
 };

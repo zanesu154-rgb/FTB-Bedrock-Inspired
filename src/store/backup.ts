@@ -61,7 +61,7 @@ const current = legacy.extend({
   exportIdentity: identity.nullable(),
   progressModeLocked: z.boolean(),
   lockedModes: z.record(mode),
-  bookTarget: z.union([z.object({ kind: z.enum(["desktop", "phone"]) }),
+  bookTarget: z.union([z.object({ kind: z.enum(["full", "desktop", "phone"]) }),
     z.object({ kind: z.literal("custom"), width: z.number().int().min(80).max(1024), height: z.number().int().min(80).max(1024) })]).optional(),
   edgeWidth: z.union([z.literal(4), z.literal(6), z.literal(8)]).optional(),
   entityVisibility: z.record(z.boolean()).optional(),

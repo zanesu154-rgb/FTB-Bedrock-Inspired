@@ -2,7 +2,7 @@ import { transfer } from "../../whatsNew/transfers";
 import { MiddleSelect } from "../../ui/MiddleSelect";
 import { useTransientError } from "../../ui/useSiteNotice";
 import { useRef } from "react";
-import { canvasViewport, projectBook } from "../canvasFit";
+import { backgroundArea, canvasViewport, projectBook } from "../canvasFit";
 import { pngSize } from "../nineSlice";
 import {
   BG_DEFAULT_OPACITY, effectiveLayers, layerSource, layerPlacement, backgroundDigest, backgroundFileError,
@@ -172,7 +172,8 @@ function LayerEditor({ scope, chapterId }: { scope: Scope; chapterId?: string })
   };
   const pixels = selected && state.backgroundSizes[selected.assetId];
   const ratio = pixels && pixels[0] / pixels[1];
-  const view = canvasViewport(projectBook(state.config.campaigns, state.bookTarget, state.skinId), state.skinId);
+  const view = backgroundArea(state.bookTarget, state.skinId, canvasViewport(projectBook(state.config.campaigns, state.bookTarget, state.skinId), state.skinId),
+    state.config.campaigns.find(entry => entry.id === state.campaignId)?.chapters.find(entry => entry.id === state.chapterId)?.pages.find(entry => entry.id === state.pageId), selected?.scroll);
   const box = selected && pixels && layerPlacement(selected, pixels, view);
   return <fieldset className="space-y-2" data-layer-scope={scope} data-page-layers={scope === "page" ? "" : undefined}>
     <legend>{uiText(titles[scope])}</legend>

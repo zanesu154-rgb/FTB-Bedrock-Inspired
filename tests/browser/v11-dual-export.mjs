@@ -30,6 +30,9 @@ try {
       await page.locator(".graph-embedded").dblclick();
       await page.locator("[data-quest]").first().waitFor();
     }
+    // One full-screen pack suits both devices, so only the sized books offer a second one.
+    await page.locator("#details-panel .prop-tabs button").last().click();
+    await page.locator("label").filter({ hasText: locale === "zh-CN" ? "目标设备" : "Target device" }).locator("select").selectOption("desktop");
     let resume;
     const pending = new Promise(resolve => { resume = resolve; });
     if (locale === "zh-CN") await page.route("**/template/manifest.json", async route => {

@@ -56,7 +56,8 @@ export async function prepare(
         edgeWidth: s.edgeWidth,
         siteLocale: s.siteLocale,
         itemNames: s.itemNames,
-        bookTarget: { kind: target },
+        // One full-screen pack suits both devices, so it goes into both files.
+        bookTarget: s.bookTarget.kind === "full" ? s.bookTarget : { kind: target },
         identity: identityForTarget(identity, target, primary),
         importedResources,
         removedResourceIds: s.packCatalog.removedIds,

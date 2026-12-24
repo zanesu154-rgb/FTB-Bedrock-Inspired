@@ -2218,6 +2218,7 @@ dialog.modal-root[open] {
 
 .resource-group-heading { grid-column: 1 / -1; color: var(--muted); }
 
+.page-warning-line.page-phone-line { stroke-dasharray: 1.5 4; }
 .page-warning-line {
   stroke: var(--game-guide);
   stroke-width: 1.5;
@@ -2237,6 +2238,7 @@ dialog.modal-root[open] {
   pointer-events: none;
 }
 .graph-embedded[data-width-label-in-header] + .phone-width-header { display: block; }
+.canvas-guide-label { font-size: 7px; fill: var(--game-text); text-anchor: end; paint-order: stroke; stroke: var(--game-label-shadow); stroke-width: 2; }
 .canvas-id-label.page-size-limited { fill: var(--error); }
 
 :root[data-theme="dark"] :is(
@@ -2603,7 +2605,7 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 }
 
 [data-tour="project-name"], .quest-title { font-family: var(--title-font); }
-.canvas-id-label, .detail-inline, .json-ui-scene, .graph-embedded text { font-family: var(--game-font); }
+.canvas-id-label, .canvas-guide-label, .detail-inline, .json-ui-scene, .graph-embedded text { font-family: var(--game-font); }
 .package-viewport { background: var(--canvas); }
 .middle-text {
   display: block;
