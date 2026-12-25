@@ -52,6 +52,8 @@ jobs:
           SITE_BASE: /
           SITE_DOMAIN: ${{ vars.SITE_DOMAIN || 'beatthebedrock.com' }}
           VITE_MOVE_FROM: https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/
+          # Sign-in works only here: the cookie belongs to this domain (docs/spec/accounts.md).
+          VITE_ACCOUNTS_API: https://api.beatthebedrock.com
       - uses: actions/upload-artifact@v4
         if: vars.SITE_REPO != ''
         with:

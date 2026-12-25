@@ -6,6 +6,7 @@ import { listenForUpdate } from "./ui/loadModule";
 import { useEditor } from "./store/editorStore";
 import { uiText } from "./i18n/messages";
 import { demoFrame } from "./editor/tour/demo";
+import { startAccounts } from "./account/state";
 import { MOVE_FROM, MOVE_TO } from "./site/move/config";
 import { beforeEditor } from "./site/move/start";
 
@@ -38,6 +39,8 @@ listenForUpdate(() => {
 void document.fonts?.ready.then(() => {
   document.documentElement.dataset.fonts = "ready";
 });
+
+if (!demoFrame) startAccounts();
 
 const root = createRoot(document.getElementById("root")!);
 const open = () => root.render(

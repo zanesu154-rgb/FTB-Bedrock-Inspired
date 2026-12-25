@@ -1,4 +1,6 @@
 import { BringProjects, MoveBar } from "./site/move/MoveBar";
+import { AccountDialog, AccountMenu, returnedView, type AccountView } from "./account/AccountDialog";
+import { ACCOUNTS } from "./account/api";
 import { strFromU8, unzipSync } from "fflate";
 import { useMissingJournalAssets } from "./editor/useJournalAssets";
 import { journalColor, JOURNAL_FRAME } from "./export/journal";
@@ -658,6 +660,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const [communityTab, setCommunityTab] = useState(false);
   const [communitySource, setCommunitySource] = useState<CommunityItem | string | null>(() =>
     demoFrame ? null : new URLSearchParams(location.search).get("template"));
+  const [accountView, setAccountView] = useState<AccountView | null>(() => demoFrame || !ACCOUNTS ? null : returnedView());
   const [creating, setCreating] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -688,7 +691,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setSourceLocale(state.siteLocale); setCommunityTab(false); setCreating(true); }}>{uiText("ui.startFromATemplate")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void transfer(state.duplicate()).catch(error => window.alert(errorMessage(error))); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
-          <div className="menu-group"><Backup epoch={epoch} /></div>
+          <div className="menu-group"><Backup epoch={epoch} />{!demoFrame && ACCOUNTS && <AccountMenu open={setAccountView} />}</div>
           <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /><StationManagerButton className="tree-btn" /></div>
           <div className="menu-group">
             <BookItemPanel />
@@ -763,6 +766,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   </details>;
   const dialogs = <>
     {historyOpen && <WhatsNew close={() => setHistoryOpen(false)} />}
+    {accountView && <AccountDialog start={accountView} close={() => setAccountView(null)} />}
     {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     {extra === "sponsor" && <SponsorDialog onClose={() => setExtra(null)} />}
     {extra === "feedback" && <FeedbackDialog onClose={() => setExtra(null)} />}
