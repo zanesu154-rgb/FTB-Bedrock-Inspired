@@ -23,6 +23,27 @@ npm start
 | BTB_Community | 仅授权 zanesu154-rgb/BTB-Community 的细粒度令牌，Issues 和 Contents 读写，包括 Release 和标签 |
 | HCAPTCHA_SECRET | hCaptcha 服务端密钥 |
 | DISCORD_WEBHOOK_URL | 可选，私密审核频道，未设置或发送失败不影响主流程 |
+| DATABASE_URL、AUTH_SECRET | 账号功能。缺一个，或 AUTH_SECRET 不足 32 个字符时，账号接口返回 accounts_unavailable，其余功能照常 |
+| RESEND_API_KEY、EMAIL_FROM、EMAIL_DAILY_LIMIT | 邮箱登录。EMAIL_FROM 形如 `BTB <code@mail.beatthebedrock.com>`，上限默认 100 |
+| DISCORD_CLIENT_ID、DISCORD_CLIENT_SECRET | Discord 登录 |
+| SITE_ORIGIN、API_ORIGIN | 可选，默认 https://beatthebedrock.com 和 https://api.beatthebedrock.com |
+
+## 账号
+
+规范在 `docs/spec/accounts.md`。数据表在第一次请求时自动建立。账号接口只接受 SITE_ORIGIN 的请求。
+
+站长在 Railway 控制台里运行：
+
+```sh
+npm run admin --prefix services/community -- find <名称、编号或邮箱>
+npm run admin --prefix services/community -- disable <编号>
+npm run admin --prefix services/community -- enable <编号>
+npm run admin --prefix services/community -- rename <编号> <新名称>
+npm run admin --prefix services/community -- stats
+npm run admin --prefix services/community -- restore <YYYY-MM-DD>
+```
+
+`restore` 从每天的副本恢复，只能写进空数据库。测试默认用内存版 Postgres；设置 TEST_DATABASE_URL 时改用真实的 Postgres（会清空其中的表）。
 
 ## HTTP
 

@@ -1,3 +1,4 @@
+import { connect } from "./accounts/db.mjs";
 import { createApp } from "./app.mjs";
 import { storage, cleanup } from "./storage.mjs";
 import { github } from "./action/shared.mjs";
@@ -16,7 +17,8 @@ for (const key of [
 }
 const store = storage(env);
 const api = github(env.BTB_Community);
-const app = createApp({ env, store, api });
+const db = env.DATABASE_URL ? connect(env.DATABASE_URL) : undefined;
+const app = createApp({ env, store, api, db });
 await app.listen({ host: "0.0.0.0", port: Number(env.PORT || 3000) });
 const sweep = () => cleanup(store, api).catch(() => console.warn("Storage sweep failed"));
 sweep();

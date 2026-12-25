@@ -1,6 +1,6 @@
 # 社区账号
 
-状态：站长已确认（2026-12-25）。计划 v1.14.1。前置：[site-domain.md](site-domain.md) 已上线。
+状态：站长已确认（2026-12-25），分两步实现：接收服务先上线，网站界面随 v1.14.1 发布。前置：[site-domain.md](site-domain.md) 已上线。
 
 本规范取代 [community.md](community.md) 第 1 节的「不做用户账号」。
 
@@ -65,17 +65,20 @@ Railway 加一个 Postgres。文件仍存在现有的存储桶。
 
 | 表 | 内容 |
 |---|---|
-| `accounts` | 编号、显示名称、个人简介、是否停用、创建时间 |
+| `accounts` | 编号、显示名称、个人简介、是否自动备份、是否停用、创建时间 |
 | `identities` | 账号、类型（邮箱或 Discord）、邮箱或 Discord 编号；同一类型的值全站唯一 |
 | `sessions` | 令牌哈希、账号、创建和到期时间、上次验证身份的时间 |
 | `login_codes` | 邮箱、验证码的 HMAC、到期时间、输错次数 |
 | `submissions` | 投稿编号、账号、审核单编号、创建时间 |
 | `favorites` | 账号、作品编号、时间 |
-| `project_backups` | 账号、项目编号、名称、大小、内容哈希、时间；文件在存储桶 |
+| `project_backups` | 账号、项目编号、名称、大小、内容哈希、时间、到期删除时间；文件在存储桶 |
+| `dead_files` | 存储桶里等待删除的文件，每小时清理 |
+
+- `submissions` 和 `favorites` 到第二阶段再建。
 
 - 不存 IP。限流用的 IP 只留在内存里，与现在一样。
-- 过期的会话和验证码每天清理。
-- 数据库每天备份，保留 7 天。
+- 过期的会话每小时清理。验证码记录留 2 天，用来计算每天的发信数。
+- 数据库每天自动存一份到存储桶，保留 7 天，不含会话和验证码。注销的账号最多在这些副本里再留 7 天。恢复用第 8 节的脚本，只能写进空数据库。
 - 数据库连不上时，浏览、下载、匿名投稿照常，只有登录相关的功能提示「暂时不可用」。
 
 ## 5. 功能
@@ -141,6 +144,7 @@ Railway 加一个 Postgres。文件仍存在现有的存储桶。
 | `POST auth/logout` | 退出，可选所有设备 |
 | `GET me`、`PATCH me`、`DELETE me`、`GET me/export` | 账号资料、注销、下载数据 |
 | `DELETE me/identities/:type` | 解绑 |
+| `DELETE me/backups/:project` | 浏览器里删了项目：云端再留 30 天。带 `?now=1` 时立即删除 |
 | `GET me/backups`、`PUT me/backups/:project`、`GET` 和 `DELETE me/backups/:project/:version` | 云备份 |
 | `GET me/submissions`、`POST me/submissions/:id/withdraw` | 我的投稿、撤回或下架 |
 | `GET me/favorites`、`PUT` 和 `DELETE me/favorites/:id` | 收藏 |
@@ -160,7 +164,7 @@ Discord 登录完成后只跳回固定的几个页面，不接受任意网址。
 
 ## 8. 管理
 
-- 服务带一个命令行脚本，站长在 Railway 控制台里用：按投稿或名称查账号、停用和恢复、处理认领。先不做网页后台。
+- 服务带一个命令行脚本，站长在 Railway 控制台里用：按投稿或名称查账号、停用和恢复、改名、看总量、恢复数据库，第二阶段加处理认领。先不做网页后台。
 - 停用的账号不能登录和投稿，已通过的投稿是否下架由站长单独决定。
 
 ## 9. 环境变量
@@ -170,10 +174,11 @@ Discord 登录完成后只跳回固定的几个页面，不接受任意网址。
 | 变量 | 用途 |
 |---|---|
 | `DATABASE_URL` | Railway 的 Postgres 自动提供 |
-| `AUTH_SECRET` | 验证码的 HMAC 密钥 |
+| `AUTH_SECRET` | 验证码的 HMAC 密钥，至少 32 个字符，否则账号功能不开 |
 | `RESEND_API_KEY`、`EMAIL_FROM`、`EMAIL_DAILY_LIMIT` | 发信 |
 | `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET` | Discord 登录 |
-| `SITE_ORIGIN` | 网站地址，用于跳转和核对来源 |
+| `SITE_ORIGIN` | 网站地址，用于跳转和核对来源，默认 `https://beatthebedrock.com` |
+| `API_ORIGIN` | 可选，服务自己的地址，用于 Discord 回调，默认 `https://api.beatthebedrock.com` |
 
 缺少某一组变量时，只关掉对应的登录方式，服务照常启动。
 
