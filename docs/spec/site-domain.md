@@ -1,10 +1,10 @@
 # 新域名和项目搬家
 
-状态：待站长确认第 9 节，计划 v1.14.0，在宣传视频发布之前上线。
+状态：站长已确认（2026-12-25），计划 v1.14.0。
 
 ## 1. 目标
 
-- 网站搬到 `https://beatthebedrock.studio/`。登录需要网页和接口在同一个域名下（见 [accounts.md](accounts.md)）。
+- 网站搬到 `https://beatthebedrock.com/`。登录需要网页和接口在同一个域名下（见 [accounts.md](accounts.md)）。
 - 老用户的项目一个都不能丢。
 
 ## 2. 为什么不能直接改域名
@@ -17,10 +17,11 @@
 
 | 网址 | 内容 | 部署 |
 |---|---|---|
-| `beatthebedrock.studio/` | 编辑器 | 新仓库 `BTB-Site` 的 Pages，自定义域名填在这个仓库 |
-| `beatthebedrock.studio/community/` | 社区页 | 同上 |
-| `www.beatthebedrock.studio` | 转到主域名 | Pages 自动处理 |
-| `api.beatthebedrock.studio` | 接收服务 | 现有的 Railway 服务，加自定义域名 |
+| `beatthebedrock.com/` | 编辑器 | 新仓库 `BTB-Site` 的 Pages，自定义域名填在这个仓库 |
+| `beatthebedrock.com/community/` | 社区页 | 同上 |
+| `www.beatthebedrock.com` | 转到主域名 | Pages 自动处理 |
+| `beatthebedrock.studio` | 转到主域名，保留路径和参数 | 域名后台的转发 |
+| `api.beatthebedrock.com` | 接收服务 | 现有的 Railway 服务，加自定义域名 |
 | `zanesu154-rgb.github.io/FTB-Bedrock-Inspired/` | 搬家页和旧编辑器 | 不变 |
 | `zanesu154-rgb.github.io/BTB-Community/` | 社区索引和模板文件 | 不变 |
 
@@ -35,11 +36,11 @@
   2. 「下载全部项目」：一个 `.zip`，每个项目一份备份。
   3. 「这次先继续用旧网址」：关掉窗口，顶部留一条提示，下次打开再问。
 - 搬完后旧数据不删除。再打开旧网址时，提示已经搬过，按钮直接前往新网址；也可以再搬一次。
-- 旧网址至少保留到所有登记过的外部链接换完，没有计划关闭。
+- **旧网址永久保留。** B 站和 YouTube 的宣传视频里都是旧网址，画面里的链接和二维码改不了。
 
 ## 5. 搬家过程
 
-1. 用户点按钮，旧页面用 `window.open` 打开 `https://beatthebedrock.studio/?move=1`。必须由点击触发，否则会被拦截。
+1. 用户点按钮，旧页面用 `window.open` 打开 `https://beatthebedrock.com/?move=1`。必须由点击触发，否则会被拦截。
 2. 新页面准备好后，用 `postMessage` 通知旧页面。两边都核对对方的来源网址和一次性编号，其他来源一律不理。
 3. 旧页面逐个发送项目，包括画布状态、撤销历史、图片、截图对照和附属包界面数据，最后发送设置（主题、语言、简易或高级、投稿记录等）。
 4. 新页面写入后核对项目数、图片数和大小，再回复结果。全部一致才算成功。
@@ -79,13 +80,11 @@
 3. 国内网络直接打开新域名和 `api.` 域名，记录能不能打开、要多久。
 4. 新域名导出一个包，进游戏确认。
 
-## 9. 请站长确认
+## 9. 站长已定（2026-12-25）
 
-1. **长期用哪个域名。** 用户的项目会存在这个域名下，以后再换就要再搬一次家；域名到期没续，大家就打不开自己的项目。`.studio` 第一年免费，第二年起 name.com 公开价约 75 美元一年，转到便宜的注册商约 26 到 45 美元；`.com` 约 11 到 24 美元（2026-12 查询）。
-   - 甲：用 `.studio`，到期前转到便宜的注册商，每年续费。
-   - 乙：另买一个便宜的 `.com` 当主域名，`.studio` 只做跳转。
-2. 先换域名、再发宣传视频。这样新用户一开始就在新网址，不用搬家。
-3. 旧网址长期保留，不设关闭日期。
+1. 长期用 `beatthebedrock.com`，`.studio` 只做跳转。项目存在主域名下，所以 `.com` 要开自动续费，不能过期。
+2. 宣传视频先用旧网址发布，不等搬家。上线后把视频简介和置顶评论换成新网址。
+3. 旧网址永久保留。
 
 ## 10. 站长要做的一次性设置
 
@@ -93,6 +92,7 @@
 |---|---|
 | GitHub | 新建公开仓库 `BTB-Site`，开启 Pages，填自定义域名，等证书好了勾选强制 HTTPS |
 | GitHub 账号设置 | 在 Pages 里验证域名，防止别人冒用 |
-| 域名后台 | 加主域名、`www` 和 `api` 的 DNS 记录，具体数值实现时给出 |
-| Railway | 给接收服务加自定义域名 `api.beatthebedrock.studio`，更新 `ALLOWED_ORIGINS` |
+| Cloudflare（`.com`） | 加主域名、`www` 和 `api` 的 DNS 记录，先设成「仅 DNS」，不然 GitHub 和 Railway 签不了证书 |
+| name.com（`.studio`） | 设置转发到 `https://beatthebedrock.com` |
+| Railway | 给接收服务加自定义域名 `api.beatthebedrock.com`，更新 `ALLOWED_ORIGINS` |
 | hCaptcha | 加新域名 |
