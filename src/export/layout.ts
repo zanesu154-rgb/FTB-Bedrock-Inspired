@@ -189,7 +189,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
       const rivals = exclusivePeers(campaign, quest);
       const setup = relatedSetup(campaign, quest, lang);
       if (setup) (page.sections ??= {})[quest.id] = setup;
-      return [{ id: `${page.layoutId}-${index}`, quest, ...(setup ? { related: { rows: relatedRowCount(quest, setup), second: !!setup.deps && !!setup.quests, hint: setup.hidden === "hint" } } : {}), ...(rivals.length ? { rivals } : {}), ...(closable.has(quest.id) ? { closable: true } : {}) }];
+      return [{ id: `${page.layoutId}-${index}`, quest, ...(setup ? { related: { rows: relatedRowCount(quest, setup), second: !!setup.deps && !!setup.quests } } : {}), ...(rivals.length ? { rivals } : {}), ...(closable.has(quest.id) ? { closable: true } : {}) }];
     });
     if (journal) {
       page.actions = [];

@@ -100,7 +100,8 @@ it("matches the current quest book export byte for byte", async () => {
   // One sidebar per campaign instead of one per page (chest_screen.json), and pollModal restores a pressed disabled entry (chest.js).
   // Linked quests: only chest.js changes, where visibilityOn wraps questVisibility and showQuest checks the page first.
   // Only hud_screen.json changes: tzgq_toast_latch is gone and tzgq_toast_stack reads #hud_title_text_string itself.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"f90bc82caa47e134e9a9b81cd35540d3793d96ebae60d5e690d4bd2e8a129db1"`);
+  // Only bounty/index.js changes: its clock keeps going without the daylight cycle.
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"049ab31da7eb31e3713041926cf4f10c89a1fa7c6ca166a9223f7732dcc1874f"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -139,7 +140,8 @@ it("matches the export with Release art and packs only referenced icons", async 
   // One sidebar per campaign instead of one per page (chest_screen.json), and pollModal restores a pressed disabled entry (chest.js).
   // Linked quests: only chest.js changes, where visibilityOn wraps questVisibility and showQuest checks the page first.
   // Only hud_screen.json changes: tzgq_toast_latch is gone and tzgq_toast_stack reads #hud_title_text_string itself.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"db021157ffca35dbaa8dfebcf1c2ed83ed87d47e34c1b50d08d3c20c0a9e1db2"`);
+  // Only bounty/index.js changes: its clock keeps going without the daylight cycle.
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"9c47aa59fac4a138a6d3d6199911e1cf275c67f078414eb3dd253e82fd2d2c9e"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

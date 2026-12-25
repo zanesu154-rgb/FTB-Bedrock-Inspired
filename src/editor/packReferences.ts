@@ -2,7 +2,7 @@ import { ENERGY_ENTITY } from "../schema/energy";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import type { QuestConfig } from "../schema/quest";
 import type { Issue } from "../schema/validate";
-import { mergePackResources, type PackCatalog } from "./mainPack";
+import { isVanillaKey, mergePackResources, type PackCatalog } from "./mainPack";
 
 export type PackReferenceLocation = { id: string; key: string; loc: NonNullable<Issue["loc"]> };
 
@@ -53,7 +53,7 @@ export function removePack(catalog: PackCatalog, id: string): PackCatalog {
   const removed = Object.keys(mergePackResources(catalog.packs)).filter(key => !remaining[key]);
   const available = new Set(Object.keys(remaining));
   return { packs, legacyAddons: selected.kind === "main" ? [] : catalog.legacyAddons,
-    removedIds: [...new Set([...catalog.removedIds, ...removed])].filter(id => !available.has(id)) };
+    removedIds: [...new Set([...catalog.removedIds, ...removed])].filter(id => !available.has(id) && !isVanillaKey(id)) };
 }
 
 export function packRemovalReferences(config: QuestConfig, catalog: PackCatalog, id: string, uploads?: ReadonlySet<string>) {

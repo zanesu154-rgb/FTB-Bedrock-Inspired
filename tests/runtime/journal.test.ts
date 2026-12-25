@@ -2,6 +2,7 @@ import { flowNavigationTag, flowNodeTag } from "../../src/editor/journalFlow";
 import { modalTag } from "../../src/export/bookModals";
 import { bountyBoardSchema } from "../../src/schema/quest";
 import { expect, it, vi } from "vitest";
+import { journalBarCode } from "../../src/export/journalBar";
 import { buildLayouts } from "../../src/export/layout";
 import { minimal, node } from "../helpers";
 import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
@@ -154,7 +155,7 @@ it("uses graph detail submissions, pin toggles and confirmed claims from the jou
   expect(container.getItem(start + 31)?.nameTag).toBe("§r0/1");
   expect(container.getItem(start + 37)?.nameTag).not.toBe("");
   expect(container.getItem(start + 31)?.nameTag).not.toBe("");
-  expect(container.getItem(start + 5)?.nameTag).toBe("|ready||bar:0||show_bar||show_count||show_qty||show_action|");
+  expect(container.getItem(start + 5)?.nameTag).toBe("a|ready||show_bar||show_count||show_qty||show_action|");
   click(start + 17);
   expect(submit).toHaveBeenCalledOnce();
   click(start + 38);
@@ -249,7 +250,7 @@ it.each([[0, 8, 0], [4, 8, 30], [8, 8, 60], [1, 1000, 3], [1, 8, 9], [99, 100, 5
     const quest = { conditions: [{ type: "kill", id: "goal", count: target }], rewards: [] };
     const record = { conditions: { goal: { count, done: count === target } }, rewards: {} };
     const slots = detailSlots(quest, record, "active", false, ...Array(8), true);
-    expect(slots[5].text).toContain("|bar:" + width + "|");
+    expect(slots[5].text[0]).toBe(journalBarCode(width));
     expect(slots[5].text.includes("|done|")).toBe(count === target);
     expect(slots[5].text.includes("|show_done|")).toBe(count === target);
     expect(slots[5].text.includes("|show_bar|")).toBe(count !== target);
@@ -271,7 +272,7 @@ it("writes positive journal tags for unfinished, partial, done, claimable and cl
   expect(unfinished[5].text).not.toContain("|show_done|");
   expect(unfinished[11].text).toBe("|reward||show_qty|");
   const partial = slots({ conditions: { goal: { count: 1 } }, rewards: {} }, "active");
-  expect(partial[5].text).toContain("|incomplete||bar:30||show_bar||show_count||show_qty|");
+  expect(partial[5].text).toContain("k|incomplete||show_bar||show_count||show_qty|");
   expect(partial[31].text).toBe("§r1/2");
   const done = slots({ complete: true, conditions: { goal: { count: 2, done: true } }, rewards: {} }, "claimable");
   expect(done[5].text).toContain("|done|");

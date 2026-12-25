@@ -1,6 +1,6 @@
 // Paths relative to the template root.
 export const journalRoot = "Quests_RP/textures/tzgq/journal/";
-const sliced = ["bar_bg", "bar_fill", "highlight", "filter_ring", "stamp", "button_default", "button_hover", "button_pressed", "sheet"];
+const sliced = ["bar_bg", "highlight", "filter_ring", "stamp", "button_default", "button_hover", "button_pressed", "sheet"];
 const sprites = [
   ...sliced, "arrow_l", "badge_claimable", "badge_done", "arrow_r", "clip", "corner_back_default", "corner_back_hover",
   "corner_back_pressed", "dots", "fold_closed", "fold_open", "icon_frame", "icon_pin", "book",
@@ -28,4 +28,6 @@ export const journalLineAssets = [
   "line_t_up", "line_t_down", "line_t_left", "line_t_right", "line_cross",
   "arrow_d", "arrow_u", "arrow_l", "arrow_r",
 ].map(name => journalRoot + "journal_" + name + ".png");
-export const journalInputs = new Set([...journalAssets, ...journalLineAssets]);
+// Drawn by the editor's journal; the pack gets one picture per length instead (journalBar.ts).
+const editorAssets = [".png", ".json"].map(type => journalRoot + "journal_bar_fill" + type);
+export const journalInputs = new Set([...journalAssets, ...journalLineAssets, ...editorAssets]);

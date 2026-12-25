@@ -28,7 +28,7 @@ try {
   const mainInput = page.getByLabel("导入主包", { exact: true });
   const addonInput = page.getByLabel("追加附属", { exact: true });
   await mainInput.setInputFiles(await pack("base", "sample:base"));
-  await addonInput.setInputFiles([await pack("used", "minecraft:torch"), await pack("unused", "sample:unused")]);
+  await addonInput.setInputFiles([await pack("used", "sample:used"), await pack("unused", "sample:unused")]);
   await page.waitForTimeout(450);
   await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -36,7 +36,7 @@ try {
     });
     await new Promise((resolve, reject) => {
       const tx = db.transaction(["projects", "sessions"], "readwrite");
-      const change = config => { for (const campaign of config.campaigns) for (const quest of campaign.quests) quest.icon = "minecraft:torch"; };
+      const change = config => { for (const campaign of config.campaigns) for (const quest of campaign.quests) quest.icon = "sample:used"; };
       for (const name of ["projects", "sessions"]) {
         const store = tx.objectStore(name), req = store.getAll();
         req.onsuccess = () => { for (const row of req.result) {
@@ -66,7 +66,7 @@ try {
   await dialog.waitFor();
   assert.equal(await dialog.locator(".pack-references li").count(), 20);
   assert.match(await dialog.innerText(), /另有 \d+ 处/);
-  assert.ok(await dialog.innerText().then(text => text.includes("minecraft:torch")));
+  assert.ok(await dialog.innerText().then(text => text.includes("sample:used")));
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
   assert.equal(await addons.count(), 2);
   await openMenu();

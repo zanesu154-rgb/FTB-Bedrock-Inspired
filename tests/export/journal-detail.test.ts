@@ -1,9 +1,14 @@
 import { expect, it } from "vitest";
 import { DETAIL_PIN_SLOT, DETAIL_PROGRESS_START, hasTag } from "../../src/export/detailUi";
 import { journalDetails } from "../../src/export/journalDetailUi";
+import { JOURNAL_RIGHT_CONTENT } from "../../src/export/journal";
 import type { UiControl } from "../../src/export/jsonUi";
 import { buildLayouts } from "../../src/export/layout";
-import { minimal } from "../helpers";
+import { parseLang } from "../../src/schema/lang";
+import { textWidth } from "../../src/export/tooltipText";
+import { registered } from "../../src/i18n/registry";
+import { journalLang } from "../../src/skin/journalLang";
+import { loadTemplate, minimal } from "../helpers";
 
 function child(control: UiControl, name: string) {
   const found = control.controls?.find(group => group[name])?.[name];
@@ -39,7 +44,7 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
       collection_index: d + 5 + i,
     });
     // The bar starts 3 after the count, whose width fits the widest "n/n" at scale 1.
-    expect(child(row, "bar@chest.journal_progress_" + (i ? "" : "one_") + i).offset).toEqual([22 + Number(count.size?.[0]) + 3, 15]);
+    expect(child(row, "bar@chest.journal_progress_" + i).offset).toEqual([22 + Number(count.size?.[0]) + 3, 15]);
     expect(child(count, "text").font_scale_factor).toBe(1);
     expect(child(count, "text")).toMatchObject({
       text: "#hover_text", collection_index: d + DETAIL_PROGRESS_START + i, shadow: false, color: [0.23, 0.17, 0.13],
@@ -57,7 +62,7 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     expect(child(row, "badge")).toMatchObject({ size: [7, 7], offset: [12, 14] });
     expect(child(row, "completed").text).toBe("tzgq.ui.journal_done");
     expect(row.controls?.some(group => group.empty)).toBe(false);
-    const bar = child(row, "bar@chest.journal_progress_" + (i ? "" : "one_") + i);
+    const bar = child(row, "bar@chest.journal_progress_" + i);
     expect(bar.size).toEqual([60, 3]);
     const visit = (control: UiControl) => {
       if (typeof control.offset?.[1] === "number" && typeof control.size?.[1] === "number") {
@@ -73,12 +78,10 @@ it("keeps all journal conditions and rewards in the scrollable body and the pin 
     // The action shares the second line with the count and bar; the name spans the row.
     expect(child(row, "action")).toMatchObject({ anchor_from: "bottom_right", offset: [-1, 0], size: [38, 11] });
     expect(child(row, "name").size).toEqual(["100% - 24px", 11]);
-    // A total of 1 is empty or full, so its bar has a single fill.
-    for (const width of i ? [3, 30, 60] : [60]) {
-      expect(child(definitions["journal_progress_" + (i ? "" : "one_") + i], "fill_" + width)).toMatchObject({
-        collection_index: d + 5 + i, size: [width, 3],
-      });
-    }
+    // One image per bar: each control here is drawn for every condition of every quest.
+    const progress = definitions["journal_progress_" + i];
+    expect(progress.controls).toHaveLength(2);
+    expect(child(progress, "fill")).toMatchObject({ collection_index: d + 5 + i, size: [60, 3] });
   }
   const tasksLine = child(child(body, "tasks"), "line");
   const rewardsLine = child(child(body, "rewards"), "line");
@@ -173,7 +176,7 @@ it("references the shared progress bar at the first-pack size without a visibili
   expect(bar).toMatchObject({ size: [60, 3], offset: [22 + Number(count.size?.[0]) + 3, 15], collection_index: pages[0].detailStart! + 5 });
   expect(bar.bindings?.some(binding => binding.source_property_name === hasTag("|show_bar|"))).toBe(true);
   expect(child(row, "completed").offset).toEqual([22, 12]);
-  expect(child(definitions.journal_progress_0, "fill_30")).toMatchObject({ size: [30, 3] });
+  expect(child(definitions.journal_progress_0, "fill")).toMatchObject({ size: [60, 3] });
 });
 
 it("opens a choice's tooltip under its option, inside the book, in light text", async () => {
@@ -198,6 +201,28 @@ it("opens a choice's tooltip under its option, inside the book, in light text", 
       expect(tip.offset).toEqual([10, 22]);
       expect(child(tip, "background").anchor_from).toBe("top_middle");
       for (const row of child(tip, "body_text").controls!) for (const text of Object.values(row)) expect(text.color ?? [1, 1, 1]).not.toEqual([0.23, 0.17, 0.13]);
+    }
+  }
+});
+
+it("keeps every footer caption inside its button in all languages", async () => {
+  const { pages } = await buildLayouts(minimal(), undefined, true);
+  const captions = new Set<string>();
+  const visit = (control: UiControl, footer: boolean) => {
+    for (const group of control.controls ?? []) for (const [name, nested] of Object.entries(group)) {
+      if (footer && name === "text" && nested.text?.startsWith("tzgq.ui.")) captions.add(nested.text);
+      visit(nested, footer || name === "footer");
+    }
+  };
+  const board = { id: "b", titleKey: "b", icon: "minecraft:book", slots: 1, capacity: 1, pools: [] } as never;
+  for (const source of [undefined, board]) for (const group of journalDetails(pages, undefined, new Map(), undefined, undefined, undefined, undefined, source).controls) visit({ controls: [group] }, false);
+  expect([...captions]).toEqual(expect.arrayContaining(["tzgq.ui.journal_limit", "tzgq.ui.bounty_accept", "tzgq.ui.journal_inspect", "tzgq.ui.journal_lock"]));
+  const width = (JOURNAL_RIGHT_CONTENT.width - 16) / 2 - 2;
+  for (const { id } of registered) {
+    const texts = { ...parseLang(new TextDecoder().decode(loadTemplate().get(`Quests_RP/texts/${id}.lang`)!)), ...journalLang(id) };
+    for (const caption of captions) {
+      const icon = /_lock$|_unlock$|\.(un)?pin$/.test(caption) ? 10 : 0;
+      expect([id, caption, texts[caption], textWidth(texts[caption]) + icon <= width]).toEqual([id, caption, texts[caption], true]);
     }
   }
 });

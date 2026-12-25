@@ -65,11 +65,8 @@ it("lists prerequisites, unfinished ones first, and leaves out hidden quests", a
 it("shows hidden prerequisites as ??? or names the first quest to finish", async () => {
   const secret = await book({ deps: true, hidden: "secret" });
   expect(secret.rows()[2]).toEqual({ text: expect.stringContaining("tzgq.rel.secret"), id: undefined });
-  expect(secret.rows()[2].text).not.toContain("|need|");
   const hint = await book({ deps: true, hidden: "hint" });
   expect(hint.rows()[2]).toEqual({ text: expect.stringContaining(`tzgq.rel.need.trail.${hint.first.id}`), id: hint.first.id });
-  // The row above asks for the second line too.
-  expect(hint.rows()[1].text).toContain("|nneed|");
   hint.done.add(hint.first.id);
   expect(hint.rows()[1].id).toBe(hint.second.id);
   expect(hint.rows().map((row: any) => parts(row.text))).toEqual(hint.preview().map(parts));

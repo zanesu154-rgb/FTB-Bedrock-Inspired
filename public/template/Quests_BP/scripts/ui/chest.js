@@ -260,7 +260,7 @@ function relatedRows(view, quest, snapshot) {
     // Names only a quest the player can already see, so nothing is given away.
     const need = setup.hidden === "hint" && (target.reveal?.quests ?? target.deps).map(id => campaign.questsById.get(id))
       .find(entry => entry && !complete(entry.id) && visibility(entry) === "visible");
-    return [need ? { id: need.id, flags: "l|need|", key: `tzgq.rel.need.${campaign.id}.${need.id}`, need: true } : { flags: "l|name|", key: "tzgq.rel.secret" }];
+    return [need ? { id: need.id, flags: "l|name|", key: `tzgq.rel.need.${campaign.id}.${need.id}` } : { flags: "l|name|", key: "tzgq.rel.secret" }];
   };
   const picks = (setup.quests ?? []).flatMap(show).slice(0, RELATED_LIMIT);
   const deps = setup.deps ? [...new Set(quest.deps)].sort((a, b) => complete(a) - complete(b)).flatMap(show).slice(0, RELATED_LIMIT - picks.length) : [];
@@ -281,9 +281,8 @@ function fillRelated(view, snapshot) {
   for (let i = 0; i < RELATED_SLOTS; i++) {
     const row = rows[i];
     const pressable = idle && row?.id !== undefined;
-    // The row above announces a second line, because a click takes this row's item for a moment.
     detail.slots[detail.slots.length - RELATED_SLOTS + i] = row ? {
-      text: relatedText(row.flags + (i || setup.below ? "" : "|side|") + (pressable ? "|press|" : "") + (rows[i + 1]?.need ? "|nneed|" : ""), row.key),
+      text: relatedText(row.flags + (i || setup.below ? "" : "|side|") + (pressable ? "|press|" : ""), row.key),
       ...(pressable ? { action: { kind: "related_quest", id: row.id } } : {}),
     } : { text: "n|blank|" };
   }

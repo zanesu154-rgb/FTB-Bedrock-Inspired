@@ -441,7 +441,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     }
     if (beside.length) scrollContents[RELATED_CONTENT] = { ...box([0, 0], ["100%", "100%cm"]), type: "panel", controls: [{ related: {
       ...box([0, 0], [RECIPE_WIDTH, "100%c"]), type: "stack_panel", orientation: "vertical",
-      controls: relatedControls(relatedSlot, { rows: Math.max(...beside.map(entry => entry.rows)), second: beside.some(entry => entry.second), hint: beside.some(entry => entry.hint) }, RECIPE_WIDTH, "dark"),
+      controls: relatedControls(relatedSlot, { rows: Math.max(...beside.map(entry => entry.rows)), second: beside.some(entry => entry.second) }, RECIPE_WIDTH, "dark"),
     } }] };
   }
   const scrollChrome: Record<string, UiControl>[] = [];

@@ -1,4 +1,4 @@
-import { world } from "@minecraft/server";
+import { system, world } from "@minecraft/server";
 import { bountyDefinitions, campaigns, indexCampaignEvents } from "../config/index.js";
 import { createProgressSnapshot, scopeFor } from "../progress/store.js";
 import { inventory } from "../conditions/index.js";
@@ -16,7 +16,35 @@ const objective = def => def.reputation?.objective ?? "tzgq_rep";
 const property = def => def.id === undefined || def.id === "bounty" ? BOUNTY_PROPERTY : `${BOUNTY_PROPERTY}:${def.id}`;
 /** Instance numbers restart on every board, so quest IDs name the board as well. In memory only. */
 export const bountyQuestId = (def, instance) => `bounty:${def.id ?? "bounty"}:${instance}`;
-const now = () => world.getAbsoluteTime();
+// The world's absolute time stops with the daylight cycle, and "/time set" can move it back. Timers keep
+// going: this many ticks are added to it, and saved so they survive a restart (docs/spec/bounty.md).
+const CLOCK_PROPERTY = "tzgq:bounty_clock";
+const CLOCK_STEP = 20;
+const CLOCK_SAVE = 200;
+let clock;
+
+function now() {
+  const time = world.getAbsoluteTime(), tick = system.currentTick;
+  if (!clock) {
+    const saved = world.getDynamicProperty(CLOCK_PROPERTY);
+    const ahead = Number.isFinite(saved) && saved > 0 ? saved : 0;
+    clock = { time, tick, ahead, saved: ahead, savedAt: tick, last: 0 };
+  }
+  const ticks = tick - clock.tick;
+  if (ticks >= CLOCK_STEP) {
+    const missing = ticks - (time - clock.time);
+    // The two counters can be read a tick apart; that is not a stopped clock.
+    if (missing > 2) clock.ahead += missing;
+    clock.time = time;
+    clock.tick = tick;
+    if (clock.ahead !== clock.saved && tick - clock.savedAt >= CLOCK_SAVE) {
+      world.setDynamicProperty(CLOCK_PROPERTY, clock.ahead);
+      clock.saved = clock.ahead;
+      clock.savedAt = tick;
+    }
+  }
+  return clock.last = Math.max(clock.last, time + clock.ahead);
+}
 
 function getScore(player, name) {
   try { return world.scoreboard.getObjective(name)?.getScore(player) ?? 0; }
