@@ -1,3 +1,5 @@
+import { BringProjects, MoveBar } from "./site/move/MoveBar";
+import { strFromU8, unzipSync } from "fflate";
 import { useMissingJournalAssets } from "./editor/useJournalAssets";
 import { journalColor, JOURNAL_FRAME } from "./export/journal";
 import { UpdateBanner } from "./whatsNew/UpdateBanner";
@@ -369,6 +371,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
         });
       }} />
       {!demoFrame && <UpdateBanner />}
+      {!demoFrame && <MoveBar />}
       <ReleaseArtBanner />
       <nav className="mobile-panel-tabs" aria-label={uiText("ui.editorPanels")}>
         <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}><MiddleText>{uiText("ui.projectChapters")}</MiddleText></button>
@@ -678,6 +681,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             <p className="menu-label">{uiText("ui.myProjects")}
               {!wide && <small data-save={save ?? "saved"} role="status">{saveText}</small>}</p>
             <ProjectList />
+            {!demoFrame && <BringProjects />}
           </div>
           <div className="menu-group">
             <button data-tour="new-project" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("blank"); setNewName(""); setSourceLocale(state.siteLocale); setCommunityTab(false); setCreating(true); }}>{uiText("ui.new")}</button>
@@ -2404,9 +2408,21 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
   </div>;
 }
 
+/** One backup, or all projects downloaded from the old address (docs/spec/site-domain.md §5). */
+async function restoreFile(file: File) {
+  const { restoreProject } = useEditor.getState();
+  if (!/\.zip$/i.test(file.name)) return restoreProject(await file.text());
+  const files = Object.entries(unzipSync(new Uint8Array(await file.arrayBuffer()))).filter(([name]) => /\.json$/i.test(name));
+  if (!files.length) throw Error(dictionaryText("move.emptyZip"));
+  const failed: string[] = [];
+  for (const [name, bytes] of files.reverse()) {
+    try { await restoreProject(strFromU8(bytes)); } catch { failed.push(name.replace(/\.json$/i, "")); }
+  }
+  if (failed.length) throw Error(dictionaryText("move.failed", { names: failed.join(", ") }));
+}
+
 function Backup({ epoch }: { epoch?: number }) {
   useLayoutEffect(() => { if (epoch) { setFile(null); setImporting(false); setMessage(""); } }, [epoch]);
-  const restoreProject = useEditor((state) => state.restoreProject);
   const [message, setMessage] = useTransientError();
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -2438,7 +2454,7 @@ function Backup({ epoch }: { epoch?: number }) {
           setBusy(true);
           setMessage("");
           try {
-            await transfer(file.text().then(text => restoreProject(text)));
+            await transfer(restoreFile(file));
             setImporting(false);
           } catch (error) {
             setMessage(uiText("ui.importFailedTheOriginalBackupWasPreserved") + " · " + errorMessage(error));
@@ -2450,7 +2466,7 @@ function Backup({ epoch }: { epoch?: number }) {
       >
         <label data-tour="backup-file" className="field">{uiText("ui.backupFile")}
           <span className="ghost">{uiText("ui.chooseFile")} · {file?.name || uiText("ui.noFileSelected")}</span>
-          <input className="sr-only" type="file" accept=".json,application/json" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <input className="sr-only" type="file" accept=".json,.zip,application/json,application/zip" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
         </label>
         {message && <p role="alert">{message}</p>}
       </Modal>}

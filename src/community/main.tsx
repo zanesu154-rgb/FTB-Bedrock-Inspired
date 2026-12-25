@@ -1,3 +1,5 @@
+import { historyRows } from "./api";
+import { MOVE_TO, reachable, samePage } from "../site/move/config";
 import { publicUrl } from "../publicUrl";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
@@ -125,4 +127,8 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const render = () => createRoot(document.getElementById("root")!).render(<App />);
+// The old address keeps the page for people whose submissions are listed in this browser.
+if (MOVE_TO && !historyRows().length)
+  void reachable(MOVE_TO).then((ok) => (ok ? location.replace(samePage(MOVE_TO)) : render()));
+else render();

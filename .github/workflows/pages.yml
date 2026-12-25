@@ -24,7 +24,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The new domain (docs/spec/site-domain.md). Both stay off until the repository variables are set.
       - run: npm run build
+        env:
+          VITE_MOVE_TO: ${{ vars.MOVE_TO }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -35,6 +38,48 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+      - name: Build the new domain
+        if: vars.SITE_REPO != ''
+        run: |
+          mkdir "$RUNNER_TEMP/art"
+          mv dist/editor-art dist/tour/art.ndjson dist/tour/demo-project.json "$RUNNER_TEMP/art/"
+          npm run build
+          mv "$RUNNER_TEMP/art/editor-art" dist/
+          mv "$RUNNER_TEMP/art/art.ndjson" "$RUNNER_TEMP/art/demo-project.json" dist/tour/
+          echo "$SITE_DOMAIN" > dist/CNAME
+          touch dist/.nojekyll
+        env:
+          SITE_BASE: /
+          SITE_DOMAIN: ${{ vars.SITE_DOMAIN || 'beatthebedrock.com' }}
+          VITE_MOVE_FROM: https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/
+      - uses: actions/upload-artifact@v4
+        if: vars.SITE_REPO != ''
+        with:
+          name: site
+          path: dist
+          include-hidden-files: true
+          retention-days: 1
+
+  # Another repository, because a custom domain here would redirect the old address, where people keep their projects.
+  site:
+    needs: build
+    if: vars.SITE_REPO != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - name: Publish
+        working-directory: site
+        run: |
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Deploy $GITHUB_SHA"
+          git push -qf "https://x-access-token:$SITE_TOKEN@github.com/$SITE_REPO.git" gh-pages
+        env:
+          SITE_REPO: ${{ vars.SITE_REPO }}
+          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
 
   deploy:
     needs: build
