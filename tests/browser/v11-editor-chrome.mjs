@@ -14,7 +14,7 @@ function mojanglesBytes() {
     return execFileSync("git", ["show", `${mojanglesCommit}:src/fonts/Mojangles.ttf`]);
   } catch {
     // A depth-1 checkout has no local object, and GitHub will not fetch a raw SHA as a ref.
-    return execFileSync("curl", ["-fsSL",
+    return execFileSync("curl", ["-fsSL", "--retry", "5", "--retry-all-errors", "--retry-delay", "2",
       `https://raw.githubusercontent.com/zanesu154-rgb/FTB-Bedrock-Inspired/${mojanglesCommit}/src/fonts/Mojangles.ttf`],
     { maxBuffer: 2_000_000 });
   }
