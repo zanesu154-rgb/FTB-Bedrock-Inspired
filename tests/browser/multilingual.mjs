@@ -34,7 +34,7 @@ try {
       assert.ok(preview.includes(dictionary[row.notice]));
     }
     assert.equal(await page.locator(".locale-picker").inputValue(), "pt_BR");
-    assert.ok(await page.locator(".file-menu summary:visible").first().innerText().then(label => label.includes(dictionary["ui.file"])));
+    assert.ok(await page.locator(".main-menu > summary").getAttribute("aria-label").then(label => label === dictionary["ui.menu"]));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     if (process.env.LANGUAGE_SHOTS) {
       await page.evaluate(() => document.fonts.ready);

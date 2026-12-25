@@ -15,7 +15,7 @@ try {
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
     await page.locator(".package-shell").waitFor();
     await page.evaluate(() => document.fonts.ready);
-    await page.getByText("文件", { exact: true }).click();
+    await page.locator(".main-menu > summary").click();
     await page.getByRole("button", { name: "导入备份" }).click();
     const dialog = page.getByRole("dialog", { name: "导入备份" });
     const backup = JSON.parse(await readFile("public/downloads/tzgq-tree-preview-backup.json", "utf8"));

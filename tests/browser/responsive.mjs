@@ -44,7 +44,7 @@ try {
     assert(await mobile.locator("#details-panel .prop-col").isVisible());
     await mobile.locator("#details-panel .inspector-quest").waitFor();
 
-    await mobile.locator(".compact-menu > summary").tap();
+    await mobile.locator(".main-menu > summary").tap();
     await mobile.getByRole("button", { name: "导入备份" }).tap();
     await mobile.getByRole("dialog", { name: "导入备份" }).waitFor();
     await mobile.touchscreen.tap(5, 5);
@@ -73,7 +73,7 @@ try {
     assert.deepEqual(await book.boundingBox(), beforePinch);
     assert(Math.abs((await artwork.boundingBox()).width - nodeWidth) <= 1);
 
-    const openExport = () => mobile.getByRole("button", { name: "导出附加包", exact: true }).tap();
+    const openExport = () => mobile.locator(".export-icon").tap();
     await openExport();
     const dialog = mobile.getByRole("dialog", { name: "导出 .mcaddon" });
     await dialog.waitFor();
@@ -83,8 +83,8 @@ try {
     assert.equal(await mobile.evaluate(() => document.body.style.overflow), "");
 
     const openBookItem = async () => {
-      await mobile.locator(".compact-menu > summary").tap();
-      await mobile.locator(".compact-menu [data-book-item-open]").tap();
+      await mobile.locator(".main-menu > summary").tap();
+      await mobile.locator(".main-menu [data-book-item-open]").tap();
     };
     const panel = mobile.getByRole("dialog", { name: "任务书道具" });
     const starterBook = panel.getByLabel("开局赠送任务书");
@@ -141,10 +141,10 @@ try {
     const desktop = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
     await skipStartupDialogs(desktop);
     await desktop.goto(url);
-    await desktop.locator(".view-menu summary").click();
+    await desktop.locator(".main-menu > summary").click();
     assert.match(await desktop.locator("body").evaluate(el => getComputedStyle(el).fontFamily), /^Inter/);
     await desktop.getByRole("combobox", { name: "界面字体" }).selectOption("pixel");
-    await desktop.locator(".view-menu summary").click();
+    await desktop.locator(".main-menu > summary").click();
     assert(await desktop.evaluate(async () => {
       const faces = await document.fonts.load('16px "Unifont"', "任务书");
       return faces.length === 1 && getComputedStyle(document.body).fontFamily.startsWith(`"mac's Minecraft", Unifont`);
@@ -444,7 +444,7 @@ try {
     await desktop.reload();
     assert.equal(await desktop.getByRole("button", { name: "简易", exact: true }).getAttribute("aria-pressed"), "true");
 
-    await desktop.getByText("文件", { exact: true }).click();
+    await desktop.locator(".main-menu > summary").click();
     await desktop.getByRole("button", { name: "新建", exact: true }).click();
     const create = desktop.getByRole("dialog", { name: "新建项目" });
     await create.getByLabel("项目名").fill("空白测试");
@@ -488,7 +488,7 @@ try {
     await desktop.mouse.move(areaEnd.x, areaEnd.y, { steps: 5 });
     await desktop.mouse.up();
     await desktop.getByText("已选中 2 个节点").waitFor();
-    await desktop.getByText("文件", { exact: true }).click();
+    await desktop.locator(".main-menu > summary").click();
     await desktop.getByRole("button", { name: "从示例模板开始" }).click();
     const sample = desktop.getByRole("dialog", { name: "新建项目" });
     await sample.getByRole("button", { name: "新建", exact: true }).click();
@@ -519,12 +519,12 @@ try {
     } }));
     mainPack.file("test_RP/texts/en_US.lang", "item.demo:token=Trial Token");
     mainPack.file("test_RP/texts/zh_CN.lang", "item.demo:token=试炼令");
-    await desktop.getByText("文件", { exact: true }).click();
+    await desktop.locator(".main-menu > summary").click();
     await desktop.getByLabel("导入主包", { exact: true }).setInputFiles({
       name: "main.mcaddon", mimeType: "application/zip", buffer: await mainPack.generateAsync({ type: "nodebuffer" }),
     });
     await desktop.getByText("已识别 1 项物品或方块", { exact: true }).waitFor();
-    await desktop.getByText("文件", { exact: true }).click();
+    await desktop.locator(".main-menu > summary").click();
     await readyNode.locator("svg").click();
     await desktop.locator(".inspector-quest summary", { hasText: "奖励" }).click();
     const rewardCard = desktop.locator('.inspector-quest [data-entry-key^="rewards/"]').first();

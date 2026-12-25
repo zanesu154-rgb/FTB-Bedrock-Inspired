@@ -14,7 +14,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
-  const file = page.getByText("文件", { exact: true });
+  const file = page.locator(".main-menu > summary");
   const button = name => page.getByRole("button", { name, exact: true });
   await file.waitFor();
   const original = await page.evaluate(async () => {

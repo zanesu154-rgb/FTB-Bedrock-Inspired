@@ -22,7 +22,7 @@ try {
   quest.rewards = [{ id: "draw", type: "random", pool: [{ reward, weight: 1 }] }];
   await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
-  await page.locator(".file-menu > summary").click();
+  await page.locator(".main-menu > summary").click();
   await page.getByRole("button", { name: "导入备份", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "导入备份" });
   await dialog.locator('input[type="file"]').setInputFiles({

@@ -354,7 +354,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   return (
     <div className="shell" data-phone={phone} data-keyboard={keyboard || undefined} style={phone ? { height: visible } : undefined} data-layout={layout} data-touch={touch || undefined}>
       <ContextMenu />
-      <TopBar layout={layout} phone={phone} setHost={setHost} onReference={jumpToIssue} epoch={epoch} demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
+      <TopBar onMenu={() => setTreeOpen(false)} layout={layout} phone={phone} setHost={setHost} onReference={jumpToIssue} epoch={epoch} demoStep={demoStep} issues={issues} advanced={advanced} setAdvanced={value => {
         setAdvanced(value);
         if (!demoFrame) localStorage.setItem("tzgq.advanced", String(value));
       }} showIssues={() => {
@@ -497,20 +497,29 @@ function shortcut(keys: string) {
 }
 
 
-function useTopbarMenus() {
+function useTopbarMenus(onMenu: () => void) {
   const header = useRef<HTMLElement>(null);
+  const opened = useRef(onMenu);
+  opened.current = onMenu;
   useEffect(() => {
     const bar = header.current!;
-    const opened = () => Array.from(bar.querySelectorAll<HTMLDetailsElement>("details.project-picker[open]"));
+    const menus = () => Array.from(bar.querySelectorAll<HTMLDetailsElement>("details.project-picker[open]"));
     const closeOutside = (target: Node) => {
-      for (const menu of opened()) if (!menu.contains(target)) menu.open = false;
+      for (const menu of menus()) if (!menu.contains(target)) menu.open = false;
     };
     const pointer = (event: PointerEvent) => {
       if (!document.querySelector("dialog[open], .editor-context-menu")) closeOutside(event.target as Node);
     };
     // Native summary activation also dispatches click for Enter and Space.
     // toggle is deferred, so a late open event must not close a newer menu.
+    const place = () => {
+      bar.style.setProperty("--menu-top", bar.getBoundingClientRect().bottom + "px");
+      // On computers the drawer covers the chapter column exactly, whose width follows the window.
+      const column = document.querySelector('.workspace:not([data-tree="drawer"]) > #tree-panel > .pack-col')?.getBoundingClientRect();
+      if (column?.width) bar.style.setProperty("--menu-width", column.width + "px");
+    };
     const activate = (event: MouseEvent) => {
+      place();
       const summary = (event.target as Element).closest(".project-picker > summary");
       if (summary) closeOutside(summary);
     };
@@ -518,21 +527,32 @@ function useTopbarMenus() {
       const menu = event.target;
       if (!(menu instanceof HTMLDetailsElement) || !menu.matches(".project-picker")) return;
       if (!menu.open) menu.querySelectorAll<HTMLDetailsElement>("details[open]").forEach(child => { child.open = false; });
+      if (!menu.matches(".main-menu") || demoFrame || document.querySelector("dialog[open]")) return;
+      // The drawer takes the focus, and gives it back unless something else has it by now.
+      if (menu.open) {
+        opened.current();
+        menu.querySelector(".main-drawer")?.scrollTo(0, 0);
+        menu.querySelector<HTMLElement>(".main-drawer")?.focus({ preventScroll: true });
+      } else if (document.activeElement === document.body || menu.contains(document.activeElement)) menu.querySelector("summary")?.focus({ preventScroll: true });
     };
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open], .editor-context-menu")) return;
-      const menu = opened().at(-1);
+      const menu = menus().at(-1);
       if (!menu) return;
       event.preventDefault();
       event.stopPropagation();
       menu.open = false;
       menu.querySelector("summary")?.focus();
     };
+    place();
+    const sizes = new ResizeObserver(place);
+    sizes.observe(bar);
     document.addEventListener("pointerdown", pointer, true);
     document.addEventListener("keydown", key, true);
     bar.addEventListener("click", activate, true);
     bar.addEventListener("toggle", toggle, true);
     return () => {
+      sizes.disconnect();
       document.removeEventListener("pointerdown", pointer, true);
       document.removeEventListener("keydown", key, true);
       bar.removeEventListener("click", activate, true);
@@ -545,9 +565,13 @@ function useTopbarMenus() {
 type ListedProject = { id: string; name: string; updatedAt: number };
 type ProjectDialog = { action: "rename" | "delete"; project: ListedProject };
 
+const RECENT_PROJECTS = 5;
+
 function ProjectList() {
-  const projects = useEditor(state => state.projects);
+  const saved = useEditor(state => state.projects);
   const current = useEditor(state => state.projectId);
+  const [all, setAll] = useState(false);
+  const projects = useMemo(() => [...saved].sort((a, b) => Number(b.id === current) - Number(a.id === current) || b.updatedAt - a.updatedAt), [saved, current]);
   const site = useEditor(state => state.siteLocale);
   const [dialog, setDialog] = useState<ProjectDialog>();
   const [name, setName] = useState("");
@@ -564,7 +588,7 @@ function ProjectList() {
     } finally { setBusy(false); }
   }
   return <>
-    {projects.map(project => {
+    {(all ? projects : projects.slice(0, RECENT_PROJECTS)).map(project => {
       const { id } = project;
       const duplicateName = projects.some(other => other.id !== id && other.name === project.name);
       const when = duplicateName ? new Date(project.updatedAt).toLocaleString(locales[site].tag, {
@@ -596,6 +620,8 @@ function ProjectList() {
           }}>⋯</button>
       </div>;
     })}
+    {projects.length > RECENT_PROJECTS && <button type="button" className="all-projects" aria-expanded={all} onClick={() => setAll(!all)}>
+      {uiText("ui.allProjects").replace("{n}", String(projects.length))}<span aria-hidden="true">{all ? "▴" : "▾"}</span></button>}
     {dialog && <Modal busy={busy} title={uiText(dialog.action === "rename" ? "ui.renameProject" : "ui.deleteProject")}
       onClose={() => setDialog(undefined)} onSubmit={() => {
         if (dialog.action === "rename" && !name.trim()) return;
@@ -611,7 +637,8 @@ function ProjectList() {
   </>;
 }
 
-function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIssues, demoStep, epoch, onReference }: {
+function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIssues, demoStep, epoch, onReference, onMenu }: {
+  onMenu: () => void;
   layout: ReturnType<typeof useLayout>; phone: Phone; setHost: (element: HTMLDivElement | null) => void;
   epoch?: number;
   onReference: (issue: Issue) => void;
@@ -640,10 +667,16 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const hintsOnly = issues.length > 0 && !blocking.length && !warningCount;
   const save = state.saveStates[state.projectId ?? ""];
   const exportLabel = blocking.length ? blocking[0].message : uiText("ui.exportAddOn");
-  const fileItems = (
-        <div className="file-menu-items" data-tour="file">
+  const wide = !phone && layout === "wide";
+  const saveText = uiText(save === "saving" ? "ui.saving" : save === "failed" ? "ui.saveFailed" : "ui.savedInThisBrowser");
+  // docs/spec/menu-drawer.md. The page below dims on phones and portrait tablets.
+  const mainMenu = () => (
+      <details key="menu" className="main-menu project-picker" data-dim={!wide || undefined}>
+        <summary data-tour="file-toggle" role="button" aria-label={uiText("ui.menu")} title={uiText("ui.menu")}>☰</summary>
+        <div className="main-drawer" data-tour="file" tabIndex={-1}>
           <div className="menu-group">
-            <p className="menu-label">{uiText("ui.myProjects")}</p>
+            <p className="menu-label">{uiText("ui.myProjects")}
+              {!wide && <small data-save={save ?? "saved"} role="status">{saveText}</small>}</p>
             <ProjectList />
           </div>
           <div className="menu-group">
@@ -657,6 +690,11 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             <BookItemPanel />
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("ui.exportAddOn")}</button>
           </div>
+          <div className="menu-group"><p className="menu-label">{uiText("ui.view")}</p>
+            {viewItems}
+            {!wide && <div className="menu-row"><span>{uiText("ui.editorMode")}</span>{editorLevel}</div>}
+          </div>
+          {!wide && <div className="menu-group">{siteLanguage}</div>}
           <div className="menu-group">
             {!demoFrame && <>
               <button onClick={event => {
@@ -670,9 +708,11 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
               event.currentTarget.closest("details")?.removeAttribute("open");
               setHistoryOpen(true);
             }}>{dictionaryText("news.menu")}</button>}
-            <button onClick={() => setShortcuts(true)}>{uiText("ui.keyboardShortcuts")}</button>
+            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setShortcuts(true); }}>{uiText("ui.keyboardShortcuts")}</button>
           </div>
+          {!wide && <div className="menu-group">{linkButtons}</div>}
         </div>
+      </details>
   );
   const closeMenu = (event: React.MouseEvent) => event.currentTarget.closest("details")?.removeAttribute("open");
   const editorLevel = <div data-tour="mode" className="segments editor-level" role="group" aria-label={uiText("ui.editorMode")}>
@@ -681,15 +721,14 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   </div>;
   const viewItems = <><button onClick={event => { closeMenu(event); state.setDisplay("list"); }}>{uiText("ui.list")}</button>
     <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></>;
-  const header = useTopbarMenus();
+  const header = useTopbarMenus(onMenu);
   const linkButtons = <SiteLinkButtons sponsor={sponsors.length > 0} onSponsor={() => setExtra("sponsor")} onFeedback={() => setExtra("feedback")} />;
   useLayoutEffect(() => {
     if (!demoStep) return;
     setCreating(false); setNewName(""); setExporting(false);
     const file = header.current?.querySelector('[data-tour="file"]')?.closest("details");
     header.current?.querySelectorAll("details").forEach(menu => {
-      menu.open = menu === file ? ["create","backup","restore","main","append","addons"].includes(demoStep)
-        : demoStep === "theme" && !!menu.querySelector('[data-tour="theme"]');
+      menu.open = menu === file ? ["create","backup","restore","main","append","addons","theme"].includes(demoStep) : false;
     });
   }, [demoStep, epoch, header]);
   const siteLanguage = <details data-tour="site-language" className={phone || layout !== "wide" ? "language-menu project-picker" : "more-menu language-menu project-picker"}>
@@ -710,7 +749,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
         onClick={event => {
           state.setSiteLocale(id);
           const menu = event.currentTarget.closest("details")!;
-          const parent = menu.closest("details.compact-menu") ?? menu;
+          const parent = menu.closest("details.main-menu") ?? menu;
           menu.open = false;
           parent.removeAttribute("open");
           parent.querySelector("summary")?.focus();
@@ -718,7 +757,6 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
         <span aria-hidden="true">{state.siteLocale === id ? "✓" : ""}</span>{label}
       </button>)}</div>
   </details>;
-  const saveText = uiText(save === "saving" ? "ui.saving" : save === "failed" ? "ui.saveFailed" : "ui.savedInThisBrowser");
   const dialogs = <>
     {historyOpen && <WhatsNew close={() => setHistoryOpen(false)} />}
     {exporting && <ExportDialog onClose={() => setExporting(false)} />}
@@ -769,19 +807,10 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
       </dl>
     </Modal>}
   </>;
-  // Phones and portrait tablets: everything on one row, the rest in "☰" (spec mobile §4.3).
-  const compactMenu = <details key="compact" className="compact-menu project-picker">
-        <summary aria-label={uiText("ui.menu")}>☰</summary>
-        <div className="compact-menu-items">
-          <div className="menu-group">{linkButtons}{siteLanguage}<small data-save={save ?? "saved"} role="status">{saveText}</small></div>
-          {fileItems}
-          <div className="menu-group"><p className="menu-label">{uiText("ui.editorMode")}</p>{editorLevel}</div>
-          <div className="menu-group"><p className="menu-label">{uiText("ui.view")}</p>{viewItems}</div>
-        </div>
-      </details>;
+  // Phones and portrait tablets: everything on one row (spec mobile §4.3).
   if (phone || layout !== "wide") return (
     <header data-tour="topbar" ref={header} className="topbar topbar-compact">
-      {compactMenu}
+      {mainMenu()}
       <ToolIcon label={uiText("ui.undo")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("ui.redo")} icon="redo" onClick={state.redo} />
       {phone === "landscape" && <div className="phone-tools-host" ref={setHost} />}
@@ -798,14 +827,8 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   );
   return (
     <header data-tour="topbar" ref={header} className="topbar">
+      {mainMenu()}
       <strong className="wordmark"><img src={publicUrl("favicon.svg")} width="22" height="22" alt="" />{uiText("ui.btbQuestEditor")}</strong>
-      <details className="file-menu project-picker">
-        <summary data-tour="file-toggle">{uiText("ui.file")}</summary>
-        {fileItems}
-      </details>
-      <details className="view-menu project-picker"><summary>{uiText("ui.view")}</summary>
-        <div>{viewItems}</div>
-      </details>
       <ToolIcon label={uiText("ui.undo")} icon="undo" onClick={state.undo} />
       <ToolIcon label={uiText("ui.redo")} icon="redo" onClick={state.redo} />
       <span className="save-status" role="status">{saveText}</span>
@@ -2354,7 +2377,7 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
       <div className="addon-actions">
         {packInput("append")}
         <button data-tour="addon-toggle" type="button" aria-label={uiText("ui.enabledAddOns")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {addons.length} {expanded ? "◂" : "▸"}
+          {addons.length} {expanded ? "▴" : "▾"}
         </button>
       </div>
       {expanded && <section data-tour="addon-list" className="addon-list">
@@ -2370,7 +2393,7 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
       {affected.length > 0 && <>
         <p>{uiText("ui.packs.referencesRemain")}</p>
         <ul className="pack-references">{affected.slice(0, 20).map((ref, index) => <li key={index}>
-          <button type="button" className="ghost" onClick={() => { document.querySelector(".file-menu")?.removeAttribute("open"); onReference({ code: ref.loc.field?.startsWith("bounty.") ? "bounty.pack.removed" : "pack.removed", severity: "error", message: ref.id, loc: ref.loc }); setRemoving(null); }}>
+          <button type="button" className="ghost" onClick={() => { document.querySelector(".main-menu")?.removeAttribute("open"); onReference({ code: ref.loc.field?.startsWith("bounty.") ? "bounty.pack.removed" : "pack.removed", severity: "error", message: ref.id, loc: ref.loc }); setRemoving(null); }}>
             {[ref.loc.campaignId, ref.loc.chapterId, ref.loc.pageId, ref.loc.questId, ref.loc.field].filter(Boolean).join(" / ")} · {ref.id}
           </button>
         </li>)}</ul>

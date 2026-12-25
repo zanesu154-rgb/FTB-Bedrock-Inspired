@@ -74,7 +74,7 @@ try {
   await english.locator(".tour-dialog").waitFor({ state: "detached" });
   await english.setViewportSize({ width: 900, height: 768 });
   await english.setViewportSize({ width: 1366, height: 768 });
-  await english.locator(".file-menu summary").click();
+  await english.locator(".main-menu > summary").click();
   await english.getByRole("button", { name: "Take a tour" }).waitFor();
   assert.equal(await english.locator(".tour-dialog").count(), 0);
   await english.close();
@@ -91,7 +91,7 @@ try {
   assert.equal(await manual.locator(".locale-picker").inputValue(), "en_US");
   await manual.locator(".locale-picker").selectOption("zh_CN");
   await watchTransitions(manual);
-  await manual.locator(".file-menu summary").click();
+  await manual.locator(".main-menu > summary").click();
   await manual.getByRole("button", { name: "Take a tour" }).click();
   await manual.locator(".tour-chapter").nth(1).click();
   await manual.locator('[data-stage="demo"]').waitFor();

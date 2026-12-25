@@ -12,7 +12,7 @@ try {
     const page = await browser.newPage({ locale: "zh-CN", colorScheme: "dark", viewport: { width: 1440, height: 900 } });
     await skipStartupDialogs(page);
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
-    const open = () => page.locator(".view-menu summary").click();
+    const open = () => page.locator(".main-menu > summary").click();
     const root = () => page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);
       return ["--bg", "--text", "--muted", "--accent"].map(name => style.getPropertyValue(name).trim().replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/i, "#$1$1$2$2$3$3"));
@@ -31,7 +31,7 @@ try {
     const light = await root();
     assert.ok(light.every((token, index) => token !== dark[index]));
     assert.equal(await simulatedColor(), game);
-    await page.locator(".view-menu summary").click();
+    await page.locator(".main-menu > summary").click();
     await page.locator(".topbar-actions").getByRole("button", { name: "导出附加包" }).click();
     const exportDialog = page.getByRole("dialog", { name: "导出 .mcaddon" });
     await exportDialog.waitFor();
@@ -56,6 +56,7 @@ try {
     await open();
     await theme.selectOption("dark");
     assert.deepEqual(await root(), dark);
+    await page.getByText("自选字色", { exact: true }).click();
     await page.getByLabel("主文字", { exact: true }).fill("#0b0d11");
     await page.getByRole("button", { name: "强调色 #166534" }).click();
     assert.equal(await page.getByText("当前主题下对比度不足，已暂停使用").count(), 2);
@@ -92,6 +93,7 @@ try {
     }
     await capture("dark", "rgb(255, 255, 255)");
     await capture("light", "rgb(20, 20, 19)");
+    await page.getByText("自选字色", { exact: true }).click();
     await page.getByLabel("主文字", { exact: true }).fill("#102030");
     await theme.selectOption("system");
     assert.deepEqual(await root(), [dark[0], "#ffffff", ...dark.slice(2)]);

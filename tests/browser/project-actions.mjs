@@ -14,7 +14,7 @@ try {
     page.setDefaultTimeout(8000);
     await skipStartupDialogs(page);
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
-    const summary = page.locator(phone ? ".compact-menu > summary" : ".file-menu > summary");
+    const summary = page.locator(".main-menu > summary");
     const list = async () => {
       if (!await page.locator(".project-list-row").first().isVisible()) await summary.click();
     };
