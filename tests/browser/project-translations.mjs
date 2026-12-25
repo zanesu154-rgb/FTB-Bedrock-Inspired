@@ -23,7 +23,7 @@ try {
   // Import a real v1 backup and make sure the two original texts stay separate.
   const legacy = "public/downloads/tzgq-tree-preview-backup.json";
   assert.equal(JSON.parse(await readFile(legacy, "utf8")).backupVersion, 1);
-  await page.locator(".file-menu summary:visible").first().click();
+  await page.locator(".main-menu > summary:visible").first().click();
   await button("Restore backup").click();
   await dialog.locator("input[type=file]").setInputFiles(legacy);
   await button("Import").click();

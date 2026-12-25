@@ -73,7 +73,7 @@ try {
   await page.getByRole("button", { name: "知道了" }).click();
   assert.equal(await seen(), version);
   await page.reload();
-  await page.locator(".file-menu > summary").click();
+  await page.locator(".main-menu > summary").click();
   assert.equal(await news.count(), 0);
   await page.getByRole("button", { name: "更新日志" }).click();
   const picker = news.locator("select");
@@ -83,7 +83,7 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(await seen(), version);
   await page.setViewportSize({ width: 390, height: 780 });
-  await page.locator(".compact-menu > summary").click();
+  await page.locator(".main-menu > summary").click();
   await page.getByRole("button", { name: "更新日志" }).click();
   await news.waitFor();
   assert.equal(await news.evaluate(el => el.closest("form").offsetWidth), 390);

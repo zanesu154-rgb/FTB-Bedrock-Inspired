@@ -19,9 +19,9 @@ try {
     await node.waitFor();
     const workspace = page.locator(".workspace");
     const panel = page.locator("#details-panel");
-    await page.locator(".view-menu summary").click();
+    await page.locator(".main-menu > summary").click();
     await page.getByRole("button", { name: "抽屉" }).click();
-    await page.locator(".view-menu summary").click();
+    await page.locator(".main-menu > summary").click();
     assert.equal(await workspace.getAttribute("data-drawer-open"), "false");
     await page.waitForTimeout(300);
     assert.equal(await panel.isVisible(), false);
@@ -53,7 +53,7 @@ try {
     await page.reload();
     await node.waitFor();
     assert.equal(await workspace.getAttribute("data-properties"), "drawer");
-    await page.locator(".view-menu summary").click();
+    await page.locator(".main-menu > summary").click();
     await page.getByRole("button", { name: "固定栏" }).click();
     assert.equal(await panel.locator(".prop-col").isVisible(), true);
   } finally {

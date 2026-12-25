@@ -23,7 +23,7 @@ try {
     const backup = JSON.parse(await readFile("public/downloads/tzgq-tree-preview-backup.json", "utf8"));
     backup.skinId = skin;
     backup.bookTarget = { kind: "full" };
-    await page.locator(".file-menu summary").click();
+    await page.locator(".main-menu > summary").click();
     await page.getByRole("button", { name: "导入备份" }).click();
     const dialog = page.getByRole("dialog", { name: "导入备份" });
     await dialog.locator("input[type=file]").setInputFiles({ name: "full.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });

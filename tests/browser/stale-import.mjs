@@ -16,9 +16,9 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   const url = `http://127.0.0.1:${server.httpServer.address().port}${base}`;
   await page.goto(url);
-  const fileMenu = page.getByText("文件", { exact: true });
+  const fileMenu = page.locator(".main-menu > summary");
   await fileMenu.click();
-  const status = page.locator(".file-menu .pack-catalog-import small[role=status]");
+  const status = page.locator(".main-menu .pack-catalog-import small[role=status]");
   await page.route("**/assets/scriptDimensions-*.js", route => route.abort());
   const zip = new JSZip();
   zip.file("manifest.json", JSON.stringify({ header: { name: "World testing", uuid: "11111111-1111-4111-8111-111111111111", version: [1, 0, 0] } }));

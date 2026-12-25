@@ -35,22 +35,22 @@ try {
     assert.ok(await visible(page.locator("#details-panel")));
     assert.ok(await page.locator("#tree-panel").isHidden());
     assert.equal(await page.locator(".mobile-panel-tabs").isVisible(), false);
-    const menuBox = await page.locator(".compact-menu > summary").boundingBox();
+    const menuBox = await page.locator(".main-menu > summary").boundingBox();
     const undo = await page.locator(".topbar > .tool-icon").first().boundingBox();
     assert.ok(menuBox.x + menuBox.width + 8 <= undo.x);
-    assert.equal(await page.locator(".compact-menu .language-menu").count(), 1);
+    assert.equal(await page.locator(".main-menu .language-menu").count(), 1);
     await page.getByRole("button", { name: "导出附加包" }).waitFor();
-    await page.locator(".compact-menu > summary").click();
-    await page.locator(".compact-menu").getByRole("button", { name: "复制当前项目" }).waitFor();
-    await page.locator(".compact-menu").getByRole("button", { name: "简易" }).waitFor();
-    await page.locator(".compact-menu .language-menu").getByRole("button", { name: "网站语言" }).waitFor();
+    await page.locator(".main-menu > summary").click();
+    await page.locator(".main-menu").getByRole("button", { name: "复制当前项目" }).waitFor();
+    await page.locator(".main-menu").getByRole("button", { name: "简易" }).waitFor();
+    await page.locator(".main-menu .language-menu").getByRole("button", { name: "网站语言" }).waitFor();
     // The menu sits above the panels below the preview.
-    assert.ok(await page.locator(".compact-menu").getByRole("button", { name: "简易" }).evaluate(button => {
+    assert.ok(await page.locator(".main-menu").getByRole("button", { name: "简易" }).evaluate(button => {
       button.scrollIntoView({ block: "center" });
       const rect = button.getBoundingClientRect();
       return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     }));
-    await page.locator(".compact-menu > summary").click();
+    await page.locator(".main-menu > summary").click();
     assert.equal(await page.locator(".portrait-divider").count(), 0);
     await page.reload();
     await page.locator("#details-panel").waitFor();

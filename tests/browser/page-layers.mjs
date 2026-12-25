@@ -131,7 +131,7 @@ try {
     backup.blobs.push(...["sky","diamond"].map((id,i) => ({
       logicalId: "bg:" + id, type: "image/png", base64: artwork(i).toString("base64"),
     })));
-    await page.locator(".file-menu summary").click();
+    await page.locator(".main-menu > summary").click();
     await page.getByRole("button", { name: "导入备份" }).click();
     const dialog = page.getByRole("dialog", { name: "导入备份" });
     await dialog.locator("input[type=file]").setInputFiles({

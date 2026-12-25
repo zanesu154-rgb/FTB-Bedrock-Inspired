@@ -16,7 +16,7 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   const url = `http://127.0.0.1:${server.httpServer.address().port}${base}`;
   await page.goto(url);
-  const fileMenu = page.getByText("文件", { exact: true });
+  const fileMenu = page.locator(".main-menu > summary");
   await fileMenu.click();
   const zip = new JSZip();
   zip.file("manifest.json", JSON.stringify({ header: { name: "Pets", uuid: "11111111-1111-4111-8111-111111111111", version: [1, 0, 0] } }));

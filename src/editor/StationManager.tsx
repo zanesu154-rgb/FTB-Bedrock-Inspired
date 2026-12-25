@@ -41,7 +41,7 @@ export function StationManager({ onClose }: { onClose: () => void }) {
 export function StationManagerButton({ className }: { className?: string }) {
   const [shown, show] = useState(false);
   return <>
-    <button type="button" className={className} data-station-manager-open onClick={() => show(true)}>{uiText("ui.station.manage")}</button>
+    <button type="button" className={className} data-station-manager-open onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); show(true); }}>{uiText("ui.station.manage")}</button>
     {shown && <StationManager onClose={() => show(false)} />}
   </>;
 }

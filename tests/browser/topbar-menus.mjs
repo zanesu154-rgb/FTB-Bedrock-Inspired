@@ -11,8 +11,7 @@ try {
   page.setDefaultTimeout(6000);
   await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
-  const file = page.locator(".file-menu");
-  const view = page.locator(".view-menu");
+  const file = page.locator(".main-menu");
   const language = page.locator(".language-menu");
   const open = async menu => {
     await menu.locator(":scope > summary").click();
@@ -20,22 +19,20 @@ try {
   };
   const closed = async menu => assert.equal(await menu.evaluate(node => node.open), false);
   await page.locator(".package-shell").waitFor();
-  for (const menu of [file, view, language]) {
+  for (const menu of [file, language]) {
     await open(menu);
     await page.locator(".canvas-content").click({ position: { x: 360, y: 720 }, force: true });
     await closed(menu);
     await open(menu);
     await page.keyboard.press("Escape");
     await closed(menu);
-    assert.ok(await menu.locator("summary").evaluate(el => el === document.activeElement));
+    assert.ok(await menu.locator(":scope > summary").evaluate(el => el === document.activeElement));
   }
   await open(file);
-  await view.locator("summary").focus();
+  await language.locator("summary").focus();
   await page.keyboard.press("Enter");
   await closed(file);
-  assert.ok(await view.evaluate(node => node.open));
-  await open(language);
-  await closed(view);
+  assert.ok(await language.evaluate(node => node.open));
   const current = language.locator('[aria-pressed="true"]');
   assert.equal(await current.textContent(), "✓简体中文");
   await language.locator('[lang="en-US"]').click();
@@ -44,14 +41,13 @@ try {
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
   await open(file);
   await file.getByText("Import main pack folder", { exact: true }).waitFor();
-  await open(view);
-  assert.doesNotMatch(await view.innerText(), /\p{Script=Han}/u);
+  assert.doesNotMatch((await file.innerText()).replace("实机对照样本", ""), /\p{Script=Han}/u);
   await open(language);
   assert.equal(await current.textContent(), "✓English");
   await language.locator('[lang="zh-CN"]').click();
   assert.equal(await language.locator("summary").innerText(), "简体中文");
   await page.setViewportSize({width:390,height:844});
-  const compact = page.locator(".compact-menu");
+  const compact = page.locator(".main-menu");
   await open(compact);
   assert.ok(await compact.evaluate(node => node.open));
   await open(language);

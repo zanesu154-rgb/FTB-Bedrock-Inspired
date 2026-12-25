@@ -122,8 +122,8 @@ export function ThemeSettings() {
         <option value="pixel">{uiText("ui.pixelFont")}</option>
       </MiddleSelect>
     </label>
-    <fieldset>
-      <legend>{uiText("ui.customColors")}</legend>
+    <details>
+      <summary>{uiText("ui.customColors")}</summary>
       {colors.map(({ key, label, presets }) => {
         const value = overrides[key];
         return <div key={key} className="theme-color">
@@ -138,6 +138,6 @@ export function ThemeSettings() {
             <small role="status">{uiText("ui.themeColorPaused")}</small>}
         </div>;
       })}
-    </fieldset>
+    </details>
   </section>;
 }

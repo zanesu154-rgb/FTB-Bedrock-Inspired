@@ -23,12 +23,12 @@ try {
       description: { identifier: "test:" + name, menu_category: { category: "items" } }, components: {},
     } }));
   }
-  await page.locator(".file-menu > summary").click();
+  await page.locator(".main-menu > summary").click();
   await page.getByLabel("导入主包", { exact: true }).setInputFiles({
     name: "tools.mcaddon", mimeType: "application/zip", buffer: await zip.generateAsync({ type: "nodebuffer" }),
   });
   await page.locator(".pack-name-row").filter({hasText:"tools.mcaddon"}).first().waitFor();
-  await page.locator(".file-menu > summary").click();
+  await page.locator(".main-menu > summary").click();
   await page.locator('[data-quest="ready"] svg').click();
   const dialog = page.getByRole("dialog");
   async function pick(...ids) {

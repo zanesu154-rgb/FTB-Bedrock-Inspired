@@ -942,13 +942,6 @@ dialog.modal-root[open] {
   padding: 0;
 }
 
-.topbar:not(.topbar-compact) .file-menu > summary {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  height: 32px;
-}
-
 .site-link-emoji {
   display: block;
   font-size: 17px;
@@ -1578,7 +1571,7 @@ dialog.modal-root[open] {
   flex: none;
   font-size: .82rem;
 }
-.proof-tools > summary, .view-menu > summary, .file-menu summary {
+.proof-tools > summary, .main-menu summary {
   cursor: pointer;
 }
 .canvas-tail { flex: none; }
@@ -1596,14 +1589,6 @@ dialog.modal-root[open] {
 .package-scaled {
   min-width: 0;
 }
-.file-menu > .file-menu-items {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  width: min(80vw, 22rem);
-  padding: 4px;
-  background: var(--overlay);
-}
 .menu-group {
   display: flex;
   flex-direction: column;
@@ -1620,9 +1605,9 @@ dialog.modal-root[open] {
   font-size: 11px;
   letter-spacing: 0.06em;
 }
-.file-menu-items button,
-.file-menu-items label.tree-btn,
-.file-menu-items summary {
+.main-drawer button,
+.main-drawer label.tree-btn,
+.main-drawer summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1636,21 +1621,21 @@ dialog.modal-root[open] {
   color: var(--text);
   padding: 6px 8px;
 }
-.file-menu-items button:hover,
-.file-menu-items label.tree-btn:hover,
-.file-menu-items summary:hover {
+.main-drawer button:hover,
+.main-drawer label.tree-btn:hover,
+.main-drawer summary:hover {
   background: var(--panel-2);
   border-color: var(--border-strong);
 }
-.file-menu-items button[aria-current="true"] {
+.main-drawer button[aria-current="true"] {
   color: var(--accent);
 }
-.file-menu-items .danger,
-.file-menu-items .danger:hover {
+.main-drawer .danger,
+.main-drawer .danger:hover {
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 65%, transparent);
 }
-.file-menu-items kbd,
+.main-drawer kbd,
 .shortcut-list kbd {
   margin-left: auto;
   flex: none;
@@ -1733,16 +1718,11 @@ dialog.modal-root[open] {
 .issue-count[data-issues="true"][data-severity="warning"]::before {
   background: var(--warning);
 }
-.file-menu > .file-menu-items { max-height: calc(100dvh - 70px); overflow: auto; }
 .pack-catalog-import { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; white-space: normal; }
 .addon-actions { display: grid; grid-template-columns: 1fr auto; }
 .addon-list { padding: .6rem; overflow-wrap: anywhere; white-space: normal; max-height: 35vh; overflow: auto; }
 .addon-list small { display: block; margin-top: .5rem; }
 .addon-list ul { padding-left: 1.2rem; margin: .4rem 0 0; }
-@media (min-width: 960px) {
-  .file-menu > .file-menu-items:has(.addon-list) { padding-right: 18rem; width: 40rem; box-sizing: border-box; }
-  .file-menu .addon-list { position: absolute; right: 0; top: 0; width: 17.5rem; box-sizing: border-box; max-height: 100%; border-left: 1px solid var(--border); }
-}
 .pack-catalog-import label { cursor: pointer; }
 .pack-catalog-import small, .item-picker code { color: var(--muted); overflow-wrap: anywhere; }
 .item-picker-results { display: grid; max-height: 12rem; overflow-y: auto; padding: .25rem; border: 1px solid var(--border); border-radius: .4rem; }
@@ -2145,13 +2125,8 @@ dialog.modal-root[open] {
 /* Match the five-unit description thumb and its two-unit left padding. */
 .description-scroll.preview-game-port > .description { max-width: calc(100% - 7px); }
 
-.theme-settings {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
+.theme-settings { display: grid; gap: 4px; }
+.theme-settings > label, .theme-color { padding: 0 8px; }
 
 .theme-settings label, .theme-swatches {
   display: flex;
@@ -2160,11 +2135,10 @@ dialog.modal-root[open] {
   justify-content: space-between;
 }
 
-.theme-settings fieldset {
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 6px;
-}
+.theme-settings > details > summary::after { content: "▾"; }
+.theme-settings > details[open] > summary::after { content: "▴"; }
+.theme-settings > details > summary { list-style: none; }
+.theme-settings > details > summary::-webkit-details-marker { display: none; }
 
 .theme-color + .theme-color { margin-top: 8px; }
 .theme-color input { width: 32px; height: 28px; cursor: pointer; }
@@ -2265,7 +2239,7 @@ dialog.modal-root[open] {
 .properties-mode { display: grid; gap: 4px; }
 .properties-drawer-handle { display: none; }
 @media (min-width: 901px) {
-  .workspace[data-properties="drawer"] { position: relative; grid-template-columns: 280px minmax(0, 1fr); }
+  .workspace[data-properties="drawer"] { position: relative; grid-template-columns: var(--tree-width, 268px) minmax(0, 1fr); }
   .workspace[data-properties="drawer"] > #details-panel {
     position: absolute; z-index: 30; top: 0; right: 0; bottom: 0; width: 340px; display: flex; flex-direction: column;
     border-left: 1px solid var(--border); background: var(--panel);
@@ -2295,12 +2269,6 @@ dialog.modal-root[open] {
 .issue-dot[data-issues="true"][data-severity="info"] { color: var(--muted); background: transparent; }
 .issue-dot[data-issues="true"][data-severity="error"] { color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
 .export-icon { display: grid; place-items: center; padding: 0 10px; }
-.compact-menu > summary { min-width: 40px; min-height: 40px; display: grid; place-items: center; padding: 0 8px; font-size: 18px; list-style: none; }
-.compact-menu > summary::-webkit-details-marker { display: none; }
-.compact-menu > div { left: 0; right: auto; max-height: calc(100dvh - 64px); overflow: auto; width: min(92vw, 22rem); display: grid; gap: 8px; }
-.compact-menu .file-menu-items { display: contents; }
-.compact-menu .menu-group { display: grid; gap: 4px; }
-
 /* ---- Portrait split (spec mobile §4.2) ---- */
 .shell[data-layout="portrait"] { height: 100dvh; }
 .shell[data-layout="portrait"] .mobile-panel-tabs { display: none; }
@@ -2475,7 +2443,7 @@ dialog.modal-root[open] {
 .language-menu button { display: flex; align-items: center; width: 100%; gap: 6px; padding: 6px 12px; }
 .language-menu button span { width: 1em; color: var(--accent); }
 .language-menu button[aria-pressed="true"] { color: var(--accent); }
-.compact-menu .language-menu > div { position: static; width: 100%; }
+.main-menu .language-menu > div { position: static; width: 100%; }
 
 .detail-preparing {
   position: absolute;
@@ -2503,11 +2471,10 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .shell[data-phone] .topbar-compact .wordmark { font-size: 14px; margin: 0; }
 .shell[data-phone] .topbar-compact > button,
 .shell[data-phone] .topbar-compact > .site-links .tool-icon,
-.shell[data-phone] .compact-menu > summary {
+.shell[data-phone] .main-menu > summary {
   min-width: 32px; width: 32px; min-height: 32px; height: 32px; padding: 0; font-size: 16px;
 }
-.shell[data-phone] .compact-menu { margin-right: 8px; }
-.shell[data-phone] .compact-menu > div { left: 0; right: auto; width: min(88vw, 22rem); }
+.shell[data-phone] .main-menu { margin-right: 8px; }
 .shell[data-phone] .language-menu { min-width: 0; }
 .shell[data-phone] .language-menu svg { display: inline; vertical-align: middle; margin-right: 3px; }
 .shell[data-phone] .language-menu summary {
@@ -2676,7 +2643,7 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .switch-row input:checked { background: var(--accent); }
 .switch-row input:checked::before { transform: translateX(14px); }
 @media (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
-  :is(.prop,.modal-body,.modal-footer,.bottom-panel,.view-menu) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), select, textarea, .ghost,.primary,.secondary,.danger,.modal-action,.switch-row) { min-height: 44px; }
+  :is(.prop,.modal-body,.modal-footer,.bottom-panel,.main-menu) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), select, textarea, .ghost,.primary,.secondary,.danger,.modal-action,.switch-row) { min-height: 44px; }
 }
 /* Preserve the intrinsic width when an abbreviated label is measured again. */
 .middle-text::after { content: attr(title); display: block; height: 0; visibility: hidden; }
@@ -2724,7 +2691,7 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
 .topbar:not(.topbar-compact) { flex-wrap: nowrap; gap: 6px; }
 .topbar .save-status { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .topbar:not(.topbar-compact) > :not(.save-status,.topbar-spacer) { flex-shrink: 0; }
-.topbar :is(.file-menu,.view-menu,.more-menu) > summary {
+.topbar .more-menu > summary {
   list-style: none;
   cursor: pointer;
   padding: 6px 8px;
@@ -2732,7 +2699,7 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
   min-width: 0;
   white-space: nowrap;
 }
-.topbar :is(.file-menu,.view-menu,.more-menu) > summary:hover { background: var(--subtle); border-radius: 8px; }
+.topbar .more-menu > summary:hover { background: var(--subtle); border-radius: 8px; }
 .more-menu > summary::after { content: "•••"; margin-left: 7px; letter-spacing: 1px; }
 .more-menu > div { min-width: 180px; }
 .topbar .site-links { display: flex; width: 100%; }
@@ -2874,7 +2841,7 @@ body:has(.tour-dialog) .update-banner { display: none; }
 }
 .project-list-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr) 40px;
   align-items: center;
   user-select: none;
   -webkit-touch-callout: none;
@@ -2888,6 +2855,56 @@ body:has(.tour-dialog) .update-banner { display: none; }
   text-align: left;
 }
 .project-list-row > button[aria-haspopup] { justify-content: center; text-align: center; }
+
+/* ---- Main menu (docs/spec/menu-drawer.md) ---- */
+.topbar .main-menu { position: static; flex: none; }
+.topbar:has(.main-menu[open]) { z-index: 98; }
+.main-menu > summary {
+  display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; padding: 0;
+  font-size: 18px; list-style: none; border-radius: 8px;
+}
+.topbar-compact .main-menu > summary { width: 40px; height: 40px; }
+.main-menu > summary::-webkit-details-marker { display: none; }
+.main-menu > summary:hover, .main-menu[open] > summary { background: var(--subtle); }
+/* Part of the button, so a tap on the dimmed page closes the drawer and goes no further. */
+.main-menu[data-dim][open] > summary::before {
+  content: ""; position: fixed; z-index: 4; inset: var(--menu-top, 52px) 0 0; background: rgb(0 0 0 / 0.4); animation: menu-dim .15s;
+}
+@keyframes menu-dim { from { opacity: 0; } }
+.topbar .main-menu > .main-drawer {
+  position: fixed; z-index: 5; top: var(--menu-top, 44px); left: 0; bottom: 0; width: var(--menu-width, 268px); max-height: none; box-sizing: border-box;
+  padding: 4px 8px max(8px, env(safe-area-inset-bottom)); overflow: hidden auto; overscroll-behavior: contain;
+  border-width: 0 1px 0 0; border-radius: 0; background: var(--surface); outline: none;
+  transition: translate .15s;
+}
+.main-menu[data-dim] > .main-drawer { width: min(78vw, 300px); }
+.main-menu:not([open]) > .main-drawer { translate: -100%; }
+@starting-style { .main-menu[open] > .main-drawer { translate: -100%; } }
+/* Keeps the drawer drawn while it slides back, in browsers that can. */
+.main-menu:not([open])::details-content { transition: content-visibility .15s allow-discrete; }
+@media (prefers-reduced-motion: reduce) {
+  .topbar .main-menu > .main-drawer, .main-menu:not([open])::details-content { transition: none; }
+  .main-menu[data-dim][open] > summary::before { animation: none; }
+}
+.main-drawer > .menu-group { gap: 0; }
+.main-drawer > .menu-group > .menu-label { display: flex; justify-content: space-between; gap: 8px; padding-block: 6px 2px; }
+.menu-label > small { letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-label > small[data-save="failed"] { color: var(--danger); }
+.menu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; }
+.main-drawer .segments { flex: none; }
+.main-drawer .segments button { width: auto; justify-content: center; }
+.main-drawer .properties-mode { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; min-height: 32px; }
+.main-drawer .field-check { padding: 0 8px; min-height: 32px; }
+.main-drawer .all-projects { color: var(--muted); }
+.main-drawer summary { max-width: none; }
+.topbar .main-drawer .language-menu > summary { display: flex; align-items: center; justify-content: flex-start; gap: 8px; height: auto; padding: 6px 8px; border-color: transparent; }
+.main-drawer .language-menu button { justify-content: flex-start; }
+.main-drawer .language-menu > div { border: 0; box-shadow: none; }
+.shell .topbar .main-menu[data-dim] > .main-drawer :is(button, summary, label.tree-btn, .field-check, .properties-mode, .menu-row) { min-height: 40px; }
+.shell .topbar .main-menu[data-dim] > .main-drawer .segments button { min-height: 32px; }
+.main-menu[data-dim] kbd { display: none; }
+@media (pointer: coarse) { .topbar .main-menu > .main-drawer :is(button, summary, label.tree-btn, .field-check, .properties-mode) { min-height: 40px; } }
+.main-drawer .site-links { gap: 8px; }
 
 .bounty-tree > .tree-children { margin-left: 6px; }
 .bounty-add { color: var(--muted); }

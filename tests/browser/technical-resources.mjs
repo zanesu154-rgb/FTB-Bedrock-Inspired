@@ -12,7 +12,7 @@ try {
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 950 } });
   await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
-  await page.getByText("文件", { exact: true }).click();
+  await page.locator(".main-menu > summary").click();
   await page.getByLabel("导入主包文件夹", { exact: true }).setInputFiles(resolve("tests/fixtures/addon-mini"));
   await page.getByText("已识别 8 项资源", { exact: true }).waitFor();
 

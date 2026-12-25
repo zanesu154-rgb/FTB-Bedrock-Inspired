@@ -21,9 +21,9 @@ try {
   await more();
   assert.equal(await page.getByRole("button", { name: "支持作者", exact: true }).innerText(), "☕");
   assert.equal(await page.getByRole("button", { name: "反馈与建议", exact: true }).innerText(), "💬");
-  await page.locator(".file-menu summary").first().click();
-  assert.equal(await page.locator(".file-menu").getByRole("button", { name: "支持作者" }).count(), 0);
-  assert.equal(await page.locator(".file-menu").getByRole("button", { name: "反馈与建议" }).count(), 0);
+  await page.locator(".main-menu > summary").first().click();
+  assert.equal(await page.locator(".main-menu").getByRole("button", { name: "支持作者" }).count(), 0);
+  assert.equal(await page.locator(".main-menu").getByRole("button", { name: "反馈与建议" }).count(), 0);
   await page.keyboard.press("Escape");
   await more();
   await page.getByRole("button", { name: "支持作者", exact: true }).click();
@@ -54,7 +54,7 @@ try {
     await page.setViewportSize({ width, height });
     const coffee = page.getByRole("button", { name: "支持作者", exact: true });
     const chat = page.getByRole("button", { name: "反馈与建议", exact: true });
-    if (!(await coffee.isVisible())) await page.locator(".compact-menu > summary").click();
+    if (!(await coffee.isVisible())) await page.locator(".main-menu > summary").click();
     assert.equal(await coffee.isVisible(), true);
     assert.equal(await chat.isVisible(), true);
     await coffee.click();
