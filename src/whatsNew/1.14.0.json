@@ -1,0 +1,46 @@
+{
+  "version": "1.14.0",
+  "date": "2026-12-25",
+  "items": {
+    "zh_CN": [
+      "新网址：beatthebedrock.com。旧链接一直能用，会自动转过来。",
+      "在旧网址做过项目的话，打开旧网址，点「搬到新网址」就能全部带过来。旧网址里的也会保留。",
+      "「导入备份」可以直接选旧网址下载的 ZIP，一次恢复全部项目。"
+    ],
+    "en_US": [
+      "We have a new address: beatthebedrock.com. Old links keep working and bring you here.",
+      "Made projects at the old address? Open it and choose “Move to the new address” to bring them all over. They stay there too.",
+      "“Restore backup” also opens the ZIP file downloaded from the old address and restores all projects at once."
+    ],
+    "ja_JP": [
+      "新しいアドレスは beatthebedrock.com です。以前のリンクもそのまま使え、自動でこちらに移動します。",
+      "旧アドレスで作ったプロジェクトは、旧アドレスを開いて「新しいアドレスに移動」を押すと、まとめて移せます。元の場所にも残ります。",
+      "「バックアップを復元」で、旧アドレスからダウンロードした ZIP を選ぶと、すべてのプロジェクトを一度に復元できます。"
+    ],
+    "ko_KR": [
+      "새 주소는 beatthebedrock.com입니다. 이전 링크도 계속 작동하며 이곳으로 연결됩니다.",
+      "이전 주소에서 만든 프로젝트가 있다면 이전 주소를 열고 '새 주소로 옮기기'를 누르세요. 모두 한 번에 옮겨지고, 이전 주소에도 그대로 남습니다.",
+      "'백업 가져오기'에서 이전 주소에서 받은 ZIP 파일을 선택하면 모든 프로젝트를 한 번에 복원합니다."
+    ],
+    "vi_VN": [
+      "Địa chỉ mới: beatthebedrock.com. Các liên kết cũ vẫn dùng được và sẽ đưa bạn đến đây.",
+      "Bạn có dự án ở địa chỉ cũ? Hãy mở địa chỉ đó và chọn “Chuyển sang địa chỉ mới” để mang tất cả sang. Chúng vẫn được giữ lại ở đó.",
+      "“Khôi phục bản sao lưu” cũng mở được tệp ZIP tải từ địa chỉ cũ và khôi phục mọi dự án cùng lúc."
+    ],
+    "ru_RU": [
+      "Новый адрес: beatthebedrock.com. Старые ссылки продолжают работать и ведут сюда.",
+      "Есть проекты на старом адресе? Откройте его и нажмите «Перенести на новый адрес», чтобы забрать все сразу. Там они тоже останутся.",
+      "«Восстановить из копии» открывает и ZIP-файл, скачанный со старого адреса, и восстанавливает все проекты сразу."
+    ],
+    "fr_FR": [
+      "Nouvelle adresse : beatthebedrock.com. Les anciens liens fonctionnent toujours et mènent ici.",
+      "Vous avez des projets à l’ancienne adresse ? Ouvrez-la et choisissez « Passer à la nouvelle adresse » pour tous les transférer. Ils y restent aussi.",
+      "« Restaurer une sauvegarde » accepte aussi le fichier ZIP téléchargé depuis l’ancienne adresse et restaure tous les projets en une fois."
+    ],
+    "pt_BR": [
+      "Novo endereço: beatthebedrock.com. Os links antigos continuam funcionando e trazem você para cá.",
+      "Tem projetos no endereço antigo? Abra-o e escolha “Ir para o novo endereço” para trazer todos de uma vez. Eles também continuam lá.",
+      "“Restaurar backup” também abre o arquivo ZIP baixado do endereço antigo e restaura todos os projetos de uma vez."
+    ]
+  }
+}

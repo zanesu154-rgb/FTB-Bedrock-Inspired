@@ -4,9 +4,9 @@
 
 BTB 是面向 Minecraft 基岩版的浏览器任务编辑器，灵感来自 Java 版 FTB Quests。可以制作章节式任务图、编辑依赖与奖励，用玩家视角核对任务书，并导出包含行为包、资源包和运行脚本的 `.mcaddon`。无需安装，打开网页即可使用。
 
-**[打开正式站](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/)** · [更新日志](CHANGELOG.md)
+**[打开正式站](https://beatthebedrock.com/)** · [更新日志](CHANGELOG.md)
 
-当前版本 **v1.13.0**。游戏内编辑计划在 v2.0.0 推出。
+当前版本 **v1.14.0**。游戏内编辑计划在 v2.0.0 推出。
 
 ## 功能一览
 
@@ -20,7 +20,7 @@ BTB 是面向 Minecraft 基岩版的浏览器任务编辑器，灵感来自 Java
 - **8 种语言**　编辑器和游戏包支持简中、英、越、日、韩、俄、法、葡（巴西）；项目内容可多语言编写，并通过 CSV 交给译者。
 - **新手引导**　电脑端首次打开会询问是否开始，有示范光标和动手练习；也可以从菜单重新开始。
 - **任务书道具与包图标**　自定义任务书的名称（8 种语言）、贴图、附魔光效、合成配方与解锁条件；导出包的图标可上传或由任务书贴图生成。
-- **社区**　在[社区页](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/community/)浏览、下载任务书作品，或把他人公开的模板直接用作起点；在编辑器「文件 → 投稿到社区」上传自己的作品或模板，审核通过后公开。
+- **社区**　在[社区页](https://beatthebedrock.com/community/)浏览、下载任务书作品，或把他人公开的模板直接用作起点；在编辑器「文件 → 投稿到社区」上传自己的作品或模板，审核通过后公开。
 - **手机编辑**　竖屏为画布在上、「章节总览 / 章节详情」切换在下；横屏为画布在左、标签面板在右。单指平移、双指缩放，选中节点后用浮动工具条连线、添加后继和删除。
 
 ## 从编辑到进游戏
@@ -63,8 +63,8 @@ BTB 是面向 Minecraft 基岩版的浏览器任务编辑器，灵感来自 Java
 
 | 文件 | 用途 |
 | --- | --- |
-| [任务树示例备份](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/downloads/tzgq-tree-preview-backup.json) · [示例附加包](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/downloads/tzgq-tree-preview.mcaddon) | 对照编辑器和游戏中的任务树 |
-| [武破方穹任务备份](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/downloads/tzgq-wupo-quest-backup.json) · [测试附加包 1.0.2](https://zanesu154-rgb.github.io/FTB-Bedrock-Inspired/downloads/tzgq-wupo-quest-test.mcaddon) | 编辑七章任务，或搭配武破方穹主包在测试世界中使用 |
+| [任务树示例备份](https://beatthebedrock.com/downloads/tzgq-tree-preview-backup.json) · [示例附加包](https://beatthebedrock.com/downloads/tzgq-tree-preview.mcaddon) | 对照编辑器和游戏中的任务树 |
+| [武破方穹任务备份](https://beatthebedrock.com/downloads/tzgq-wupo-quest-backup.json) · [测试附加包 1.0.2](https://beatthebedrock.com/downloads/tzgq-wupo-quest-test.mcaddon) | 编辑七章任务，或搭配武破方穹主包在测试世界中使用 |
 
 ## 本地开发
 
