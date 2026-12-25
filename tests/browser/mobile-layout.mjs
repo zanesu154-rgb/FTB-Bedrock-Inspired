@@ -44,7 +44,8 @@ try {
     await page.locator(".main-menu").getByRole("button", { name: "复制当前项目" }).waitFor();
     await page.locator(".main-menu").getByRole("button", { name: "简易" }).waitFor();
     await page.locator(".main-menu .language-menu").getByRole("button", { name: "网站语言" }).waitFor();
-    // The menu sits above the panels below the preview.
+    // The menu sits above the panels below the preview, once it has slid in.
+    await page.waitForTimeout(300);
     assert.ok(await page.locator(".main-menu").getByRole("button", { name: "简易" }).evaluate(button => {
       button.scrollIntoView({ block: "center" });
       const rect = button.getBoundingClientRect();

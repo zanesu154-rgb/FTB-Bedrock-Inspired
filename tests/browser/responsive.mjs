@@ -73,7 +73,7 @@ try {
     assert.deepEqual(await book.boundingBox(), beforePinch);
     assert(Math.abs((await artwork.boundingBox()).width - nodeWidth) <= 1);
 
-    const openExport = () => mobile.getByRole("button", { name: "导出附加包", exact: true }).tap();
+    const openExport = () => mobile.locator(".export-icon").tap();
     await openExport();
     const dialog = mobile.getByRole("dialog", { name: "导出 .mcaddon" });
     await dialog.waitFor();

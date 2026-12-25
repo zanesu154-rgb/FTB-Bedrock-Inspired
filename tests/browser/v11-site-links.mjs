@@ -52,6 +52,8 @@ try {
   assert.equal(await page.locator("script[src*='vercount']").count(), 0);
   for (const [width, height] of [[800, 700], [390, 844]]) {
     await page.setViewportSize({ width, height });
+    // The drawer slides back first.
+    await page.waitForTimeout(300);
     const coffee = page.getByRole("button", { name: "支持作者", exact: true });
     const chat = page.getByRole("button", { name: "反馈与建议", exact: true });
     if (!(await coffee.isVisible())) await page.locator(".main-menu > summary").click();
