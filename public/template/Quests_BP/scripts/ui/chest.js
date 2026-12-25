@@ -514,6 +514,22 @@ function showJournalFlow(view, chapter, page, snapshot) {
   journal.flow = { chapter, page, slots };
 }
 
+// @related-begin
+/** Turns the list to a quest opened from another one. The bookmark, filter and folds change only when they hide it. */
+function revealJournalQuest(view, quest, snapshot) {
+  const { journal } = view;
+  const row = () => journalRows(view, snapshot).findIndex(entry => entry.quest === quest && !entry.secret);
+  if (row() < 0) {
+    journal.filter = "all";
+    journal.related = undefined;
+    if (journal.scope) journal.scope = quest.chapterId;
+    journal.folded.delete(quest.chapterId);
+    journal.folded.delete("@pins");
+  }
+  journal.page = Math.floor(Math.max(0, row()) / (journal.start - JOURNAL_FIRST_ROW));
+}
+// @related-end
+
 function closeJournalFlow(view, snapshot, quest) {
   const { journal } = view;
 // @links-begin
@@ -1085,8 +1101,8 @@ function pollDetail(view) {
 // @journal-begin
       const target = campaign.questsById.get(action.id);
       if (view.journal && canUseChapter(view, campaign.chapters.find(entry => entry.id === target?.chapterId), snapshot)) {
-        // Keeps the list's filter and folds, like picking the quest there.
         selectJournalQuest(view, action.id, snapshot);
+        if (view.detail?.quest === target) revealJournalQuest(view, target, snapshot);
         return refreshJournal(view, snapshot);
       }
 // @journal-end

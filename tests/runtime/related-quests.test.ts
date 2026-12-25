@@ -77,11 +77,29 @@ it.each([false, true])("opens the listed quest on its own page (journal: %s)", a
   expect(rows()[0].text).toContain("tzgq.rel.quests");
   const start = view.detail.start, index = view.detail.slots.length - RELATED_SLOTS + 1;
   const target = view.detail.slots[index].action.id;
-  if (journal) view.journal.folded?.add?.(other.chapterId);
-  const before = journal && { filter: view.journal.filter, folded: [...view.journal.folded ?? []] };
+  // The list is narrowed to this chapter, with the other one folded.
+  if (journal) Object.assign(view.journal, { scope: view.chapter.id, filter: "active", folded: new Set([other.chapterId]) });
   view.container.setItem(start + index, undefined);
   runtime.pollDetail(view, runtime.snapshotFor(view));
   expect(view.detail.quest.id).toBe(target);
   expect([target, view.chapter.id]).toEqual(["nether", "beyond"]);
-  if (before) expect({ filter: view.journal.filter, folded: [...view.journal.folded ?? []] }).toEqual(before);
+  if (journal) {
+    expect(view.journal).toMatchObject({ scope: "beyond", filter: "all" });
+    expect(view.journal.folded.size).toBe(0);
+    expect(view.slots.find((slot: any) => slot.action?.kind === "ribbon" && slot.action.id === "beyond").text).toBe("|selected|");
+    expect(view.slots.find((slot: any) => slot.action?.id === "nether").text).toContain("|selected|");
+  }
+});
+
+it("leaves the journal's bookmark, filter and folds alone when the quest is in the list", async () => {
+  const { rows, view, runtime, second, other } = await book({ deps: true, quests: ["extra"] }, true);
+  rows();
+  Object.assign(view.journal, { scope: second.chapterId, folded: new Set([other.chapterId]) });
+  const index = view.detail.slots.findIndex((slot: any) => slot?.action?.kind === "related_quest" && slot.action.id !== undefined);
+  const target = view.detail.slots[index].action.id;
+  view.container.setItem(view.detail.start + index, undefined);
+  runtime.pollDetail(view, runtime.snapshotFor(view));
+  expect(view.detail.quest.id).toBe(target);
+  expect(view.journal).toMatchObject({ scope: second.chapterId, filter: "all" });
+  expect([...view.journal.folded]).toEqual([other.chapterId]);
 });
