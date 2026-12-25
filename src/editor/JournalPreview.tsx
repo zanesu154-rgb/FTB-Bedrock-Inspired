@@ -273,6 +273,16 @@ export function JournalPreview(props: Props) {
       props.follow?.(target);
     }
   };
+  /** Opens a related quest. The list changes only when it hides that quest, as in game. */
+  const jump = (target: Quest) => {
+    if (!matches(target) || folded.has(target.chapterId)) {
+      setLinked(undefined);
+      setFilter("all");
+      setScope(current => current && target.chapterId);
+      setFolded(new Set([...folded].filter(id => id !== target.chapterId && id !== "@pins")));
+    }
+    open(target);
+  };
   const chart = flow && !props.edit && quest && props.flowPages?.find(p => p.chapterId === flow.chapterId && p.pageId === flow.pageId);
   useEffect(() => {
     if (!quest || chart) return;
@@ -440,7 +450,7 @@ export function JournalPreview(props: Props) {
     <div className="journal-paper">
       {pools?.open ? pools.page : info?.open ? info.page : props.edit ? <DetailEditor key={questKey(props.edit.quest.id)} quest={props.edit.quest} target={props.edit.target} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
         journal={fields => <JournalDetail {...props} quest={props.edit!.quest} label={label} activePin={false} ask={ask} fields={fields} />} /> :
-      quest && <JournalDetail key={questKey(quest.id)} {...props} quest={quest} label={label} openQuest={open} showRelated={related?.length ? showRelated : undefined}
+      quest && <JournalDetail key={questKey(quest.id)} {...props} quest={quest} label={label} openQuest={jump} showRelated={related?.length ? showRelated : undefined}
         openFlow={props.flowPages?.length ? () => setFlow({ chapterId: placeOf(quest).chapterId, pageId: placeOf(quest).pageId }) : undefined}
         activePin={pinIds.has(quest.id)} ask={ask} />}
     </div>

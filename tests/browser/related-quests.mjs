@@ -95,8 +95,13 @@ try {
     if (skin === "journal") {
       const rows = page.locator("[data-journal-related]");
       assert.match(await rows.textContent(), /前置任务.*\?\?\? 先完成：.*相关任务/);
+      // The list follows, even when a bookmark shows one chapter only.
+      const bookmark = page.locator('[data-journal-ribbon][aria-pressed="true"]');
+      if (!await bookmark.count()) await page.locator("[data-journal-ribbon]").first().click();
       await rows.locator('[data-journal-related-quest="nether"]').click();
       await page.locator('[data-journal-detail="nether"]').waitFor();
+      await page.locator('[data-journal-quest="nether"]').waitFor();
+      assert.equal(await bookmark.getAttribute("data-journal-ribbon"), "beyond");
     } else {
       const row = index => page.locator(`[data-ui-control="related_${index}"]`);
       assert.match(await row(0).textContent(), /前置任务/);
