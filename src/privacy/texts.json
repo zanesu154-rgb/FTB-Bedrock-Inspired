@@ -1,0 +1,485 @@
+{
+  "updated": "2026-12-26",
+  "pages": {
+    "zh_CN": {
+      "title": "隐私说明",
+      "intro": "BTB 是个人制作的免费工具，没有广告，不卖数据，也不做访问统计。这一页说明存了什么、存多久、怎么删除。",
+      "sections": [
+        [
+          "不登录时",
+          "项目、图片和设置只存在你的浏览器里，不会上传。",
+          "网站和图标由 GitHub 提供，社区页的字体来自 Google Fonts。和访问其他网站一样，它们能看到你的 IP 地址。"
+        ],
+        [
+          "投稿到社区时",
+          "作品名称、简介、署名、截图和文件通过审核后公开。",
+          "联系邮箱只有站长能看到，只用来沟通审核。",
+          "IP 地址只用来限制次数，留在内存里，不写入数据库。模板使用次数用不可还原的编号去重，保留 24 小时。"
+        ],
+        [
+          "登录后存的内容",
+          "你的邮箱，或者 Discord 用户编号。",
+          "显示名称、设置、账号创建时间和登录时间。用 Discord 登录时，会用你的 Discord 名称预填显示名称。",
+          "一个保持登录的 Cookie，只用于登录。",
+          "不读取你的 Discord 邮箱、好友和服务器，也不保存 Discord 的登录凭据。"
+        ],
+        [
+          "云备份",
+          "登录后默认打开，可以在「云备份」里关掉。备份包含整个项目：任务、文字和图片。",
+          "备份不公开，别的用户看不到。站长管理服务器，技术上能打开这些文件，但不会主动查看，只有你请求帮助或必须处理违规内容时才会打开。"
+        ],
+        [
+          "保留多久",
+          "登录状态：30 天不用就失效。",
+          "验证码记录：2 天。",
+          "云备份：每个项目最近 5 份，加最近 7 天每天 1 份。在编辑器里删除项目后，云端再留 30 天。",
+          "注销账号：账号和全部云备份立即删除。每天的数据库副本最多再留 7 天，里面有邮箱或 Discord 编号，没有项目内容。"
+        ],
+        [
+          "用到的服务",
+          "Railway：服务器、数据库和文件。",
+          "Resend：发送验证码邮件。",
+          "Discord：Discord 登录。",
+          "hCaptcha：防止机器人。",
+          "GitHub：网站、审核和已发布的作品。",
+          "这些服务的服务器可能在你所在的国家或地区以外。"
+        ],
+        [
+          "你可以",
+          "在「账号」里下载自己的数据、退出所有设备，或者注销账号。",
+          "单独删除任何一份云备份。",
+          "邮箱不会公开，也不会收到推广邮件。"
+        ],
+        [
+          "未成年人",
+          "未满 14 岁请先征得家长同意再登录。家长可以联系我们删除孩子的账号。"
+        ],
+        [
+          "变更和联系",
+          "内容有重要变化时，会更新这一页的日期，并在网站的更新说明里写明。",
+          "有问题请到 Discord 社区或 GitHub 找站长。不要在公开频道里发自己的邮箱。"
+        ]
+      ]
+    },
+    "en_US": {
+      "title": "Privacy",
+      "intro": "BTB is a free tool made by one person. It has no ads, sells no data and does not track visits. This page says what is stored, for how long, and how to delete it.",
+      "sections": [
+        [
+          "Without signing in",
+          "Projects, pictures and settings stay in your browser. They are not uploaded.",
+          "GitHub serves the site and its icons, and the community page loads fonts from Google Fonts. Like any website, they can see your IP address."
+        ],
+        [
+          "When you post to the community",
+          "The title, description, credit, screenshots and files become public after review.",
+          "Only the site owner sees your contact email. It is used only to talk about the review.",
+          "Your IP address is used only to limit requests. It stays in memory and is not written to the database. Template uses are counted with a code that cannot be turned back into your address, kept for 24 hours."
+        ],
+        [
+          "What an account stores",
+          "Your email address, or your Discord user ID.",
+          "Your display name, settings, and the times you created the account and signed in. If you use Discord, your Discord name is filled in as the display name.",
+          "One cookie that keeps you signed in. It has no other use.",
+          "We do not read your Discord email, friends or servers, and we do not keep Discord access."
+        ],
+        [
+          "Cloud backups",
+          "On by default after you sign in. You can turn them off under “Cloud backups”. A backup holds the whole project: quests, text and pictures.",
+          "Backups are private and other users cannot see them. The site owner runs the server and could technically open the files, but does so only if you ask for help or if abuse must be dealt with."
+        ],
+        [
+          "How long it is kept",
+          "Sign-in: ends after 30 days without use.",
+          "Records of sign-in codes: 2 days.",
+          "Cloud backups: the last 5 of each project, plus one a day for 7 days. If you delete a project in the editor, its backups stay for 30 more days.",
+          "Deleting your account removes the account and all cloud backups at once. Daily copies of the database stay for up to 7 more days. They hold your email or Discord ID, but no project content."
+        ],
+        [
+          "Services we use",
+          "Railway: server, database and files.",
+          "Resend: sends the emails with codes.",
+          "Discord: Discord sign-in.",
+          "hCaptcha: keeps out robots.",
+          "GitHub: the site, reviews and published work.",
+          "Their servers may be outside your country or region."
+        ],
+        [
+          "What you can do",
+          "Under “Account” you can download your data, sign out on all devices, or delete your account.",
+          "You can delete any single cloud backup.",
+          "Your email is never public and gets no marketing mail."
+        ],
+        [
+          "Children",
+          "If you are under 14, ask a parent before you sign in. Parents can contact us to delete a child's account."
+        ],
+        [
+          "Changes and contact",
+          "If something important changes, we update the date on this page and say so in the site's release notes.",
+          "For questions, reach the site owner on Discord or GitHub. Do not post your email address in a public channel."
+        ]
+      ]
+    },
+    "ja_JP": {
+      "title": "プライバシー",
+      "intro": "BTB は個人が作っている無料のツールです。広告はなく、データの販売もアクセス解析もしません。このページでは、何を、どのくらいの期間保存するか、どうやって削除するかを説明します。",
+      "sections": [
+        [
+          "ログインしない場合",
+          "プロジェクト、画像、設定はブラウザの中だけに保存され、送信されません。",
+          "サイトとアイコンは GitHub から、コミュニティページのフォントは Google Fonts から読み込みます。ほかのサイトと同じように、これらのサービスには IP アドレスが伝わります。"
+        ],
+        [
+          "コミュニティに投稿するとき",
+          "タイトル、説明、作者名、スクリーンショット、ファイルは、審査のあと公開されます。",
+          "連絡用メールアドレスを見られるのはサイト管理者だけで、審査の連絡にだけ使います。",
+          "IP アドレスは回数の制限にだけ使い、メモリ上に置くだけでデータベースには書き込みません。テンプレートの使用回数は、元に戻せない番号で重複を除き、その番号を 24 時間保存します。"
+        ],
+        [
+          "アカウントに保存するもの",
+          "メールアドレス、または Discord のユーザー ID。",
+          "表示名、設定、アカウントの作成日時とログイン日時。Discord でログインすると、Discord の名前が表示名に入ります。",
+          "ログインを保つための Cookie が 1 つ。ほかの用途には使いません。",
+          "Discord のメールアドレス、フレンド、サーバーは読み取りません。Discord の認証情報も保存しません。"
+        ],
+        [
+          "クラウドバックアップ",
+          "ログインすると最初からオンです。「クラウドバックアップ」でオフにできます。クエスト、文章、画像を含むプロジェクト全体を保存します。",
+          "バックアップは非公開で、ほかのユーザーには見えません。サーバーを管理するサイト管理者は技術的にはファイルを開けますが、あなたから助けを求められたときと、違反への対応が必要なときにしか開きません。"
+        ],
+        [
+          "保存期間",
+          "ログイン状態：30 日間使わないと切れます。",
+          "確認コードの記録：2 日。",
+          "クラウドバックアップ：プロジェクトごとに最新の 5 件と、直近 7 日間の 1 日 1 件。エディターでプロジェクトを削除しても、さらに 30 日間残ります。",
+          "アカウントを削除すると、アカウントとすべてのクラウドバックアップがすぐに消えます。毎日のデータベースのコピーは最長 7 日間残ります。メールアドレスか Discord ID を含みますが、プロジェクトの内容は含みません。"
+        ],
+        [
+          "利用しているサービス",
+          "Railway：サーバー、データベース、ファイル。",
+          "Resend：確認コードのメール送信。",
+          "Discord：Discord でのログイン。",
+          "hCaptcha：ロボット対策。",
+          "GitHub：サイト、審査、公開された作品。",
+          "これらのサーバーは、お住まいの国や地域の外にある場合があります。"
+        ],
+        [
+          "できること",
+          "「アカウント」で、データのダウンロード、すべての端末でのログアウト、アカウントの削除ができます。",
+          "クラウドバックアップは 1 件ずつ削除できます。",
+          "メールアドレスは公開されず、宣伝メールも届きません。"
+        ],
+        [
+          "お子さまについて",
+          "14 歳未満の方は、保護者の同意を得てからログインしてください。保護者の方は、お子さまのアカウントの削除を依頼できます。"
+        ],
+        [
+          "変更と連絡先",
+          "大切な変更があるときは、このページの日付を更新し、サイトの更新情報でもお知らせします。",
+          "質問は Discord か GitHub でサイト管理者にお寄せください。公開チャンネルにメールアドレスを書かないでください。"
+        ]
+      ]
+    },
+    "ko_KR": {
+      "title": "개인정보 안내",
+      "intro": "BTB는 한 사람이 만드는 무료 도구입니다. 광고가 없고, 데이터를 팔지 않으며, 방문을 추적하지 않습니다. 이 페이지에서는 무엇을 얼마나 저장하고 어떻게 삭제하는지 설명합니다.",
+      "sections": [
+        [
+          "로그인하지 않을 때",
+          "프로젝트, 이미지, 설정은 브라우저에만 저장되며 업로드되지 않습니다.",
+          "사이트와 아이콘은 GitHub에서, 커뮤니티 페이지의 글꼴은 Google Fonts에서 불러옵니다. 다른 웹사이트와 마찬가지로 이 서비스들은 IP 주소를 볼 수 있습니다."
+        ],
+        [
+          "커뮤니티에 올릴 때",
+          "제목, 설명, 작성자 이름, 스크린샷, 파일은 검토 후 공개됩니다.",
+          "연락용 이메일은 사이트 운영자만 볼 수 있으며 검토 연락에만 씁니다.",
+          "IP 주소는 요청 횟수를 제한하는 데만 쓰고, 메모리에만 두며 데이터베이스에 기록하지 않습니다. 템플릿 사용 횟수는 되돌릴 수 없는 번호로 중복을 거르며, 이 번호는 24시간 보관합니다."
+        ],
+        [
+          "계정에 저장하는 내용",
+          "이메일 주소 또는 Discord 사용자 ID.",
+          "표시 이름, 설정, 계정을 만든 시각과 로그인한 시각. Discord로 로그인하면 Discord 이름이 표시 이름으로 들어갑니다.",
+          "로그인을 유지하는 쿠키 하나. 다른 용도로 쓰지 않습니다.",
+          "Discord 이메일, 친구, 서버를 읽지 않으며 Discord 인증 정보도 보관하지 않습니다."
+        ],
+        [
+          "클라우드 백업",
+          "로그인하면 기본으로 켜집니다. ‘클라우드 백업’에서 끌 수 있습니다. 퀘스트, 글, 이미지를 포함한 프로젝트 전체를 저장합니다.",
+          "백업은 비공개이며 다른 사용자는 볼 수 없습니다. 사이트 운영자는 서버를 관리하므로 기술적으로 파일을 열 수 있지만, 도움을 요청받았거나 위반 내용을 처리해야 할 때만 엽니다."
+        ],
+        [
+          "보관 기간",
+          "로그인 상태: 30일 동안 쓰지 않으면 끝납니다.",
+          "인증 코드 기록: 2일.",
+          "클라우드 백업: 프로젝트마다 최근 5개와 최근 7일간 하루 1개. 편집기에서 프로젝트를 삭제해도 30일 더 보관합니다.",
+          "계정을 삭제하면 계정과 모든 클라우드 백업이 바로 삭제됩니다. 매일 만드는 데이터베이스 사본은 최대 7일 더 남습니다. 이메일이나 Discord ID는 있지만 프로젝트 내용은 없습니다."
+        ],
+        [
+          "사용하는 서비스",
+          "Railway: 서버, 데이터베이스, 파일.",
+          "Resend: 인증 코드 이메일 발송.",
+          "Discord: Discord 로그인.",
+          "hCaptcha: 로봇 방지.",
+          "GitHub: 사이트, 검토, 공개된 작품.",
+          "이 서비스의 서버는 거주하는 국가나 지역 밖에 있을 수 있습니다."
+        ],
+        [
+          "할 수 있는 일",
+          "‘계정’에서 내 데이터를 내려받거나, 모든 기기에서 로그아웃하거나, 계정을 삭제할 수 있습니다.",
+          "클라우드 백업을 하나씩 삭제할 수 있습니다.",
+          "이메일은 공개되지 않으며 홍보 메일도 보내지 않습니다."
+        ],
+        [
+          "어린이",
+          "만 14세 미만이라면 보호자의 동의를 받은 뒤 로그인하세요. 보호자는 자녀의 계정 삭제를 요청할 수 있습니다."
+        ],
+        [
+          "변경 및 문의",
+          "중요한 내용이 바뀌면 이 페이지의 날짜를 고치고 사이트의 업데이트 소식에도 알립니다.",
+          "궁금한 점은 Discord나 GitHub에서 사이트 운영자에게 문의하세요. 공개 채널에 이메일 주소를 올리지 마세요."
+        ]
+      ]
+    },
+    "vi_VN": {
+      "title": "Quyền riêng tư",
+      "intro": "BTB là công cụ miễn phí do một người làm. BTB không có quảng cáo, không bán dữ liệu và không theo dõi lượt truy cập. Trang này nói rõ những gì được lưu, lưu bao lâu và cách xóa.",
+      "sections": [
+        [
+          "Khi không đăng nhập",
+          "Dự án, hình ảnh và cài đặt chỉ nằm trong trình duyệt của bạn, không được tải lên.",
+          "GitHub cung cấp trang web và biểu tượng, còn trang cộng đồng tải phông chữ từ Google Fonts. Như mọi trang web khác, các dịch vụ này thấy được địa chỉ IP của bạn."
+        ],
+        [
+          "Khi đăng lên cộng đồng",
+          "Tên, mô tả, tên tác giả, ảnh chụp và tệp sẽ công khai sau khi được duyệt.",
+          "Chỉ chủ trang thấy email liên hệ và chỉ dùng để trao đổi về việc duyệt bài.",
+          "Địa chỉ IP chỉ dùng để giới hạn số lần gửi, chỉ nằm trong bộ nhớ và không ghi vào cơ sở dữ liệu. Lượt dùng mẫu được đếm bằng một mã không thể đổi ngược, mã này giữ 24 giờ."
+        ],
+        [
+          "Tài khoản lưu những gì",
+          "Địa chỉ email hoặc ID người dùng Discord của bạn.",
+          "Tên hiển thị, cài đặt, thời điểm tạo tài khoản và đăng nhập. Nếu dùng Discord, tên Discord sẽ được điền làm tên hiển thị.",
+          "Một cookie để giữ trạng thái đăng nhập, không dùng vào việc khác.",
+          "Chúng tôi không đọc email, bạn bè hay máy chủ Discord của bạn và không giữ quyền truy cập Discord."
+        ],
+        [
+          "Sao lưu đám mây",
+          "Bật sẵn sau khi đăng nhập. Bạn có thể tắt trong “Sao lưu đám mây”. Bản sao lưu gồm toàn bộ dự án: nhiệm vụ, văn bản và hình ảnh.",
+          "Bản sao lưu là riêng tư, người dùng khác không xem được. Chủ trang quản lý máy chủ nên về kỹ thuật có thể mở tệp, nhưng chỉ mở khi bạn nhờ giúp hoặc khi phải xử lý vi phạm."
+        ],
+        [
+          "Lưu trong bao lâu",
+          "Đăng nhập: hết hạn sau 30 ngày không dùng.",
+          "Bản ghi mã đăng nhập: 2 ngày.",
+          "Sao lưu đám mây: 5 bản gần nhất của mỗi dự án, cộng thêm mỗi ngày 1 bản trong 7 ngày. Khi bạn xóa dự án trong trình chỉnh sửa, bản sao lưu được giữ thêm 30 ngày.",
+          "Khi xóa tài khoản, tài khoản và mọi bản sao lưu đám mây bị xóa ngay. Bản sao cơ sở dữ liệu hằng ngày còn lại tối đa 7 ngày nữa, có email hoặc ID Discord nhưng không có nội dung dự án."
+        ],
+        [
+          "Dịch vụ được dùng",
+          "Railway: máy chủ, cơ sở dữ liệu và tệp.",
+          "Resend: gửi email chứa mã.",
+          "Discord: đăng nhập bằng Discord.",
+          "hCaptcha: chặn robot.",
+          "GitHub: trang web, việc duyệt bài và tác phẩm đã đăng.",
+          "Máy chủ của các dịch vụ này có thể nằm ngoài quốc gia hoặc khu vực của bạn."
+        ],
+        [
+          "Bạn có thể",
+          "Trong “Tài khoản”, bạn có thể tải dữ liệu, đăng xuất khỏi mọi thiết bị hoặc xóa tài khoản.",
+          "Bạn có thể xóa từng bản sao lưu đám mây.",
+          "Email của bạn không bao giờ công khai và không nhận thư quảng cáo."
+        ],
+        [
+          "Trẻ em",
+          "Nếu bạn dưới 14 tuổi, hãy xin phép cha mẹ trước khi đăng nhập. Cha mẹ có thể liên hệ để xóa tài khoản của con."
+        ],
+        [
+          "Thay đổi và liên hệ",
+          "Khi có thay đổi quan trọng, chúng tôi cập nhật ngày trên trang này và ghi trong thông báo cập nhật của trang web.",
+          "Nếu có câu hỏi, hãy liên hệ chủ trang trên Discord hoặc GitHub. Đừng đăng địa chỉ email của bạn ở kênh công khai."
+        ]
+      ]
+    },
+    "ru_RU": {
+      "title": "Конфиденциальность",
+      "intro": "BTB — бесплатный инструмент, который делает один человек. Здесь нет рекламы, данные не продаются, посещения не отслеживаются. На этой странице сказано, что хранится, как долго и как это удалить.",
+      "sections": [
+        [
+          "Без входа в аккаунт",
+          "Проекты, картинки и настройки хранятся только в вашем браузере и никуда не отправляются.",
+          "Сайт и значки загружаются с GitHub, шрифты страницы сообщества — с Google Fonts. Как и любой сайт, эти службы видят ваш IP-адрес."
+        ],
+        [
+          "Когда вы публикуете работу",
+          "Название, описание, имя автора, снимки и файлы становятся общедоступными после проверки.",
+          "Почту для связи видит только владелец сайта. Она нужна только для вопросов о проверке.",
+          "IP-адрес используется только для ограничения числа запросов. Он остаётся в памяти и не записывается в базу данных. Использования шаблонов считаются по коду, из которого нельзя получить адрес. Код хранится 24 часа."
+        ],
+        [
+          "Что хранит аккаунт",
+          "Адрес почты или ваш идентификатор в Discord.",
+          "Имя, настройки, время создания аккаунта и время входов. При входе через Discord имя берётся оттуда.",
+          "Один файл cookie, который сохраняет вход. Для другого он не используется.",
+          "Мы не читаем вашу почту, друзей и серверы в Discord и не храним доступ к Discord."
+        ],
+        [
+          "Облачные копии",
+          "После входа включены. Их можно выключить в разделе «Облачные копии». Копия содержит весь проект: задания, тексты и картинки.",
+          "Копии закрыты, другие пользователи их не видят. Владелец управляет сервером и технически может открыть файлы, но делает это, только если вы попросите о помощи или нужно разобраться с нарушением."
+        ],
+        [
+          "Сколько хранится",
+          "Вход: заканчивается через 30 дней без использования.",
+          "Записи о кодах входа: 2 дня.",
+          "Облачные копии: 5 последних для каждого проекта и по одной за каждый из 7 дней. Если удалить проект в редакторе, копии останутся ещё на 30 дней.",
+          "При удалении аккаунта он и все облачные копии удаляются сразу. Ежедневные копии базы данных хранятся ещё до 7 дней. В них есть почта или идентификатор Discord, но нет содержимого проектов."
+        ],
+        [
+          "Какие службы мы используем",
+          "Railway: сервер, база данных и файлы.",
+          "Resend: отправка писем с кодами.",
+          "Discord: вход через Discord.",
+          "hCaptcha: защита от роботов.",
+          "GitHub: сайт, проверка и опубликованные работы.",
+          "Их серверы могут находиться за пределами вашей страны или региона."
+        ],
+        [
+          "Что вы можете сделать",
+          "В разделе «Аккаунт» можно скачать свои данные, выйти на всех устройствах или удалить аккаунт.",
+          "Любую облачную копию можно удалить отдельно.",
+          "Почта никогда не публикуется, рекламные письма не приходят."
+        ],
+        [
+          "Дети",
+          "Если вам меньше 14 лет, спросите разрешения у родителей до входа. Родители могут написать нам, чтобы удалить аккаунт ребёнка."
+        ],
+        [
+          "Изменения и связь",
+          "При важных изменениях мы обновим дату на этой странице и напишем об этом в списке изменений сайта.",
+          "С вопросами обращайтесь к владельцу сайта в Discord или на GitHub. Не публикуйте свою почту в открытых каналах."
+        ]
+      ]
+    },
+    "fr_FR": {
+      "title": "Confidentialité",
+      "intro": "BTB est un outil gratuit créé par une seule personne. Il n'affiche pas de publicité, ne vend aucune donnée et ne suit pas les visites. Cette page explique ce qui est conservé, combien de temps, et comment le supprimer.",
+      "sections": [
+        [
+          "Sans connexion",
+          "Les projets, les images et les réglages restent dans votre navigateur. Rien n'est envoyé.",
+          "GitHub fournit le site et ses icônes, et la page de la communauté charge des polices depuis Google Fonts. Comme pour tout site web, ces services voient votre adresse IP."
+        ],
+        [
+          "Quand vous publiez dans la communauté",
+          "Le titre, la description, le nom d'auteur, les captures et les fichiers deviennent publics après vérification.",
+          "Seul le responsable du site voit votre e-mail de contact. Il ne sert qu'à parler de la vérification.",
+          "Votre adresse IP sert seulement à limiter le nombre de demandes. Elle reste en mémoire et n'est pas écrite dans la base de données. Les utilisations de modèles sont comptées avec un code qui ne permet pas de retrouver l'adresse, gardé 24 heures."
+        ],
+        [
+          "Ce que contient un compte",
+          "Votre adresse e-mail ou votre identifiant Discord.",
+          "Votre nom affiché, vos réglages, la date de création du compte et celles de vos connexions. Avec Discord, votre nom Discord devient le nom affiché.",
+          "Un cookie qui vous garde connecté. Il n'a pas d'autre usage.",
+          "Nous ne lisons ni votre e-mail Discord, ni vos amis, ni vos serveurs, et nous ne gardons aucun accès à Discord."
+        ],
+        [
+          "Sauvegardes en ligne",
+          "Activées dès la connexion. Vous pouvez les désactiver dans « Sauvegardes en ligne ». Une sauvegarde contient tout le projet : quêtes, textes et images.",
+          "Les sauvegardes sont privées et les autres utilisateurs ne les voient pas. Le responsable gère le serveur et pourrait techniquement ouvrir les fichiers. Il ne le fait que si vous demandez de l'aide ou s'il faut traiter un abus."
+        ],
+        [
+          "Durée de conservation",
+          "Connexion : elle prend fin après 30 jours sans utilisation.",
+          "Traces des codes de connexion : 2 jours.",
+          "Sauvegardes en ligne : les 5 dernières de chaque projet, plus une par jour pendant 7 jours. Si vous supprimez un projet dans l'éditeur, ses sauvegardes restent encore 30 jours.",
+          "Si vous supprimez votre compte, le compte et toutes les sauvegardes en ligne sont effacés immédiatement. Les copies quotidiennes de la base de données restent encore 7 jours au plus. Elles contiennent votre e-mail ou votre identifiant Discord, mais aucun contenu de projet."
+        ],
+        [
+          "Services utilisés",
+          "Railway : serveur, base de données et fichiers.",
+          "Resend : envoi des e-mails contenant les codes.",
+          "Discord : connexion avec Discord.",
+          "hCaptcha : protection contre les robots.",
+          "GitHub : le site, les vérifications et les créations publiées.",
+          "Leurs serveurs peuvent se trouver hors de votre pays ou région."
+        ],
+        [
+          "Ce que vous pouvez faire",
+          "Dans « Compte », vous pouvez télécharger vos données, vous déconnecter partout ou supprimer votre compte.",
+          "Vous pouvez supprimer chaque sauvegarde en ligne séparément.",
+          "Votre e-mail n'est jamais public et ne reçoit aucune publicité."
+        ],
+        [
+          "Enfants",
+          "Si vous avez moins de 14 ans, demandez l'accord d'un parent avant de vous connecter. Les parents peuvent nous contacter pour supprimer le compte de leur enfant."
+        ],
+        [
+          "Modifications et contact",
+          "En cas de changement important, nous mettons à jour la date de cette page et le signalons dans les nouveautés du site.",
+          "Pour toute question, contactez le responsable du site sur Discord ou GitHub. N'écrivez pas votre adresse e-mail dans un salon public."
+        ]
+      ]
+    },
+    "pt_BR": {
+      "title": "Privacidade",
+      "intro": "O BTB é uma ferramenta gratuita feita por uma pessoa. Não tem anúncios, não vende dados e não rastreia visitas. Esta página diz o que é guardado, por quanto tempo e como excluir.",
+      "sections": [
+        [
+          "Sem entrar",
+          "Projetos, imagens e configurações ficam só no seu navegador. Nada é enviado.",
+          "O GitHub fornece o site e os ícones, e a página da comunidade carrega fontes do Google Fonts. Como em qualquer site, esses serviços veem o seu endereço IP."
+        ],
+        [
+          "Quando você publica na comunidade",
+          "O título, a descrição, o nome do autor, as capturas e os arquivos ficam públicos depois da análise.",
+          "Só o dono do site vê o seu e-mail de contato. Ele serve apenas para falar sobre a análise.",
+          "O endereço IP serve apenas para limitar pedidos. Ele fica na memória e não é gravado no banco de dados. Os usos de modelos são contados com um código que não permite descobrir o endereço, guardado por 24 horas."
+        ],
+        [
+          "O que a conta guarda",
+          "Seu e-mail ou seu ID de usuário do Discord.",
+          "Seu nome exibido, as configurações, a data em que criou a conta e as datas em que entrou. Com o Discord, seu nome de lá é usado como nome exibido.",
+          "Um cookie que mantém você conectado. Ele não tem outro uso.",
+          "Não lemos seu e-mail, amigos ou servidores do Discord e não guardamos acesso ao Discord."
+        ],
+        [
+          "Backups na nuvem",
+          "Ficam ativados depois que você entra. Você pode desativar em “Backups na nuvem”. Um backup contém o projeto inteiro: missões, textos e imagens.",
+          "Os backups são privados e outros usuários não podem vê-los. O dono do site cuida do servidor e tecnicamente poderia abrir os arquivos, mas só faz isso se você pedir ajuda ou se for preciso tratar um abuso."
+        ],
+        [
+          "Por quanto tempo",
+          "Sessão: termina depois de 30 dias sem uso.",
+          "Registros dos códigos: 2 dias.",
+          "Backups na nuvem: os 5 últimos de cada projeto e mais um por dia durante 7 dias. Se você excluir um projeto no editor, os backups ficam por mais 30 dias.",
+          "Ao excluir a conta, ela e todos os backups na nuvem são apagados na hora. As cópias diárias do banco de dados ficam por até mais 7 dias. Elas têm seu e-mail ou ID do Discord, mas nenhum conteúdo de projeto."
+        ],
+        [
+          "Serviços que usamos",
+          "Railway: servidor, banco de dados e arquivos.",
+          "Resend: envia os e-mails com códigos.",
+          "Discord: entrada com o Discord.",
+          "hCaptcha: barra robôs.",
+          "GitHub: o site, as análises e os trabalhos publicados.",
+          "Os servidores deles podem ficar fora do seu país ou região."
+        ],
+        [
+          "O que você pode fazer",
+          "Em “Conta”, você pode baixar seus dados, sair de todos os aparelhos ou excluir a conta.",
+          "Você pode excluir cada backup na nuvem separadamente.",
+          "Seu e-mail nunca fica público e não recebe propaganda."
+        ],
+        [
+          "Crianças",
+          "Se você tem menos de 14 anos, peça permissão aos seus pais antes de entrar. Os pais podem falar com a gente para excluir a conta de um filho."
+        ],
+        [
+          "Mudanças e contato",
+          "Quando algo importante mudar, vamos atualizar a data desta página e avisar nas novidades do site.",
+          "Se tiver dúvidas, fale com o dono do site no Discord ou no GitHub. Não publique seu e-mail em um canal aberto."
+        ]
+      ]
+    }
+  }
+}

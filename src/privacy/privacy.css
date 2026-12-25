@@ -1,0 +1,9 @@
+.privacy { max-width: 44rem; margin: 0 auto; padding: 16px 16px 48px; }
+.privacy header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 32px; }
+.privacy header a { display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--text); font-weight: 600; }
+.privacy select { min-height: 40px; max-width: 50%; border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; background: var(--panel); color: var(--text); }
+.privacy h1 { font-size: 32px; margin-bottom: 4px; }
+.privacy h2 { font-size: 20px; margin: 28px 0 8px; }
+.privacy ul { margin: 0; padding-left: 1.2em; }
+.privacy li + li { margin-top: 6px; }
+.privacy .muted { padding: 0; text-align: left; color: var(--muted); margin-bottom: 16px; }
