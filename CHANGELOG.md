@@ -4,20 +4,21 @@
 
 ## [未发布]
 
-### 新增
-
-- 登录和项目云备份（[规范](docs/spec/accounts.md)）：在 ☰ 菜单里用邮箱验证码或 Discord 登录，停止编辑 1 分钟后自动备份。每个项目留最近 5 份，加最近 7 天每天 1 份。换设备或清了浏览器数据，也能恢复。不登录仍可使用编辑器的全部功能。
-- 账号里可以绑定另一种登录方式、下载自己的数据、退出所有设备和注销。新增[隐私说明](https://beatthebedrock.com/privacy/)，8 种语言。
-
 ### 规划
 
 - **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
 - **之后**　「日志」版式：长描述翻页、置顶 HUD；多选外观预设「只改形状」。
-- **v1.14.1**　邮箱和 Discord 登录，项目云备份（[规范](docs/spec/accounts.md)）。
 - **v1.14.2**　管理自己的投稿、收藏、作者主页。
 - **以后**　投稿更新版本和评分；导出包可内嵌项目备份；手机新手引导；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
+
+## [1.14.1] - 2026-12-26
+
+### 新增
+
+- 登录和项目云备份（[规范](docs/spec/accounts.md)）：在 ☰ 菜单里用邮箱验证码或 Discord 登录，停止编辑 1 分钟后自动备份。每个项目留最近 5 份，加最近 7 天每天 1 份。换设备或清了浏览器数据，也能恢复。不登录仍可使用编辑器的全部功能。
+- 账号里可以绑定另一种登录方式、下载自己的数据、退出所有设备和注销。新增[隐私说明](https://beatthebedrock.com/privacy/)，8 种语言。
 
 ## [1.14.0] - 2026-12-25
 
@@ -614,7 +615,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.14.0...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.14.1...HEAD
+[1.14.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.14.0...v1.14.1
 [1.14.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.11.1...v1.12.0
