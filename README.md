@@ -111,5 +111,5 @@ npm run vanilla-icons -- /path/to/bedrock-samples/resource_pack dist/editor-art/
 
 ## 许可证
 
-本项目代码采用 [MIT 协议](LICENSE) 开源。第三方素材（Minecraft 原版贴图及衍生图标、mac's Minecraft 与 Unifont 字体、WUPO 音效等）的版权与使用说明见 [NOTICE.md](NOTICE.md)。
+本项目代码采用 [MIT 协议](LICENSE) 开源。第三方素材（Minecraft 原版贴图及衍生图标、mac's Minecraft 与 Unifont 字体、WUPO 音效、舷窗任务（[Porthole Quest](https://github.com/HaooooZhang/Porthole-Quest)）的「日志」皮肤美术等）的版权与使用说明见 [NOTICE.md](NOTICE.md)。
 

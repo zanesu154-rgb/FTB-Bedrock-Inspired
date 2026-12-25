@@ -2365,5 +2365,6 @@
   "move.none": "Il n’y avait aucun projet à transférer à l’ancienne adresse.",
   "move.bring": "Récupérer les projets de l’ancienne adresse",
   "move.bar": "Le site est maintenant sur {site}. Touchez ici pour emporter vos projets",
-  "move.emptyZip": "Ce fichier ZIP ne contient aucune sauvegarde de projet"
+  "move.emptyZip": "Ce fichier ZIP ne contient aucune sauvegarde de projet",
+  "ui.portholeCredit": "Une partie des images du skin Journal vient de Porthole Quest (MIT)"
 }

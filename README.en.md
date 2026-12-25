@@ -96,6 +96,6 @@ To read or advance BTB quest progress from another Bedrock add-on, or to run alo
 
 ## License
 
-The code is released under the [MIT License](LICENSE). Third-party materials (Minecraft textures and derived icons, the mac's Minecraft and Unifont fonts, WUPO sounds and more) are covered in [NOTICE.md](NOTICE.md).
+The code is released under the [MIT License](LICENSE). Third-party materials (Minecraft textures and derived icons, the mac's Minecraft and Unifont fonts, WUPO sounds, Journal skin art from [Porthole Quest](https://github.com/HaooooZhang/Porthole-Quest) and more) are covered in [NOTICE.md](NOTICE.md).
 
 This project is not an official Minecraft product and is not approved by or associated with Mojang Studios or Microsoft.

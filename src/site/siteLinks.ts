@@ -8,6 +8,8 @@ function text(key: string, args: Record<string, unknown> = {}) {
 export const REPOSITORY = "https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired";
 export const DISCORD_INVITE = "https://discord.gg/dN8xkz7Quu";
 
+export const THIRD_PARTY_NOTICES = `${REPOSITORY}/blob/main/NOTICE.md`;
+
 export type SponsorId = "wechat" | "alipay";
 
 export function sponsorOrder(locale: string, available: Record<SponsorId, boolean>): SponsorId[] {

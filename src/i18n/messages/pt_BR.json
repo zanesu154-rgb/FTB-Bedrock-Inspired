@@ -2365,5 +2365,6 @@
   "move.none": "Não havia projetos para trazer no endereço antigo.",
   "move.bring": "Trazer projetos do endereço antigo",
   "move.bar": "O site mudou para {site}. Toque para levar seus projetos",
-  "move.emptyZip": "Este arquivo ZIP não tem backups de projetos"
+  "move.emptyZip": "Este arquivo ZIP não tem backups de projetos",
+  "ui.portholeCredit": "Parte da arte da skin Diário vem do Porthole Quest (MIT)"
 }

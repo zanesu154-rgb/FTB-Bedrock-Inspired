@@ -6,7 +6,7 @@ import { publicUrl } from "../publicUrl";
 import { useEditor } from "../store/editorStore";
 import packageJson from "../../package.json";
 import {
-  DISCORD_INVITE, diagnosticLines, issueLink, sponsorOrder,
+  DISCORD_INVITE, THIRD_PARTY_NOTICES, diagnosticLines, issueLink, sponsorOrder,
   type SponsorId,
 } from "./siteLinks";
 
@@ -80,6 +80,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
     <button type="button" onClick={() => void navigator.clipboard?.writeText(lines)}>{uiText("ui.copyDiagnostics")}</button>
     <pre className="diagnostics" data-diagnostics="">{lines}</pre>
     <p className="field-hint">{message(state.siteLocale, "ui.siteVersion", { version: packageJson.version })}</p>
+    <p className="field-hint"><a href={THIRD_PARTY_NOTICES} target="_blank" rel="noreferrer">{uiText("ui.portholeCredit")}</a></p>
   </Modal>;
 }
 
