@@ -1,0 +1,62 @@
+{
+  "version": "1.13.0",
+  "date": "2026-12-25",
+  "items": {
+    "zh_CN": [
+      "新增「相关任务」：任务详情里列出前置任务和你挑选的任务，点一下就跳过去。在详情里点「相关任务」打开。",
+      "描述里可以链接到别的任务：编辑描述时点「插入任务链接」。",
+      "主菜单改成左侧抽屉。电脑上的「文件」和「视图」也在「☰」里。",
+      "只检查主要语言有没有缺翻译。想检查其他语言，在「语言」标签的「检查缺失的翻译」里勾选。",
+      "修复：改标题后详情框自己关掉；移除附属包后原版生物报错；关闭昼夜循环后悬赏不再刷新。"
+    ],
+    "en_US": [
+      "New: “Related quests”. A quest's details can list its prerequisites and quests you pick, and players tap one to open it. Tap “Related quests” in the details to turn it on.",
+      "Descriptions can link to other quests: tap “Insert quest link” while editing one.",
+      "The main menu now slides in from the left. On computers, “File” and “View” are in ☰ too.",
+      "Only your main language is checked for missing translations. To check others, tick them under “Check for missing translations” in the “Language” tab.",
+      "Fixed: the details closed after you edited a title, vanilla mobs were reported as missing after you removed an add-on, and bounties stopped refreshing with the daylight cycle off."
+    ],
+    "ja_JP": [
+      "新機能「関連クエスト」：クエストの詳細に前提クエストと選んだクエストを一覧表示し、タップすると移動できます。詳細の「関連クエスト」から設定します。",
+      "説明文からほかのクエストへリンクできます。説明の編集中にリンクを挿入してください。",
+      "メインメニューが左から開くようになりました。パソコンの「ファイル」と「表示」も「☰」にまとめました。",
+      "未翻訳の確認はメインの言語だけになりました。ほかの言語は「言語」タブの「未翻訳のテキストを確認」で選べます。",
+      "修正：タイトルの編集後に詳細が閉じる、アドオンの削除後にバニラのモブがエラーになる、昼夜サイクルをオフにすると懸賞が更新されない。"
+    ],
+    "ko_KR": [
+      "새 기능 '관련 퀘스트': 퀘스트 세부 정보에 선행 퀘스트와 직접 고른 퀘스트를 표시하고, 누르면 바로 이동합니다. 세부 정보의 '관련 퀘스트'에서 켭니다.",
+      "설명에서 다른 퀘스트로 링크할 수 있습니다. 설명을 편집할 때 링크를 넣으세요.",
+      "메인 메뉴가 왼쪽에서 열립니다. 컴퓨터의 '파일'과 '보기'도 '☰' 안에 있습니다.",
+      "누락된 번역은 기본 언어만 확인합니다. 다른 언어는 '언어' 탭의 '누락된 번역 확인'에서 선택하세요.",
+      "수정: 제목을 편집하면 세부 정보가 닫히던 문제, 애드온 제거 후 바닐라 몹이 오류로 표시되던 문제, 낮과 밤 주기를 끄면 현상금 의뢰가 갱신되지 않던 문제."
+    ],
+    "vi_VN": [
+      "Mới: “Nhiệm vụ liên quan”. Phần chi tiết có thể liệt kê các nhiệm vụ trước và nhiệm vụ bạn chọn, chạm vào để mở. Bật bằng “Nhiệm vụ liên quan” trong phần chi tiết.",
+      "Mô tả có thể liên kết đến nhiệm vụ khác: chèn liên kết khi đang sửa mô tả.",
+      "Menu chính giờ trượt ra từ bên trái. Trên máy tính, “Tệp” và “Hiển thị” cũng nằm trong ☰.",
+      "Chỉ kiểm tra bản dịch còn thiếu của ngôn ngữ chính. Muốn kiểm tra ngôn ngữ khác, hãy chọn trong “Kiểm tra bản dịch còn thiếu” ở thẻ “Ngôn ngữ”.",
+      "Đã sửa: phần chi tiết tự đóng sau khi sửa tiêu đề, sinh vật gốc báo lỗi sau khi gỡ add-on, và nhiệm vụ thưởng không làm mới khi tắt chu kỳ ngày đêm."
+    ],
+    "ru_RU": [
+      "Новое: «Связанные задания». В сведениях о задании можно показать предыдущие и выбранные вами задания и открыть их одним нажатием. Включается кнопкой «Связанные задания» в сведениях.",
+      "В описании можно сослаться на другое задание: вставьте ссылку при редактировании описания.",
+      "Главное меню теперь выезжает слева. На компьютере «Файл» и «Вид» тоже находятся в ☰.",
+      "Отсутствующие переводы проверяются только для основного языка. Другие языки можно отметить в разделе «Проверять отсутствующие переводы» на вкладке «Язык».",
+      "Исправлено: сведения закрывались после правки названия, обычные мобы считались отсутствующими после удаления дополнения, контракты не обновлялись при выключенной смене дня и ночи."
+    ],
+    "fr_FR": [
+      "Nouveau : « Quêtes liées ». Les détails d’une quête peuvent lister ses prérequis et les quêtes de votre choix ; un appui ouvre la quête. Activez-les avec « Quêtes liées » dans les détails.",
+      "Une description peut renvoyer vers une autre quête : insérez un lien pendant sa modification.",
+      "Le menu principal s’ouvre désormais depuis la gauche. Sur ordinateur, « Fichier » et « Affichage » sont aussi dans ☰.",
+      "Seule la langue principale est vérifiée pour les traductions manquantes. Pour les autres, cochez-les dans « Vérifier les traductions manquantes », onglet « Langue ».",
+      "Corrigé : les détails se fermaient après la modification d’un titre, les créatures vanilla étaient signalées manquantes après le retrait d’un add-on, et les primes ne s’actualisaient plus sans cycle jour-nuit."
+    ],
+    "pt_BR": [
+      "Novo: “Missões relacionadas”. Os detalhes podem listar os pré-requisitos e as missões que você escolher, e um toque abre a missão. Ative em “Missões relacionadas” nos detalhes.",
+      "Descrições podem ter links para outras missões: insira um link ao editar a descrição.",
+      "O menu principal agora abre pela esquerda. No computador, “Arquivo” e “Exibir” também ficam em ☰.",
+      "Só o idioma principal é verificado em busca de traduções ausentes. Para verificar outros, marque-os em “Verificar traduções ausentes”, na aba “Idioma”.",
+      "Corrigido: os detalhes fechavam após editar um título, criaturas do jogo apareciam como ausentes após remover um add-on, e os contratos não atualizavam com o ciclo de dia e noite desligado."
+    ]
+  }
+}
