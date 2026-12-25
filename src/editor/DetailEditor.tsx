@@ -13,6 +13,7 @@ import { useEntryActions, type Group } from "./forms/entryActions";
 import { RECIPE_LIMIT } from "../schema/recipe";
 import { RecipeDialog, useQuestRecipes, type SaveRecipes } from "./RecipeDialog";
 import { FieldIssues } from "./forms/FieldIssues";
+import { relatedSetup } from "../schema/related";
 import { questKey } from "./questIdentity";
 import { InsertLink, RelatedQuests } from "./forms/RelatedQuests";
 import { QuestQuickProps } from "./forms/QuestQuickProps";
@@ -229,7 +230,9 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   const openRecipe = (index: number | "new") => { setPopover(undefined); setRecipe(index); };
   const hasRecipes = Boolean(quest.recipes);
   // With recipes the description keeps to the left half (recipeUi.ts).
-  const hasRelated = !target && Boolean(quest.related);
+  const campaign = config.campaigns.find(entry => entry.id === campaignId);
+  // Switched on without anything to list, the section is not there: the description keeps the full width.
+  const hasRelated = !target && Boolean(quest.related) && Boolean(campaign && relatedSetup(campaign, quest, lang));
   const openRelated = (anchor: DOMRect) => setPopover(current => current?.kind === "related" ? undefined : { kind: "related", anchor });
   const relatedTop = () => document.querySelector('.package-shell [data-ui-control="related_0"]')?.getBoundingClientRect();
   const descriptionWidth = hasRecipes || hasRelated ? 164 : DESCRIPTION.width;

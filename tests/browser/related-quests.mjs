@@ -33,7 +33,7 @@ try {
     const [first, veiled, last] = ids;
     for (const chapter of trail.chapters) delete chapter.requires;
     for (const entry of trail.chapters[0].pages) delete entry.edges;
-    quest(first).deps = [];
+    Object.assign(quest(first), { deps: [], related: { deps: true } });
     Object.assign(quest(veiled), { deps: [first], visibility: "hidden", reveal: { quests: [first], mode: "all" } });
     Object.assign(quest(last), { deps: [first, veiled], related: { deps: true, hidden: "hint" } });
     delete quest(last).visibility;
@@ -44,6 +44,19 @@ try {
     await page.locator("dialog[open]").getByRole("button", { name: "导入", exact: true }).click();
     await page.locator("dialog[open]").waitFor({ state: "hidden" });
     await page.locator(`[data-quest="${last}"]`).waitFor();
+
+    if (skin !== "journal" && !recipes) {
+      // Switched on with nothing to list, the description keeps the whole width.
+      await page.locator(`[data-quest="${first}"]`).click();
+      await page.evaluate(() => window.dispatchEvent(new Event("tzgq:edit-detail")));
+      const editor = page.locator(`[data-detail-editor="${first}"]`);
+      await editor.waitFor();
+      assert.equal(await editor.locator("[data-detail-related]").count(), 0);
+      const field = await editor.getByRole("button", { name: "编辑说明", exact: true }).boundingBox();
+      assert.ok(field.width > (await editor.boundingBox()).width * 0.9);
+      await page.keyboard.press("Escape");
+      await editor.waitFor({ state: "detached" });
+    }
 
     // Editing: the section shows every prerequisite and opens its settings.
     await page.locator(`[data-quest="${last}"]`).click();
@@ -81,7 +94,7 @@ try {
     await shot(page, name + "-player");
     if (skin === "journal") {
       const rows = page.locator("[data-journal-related]");
-      assert.match(await rows.textContent(), /前置任务.*\?\?\?先完成：.*相关任务/);
+      assert.match(await rows.textContent(), /前置任务.*\?\?\? 先完成：.*相关任务/);
       await rows.locator('[data-journal-related-quest="nether"]').click();
       await page.locator('[data-journal-detail="nether"]').waitFor();
     } else {

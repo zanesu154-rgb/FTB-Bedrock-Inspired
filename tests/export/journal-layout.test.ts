@@ -10,6 +10,7 @@ import { checkChestUi } from "../../src/export/checkChestUi";
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { journalRelated, colorDescriptions } from "../../src/export/journalLinks";
+import { JOURNAL_BAR, journalBars } from "../../src/export/journalBar";
 import { JOURNAL_RIBBONS, JOURNAL_RIGHT_CONTENT } from "../../src/export/journal";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { journalAssets, journalBaseAssets, journalInputs, journalRoot } from "../../src/skin/journalAssets";
@@ -21,6 +22,7 @@ const input = () => ({
   ...context(), config: loadSampleConfig(), template: loadTemplate(), skin: skinView("journal"),
   identity: newIdentity(), loadFrame: loadPublicFrame,
 });
+const bars = new Set([...journalBars().keys()].map(code => `Quests_RP/${JOURNAL_BAR}${code}.png`));
 const read = (files: Map<string, Uint8Array>, path: string) => new TextDecoder().decode(files.get(path));
 
 it("loads journal sprites and flowchart line pieces with alpha and matching nine-slices", () => {
@@ -60,7 +62,7 @@ it("does not require or export flowchart assets when the journal button is disab
   const { files, built } = await buildPackFiles({ ...data, config: { ...data.config, journalFlowchart: false } });
   expect(built.pages.every(page => !page.flow)).toBe(true);
   expect(read(files, "Quests_RP/ui/chest_screen.json")).not.toContain("tzgq.ui.journal_flowchart");
-  expect([...files.keys()].filter(path => path.startsWith(journalRoot)).sort()).toEqual([...journalBaseAssets].sort());
+  expect([...files.keys()].filter(path => path.startsWith(journalRoot) && !bars.has(path)).sort()).toEqual([...journalBaseAssets].sort());
 });
 
 it.each(["desktop", "phone"] as const)("exports the responsive journal for %s without changing graph data", async kind => {
@@ -72,7 +74,7 @@ it.each(["desktop", "phone"] as const)("exports the responsive journal for %s wi
   expect(built.pages[0].chapterColor).toBe("#642ade");
   expect(built.pages.every(p => !p.edges.length && !p.placed.length)).toBe(true);
   const flowImages = built.pages.flatMap(page => page.flow?.texture ? ["Quests_RP/" + page.flow.texture + ".png"] : []);
-  expect([...files.keys()].filter(path => path.startsWith(journalRoot)).sort()).toEqual([...journalAssets, ...flowImages].sort());
+  expect([...files.keys()].filter(path => path.startsWith(journalRoot) && !bars.has(path)).sort()).toEqual([...journalAssets, ...flowImages].sort());
   expect([...files.keys()].some(path => path.startsWith("Quests_RP/textures/ui/book_"))).toBe(false);
   const ui = read(files, "Quests_RP/ui/chest_screen.json");
   expect(ui.includes("textures/tzgq/journal/journal_book")).toBe(true);
@@ -201,6 +203,8 @@ it("references exported journal textures and leaves unused and raw line assets o
     "journal_node.png", "journal_node_selected.png", "pat_back.png", "pat_back_hover.png", "pat_back_pressed.png",
     // Editor canvas background only; the in-game flowchart draws straight onto the sheet.
     "journal_canvas.png",
+    // The pack has one picture per length instead.
+    "journal_bar_fill.png",
   ]);
   const folder = "public/template/" + journalRoot;
   const editor = ["JournalCanvas.tsx", "journalCanvas.css", "useJournalAssets.ts"]

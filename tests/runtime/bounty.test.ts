@@ -62,6 +62,7 @@ it("weights both levels, filters eligibility, and leaves unfillable slots empty 
 
 function game(definition: BountyBoard | BountyBoard[] = board) {
   let tick = 0;
+  const system = { currentTick: 0 };
   const properties = () => {
     const data = new Map<string, string>();
     return { getDynamicProperty: (id: string) => data.get(id), setDynamicProperty: (id: string, value: string) => data.set(id, value) };
@@ -87,6 +88,7 @@ function game(definition: BountyBoard | BountyBoard[] = board) {
     { world, ...progress, autoClaim: vi.fn() });
   const notice = vi.fn(() => true);
   const runtime = loadRuntime<{
+    now: () => number;
     bountyBoards: (id?: string) => BountyBoard[];
     readBountyBoard: (player: unknown, def?: BountyBoard) => { state: BoardState; reputation: number; benefits: { slots: number; discount: number } };
     toggleBountyLock: (player: unknown, index: number, instance: number) => boolean;
@@ -98,9 +100,11 @@ function game(definition: BountyBoard | BountyBoard[] = board) {
     bountyDeath: (player: unknown) => void;
     bountyTimerSettings: (player: unknown, key?: string, minutes?: number, def?: BountyBoard) => { refresh: number; failed: number; abandon: number } | undefined;
     activeBountyCampaign: (player: unknown, includeReady?: boolean) => Ctx | undefined;
-  }>("bounty/index.js", ["readBountyBoard", "toggleBountyLock", "acceptBounty", "abandonBounty", "finishBounty", "bountyRerollStatus", "rerollBounties", "bountyDeath", "bountyTimerSettings", "bountyBoards", "activeBountyCampaign"],
-    { ...pure, world, bountyDefinitions: Array.isArray(definition) ? definition : [definition], ...config, indexCampaignEvents: indexEvents, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
-  return { leave: () => leave({ playerId: player.id }), runtime, indexEvents, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { tick = at; } };
+  }>("bounty/index.js", ["readBountyBoard", "toggleBountyLock", "acceptBounty", "abandonBounty", "finishBounty", "bountyRerollStatus", "rerollBounties", "bountyDeath", "bountyTimerSettings", "bountyBoards", "activeBountyCampaign", "now"],
+    { ...pure, system, world, bountyDefinitions: Array.isArray(definition) ? definition : [definition], ...config, indexCampaignEvents: indexEvents, ...progress, inventory: () => bag, notify: notice, BTB_SLOT_ICON_LEN: 64 });
+  return { leave: () => leave({ playerId: player.id }), runtime, indexEvents, player, properties, bag, score, notice, progress, conditions, time: (at: number) => { system.currentTick += Math.max(0, at - tick); tick = at; },
+    /** Ticks pass while the world's own time stands still or jumps. */
+    frozen: (ticks: number, jump = 0) => { system.currentTick += ticks; tick += jump; }, world };
 }
 
 it("draws a bounty with its own prerequisite only once that quest is complete", () => {
@@ -702,4 +706,22 @@ it("shares reputation between boards on the same objective", () => {
   runtime.acceptBounty(player, index, slots[index].instance, twin);
   runtime.abandonBounty(player, index, slots[index].instance, twin);
   expect(runtime.readBountyBoard(player).reputation).toBe(-4);
+});
+
+it("keeps the refresh timer going while the daylight cycle is off or the time is set back", () => {
+  const { runtime, player, frozen, time, world } = game();
+  const due = runtime.readBountyBoard(player).state.nextRefresh;
+  const left = () => due - runtime.now();
+  const start = left();
+  time(100);
+  expect(left()).toBe(start - 100);
+  expect(world.getDynamicProperty("tzgq:bounty_clock")).toBeUndefined();
+  for (let i = 0; i < 20; i++) { frozen(20); left(); }
+  expect(left()).toBe(start - 500);
+  expect(world.getDynamicProperty("tzgq:bounty_clock")).toBe(300);
+  frozen(20, -80);
+  expect(left()).toBe(start - 520);
+  // Sleeping jumps ahead, as before.
+  frozen(20, 1000);
+  expect(left()).toBe(start - 1520);
 });

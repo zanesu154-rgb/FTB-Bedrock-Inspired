@@ -122,8 +122,7 @@
 .journal-related > b { height: 12px; font-weight: normal; line-height: 12px; color: #a86a00; }
 .journal-book .journal-related > button { position: relative; display: block; min-height: 12px; padding: 0 0 0 13px; border: 0; background: transparent; color: inherit; font: inherit; line-height: 12px; text-align: left; }
 .journal-book .journal-related > button > img { position: absolute; top: 1px; left: 1px; width: 9px; height: 9px; image-rendering: pixelated; }
-.journal-book .journal-related > button > :is(span, small) { display: block; overflow: hidden; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
-.journal-book .journal-related > button > small { height: 10px; line-height: 10px; color: #a86a00; }
+.journal-book .journal-related > button > span { display: block; overflow: hidden; font-size: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .journal-book .journal-related > button:is(:hover, :focus-visible):enabled { background: #bd893830; outline: none; }
 .journal-related > .detail-hotspot { padding: 0; }
 .preview-column { position: absolute; }

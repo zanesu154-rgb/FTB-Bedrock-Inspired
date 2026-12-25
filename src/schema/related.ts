@@ -90,16 +90,14 @@ const flagged = (flags: string, key = "") => flags.padEnd(RELATED_FLAGS, "_") + 
 /** The first letter of a row's text names its picture (relatedUi.ts); headings use the empty picture "n". */
 export const relatedCode = (state: string) => state === "claimable" ? "q" : state[0];
 
-/** Slot texts for the rows. A row that takes a second line is announced by the row above it as well, because
- * clicking a row takes its item away for a moment. */
+/** Slot texts for the rows. */
 export function relatedSlotTexts(rows: readonly RelatedRow[], campaignId: string, clickable = true, below?: boolean) {
   return Array.from({ length: RELATED_SLOTS }, (_, index) => {
-    const row = rows[index], next = rows[index + 1];
+    const row = rows[index];
     if (!row) return "n|blank|";
-    const after = next?.kind === "secret" && next.need ? "|nneed|" : "";
     const press = clickable ? "|press|" : "";
-    if (row.kind === "heading") return flagged("n|head|" + (index || below ? "" : "|side|") + after, row.key);
-    if (row.kind === "quest") return flagged(relatedCode(row.state) + "|name|" + press + after, row.quest.titleKey);
-    return row.need ? flagged("l|need|" + press + after, relatedNeedKey(campaignId, row.need.id)) : flagged("l|name|" + after, RELATED_KEYS.secret);
+    if (row.kind === "heading") return flagged("n|head|" + (index || below ? "" : "|side|"), row.key);
+    if (row.kind === "quest") return flagged(relatedCode(row.state) + "|name|" + press, row.quest.titleKey);
+    return row.need ? flagged("l|name|" + press, relatedNeedKey(campaignId, row.need.id)) : flagged("l|name|", RELATED_KEYS.secret);
   });
 }

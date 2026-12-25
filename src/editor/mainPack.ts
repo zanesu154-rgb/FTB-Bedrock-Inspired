@@ -475,6 +475,9 @@ export function mergePackResources(packs: ImportedPack[]): ImportedResources {
   return linkLootTables(resolveCompanions(merged), packs.map(pack => pack.lootTables ?? {}));
 }
 
+/** The game itself has these, so they stay after an add-on that changed them is removed. */
+export const isVanillaKey = (key: string) => /^(?:(?:entity|biome|dimension):)?minecraft:/.test(key);
+
 export async function readStoredCatalog(blob?: Blob) {
   const values = blob ? fields(await blob.text().then(text => JSON.parse(text)).catch(() => ({}))) : {};
   let packs: ImportedPack[];
@@ -492,7 +495,7 @@ export async function readStoredCatalog(blob?: Blob) {
     }] : [];
     legacyAddons = names.slice(1);
   }
-  const removedIds = Array.isArray(values.removedIds) ? values.removedIds.filter((id): id is string => typeof id === "string") : [];
+  const removedIds = Array.isArray(values.removedIds) ? values.removedIds.filter((id): id is string => typeof id === "string" && !isVanillaKey(id)) : [];
   return { needsUpgrade: !!blob && !Array.isArray(values.packs), packs, legacyAddons, removedIds, resources: mergePackResources(packs), packFiles: [...packs.map(pack => pack.name), ...legacyAddons] };
 }
 

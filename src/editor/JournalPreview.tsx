@@ -587,8 +587,7 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
           const target = row.kind === "quest" ? row.quest : row.need;
           return <button key={index} type="button" disabled={!!fields || !target} data-journal-related-quest={target?.id} onClick={() => target && openQuest?.(target)}>
             <img alt="" src={image("textures/tzgq/journal/journal_state_" + (row.kind === "quest" ? row.state : "locked"))} />
-            <span>{row.kind === "quest" ? <McText text={text(row.quest.titleKey)} /> : "???"}</span>
-            {row.kind === "secret" && row.need && <small><McText text={text(relatedNeedKey(campaign.id, row.need.id))} /></small>}
+            <span>{row.kind === "quest" ? <McText text={text(row.quest.titleKey)} /> : row.need ? <McText text={text(relatedNeedKey(campaign.id, row.need.id))} /> : "???"}</span>
           </button>;
         })}
         {fields?.related}
@@ -653,10 +652,10 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
         </button>}
       {/* Pages with a flowchart show its entry where "Check now" would be (chest.js swaps slot 1). */}
       {openFlow && state !== "claimable" && <button className="journal-flow-open journal-action" onClick={openFlow}>{label("flowchart")}</button>}
-      {!openFlow && state === "active" && <button className="journal-inspect journal-action" onClick={() => checkOrClaim(quest)}>{text("tzgq.ui.inspect")}</button>}
+      {!openFlow && state === "active" && <button className="journal-inspect journal-action" onClick={() => checkOrClaim(quest)}>{text("tzgq.ui.journal_inspect")}</button>}
       {state === "claimable" && <button className={`journal-claim journal-action${batch ? " journal-claim-all" : ""}`}
         onClick={() => ask(quest, batch ? "tzgq.ui.claim_all_quest_prompt" : "tzgq.ui.claim_prompt")}>
-        {text(batch ? "tzgq.ui.claim_all_quest" : "tzgq.ui.claim")}
+        {text(batch ? "tzgq.ui.journal_claim_all" : "tzgq.ui.claim")}
       </button>}
     </div>}
   </div>;

@@ -20,6 +20,7 @@ import { addSelectedSeriesLanguage } from "./bookModals";
 import { journalRaster } from "./journalRaster";
 import { journalAssets, journalBaseAssets } from "../skin/journalAssets";
 import { colorDescriptions } from "./journalLinks";
+import { JOURNAL_BAR, journalBars } from "./journalBar";
 import { addRelatedLanguage, RELATED_ICON, relatedSetups } from "./relatedUi";
 import { relatedCode } from "../schema/related";
 import type { JournalLines } from "./journalUi";
@@ -769,6 +770,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     put(`Quests_RP/textures/tzgq/${PANEL_TEXTURES[part]}.png`, bytes);
   }
   for (const name of ["detail_check_incomplete", "detail_check_ready", "start_badge_ready", "detail_divider", "detail_arrow_left", "detail_arrow_right", "vanilla_torch", "icon_lock", "secret_mark", "question_icon", "sidebar_current", "sidebar_group_open", "sidebar_group_closed", "sidebar_new"]) copyTexture(input, put, `${name}.png`);
+  if (journal) for (const [code, bytes] of journalBars()) put(`Quests_RP/${JOURNAL_BAR}${code}.png`, bytes);
   if (related.length) {
     for (const state of ["locked", "active", "claimable", "complete"]) {
       put(`Quests_RP/${RELATED_ICON}${relatedCode(state)}.png`, input.template.get(`Quests_RP/textures/tzgq/${journal ? "journal/journal_state_" : "related_"}${state}.png`)!);

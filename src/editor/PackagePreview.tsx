@@ -1,5 +1,6 @@
 import "./journalRewardDialog.css";
 import { RELATED_FLAGS, relatedRows, relatedSetup, relatedSlotTexts } from "../schema/related";
+import { JOURNAL_BAR, JOURNAL_BAR_TEXTURE, journalBarCode } from "../export/journalBar";
 import { RELATED_ICON, RELATED_TEXTURE, relatedStart } from "../export/relatedUi";
 import { linkAt, pageNodes, placeOf, type PageNode } from "../schema/links";
 import { signBoard, signInk, signKey, signLayout } from "../export/bountySigns";
@@ -1136,7 +1137,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           const ready = visual === "active" && entry.type === "checkmark";
           addData(d + entrySlot("condition", i), complete ? "|done|" : ready ? "|ready|" : "|incomplete|");
           addData(d + entrySlot("progress", i), conditionProgressText(entry, complete));
-          if (paperBoard) slots[d + entrySlot("condition", i) - 1].data += complete ? "|show_done||bar:60|" : "|show_count||show_bar||show_qty|" + (ready ? "|show_action|" : "");
+          if (paperBoard) {
+            const slot = slots[d + entrySlot("condition", i) - 1];
+            slot.data = journalBarCode(complete ? 60 : 0) + slot.data + (complete ? "|show_done|" : "|show_count||show_bar||show_qty|" + (ready ? "|show_action|" : ""));
+          }
           if (ready) {
             addData(d + entrySlot("submit", i), "|enabled|", text("tzgq.ui.submit"));
           }
@@ -2015,7 +2019,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       const row = /^related_(\d+)$/.test(key) && Object.values(item.controls?.[0] ?? {})[0];
       const data = row ? scene.slots[Number(row.collection_index) - 1]?.data : undefined;
       if (row && (!data || data.includes("|blank|"))) return null;
-      const height = row ? data!.includes("|need|") ? 22 : 12 : item.size?.[1];
+      const height = row ? 12 : item.size?.[1];
       return drawControl(key, { ...item, size: [item.size![0], height!] }, { x: 0, y: 0, width: Number(control.size?.[0]), height: 10 }, scene, inherited);
     })}
   </div>;
@@ -2275,6 +2279,7 @@ function RecipePictures({ control, scene }: { control: UiControl; scene: Scene }
 function boundTexture(source: string | undefined, slot: { data?: string; texture?: string } | undefined) {
   if (source === STATUS_BADGE_TEXTURE) return `${STATUS_BADGE_PREFIX}${slot?.data?.[0] ?? "n"}`;
   if (source === RELATED_TEXTURE) return RELATED_ICON + (slot?.data?.[0] ?? "n");
+  if (source === JOURNAL_BAR_TEXTURE) return JOURNAL_BAR + (slot?.data?.[0] ?? "a");
   if (source === NODE_FRAME_TEXTURE) return slot?.data?.slice(2);
   if (source?.endsWith(" + '_backing')")) return slot?.data?.replace(/_no_chains$/, "_backing");
   const prefix = source && /'%\.(\d+)s' \*/.exec(source);

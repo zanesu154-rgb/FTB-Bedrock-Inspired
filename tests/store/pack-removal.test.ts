@@ -261,3 +261,12 @@ it("manages an inactive project with its own resources without switching or repl
   await state().removeProject();
   expect(state().projectId).not.toBe(current.projectId);
 });
+
+it("keeps vanilla IDs valid after removing an add-on that changed them", () => {
+  const next = removePack(catalog(pack("addon", ["entity:minecraft:zombie", "minecraft:stick", "sample:token"])), "addon");
+  expect(next.removedIds).toEqual(["sample:token"]);
+});
+it("drops vanilla IDs that an earlier version saved as removed", async () => {
+  const stored = { ...catalog(), removedIds: ["entity:minecraft:zombie", "sample:token"] };
+  expect((await readStoredCatalog(new Blob([JSON.stringify(stored)]))).removedIds).toEqual(["sample:token"]);
+});

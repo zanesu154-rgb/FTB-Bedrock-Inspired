@@ -8,6 +8,7 @@ import {
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
   VANILLA_TOOLTIP,
 } from "./detailUi";
+import { JOURNAL_BAR, JOURNAL_BAR_TEXTURE } from "./journalBar";
 import { relatedControls, relatedStart } from "./relatedUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import { inkColor, JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampColors } from "./journal";
@@ -57,6 +58,9 @@ function slotCountLabel(slot: number, position: UiControl, scale: number, align:
 function progress(slot: number, position: UiControl, scale = 0.8): UiControl {
   return slotCountLabel(slot, position, scale);
 }
+
+/** The buttons at the foot of the page are half as wide as the default book's, so long captions have a short form. */
+const SHORT_CAPTIONS: Record<string, string> = { limit: "journal_limit", cancel_failed: "journal_cancel", inspect: "journal_inspect", claim_all_quest: "journal_claim_all" };
 
 function action(slot: number, caption: string, position: UiControl, icon?: string, marker = "|enabled|"): UiControl {
   return {
@@ -212,7 +216,7 @@ function sharedControls(d: number, flow: boolean, board?: BountyBoard): UiContro
             ...["lock", "unlock"].map(tag => ({                 [tag]: gate("|" + tag + "|", d + 4,
               action(d + 38, "journal_" + tag, pinPosition, tag === "lock" ? "pin" : "unpin"))               })),
             ...["accept", "abandon", "claim", "cancel_failed", "limit"].map(tag => ({                 [tag]: gate("|button_" + tag + "|", d + 4,
-              action(d + 1, "bounty_" + tag, claimPosition))               })),
+              action(d + 1, SHORT_CAPTIONS[tag] ?? "bounty_" + tag, claimPosition))               })),
           ] : []),
           ...(board ? [] : ["pin", "unpin", "pin_limit"]).map(tag => {
             const key = tag === "unpin" ? "unpin" : "pin";
@@ -221,7 +225,7 @@ function sharedControls(d: number, flow: boolean, board?: BountyBoard): UiContro
           // Pages with a flowchart show it where "Check now" would be (the script swaps the action).
           ...(flow ? [{ flowchart: gate("|flowchart|", d + 1, action(d + 1, "journal_flowchart", claimPosition)) }] : []),
           ...(board ? [] : ["claim", "claim_all_quest", "inspect"]).map(tag => ({
-            [tag]: gate("|" + tag + "|", d + 1, action(d + 1, tag, claimPosition)),
+            [tag]: gate("|" + tag + "|", d + 1, action(d + 1, SHORT_CAPTIONS[tag] ?? tag, claimPosition)),
           })),
         ],
       } },
@@ -272,18 +276,16 @@ const numberWidth = (text: string) => textWidth(text) + 1;
 // Count text as compactCount writes it, so the slot never outgrows its box.
 const countText = (value: number) => value < 1000 ? String(value) : value < 1e6 ? "9.9k" : "9.9m";
 
-// The slot carries the filled width in UI units alongside the ordinary condition-state tag. The script
-// rounds it to steps of three: every condition of every quest draws its own bar when the book opens, so
-// each possible width costs opening time. A condition with a total of 1 is either empty or full.
-const BAR_STEP = 3;
-function progressBar(slot: number, single: boolean): UiControl {
-  const widths = single ? [60] : Array.from({ length: 60 / BAR_STEP }, (_, i) => (i + 1) * BAR_STEP);
+// The slot's text starts with a letter for the filled width, which picks the picture (journalBar.ts). Every
+// condition of every quest draws its own bar when the book opens, so each control here costs opening time.
+function progressBar(slot: number): UiControl {
   return {
     ...panel, ...box(0, 0, full, full), controls: [
       { track: image("bar_bg") },
-      ...widths.map(width => ({
-        ["fill_" + width]: gate("|bar:" + width + "|", slot, { ...image("bar_fill", box(0, 0, width, 3)), layer: 1 }),
-      })),
+      { fill: { ...box(0, 0, 60, 3), type: "image", texture: JOURNAL_BAR + "a", layer: 1, collection_index: slot, bindings: [
+        { binding_type: "collection", binding_collection_name: collection, binding_name: "#hover_text" },
+        { binding_type: "view", source_property_name: JOURNAL_BAR_TEXTURE, target_property_name: "#texture" },
+      ] } },
     ],
   };
 }
@@ -354,9 +356,8 @@ export function journalDetails(
           numberWidth(`${quest.conditions.length}/${quest.conditions.length}`)) },
         ...quest.conditions.slice(0, DETAIL_LIMIT).map((entry, i): Group => {
           const status = d + entrySlot("condition", i);
-          const single = entry.type !== "scoreboard" && (!("count" in entry) || (entry.count ?? 1) === 1);
-          const bar = "journal_progress_" + (single ? "one_" : "") + i;
-          definitions[bar] ??= progressBar(status, single);
+          const bar = "journal_progress_" + i;
+          definitions[bar] ??= progressBar(status);
           const total = countText(entry.type === "scoreboard" ? entry.min : "count" in entry && typeof entry.count === "number" ? entry.count : 1);
           const countWidth = numberWidth(`${total}/${total}`);
           const caption = entry.type === "checkmark" ? "verify" : entry.type === "collect" && entry.consume ? "submit" : "auto";

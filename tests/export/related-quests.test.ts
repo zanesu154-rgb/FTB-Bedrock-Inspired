@@ -31,7 +31,7 @@ it.each(["adrift", "btb", "journal"] as const)("exports the section in the %s sk
   const strings = text(pack.files.get("Quests_RP/texts/zh_CN.lang"));
   expect(strings).toContain("tzgq.rel.quests=相关任务");
   expect(strings).toContain(id === "journal" ? "§9准备物资§r" : "§b准备物资§r");
-  expect(strings).toMatch(/tzgq\.rel\.need\.trail\.\w+=先完成：/);
+  expect(strings).toMatch(/tzgq\.rel\.need\.trail\.\w+=\?\?\? 先完成：/);
   expect(text(pack.files.get("Quests_RP/texts/en_US.lang"))).toContain("tzgq.rel.deps=Required quests");
 });
 
