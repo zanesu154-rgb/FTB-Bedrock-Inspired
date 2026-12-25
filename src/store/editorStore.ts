@@ -1,3 +1,4 @@
+import { keepStorage } from "./keepStorage";
 import { remapGroups, revealIds, REVEAL_LIMIT, withGroups } from "../schema/reveal";
 import { remapLinks } from "../schema/questLinks";
 import Dexie from "dexie";
@@ -2137,7 +2138,7 @@ function scheduleProject() {
     const save = pendingMigration.has(id)
       ? saveUpgrade(current.projectId === id && !current.corrupt ? current : state, id)
       : persistProject(state);
-    void save.then(() => mark("saved"), () => mark("failed"));
+    void save.then(() => { mark("saved"); void keepStorage(); }, () => mark("failed"));
   }, 300));
 }
 
