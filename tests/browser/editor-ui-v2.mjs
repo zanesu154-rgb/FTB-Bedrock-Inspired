@@ -88,13 +88,13 @@ try {
   const page = await setup(false);
   const families = [];
   for (const mode of ["standard", "pixel"]) {
-    await page.locator(".view-menu summary").click();
+    await page.locator(".main-menu > summary").click();
     const font = page.getByRole("combobox", { name: "界面字体" });
     if (mode === "standard") assert.equal(await font.inputValue(), "standard");
     else await font.selectOption(mode);
     assert.match(await page.locator("body").evaluate(el => getComputedStyle(el).fontFamily),
       mode === "standard" ? /^Inter/ : /^"mac's Minecraft"/);
-    await page.locator(".view-menu summary").click();
+    await page.locator(".main-menu > summary").click();
     const scene = await gameFamily(page.locator(".package-shell.json-ui-scene"));
     await page.keyboard.down("Control");
     await page.keyboard.down("Shift");

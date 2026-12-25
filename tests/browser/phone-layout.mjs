@@ -35,7 +35,7 @@ try {
     const noScroll = async () => assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop), 0);
     const top = await bounds(".topbar");
     assert.ok(top.height <= 32);
-    const menu = await bounds(".compact-menu > summary");
+    const menu = await bounds(".main-menu > summary");
     const undo = await bounds(".topbar > .tool-icon");
     assert.ok([menu, undo].every(b => b.width >= 32 && b.height >= 32));
     assert.ok(undo.x - menu.x - menu.width >= 8);
@@ -43,13 +43,14 @@ try {
       const box = await bounds(selector);
       assert.ok(box.y >= 0 && box.y + box.height <= top.height && box.x + box.width <= 412, selector);
     }
-    await tap(".compact-menu > summary");
-    await page.locator(".compact-menu[open]").waitFor();
-    assert.equal(await page.locator(".compact-menu .language-menu").count(), 1);
+    await tap(".main-menu > summary");
+    await page.locator(".main-menu[open]").waitFor();
+    assert.equal(await page.locator(".main-menu .language-menu").count(), 1);
+    await page.locator(".language-menu summary").scrollIntoViewIfNeeded();
     await tap(".language-menu summary");
     await page.locator(".language-menu[open] button").first().waitFor();
     await tap(".language-menu summary");
-    await tap(".compact-menu > summary");
+    await tap(".main-menu > summary");
     assert.equal(await page.locator(".portrait-divider").count(), 0);
     const graph = await bounds(".graph-embedded");
     assert.ok(Math.abs(graph.width - 412) < 1);
@@ -93,7 +94,7 @@ try {
     await page.locator(".topbar .canvas-tools").waitFor();
     const tools = await bounds(".canvas-tools");
     assert.equal(tools.y, 0);
-    assert.ok(await page.locator(".compact-menu .site-links").count());
+    assert.ok(await page.locator(".main-menu .site-links").count());
     const left = await bounds(".canvas-col");
     assert.ok(left.x + left.width < (await bounds("#tree-panel")).x);
     assert.equal(await page.locator(".phone-tabs button").count(), 5);

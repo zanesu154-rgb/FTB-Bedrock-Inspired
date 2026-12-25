@@ -21,7 +21,7 @@ async function editor(touch) {
   page.setDefaultTimeout(15000);
   page.on("pageerror", error => errors.push(error.message));
   await skipStartupDialogs(page);
-  const menu = page.locator(touch ? ".compact-menu" : ".file-menu");
+  const menu = page.locator(".main-menu");
   const panel = page.locator(".book-item-panel");
   const dialog = page.locator("dialog[open]").filter({ has: panel });
   const press = locator => touch ? locator.tap() : locator.click();

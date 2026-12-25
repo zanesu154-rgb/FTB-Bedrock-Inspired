@@ -16,14 +16,14 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   const url = `http://127.0.0.1:${server.httpServer.address().port}${base}`;
   await page.goto(url);
-  const fileMenu = page.getByText("文件", { exact: true });
+  const fileMenu = page.locator(".main-menu > summary");
   await fileMenu.click();
-  const status = page.locator(".file-menu .pack-catalog-import small[role=status]");
+  const status = page.locator(".main-menu .pack-catalog-import small[role=status]");
   const language = page.locator(".language-menu:visible");
   async function switchLanguage(locale) {
     await language.locator("summary").click();
     await language.locator('[lang="' + locale + '"]').click();
-    await page.locator(".file-menu:visible summary").first().click();
+    await page.locator(".main-menu > summary").first().click();
   }
   await page.getByLabel("导入主包", { exact: true }).setInputFiles({
     name: "empty.mcpack", mimeType: "application/zip", buffer: await new JSZip().generateAsync({ type: "nodebuffer" }),

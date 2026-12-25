@@ -201,7 +201,7 @@ try {
   await page.keyboard.press("Escape");
   await page.goto(root);
   await page.locator(".package-shell").waitFor();
-  await page.locator(".file-menu > summary").click();
+  await page.locator(".main-menu > summary").click();
   await click("投稿到社区");
   const dialog = page.locator("dialog[open]");
   const action = () => dialog.locator(".modal-action").click();
@@ -228,7 +228,7 @@ try {
   await dialog.getByText(/已提交.*#42/).waitFor();
   assert.equal(posts, 2);
   await action();
-  await page.locator(".file-menu > summary").click();
+  await page.locator(".main-menu > summary").click();
   await click("投稿到社区");
   await click("投稿历史");
   await click("查询状态");
@@ -240,10 +240,10 @@ try {
   await page.waitForURL(root);
   assert.equal(uses, 1);
   await page
-    .locator(".file-menu [aria-current=true]")
+    .locator(".main-menu [aria-current=true]")
     .filter({ hasText: item.title })
     .waitFor({ state: "attached" });
-  await page.locator(".file-menu > summary").click();
+  await page.locator(".main-menu > summary").click();
   await page.locator('[data-tour="new-project"]').click();
   await click("社区模板");
   await dialog.getByText(item.title).waitFor();

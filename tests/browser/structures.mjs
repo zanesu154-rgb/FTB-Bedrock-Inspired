@@ -16,7 +16,7 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   const url = `http://127.0.0.1:${server.httpServer.address().port}${base}`;
   await page.goto(url);
-  const fileMenu = page.getByText("文件", { exact: true });
+  const fileMenu = page.locator(".main-menu > summary");
   await page.locator('[data-quest="ready"] svg').click();
   const add = page.locator(".entry-toolbar").getByRole("button", { name: "添加条件" });
   const structure = page.getByRole("menuitem", { name: /进入结构/ });

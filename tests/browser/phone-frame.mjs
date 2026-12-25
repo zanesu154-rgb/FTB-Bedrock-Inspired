@@ -37,7 +37,7 @@ try {
     const initial = await height();
     assert.ok(Math.abs(initial - 412 * 120 / 158) < 2);
     for (const lang of ["zh-CN", "en-US"]) {
-      await page.locator(".compact-menu > summary").tap();
+      await page.locator(".main-menu > summary").tap();
       await page.locator(".language-menu summary").tap();
       await page.locator(`.language-menu [lang="${lang}"]`).tap();
       await checkTools();
@@ -126,7 +126,7 @@ try {
     assert.equal(await page.locator("[data-keyboard]").count(), 0);
     await page.setViewportSize({ width: 412, height: 915 });
     await field.blur();
-    await page.locator('.compact-menu [data-save="saved"]').waitFor({ state: "attached" });
+    await page.locator('.main-menu [data-save="saved"]').waitFor({ state: "attached" });
     await page.reload();
     await node.waitFor();
     await openDetail();

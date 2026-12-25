@@ -46,7 +46,7 @@ try {
   const dialog = page.locator(".tour-dialog");
   const click = (name) => dialog.getByRole("button", { name, exact: true }).click();
   const replay = async () => {
-    await page.locator(".file-menu summary").click();
+    await page.locator(".main-menu > summary").click();
     await page.getByRole("button", { name: "新手引导" }).click();
   };
   const snapshot = () =>

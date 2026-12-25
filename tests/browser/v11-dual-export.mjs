@@ -21,7 +21,7 @@ try {
     await page.locator(".quest-map-svg").waitFor();
     if (locale === "zh-CN") {
       // The full demo has a page wider than the phone viewport.
-      await page.locator(".file-menu > summary").click();
+      await page.locator(".main-menu > summary").click();
       await page.getByRole("button", { name: "新建", exact: true }).click();
       const create = page.getByRole("dialog", { name: "新建项目" });
       await create.getByLabel("项目名").fill("双端导出");

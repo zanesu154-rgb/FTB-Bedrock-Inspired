@@ -204,7 +204,7 @@ try {
   assert.deepEqual(restored.config.sounds, original.config.sounds);
   assert.deepEqual(override(restored), override(original));
   // Export from the restored project, including a shared built-in/import reference.
-  await button("Export add-on").click();
+  await tour("open-export").click();
   await dialog.waitFor();
   const confirm = dialog.getByRole("checkbox", { name: /export.*warning/i });
   if (await confirm.count()) await confirm.check();

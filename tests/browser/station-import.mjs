@@ -207,8 +207,8 @@ try {
     if (!phone) {
       // Stations can also be made and changed from the file menu, without a recipe.
       await page.keyboard.press("Escape");
-      await page.getByText("文件", { exact: true }).click();
-      await page.locator(".file-menu-items [data-station-manager-open]").click();
+      await page.locator(".main-menu > summary").click();
+      await page.locator(".main-drawer [data-station-manager-open]").click();
       const manager = page.locator("[data-station-manager]");
       await manager.waitFor();
       const before = await manager.locator("[data-station-manage]").count();

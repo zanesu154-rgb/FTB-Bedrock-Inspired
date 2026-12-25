@@ -12,7 +12,7 @@ try {
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 950 } });
   await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
-  await page.getByText("文件", { exact: true }).click();
+  await page.locator(".main-menu > summary").click();
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -46,10 +46,10 @@ try {
   await page.locator(".addon-list li").nth(1).waitFor();
   assert.deepEqual(await page.locator(".addon-list li").allTextContents(), ["alpha.mcaddon", "beta.mcaddon"]);
   await page.reload();
-  await page.getByText("文件", { exact: true }).click();
+  await page.locator(".main-menu > summary").click();
   await toggle.click();
   await page.locator(".addon-list li").nth(1).waitFor();
-  await page.getByText("文件", { exact: true }).click();
+  await page.locator(".main-menu > summary").click();
 
   async function openPicker(type) {
     await page.locator('[data-quest="ready"] svg').click();
@@ -91,7 +91,7 @@ try {
     }
     await page.keyboard.press("Escape");
   }
-  await page.getByText("文件", { exact: true }).click();
+  await page.locator(".main-menu > summary").click();
   page.once("dialog", dialog => dialog.dismiss());
   await main.setInputFiles(await pack("replacement"));
   await page.locator(".addon-list li").nth(1).waitFor();
@@ -101,10 +101,8 @@ try {
   await toggle.click();
   await page.getByText("暂无附属包").waitFor();
   await page.setViewportSize({ width: 390, height: 820 });
-  await page.locator(".compact-menu > summary").click();
-  await toggle.click();
   await page.getByText("暂无附属包").waitFor();
-  assert.ok(await page.locator(".compact-menu-items").evaluate(el => el.scrollWidth <= el.clientWidth));
+  assert.ok(await page.locator(".main-drawer").evaluate(el => el.scrollWidth <= el.clientWidth));
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

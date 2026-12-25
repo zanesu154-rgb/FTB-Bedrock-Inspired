@@ -17,7 +17,7 @@ try {
   await locale.selectOption("zh_CN");
   await site.click();
   await page.locator('.language-menu button[lang="en-US"]').click();
-  await page.locator(".view-menu summary").click();
+  await page.locator(".main-menu > summary").click();
   const panel = page.getByRole("group", { name: "Properties panel" });
   await panel.getByText("Docked").waitFor();
   await panel.getByText("Drawer").waitFor();
@@ -39,7 +39,7 @@ try {
   assert.equal(await font(".package-shell"), await gameFont());
   assert.match(await font(".properties-mode button"), /^"mac's Minecraft"/);
   assert.match(await font(".package-shell"), /^"mac's Minecraft", Unifont/);
-  await page.locator(".view-menu summary").click();
+  await page.locator(".main-menu > summary").click();
   await page.locator('[data-quest="ready"] svg').first().click();
   const toolbar = page.locator(".entry-toolbar");
   await toolbar.waitFor();
@@ -84,7 +84,7 @@ try {
   assert.deepEqual(Object.fromEntries(fonts.map(f => [f.familyName, f.glyphCount])), { Unifont: 2, "mac's Minecraft": 5 });
   assert.match(await font(".package-shell"), /^"mac's Minecraft"/);
   assert.equal(await font(".package-shell"), await gameFont());
-  await page.locator(".view-menu summary").click();
+  await page.locator(".main-menu > summary").click();
   await page.getByRole("combobox", { name: "界面字体" }).selectOption("standard");
   assert.match(await font(".package-shell"), /^"mac's Minecraft"/);
   assert.equal(await font(".package-shell"), await gameFont());
