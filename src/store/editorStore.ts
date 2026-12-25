@@ -1838,7 +1838,7 @@ export const useEditor = create<EditorState>((set, get) => {
       }
       if (kind === "quest") {
         const draft = renamedQuest(state, id, next, automatic);
-        if (draft) commit(draft.config, draft.lang, draft.extra);
+        if (draft) commit(draft.config, draft.lang, draft.extra, { campaignId: state.campaignId, from: id, to: next });
       }
     },
     setBookItem(value) {

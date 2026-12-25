@@ -68,6 +68,7 @@ import { gameLocales } from "../export/gameLanguages";
 import { parseLang } from "../schema/lang";
 import { McText, stripFormatting } from "./mcText";
 import { useEditor } from "../store/editorStore";
+import { currentQuestId, formerIds, questKey } from "./questIdentity";
 import { DetailEditor, editorEntryShift } from "./DetailEditor";
 import { newIdentity } from "../store/progressMode";
 import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
@@ -383,7 +384,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   // Both views draw from the generated pack; editing adds an interaction layer on top (spec §4.1).
   const loadPack = !liveOnly || !editing;
   const [bounds, setBounds] = useState(false);
-  const [detail, setDetail] = useState<string | null>(null);
+  const [openDetail, setDetail] = useState<string | null>(null);
+  const detail = openDetail && currentQuestId(openDetail);
   /** The default skin's and BTB's boards are edited in place; the journal has its own pages for this. */
   const boardEditing = bountyOpen && state.display === "graph" && state.skinId !== "journal";
   const widthFit = state.skinId !== "journal" && !!detail && (editing && tools.touch || boardEditing && !!phone);
@@ -852,7 +854,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const detailPage = activeDetail && artifact?.built.pages.find(entry => entry.campaignId === campaign.id &&
       entry.chapterId === activeDetail.chapterId && entry.pageId === activeDetail.pageId);
     const detailEntry = bountyDetail ? { id: bountyDetailId(bountyDetail.offer.id), quest: bountyQuest(bountyDetail.offer) } :
-      activeDetail && nodeVis(nodes.get(activeDetail.id) ?? activeDetail) === "visible" && detailPage && detailPage.details?.find(({ quest }) => quest.id === activeDetail.id) || undefined;
+      activeDetail && nodeVis(nodes.get(activeDetail.id) ?? activeDetail) === "visible" && detailPage && [activeDetail.id, ...formerIds(activeDetail.id)].flatMap(id => detailPage.details?.find(({ quest }) => quest.id === id) ?? [])[0] || undefined;
     const shownQuests = page.details ? [...nodes.values()].filter(node => nodeVis(node) === "visible") : [];
     const firstQuest = shownQuests[0]?.id;
     const selectedQuest = state.selection?.kind === "quest" ? state.selection.id : firstQuest;
@@ -1158,7 +1160,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         onClose={() => setDetail(null)} />;
     }
     if (!journal && editing && detailEntry && activeDetail) {
-      detailEditor = <DetailEditor phone={!!phone} quest={activeDetail} coveredByModal={Boolean(activeModal)} onClose={() => {
+      detailEditor = <DetailEditor key={questKey(activeDetail.id)} phone={!!phone} quest={activeDetail} coveredByModal={Boolean(activeModal)} onClose={() => {
         if (activeModal) {
           setModal(modalReturn);
           setModalReturn(null);

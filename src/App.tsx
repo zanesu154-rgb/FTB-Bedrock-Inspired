@@ -41,6 +41,7 @@ import { StatusBarToggle } from "./editor/CanvasStatusBar";
 import { currentLayout, useLayout, useTouch } from "./ui/layout";
 import { PropertiesModeToggle, usePropertiesMode } from "./editor/propertiesMode";
 import { QuestSwitches } from "./editor/forms/QuestSwitches";
+import { questKey } from "./editor/questIdentity";
 import { InsertLink, RelatedQuests, RelatedToggle } from "./editor/forms/RelatedQuests";
 import { editorArtwork, getReleaseArt, loadPackReleaseIcons, releaseItemIconIds, retryReleaseArt, useReleaseArt, useReleaseArtProblem } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
@@ -1537,7 +1538,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
   const selection = state.selection;
   const original = selection?.kind === "quest" ? campaign.quests.find(({ id }) => id === selection.id) : undefined;
   const quest: PageNode | undefined = original && (nodeAt(original, chapter.id, page.id) ?? original);
-  const toolbar = quest && <EntryToolbar key={quest.id} quest={quest} onChange={patch => state.updateQuest(quest.id, patch)} />;
+  const toolbar = quest && <EntryToolbar key={questKey(quest.id)} quest={quest} onChange={patch => state.updateQuest(quest.id, patch)} />;
   if (quest) return <FieldIssues.Provider value={issues.filter(({ loc }) => loc?.campaignId === campaign.id && loc.questId === quest.id)}><div className="inspector-quest">
     <div className="quest-overview">
       <div className="inspector-heading">
@@ -1548,7 +1549,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
       {!phone && toolbar}
     </div>
     <QuestLinks campaign={campaign} node={quest} />
-    <QuestForm toolbar={phone && toolbar} key={quest.id} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
+    <QuestForm toolbar={phone && toolbar} key={questKey(quest.id)} quest={quest} campaignId={campaign.id} advanced={advanced} onChange={(patch) => state.updateQuest(quest.id, patch)} />
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <ClaimExclusion quests={campaign.quests.filter(q => selection.ids.includes(q.id))} change={state.setClaimExclusion} />
