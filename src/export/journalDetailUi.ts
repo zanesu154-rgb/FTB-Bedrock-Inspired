@@ -4,10 +4,11 @@ import { bountyMetadataStart } from "./bountyUi";
 import type { LangPack } from "../schema/lang";
 import {
   conditionArt, detailConfirmation, detailMarker, detailRewardDialogs,
-  DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_ROW, entrySlot,
+  DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_ROW, DETAIL_SLOTS, entrySlot,
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
   VANILLA_TOOLTIP,
 } from "./detailUi";
+import { relatedControls, relatedStart } from "./relatedUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import { inkColor, JOURNAL_BOOK, JOURNAL_RIGHT_CONTENT, journalScroll, slotCount, stampColors } from "./journal";
 import type { UiControl } from "./jsonUi";
@@ -298,7 +299,7 @@ export function journalDetails(
   if (d === undefined) return { controls, definitions };
   const icon = (texture: string, position: UiControl) => resolveIconControl(texture, position, strips, animations, { layer: 2 });
   const viewport = { minX: -120, maxX: 184, minY: -56, maxY: 40 };
-  for (const page of pages) for (const { quest, id, rivals, closable } of page.details ?? []) {
+  for (const page of pages) for (const { quest, id, rivals, closable, related } of page.details ?? []) {
     const offer = board?.pools.flatMap(p => p.bounties).find(b => b.id === quest.id);
     const prefix = "tzgq.detail." + id;
     const body = "journal_body_" + id.replaceAll("-", "_");
@@ -335,6 +336,8 @@ export function journalDetails(
           color: [0.7, 0.12, 0.1] as [number, number, number],
         }         }] : []),
         ...recipeRows(quest, id, BODY_WIDTH, { stations, textures, strips, animations }, ink),
+        ...(related ? [{ related_gap: { type: "panel", size: [full, 4] } as UiControl },
+          ...relatedControls(relatedStart(d, page.detailSlots ?? DETAIL_SLOTS), related, BODY_WIDTH, "paper")] : []),
         // Gates need a collection panel as their direct parent, so each line sits in a panel of its own.
         ...(rivals ? [{ route_pick: { ...panel, ...box(0, 0, full, "100%cm"), controls: [
           { text: gate("|pick|", d + 4, { ...label(prefix + ".route", box(0, 0, full, "default")), color: [168 / 255, 106 / 255, 0] as [number, number, number] }) },

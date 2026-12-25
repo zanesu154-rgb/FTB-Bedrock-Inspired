@@ -1,3 +1,4 @@
+import { relatedNeedKey, type RelatedRow } from "../schema/related";
 import { isAt, linkedNode, pageNodes, placeOf, type PageNode } from "../schema/links";
 import { createPortal } from "react-dom";
 import { useLayoutEffect, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -83,6 +84,8 @@ type Props = {
   status: (quest: Quest) => QuestState;
   /** Set on "choose only one" quests, and on whatever a simulated choice closed. */
   route?: (quest: Quest) => "pick" | "closed" | undefined;
+  /** Rows of the quest's related section. */
+  section?: (quest: Quest) => RelatedRow[];
   unlocked: (chapter: Chapter) => boolean;
   pinned: Quest[];
   togglePin: (quest: Quest) => void;
@@ -435,7 +438,7 @@ export function JournalPreview(props: Props) {
     <div className="journal-paper">
       {pools?.open ? pools.page : info?.open ? info.page : props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} target={props.edit.target} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
         journal={fields => <JournalDetail {...props} quest={props.edit!.quest} label={label} activePin={false} ask={ask} fields={fields} />} /> :
-      quest && <JournalDetail key={quest.id} {...props} quest={quest} label={label} showRelated={related?.length ? showRelated : undefined}
+      quest && <JournalDetail key={quest.id} {...props} quest={quest} label={label} openQuest={open} showRelated={related?.length ? showRelated : undefined}
         openFlow={props.flowPages?.length ? () => setFlow({ chapterId: placeOf(quest).chapterId, pageId: placeOf(quest).pageId }) : undefined}
         activePin={pinIds.has(quest.id)} ask={ask} />}
     </div>
@@ -539,8 +542,8 @@ function JournalTip({ lines, hint, children }: { lines: string[]; hint?: string;
   </span>;
 }
 
-function JournalDetail({ campaign, text, details, icon, conditionIcon, questFrames, status, quest, label, showRelated, openFlow, activePin, togglePin, checkOrClaim, textures, ask, openReward, fields, claimed: isClaimed, board, route }:
-  Props & { fields?: JournalFields; openFlow?: () => void; showRelated?: () => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
+function JournalDetail({ campaign, text, details, icon, conditionIcon, questFrames, status, quest, label, showRelated, openFlow, activePin, togglePin, checkOrClaim, textures, ask, openReward, fields, claimed: isClaimed, board, route, section, openQuest }:
+  Props & { fields?: JournalFields; openFlow?: () => void; showRelated?: () => void; openQuest?: (quest: Quest) => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
   const state = status(quest);
   const done = state === "claimable" || state === "complete";
   const detailId = details.find(entry => entry.quest.id === quest.id)?.id;
@@ -556,6 +559,7 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
   const batch = state === "claimable" && quest.rewards.filter((entry, i) =>
     entry.type !== "choice" && !isClaimed?.(quest, i)).length >= 2;
   const finished = quest.conditions.filter(() => done).length;
+  const related = board ? [] : section?.(quest) ?? [];
   return <div className="journal-detail" data-journal-detail={quest.id}>
     <div className="journal-heading">
       <div className="journal-icon"><JournalArt icon={icon(quest.icon)} id={quest.icon} sequence={questFrames(quest)} /></div>
@@ -575,6 +579,18 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
           {fields?.recipe(index)}
         </div>;
       })}
+      {!!related.length && <div className="journal-related" data-journal-related="">
+        {related.map((row, index) => {
+          if (row.kind === "heading") return <b key={index}>{text(row.key)}</b>;
+          const target = row.kind === "quest" ? row.quest : row.need;
+          return <button key={index} type="button" disabled={!!fields || !target} data-journal-related-quest={target?.id} onClick={() => target && openQuest?.(target)}>
+            <img alt="" src={image("textures/tzgq/journal/journal_state_" + (row.kind === "quest" ? row.state : "locked"))} />
+            <span>{row.kind === "quest" ? <McText text={text(row.quest.titleKey)} /> : "???"}</span>
+            {row.kind === "secret" && row.need && <small><McText text={text(relatedNeedKey(campaign.id, row.need.id))} /></small>}
+          </button>;
+        })}
+        {fields?.related}
+      </div>}
       {fields?.addRecipe}
       {board?.note(quest.id) && <div className="journal-bounty-note">{text(board.note(quest.id)!)}</div>}
       {routeText && <div className={routeState === "closed" ? "journal-bounty-note" : "journal-route-note"} data-journal-route={routeState}>{routeText}</div>}

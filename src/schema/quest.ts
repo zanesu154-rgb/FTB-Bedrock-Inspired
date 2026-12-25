@@ -492,6 +492,9 @@ export type QuestLink = z.infer<typeof questLink>;
 const questV2 = quest.extend({
   /** Other pages that show this quest (docs/spec/linked-quests.md). */
   links: z.array(questLink).min(1).optional(),
+  /** Lists quests in the details; present = shown (docs/spec/related-quests.md). */
+  related: z.object({ deps: z.literal(true).optional(), quests: z.array(configId).min(1).max(4).optional(),
+    hidden: z.enum(["secret", "hint"]).optional() }).strict().optional(),
   hideIncomingEdges: z.literal(true).optional(),
   completionSound: soundRef.optional(),
   iconIds: z.array(z.string().min(1)).min(1).max(15).optional(),

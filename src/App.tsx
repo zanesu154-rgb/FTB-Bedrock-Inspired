@@ -41,6 +41,7 @@ import { StatusBarToggle } from "./editor/CanvasStatusBar";
 import { currentLayout, useLayout, useTouch } from "./ui/layout";
 import { PropertiesModeToggle, usePropertiesMode } from "./editor/propertiesMode";
 import { QuestSwitches } from "./editor/forms/QuestSwitches";
+import { InsertLink, RelatedQuests, RelatedToggle } from "./editor/forms/RelatedQuests";
 import { editorArtwork, getReleaseArt, loadPackReleaseIcons, releaseItemIconIds, retryReleaseArt, useReleaseArt, useReleaseArtProblem } from "./editor/releaseArt";
 import { EntryToolbar } from "./editor/forms/EntryToolbar";
 import { AppearancePresets } from "./editor/forms/AppearancePresets";
@@ -1551,6 +1552,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
   </div></FieldIssues.Provider>;
   if (selection?.kind === "quests") return <div className="multi-tools">
     <ClaimExclusion quests={campaign.quests.filter(q => selection.ids.includes(q.id))} change={state.setClaimExclusion} />
+    <RelatedToggle quests={campaign.quests.filter(q => selection.ids.includes(q.id))} change={state.setRelated} />
     <p>{uiText("ui.selectedNodesN").replace("{n}", String(selection.ids.length))}</p>
     {state.dragPreview?.kind === "nodes" && <>
       <output>Δx {state.dragPreview.delta.x}, Δy {state.dragPreview.delta.y}</output>
@@ -1727,6 +1729,7 @@ function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar
     <details open><SectionSummary label="ui.content" value={title || uiText("ui.none")} />
       <Field key={locale} debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} {...projectField(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
       <Field multiline field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} {...projectField(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
+      <InsertLink quest={quest} field={() => document.querySelector<HTMLTextAreaElement>(".quest-sections textarea")} />
       <h3 className="quest-options-title">{uiText("ui.questOptions")}</h3>
       <QuestSwitches quest={quest} onChange={onChange}>
         <Switch checked={Boolean(quest.hideIncomingEdges)}
@@ -1746,6 +1749,7 @@ function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar
       <SoundPicker event="completionSound" value={quest.completionSound} onChange={completionSound => onChange({ completionSound })} />
       </details>
       <details><SectionSummary label="ui.dependencies" value={dependency} /><Dependencies quest={quest} onChange={onChange} /><ExclusiveGroup quest={quest} /></details>
+      <details data-related=""><SectionSummary label="ui.related" value={uiText(quest.related ? "ui.related.on" : "ui.none")} /><RelatedQuests quest={quest} onChange={onChange} /></details>
       <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details data-tour="rewards"><SectionSummary label="ui.rewards" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details><SectionSummary label="ui.recipes" value={quest.recipes?.length ? String(quest.recipes.length) : uiText("ui.none")} /><RecipeList owner={recipeOwner} /></details>

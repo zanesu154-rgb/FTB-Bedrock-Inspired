@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
+import { relatedScript } from "../../src/export/mcaddon";
 
 // Execute the actual exported runtime with Bedrock dependencies supplied by the test.
-export function loadRuntime<T>(path: string, exports: string[], dependencies: Record<string, unknown>, transform = (source: string) => source): T {
+export function loadRuntime<T>(path: string, exports: string[], dependencies: Record<string, unknown>, transform = (source: string) => relatedScript(source, false)): T {
   if (path === "ui/chest.js") {
     const helpers = loadRuntime<Record<string, unknown>>("progress/store.js",
       ["chapterForScope", "cooldownRemainingMs", "createProgressSnapshot", "forgetProgressRevision", "progressRevision", "questVisibility", "requiredQuest", "rollAllRepeatables", "rollRepeatable"], { world: dependencies.world });

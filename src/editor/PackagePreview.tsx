@@ -1,4 +1,6 @@
 import "./journalRewardDialog.css";
+import { RELATED_FLAGS, relatedRows, relatedSetup, relatedSlotTexts } from "../schema/related";
+import { RELATED_ICON, RELATED_TEXTURE, relatedStart } from "../export/relatedUi";
 import { linkAt, pageNodes, placeOf, type PageNode } from "../schema/links";
 import { signBoard, signInk, signKey, signLayout } from "../export/bountySigns";
 import { TOOLTIP_MAX_WIDTH, textWidth, wrapTooltipText } from "../export/tooltipText";
@@ -1029,6 +1031,22 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const next = campaign.quests.filter(q => q.deps.includes(quest.id) && questVis(q) === "visible");
       return { prev, next };
     };
+    /** Mirrors relatedRows in ui/chest.js. */
+    const relatedOf = (quest: Quest) => {
+      const setup = relatedSetup(campaign, quest, lang);
+      return setup ? relatedRows(campaign, quest, setup, {
+        visibility: target => {
+          const home = campaign.chapters.find(entry => entry.id === target.chapterId);
+          return !editing && home?.hiddenUntilUnlocked && !chapterOpen(campaign, home) ? "hidden" : questVis(target);
+        },
+        state: status, complete: id => completed(campaign, id),
+      }) : [];
+    };
+    const relatedShown = detailEntry && !bountyDetail ? relatedOf(detailEntry.quest) : [];
+    if (detailEntry?.quest.related && page.detailSlots) {
+      const idle = !confirmBatch && !lotteryPreview && choicePreview === null;
+      relatedSlotTexts(relatedShown, campaign.id, idle, !!detailEntry.quest.recipes?.length).forEach((data, index) => addData(relatedStart(d, page.detailSlots!) + index, data));
+    }
     if (detailEntry) {
       const { quest } = detailEntry;
       const visual = bountyDetail ? bountyDetail.status === "ready" ? CLAIMABLE : bountyDetail.status === "active" ? ACTIVE : LOCKED : status(quest);
@@ -1373,6 +1391,12 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         }
         const quest = detailEntry.quest;
         const visual = status(quest);
+        const row = !confirmBatch && page.detailSlots ? relatedShown[slot.index + 1 - relatedStart(d, page.detailSlots)] : undefined;
+        if (row) {
+          const target = row.kind === "quest" ? row.quest : row.kind === "secret" ? row.need : undefined;
+          if (target) navigatePreviewQuest(target);
+          return;
+        }
         if (confirmBatch) {
           if (offset === 29 && visual === CLAIMABLE) simulate([quest], COMPLETE);
           if (offset === 29 || offset === 30) setConfirmBatch(false);
@@ -1637,7 +1661,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
                   }}
                   related={Object.assign({}, ...artifact.built.pages.filter(p => p.campaignId === campaign.id).map(p => p.related))}
                   details={artifact.built.pages.filter(p => p.campaignId === campaign.id).flatMap(p => p.details ?? [])}
-                  {...journalArt} visibility={nodeVis} status={status} route={routeState}
+                  {...journalArt} visibility={nodeVis} status={status} route={routeState} section={relatedOf}
                   unlocked={entry => chapterOpen(campaign, entry)} pinned={pinned} togglePin={togglePin}
                   checkOrClaim={checkOrClaim} contextQuest={contextQuest} close={() => activeModal ? setModal(null) : editing ? setDetail(null) : setClosed(true)}
                   openReward={(questId, index) => {
@@ -1982,6 +2006,17 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   // The game darkens the world behind the book. The editor stage and
   // reference image must remain visible, including during live generation.
   if (name === "btb_fullscreen") return null;
+  // The section's column (recipeUi.ts): the browser stacks it, because the description's height depends on its text.
+  if (control.type === "stack_panel" && (name === "related" || name === "left")) return <div key={name} className="preview-column" data-ui-control={name}
+    style={{ left: Number(control.offset?.[0]), top: 0, width: Number(control.size?.[0]) }}>
+    {control.controls?.flatMap(group => Object.entries(group)).map(([key, item]) => {
+      const row = /^related_(\d+)$/.test(key) && Object.values(item.controls?.[0] ?? {})[0];
+      const data = row ? scene.slots[Number(row.collection_index) - 1]?.data : undefined;
+      if (row && (!data || data.includes("|blank|"))) return null;
+      const height = row ? data!.includes("|need|") ? 22 : 12 : item.size?.[1];
+      return drawControl(key, { ...item, size: [item.size![0], height!] }, { x: 0, y: 0, width: Number(control.size?.[0]), height: 10 }, scene, inherited);
+    })}
+  </div>;
   // Keep fixed pictures in the same stacking context as the scrollable siblings.
   // The sticky wrappers consume no layout space and clip to the viewport.
   if (name === "graph" && !scene.editor && control.controls?.some(g => g.graph_port)) {
@@ -2112,12 +2147,12 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const dataLabel = control.text === "#text"
     ? scene.paperBoard && slot?.data?.includes("|show|") ? slot.label : (slot?.data ?? "").replace(/\|[^|]+\|/g, "")
     : control.text === "#hover_text" ? (slot?.data ?? "") : undefined;
-  const label = (control.text === "#text" && !scene.paperBoard && !scene.flowSlots ? signText(control, slot?.data ?? "", scene.text) : undefined) ?? dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
+  const label = (control.text === "#text" && name.startsWith("related_") ? scene.text((slot?.data ?? "").slice(RELATED_FLAGS)) : undefined) ?? (control.text === "#text" && !scene.paperBoard && !scene.flowSlots ? signText(control, slot?.data ?? "", scene.text) : undefined) ?? dataLabel ?? (control.localize && control.text ? scene.text(control.text) : control.text);
   const isLabel = control.type === "label";
   const scrollPort = name === "graph_port" && !scene.editor;
   const previewGraph = name === "graph" && !scene.editor;
   const flowPort = !!scene.flowSlots && name === "viewport";
-  const descScroll = name === "signs_port" || scene.paperBoard && (name === "body" || name === "viewport") || name === "description_scroll" || name === "chapter_port" || flowPort;
+  const descScroll = name === "signs_port" || scene.paperBoard && (name === "body" || name === "viewport") || name === "description_scroll" || name === "related_scroll" || name === "chapter_port" || flowPort;
   const directViewport = previewGraph && !control.controls?.some(group => group.graph_port);
   const canScroll = scrollPort || directViewport;
   const fixed = canScroll ? control.controls?.filter(g => Object.keys(g)[0].startsWith("custom_bg")) ?? [] : [];
@@ -2200,7 +2235,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     </Fragment>;
   }
   const rendered = !canScroll && !descScroll ? element() : <PreviewScroll key={key} style={style}
-    horizontal={horizontal} thickness={flowPort ? 2 : name === "description_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
+    horizontal={horizontal} thickness={flowPort ? 2 : name === "description_scroll" || name === "related_scroll" ? 5 : name === "chapter_port" ? 4 : 8}
     texture={scene.textures.get(scene.scrollThumb?.texture ?? "")} alpha={scene.scrollThumb?.alpha}>
     {element}
   </PreviewScroll>;
@@ -2237,6 +2272,7 @@ function RecipePictures({ control, scene }: { control: UiControl; scene: Scene }
  */
 function boundTexture(source: string | undefined, slot: { data?: string; texture?: string } | undefined) {
   if (source === STATUS_BADGE_TEXTURE) return `${STATUS_BADGE_PREFIX}${slot?.data?.[0] ?? "n"}`;
+  if (source === RELATED_TEXTURE) return RELATED_ICON + (slot?.data?.[0] ?? "n");
   if (source === NODE_FRAME_TEXTURE) return slot?.data?.slice(2);
   if (source?.endsWith(" + '_backing')")) return slot?.data?.replace(/_no_chains$/, "_backing");
   const prefix = source && /'%\.(\d+)s' \*/.exec(source);
