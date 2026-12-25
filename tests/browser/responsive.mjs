@@ -66,12 +66,23 @@ try {
     await gesture.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(12, 0) });
     await gesture.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(26, 0) });
     await gesture.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    // The zoom is drawn a frame or more after the touch ends.
+    const settled = async check => {
+      const end = Date.now() + 5000;
+      let width;
+      do {
+        width = (await artwork.boundingBox())?.width;
+        if (width !== undefined && check(width)) return;
+        await mobile.waitForTimeout(50);
+      } while (Date.now() < end);
+      assert.fail(`Node width ${width}, was ${nodeWidth}`);
+    };
+    await settled(width => width > nodeWidth);
     assert.deepEqual(await book.boundingBox(), beforePinch);
-    assert((await artwork.boundingBox()).width > nodeWidth);
     assert.equal(await node.getAttribute("transform"), worldPosition);
     await mobile.getByTitle("恢复到 100%").tap();
+    await settled(width => Math.abs(width - nodeWidth) <= 1);
     assert.deepEqual(await book.boundingBox(), beforePinch);
-    assert(Math.abs((await artwork.boundingBox()).width - nodeWidth) <= 1);
 
     const openExport = () => mobile.locator(".export-icon").tap();
     await openExport();
