@@ -6,6 +6,7 @@ import type { QuestState } from "../export/contract";
 import { useSnapToPixels } from "./snapToPixels";
 import { usePixelRatio } from "../ui/usePixelRatio";
 import { RecipeCanvas } from "./RecipePicture";
+import { currentQuestId, formerIds, questKey } from "./questIdentity";
 import { DetailEditor, type DetailTarget, type JournalFields } from "./DetailEditor";
 import { conditionArt, rewardArt, rewardCountText } from "../export/detailUi";
 import {
@@ -195,7 +196,8 @@ export function JournalPreview(props: Props) {
   const selection = useEditor(state => state.selection);
   const chapterId = useEditor(state => state.chapterId);
   const pageId = useEditor(state => state.pageId);
-  const [selected, setSelected] = useState<string | undefined>(() => selection?.kind === "quest" ? selection.id : undefined);
+  const [chosen, setSelected] = useState<string | undefined>(() => selection?.kind === "quest" ? selection.id : undefined);
+  const selected = chosen && currentQuestId(chosen);
   const [confirm, setConfirm] = useState<{ quest: Quest; prompt: string }>();
   const campaigns = props.campaigns ?? [campaign];
   const book = useRef<HTMLDivElement>(null);
@@ -436,9 +438,9 @@ export function JournalPreview(props: Props) {
       </div>
     </div>
     <div className="journal-paper">
-      {pools?.open ? pools.page : info?.open ? info.page : props.edit ? <DetailEditor key={props.edit.quest.id} quest={props.edit.quest} target={props.edit.target} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
+      {pools?.open ? pools.page : info?.open ? info.page : props.edit ? <DetailEditor key={questKey(props.edit.quest.id)} quest={props.edit.quest} target={props.edit.target} phone={props.edit.phone} coveredByModal={false} onClose={props.close}
         journal={fields => <JournalDetail {...props} quest={props.edit!.quest} label={label} activePin={false} ask={ask} fields={fields} />} /> :
-      quest && <JournalDetail key={quest.id} {...props} quest={quest} label={label} openQuest={open} showRelated={related?.length ? showRelated : undefined}
+      quest && <JournalDetail key={questKey(quest.id)} {...props} quest={quest} label={label} openQuest={open} showRelated={related?.length ? showRelated : undefined}
         openFlow={props.flowPages?.length ? () => setFlow({ chapterId: placeOf(quest).chapterId, pageId: placeOf(quest).pageId }) : undefined}
         activePin={pinIds.has(quest.id)} ask={ask} />}
     </div>
@@ -546,7 +548,7 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
   Props & { fields?: JournalFields; openFlow?: () => void; showRelated?: () => void; openQuest?: (quest: Quest) => void; quest: Quest; label: (id: string) => string; activePin: boolean; ask: (quest: Quest, prompt: string) => void }) {
   const state = status(quest);
   const done = state === "claimable" || state === "complete";
-  const detailId = details.find(entry => entry.quest.id === quest.id)?.id;
+  const detailId = [quest.id, ...formerIds(quest.id)].flatMap(id => details.find(entry => entry.quest.id === id) ?? [])[0]?.id;
   const entryName = (key: string) => stripFormatting(text("tzgq.detail." + detailId + "." + key));
   const routeState = route?.(quest);
   const routeKey = routeState === "closed" ? "tzgq.ui.route_closed" : `tzgq.detail.${detailId}.route`;

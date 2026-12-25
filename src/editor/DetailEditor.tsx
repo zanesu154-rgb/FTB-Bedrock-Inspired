@@ -13,6 +13,7 @@ import { useEntryActions, type Group } from "./forms/entryActions";
 import { RECIPE_LIMIT } from "../schema/recipe";
 import { RecipeDialog, useQuestRecipes, type SaveRecipes } from "./RecipeDialog";
 import { FieldIssues } from "./forms/FieldIssues";
+import { questKey } from "./questIdentity";
 import { InsertLink, RelatedQuests } from "./forms/RelatedQuests";
 import { QuestQuickProps } from "./forms/QuestQuickProps";
 import { projectField } from "./forms/Field";
@@ -98,7 +99,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
     quiet: Boolean(popover),
   });
 
-  useEffect(() => { setPopover(undefined); setEditing(undefined); }, [quest.id, coveredByModal]);
+  useEffect(() => { setPopover(undefined); setEditing(undefined); }, [questKey(quest.id), coveredByModal]);
 
   useEffect(() => {
     if (!demoFrame) return;
