@@ -124,6 +124,7 @@ type EditorState = {
   setPageTitle: (campaignId: string, chapterId: string, pageId: string, value: string) => void;
   setPinActionBar: (enabled: boolean) => void;
   setJournalFlowchart: (enabled: boolean) => void;
+  setCheckedLocale: (locale: SiteLocale, checked: boolean) => void;
   setPageSkipWhenEmpty: (enabled: boolean) => void;
   setPageVisibilityMode: (mode: "all" | "lookahead") => void;
   shortenQuestId: (id: string) => Promise<void>;
@@ -483,6 +484,13 @@ export const useEditor = create<EditorState>((set, get) => {
       const next = { ...config };
       if (enabled) delete next.journalFlowchart;
       else next.journalFlowchart = false;
+      commit(next, lang);
+    },
+    setCheckedLocale(locale, checked) {
+      const { config, lang } = get();
+      const rest = (config.checkedLocales ?? []).filter(id => id !== locale);
+      const next = { ...config, checkedLocales: checked ? [...rest, locale] : rest };
+      if (!next.checkedLocales.length) delete (next as Partial<typeof next>).checkedLocales;
       commit(next, lang);
     },
     setPinActionBar(enabled) {

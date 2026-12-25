@@ -13,12 +13,12 @@
 
 | File / 文件 | Keys / 总数 | Pending / 待校对 | Approved / 已批准 | Rejected / 退回 | Missing / 缺失或空值 | Extra / 多余 | Same as English / 英文同文 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| [Tiếng Việt (vi_VN)](review/vi_VN.csv) | 2343 | 2343 | 0 | 0 | 0 | 0 | 239 |
-| [日本語 (ja_JP)](review/ja_JP.csv) | 2343 | 2343 | 0 | 0 | 0 | 0 | 8 |
-| [Русский (ru_RU)](review/ru_RU.csv) | 2343 | 2343 | 0 | 0 | 0 | 0 | 13 |
-| [Français (fr_FR)](review/fr_FR.csv) | 2343 | 2343 | 0 | 0 | 0 | 0 | 111 |
-| [Português (Brasil) (pt_BR)](review/pt_BR.csv) | 2343 | 2343 | 0 | 0 | 0 | 0 | 69 |
-| [한국어 (ko_KR)](review/ko_KR.csv) | 2343 | 2343 | 0 | 0 | 0 | 0 | 11 |
+| [Tiếng Việt (vi_VN)](review/vi_VN.csv) | 2345 | 2345 | 0 | 0 | 0 | 0 | 239 |
+| [日本語 (ja_JP)](review/ja_JP.csv) | 2345 | 2345 | 0 | 0 | 0 | 0 | 8 |
+| [Русский (ru_RU)](review/ru_RU.csv) | 2345 | 2345 | 0 | 0 | 0 | 0 | 13 |
+| [Français (fr_FR)](review/fr_FR.csv) | 2345 | 2345 | 0 | 0 | 0 | 0 | 111 |
+| [Português (Brasil) (pt_BR)](review/pt_BR.csv) | 2345 | 2345 | 0 | 0 | 0 | 0 | 69 |
+| [한국어 (ko_KR)](review/ko_KR.csv) | 2345 | 2345 | 0 | 0 | 0 | 0 | 11 |
 
 ## Author workflow / 作者导回
 
