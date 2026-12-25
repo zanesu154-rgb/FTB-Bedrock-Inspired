@@ -4,18 +4,22 @@
 
 ## [未发布]
 
-### 新增
-
-- 新网址 beatthebedrock.com（[规范](docs/spec/site-domain.md)）。旧网址永久保留：没有项目的访客自动转到新网址；有项目的可以一键全部搬过去，图片、撤销历史、附属包和设置都在，旧网址里的也不删除。
-- 「恢复备份」可以选旧网址下载的 `.zip`，一次恢复全部项目。
-
 ### 规划
 
 - **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
 - **之后**　「日志」版式：长描述翻页、置顶 HUD；多选外观预设「只改形状」。
-- **以后**　社区账号（DC 登录，管理投稿、评分、收藏）；导出包可内嵌项目备份；手机新手引导；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
+- **v1.14.1**　邮箱和 Discord 登录，项目云备份（[规范](docs/spec/accounts.md)）。
+- **v1.14.2**　管理自己的投稿、收藏、作者主页。
+- **以后**　投稿更新版本和评分；导出包可内嵌项目备份；手机新手引导；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
+
+## [1.14.0] - 2026-12-25
+
+### 新增
+
+- 新网址 beatthebedrock.com（[规范](docs/spec/site-domain.md)）。旧网址永久保留：没有项目的访客自动转到新网址；有项目的可以一键全部搬过去，图片、撤销历史、附属包和设置都在，旧网址里的也不删除。新网址连不上时，旧网址照常使用。
+- 「导入备份」可以选旧网址下载的 `.zip`，一次恢复全部项目。
 
 ## [1.13.0] - 2026-12-25
 
@@ -601,7 +605,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.13.0...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.11.1...v1.12.0
 [1.11.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.11.0...v1.11.1
