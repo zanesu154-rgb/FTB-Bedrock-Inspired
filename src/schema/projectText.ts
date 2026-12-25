@@ -1,4 +1,4 @@
-import { fallback, type SiteLocale } from "../i18n/registry";
+import { baseLocales, fallback, isProjectLocale, type SiteLocale } from "../i18n/registry";
 import type { LangPack } from "./lang";
 import { isLangKey, type QuestConfig } from "./quest";
 
@@ -64,4 +64,26 @@ export function projectKeys(config: QuestConfig, lang: LangPack) {
   return [...new Set([...single, ...descriptions])].filter(key =>
     isLangKey(key) && !reserved.test(key) &&
     !key.split(".").some(part => ["__proto__", "prototype", "constructor"].includes(part))).sort();
+}
+
+/**
+ * The language most of the book is written in. Nobody has to choose it: new texts are filled in for several
+ * languages, but only the author's own language ends up with all of them.
+ */
+export function mainLocale(config: QuestConfig, lang: LangPack, keys = projectKeys(config, lang)): SiteLocale {
+  let best: SiteLocale = baseLocales[0], most = -1;
+  for (const locale of [...new Set([...baseLocales, ...Object.keys(lang)])]) {
+    if (!isProjectLocale(locale)) continue;
+    const count = keys.filter(key => lang[locale]?.[key]?.trim()).length;
+    if (count > most) [best, most] = [locale, count];
+  }
+  return best;
+}
+
+/** Texts missing from the main language and from the ones the author asked to check (docs/spec/i18n.md §5). */
+export function translationGaps(config: QuestConfig, lang: LangPack) {
+  const keys = projectKeys(config, lang).filter(key => key !== "pack.name" && resolveProjectText(lang, "en_US", key).source);
+  return [...new Set([mainLocale(config, lang, keys), ...config.checkedLocales ?? []])]
+    .map(locale => ({ locale, keys: keys.filter(key => !lang[locale]?.[key]?.trim()) }))
+    .filter(gap => gap.keys.length);
 }

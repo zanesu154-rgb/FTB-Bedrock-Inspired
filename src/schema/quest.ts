@@ -2,6 +2,7 @@ import { energyKinds, ENERGY_RADIUS, MAX_ENERGY } from "./energy";
 import { REVEAL_LIMIT } from "./reveal";
 import { projectSounds, soundAssets, soundRef } from "./sounds";
 import { uiText } from "../i18n/messages";
+import { isProjectLocale } from "../i18n/registry";
 import { z } from "zod";
 import { isConfigId, isResourceId } from "./ids";
 import { bookItemSchema } from "./bookItem";
@@ -581,6 +582,8 @@ export const questConfigSchema = questConfigV1Schema.extend({
   bookItem: bookItemSchema.optional(),
   pinActionBar: z.boolean().optional(),
   journalFlowchart: z.boolean().optional(),
+  /** Languages checked for missing texts besides the main one. Editor only. */
+  checkedLocales: z.array(z.string().refine(isProjectLocale)).optional(),
   sounds: projectSounds.optional(),
   soundAssets: soundAssets.optional(),
   schemaVersion: z.literal(2),

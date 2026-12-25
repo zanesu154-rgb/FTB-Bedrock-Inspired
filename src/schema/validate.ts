@@ -6,8 +6,8 @@ import { addonLabels, chapterRequirements, packKey, requiresAllAddons, type Chap
 import { resourceReferences } from "../editor/packReferences";
 import { challengeSize, soundBudget, soundLimit, soundRef, soundReferences } from "./sounds";
 import { message } from "../i18n/messages";
-import { multilineKeys, resolveProjectText } from "./projectText";
-import { type SiteLocale } from "../i18n/registry";
+import { multilineKeys, resolveProjectText, translationGaps } from "./projectText";
+import { projectLabels, type SiteLocale } from "../i18n/registry";
 import { itemFamily } from "../skin/itemFamilies";
 import { deadlockPath } from "./dependencies";
 import { EXCLUSIVE_LIMIT, exclusiveConflict, exclusiveGroups, requiredQuests } from "./exclusive";
@@ -1028,6 +1028,14 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   const keys = referencedKeys(config, ctx.lang);
   if (!bountyDetails) keys.push(...(config.stations ?? []).map(station => station.titleKey));
   if (!bountyDetails && Object.values(ctx.lang).some(strings => strings["pack.name"]?.trim())) keys.push("pack.name");
+  if (!bountyDetails) for (const { locale, keys: missing } of translationGaps(config, ctx.lang)) {
+    const shown = missing.slice(0, 3).map(key => {
+      const text = resolveProjectText(ctx.lang, site, key).value.replace(/§./g, "").replace(/\s+/g, " ").trim();
+      return "“" + (text.length > 24 ? text.slice(0, 24) + "…" : text) + "”";
+    });
+    push({ severity: "warning", code: "lang.optional", message: message(site, "validation.missingTranslation",
+      { language: projectLabels[locale], count: missing.length, texts: shown.join(", ") + (missing.length > 3 ? " …" : "") }) });
+  }
   const descriptionKeys = multilineKeys(config);
   for (const key of keys) {
     const base = resolveProjectText(ctx.lang, "en_US", key);
@@ -1039,8 +1047,6 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     if (isConditionTextKey(key) && !Object.values(ctx.lang).some(strings => strings[key]?.trim())) continue;
     if (!base.source) {
       push({ severity: "error", code: "lang.missing", message: message(site, "validation.baseline", { key }) });
-    } else if (key !== "pack.name" && !isConditionTextKey(key) && !ctx.lang.zh_CN[key]?.trim()) {
-      push({ severity: "warning", code: "lang.optional", message: message(site, "validation.missingZhCNTranslationP0", { p0: key }) });
     }
     for (const [locale, strings] of Object.entries(ctx.lang)) {
       const value = strings[key];

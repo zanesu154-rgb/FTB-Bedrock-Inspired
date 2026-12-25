@@ -3,7 +3,7 @@ import { translationReport } from "../export/gameLanguages";
 import { useEffect, useRef, useState } from "react";
 import { uiText as t } from "../i18n/messages";
 import { registered, projectLabels, baseLocales, type SiteLocale } from "../i18n/registry";
-import { projectKeys } from "../schema/projectText";
+import { mainLocale, projectKeys } from "../schema/projectText";
 import { useEditor } from "../store/editorStore";
 import { downloadFile } from "../ui/download";
 import { Modal } from "../ui/Modal";
@@ -25,6 +25,7 @@ export function ProjectTranslations() {
       event.currentTarget.value = "";
     }} />
     <Coverage />
+    <CheckedLanguages />
     {exporting && <ExportDialog close={() => setExporting(false)} />}
     {file && <ImportDialog file={file} projectId={projectId} close={count => {
       setFile(undefined);
@@ -222,6 +223,19 @@ function ImportDialog({ file, projectId, close }: { file: File; projectId: strin
 }
 
 // Defer the cross-language scan until the report is opened.
+/** Only the main language is checked for missing texts until the author asks for more. */
+function CheckedLanguages() {
+  const { config, lang, setCheckedLocale } = useEditor();
+  const main = mainLocale(config, lang);
+  return <details className="w-full" data-checked-languages="">
+    <summary>{t("project.checkMissing")}</summary>
+    <p className="field-hint">{t("project.checkMissingHint", { language: projectLabels[main] })}</p>
+    {registered.filter(({ id }) => id !== main).map(({ id, label }) => <label key={id} className="field-check">
+      <input type="checkbox" checked={config.checkedLocales?.includes(id) ?? false}
+        onChange={event => setCheckedLocale(id, event.target.checked)} /><span>{label}</span></label>)}
+  </details>;
+}
+
 function Coverage() {
   const [open, setOpen] = useState(false);
   return <details className="w-full" onToggle={event => setOpen(event.currentTarget.open)}>
