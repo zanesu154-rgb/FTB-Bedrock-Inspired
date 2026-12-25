@@ -55,7 +55,7 @@ export function createApp({
   clock = Date.now,
 }) {
   const app = Fastify({ requestTimeout: 120000 });
-  const origins = (env.ALLOWED_ORIGINS ?? "https://zanesu154-rgb.github.io,http://localhost:5173")
+  const origins = (env.ALLOWED_ORIGINS ?? "https://beatthebedrock.com,https://zanesu154-rgb.github.io,http://localhost:5173")
     .split(",")
     .map((s) => s.trim());
   const limit = rateLimiter(clock);

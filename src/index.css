@@ -2829,7 +2829,16 @@ body:has(.shell[data-phone]), .shell[data-phone] { overflow: hidden; overscroll-
   color: var(--text);
 }
 .update-banner button { min-height: 44px; min-width: 44px; color: var(--accent); }
+.update-banner a { min-height: 44px; display: grid; place-items: center; padding: 0 12px; color: var(--accent); }
 body:has(.tour-dialog) .update-banner { display: none; }
+.move-page { min-height: 100dvh; display: grid; place-items: center; padding: 20px; box-sizing: border-box; }
+.move-card { width: min(100%, 30rem); box-sizing: border-box; padding: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
+.move-card h1 { margin: 0 0 12px; font-size: 20px; }
+.move-card p { line-height: 1.6; overflow-wrap: anywhere; }
+.move-card [role="alert"] { color: var(--danger); }
+.move-card .primary { background: var(--accent); border: 1px solid var(--accent); color: var(--on-accent, #fff); }
+.move-actions { display: grid; gap: 8px; margin-top: 16px; }
+.move-actions > * { min-height: 44px; display: grid; place-items: center; padding: 8px 12px; text-decoration: none; border-radius: 10px; }
 
 .project-current-name {
   min-width: 0;

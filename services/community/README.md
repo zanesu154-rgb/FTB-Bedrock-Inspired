@@ -17,7 +17,7 @@ npm start
 | --- | --- |
 | PORT | 监听所有地址，默认 3000 |
 | INDEX_URL | 可选，模板编号缓存的完整索引地址，默认 https://zanesu154-rgb.github.io/BTB-Community/community/index.json |
-| ALLOWED_ORIGINS | 逗号分隔，默认 https://zanesu154-rgb.github.io 与 http://localhost:5173 |
+| ALLOWED_ORIGINS | 逗号分隔，默认 https://beatthebedrock.com、https://zanesu154-rgb.github.io 与 http://localhost:5173 |
 | AWS_ACCESS_KEY_ID、AWS_SECRET_ACCESS_KEY | Railway 私有桶凭据，需列举、读写和删除对象 |
 | AWS_DEFAULT_REGION、AWS_ENDPOINT_URL、AWS_S3_BUCKET_NAME | Railway 区域、S3 端点与桶名，使用 path style |
 | BTB_Community | 仅授权 zanesu154-rgb/BTB-Community 的细粒度令牌，Issues 和 Contents 读写，包括 Release 和标签 |

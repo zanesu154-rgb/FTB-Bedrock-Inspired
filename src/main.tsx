@@ -5,6 +5,9 @@ import "./index.css";
 import { listenForUpdate } from "./ui/loadModule";
 import { useEditor } from "./store/editorStore";
 import { uiText } from "./i18n/messages";
+import { demoFrame } from "./editor/tour/demo";
+import { MOVE_FROM, MOVE_TO } from "./site/move/config";
+import { beforeEditor } from "./site/move/start";
 
 listenForUpdate(() => {
   const banner = document.createElement("div");
@@ -36,8 +39,11 @@ void document.fonts?.ready.then(() => {
   document.documentElement.dataset.fonts = "ready";
 });
 
-createRoot(document.getElementById("root")!).render(
+const root = createRoot(document.getElementById("root")!);
+const open = () => root.render(
   <StrictMode>
     <App />
   </StrictMode>,
 );
+if (!demoFrame && (MOVE_TO || MOVE_FROM)) void beforeEditor(root).then(ready => { if (ready) open(); }, open);
+else open();
