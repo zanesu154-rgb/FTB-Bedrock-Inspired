@@ -1,6 +1,6 @@
 # 详情里的「相关任务」和描述链接
 
-状态：实现中，计划 v1.13.0。来源：DC ¿Blatant（2026-12-24）。本规范取代 [description-links.md](description-links.md) 的 §2 和 §3，那份规范里日志版式已经实现的部分继续有效。
+状态：已实现，v1.13.0。来源：DC ¿Blatant（2026-12-24）。本规范取代 [description-links.md](description-links.md) 的 §2 和 §3，那份规范里日志版式已经实现的部分继续有效。
 
 ![示意图](assets/related-quests.png)
 
