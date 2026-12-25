@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { chromium, webkit } from "playwright-core";
 import { preview, resolveConfig } from "vite";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { skipStartupDialogs } from "./helpers/startup.mjs";
 
 // docs/spec/site-domain.md §8. Two ports are two sites with separate storage.
@@ -9,11 +11,14 @@ const { base } = await resolveConfig({}, "build");
 const serve = () => preview({ base, preview: { host: "127.0.0.1", port: 0, cors: true } });
 const servers = [await serve(), await serve()];
 const [oldSite, newSite] = servers.map(server => `http://127.0.0.1:${server.httpServer.address().port}${base}`);
-const browser = process.env.MOVE_BROWSER === "webkit" ? await webkit.launch()
-  : await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
+const safari = process.env.MOVE_BROWSER === "webkit";
+const browser = safari ? undefined : await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
+// WebKit stores no files in a private session, so it gets a profile on disk.
+const newContext = async options => browser ? browser.newContext(options)
+  : webkit.launchPersistentContext(await mkdtemp(join(tmpdir(), "btb-move-")), options);
 const shot = async (page, name) => { if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/${name}.png` }); };
 const visit = async ({ active = true, to = newSite, viewport = { width: 1200, height: 800 } } = {}) => {
-  const context = await browser.newContext({ locale: "zh-CN", viewport, acceptDownloads: true });
+  const context = await newContext({ locale: "zh-CN", viewport, acceptDownloads: true });
   context.setDefaultTimeout(15000);
   await skipStartupDialogs(context);
   // Before the switch the old address is an ordinary site.
@@ -54,7 +59,7 @@ const edit = (page, change) => page.evaluate(change => new Promise((resolve, rej
       if (change.second) store.put({ ...row, id: crypto.randomUUID(), name: change.second, updatedAt: row.updatedAt + 500 });
     };
     tx.oncomplete = () => { open.result.close(); resolve(); };
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = tx.onabort = () => reject(tx.error ?? Error("write failed"));
   };
 }), change);
 const editor = page => page.locator(".topbar").waitFor();
@@ -181,6 +186,6 @@ try {
     await context.close();
   }
 } finally {
-  await browser.close();
+  await browser?.close();
   for (const server of servers) await new Promise(resolve => server.httpServer.close(resolve));
 }
