@@ -7,7 +7,8 @@
   },
   "scripts": {
     "start": "node --import tsx server.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "admin": "node --import tsx admin.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1193.0",
@@ -15,10 +16,12 @@
     "@fastify/multipart": "^9.4.0",
     "fastify": "^5.12.10",
     "htmlparser2": "^10.1.0",
+    "pg": "^8.23.1",
     "tsx": "^4.23.16",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "vitest": "^3.2.7"
   },
   "overrides": {

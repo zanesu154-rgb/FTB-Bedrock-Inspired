@@ -1,3 +1,4 @@
+import { registerAccounts } from "./accounts/index.mjs";
 import { clientIP, registerUses } from "./uses.mjs";
 import Fastify from "fastify";
 import multipart from "@fastify/multipart";
@@ -50,11 +51,12 @@ function issueData(id, meta) {
 export function createApp({
   env,
   store,
+  db,
   http = fetch,
   api = github(env.BTB_Community, http),
   clock = Date.now,
 }) {
-  const app = Fastify({ requestTimeout: 120000 });
+  const app = Fastify({ requestTimeout: 300000 });
   const origins = (env.ALLOWED_ORIGINS ?? "https://beatthebedrock.com,https://zanesu154-rgb.github.io,http://localhost:5173")
     .split(",")
     .map((s) => s.trim());
@@ -73,7 +75,9 @@ export function createApp({
   app.options("/*", async (_, reply) =>
     reply
       .code(204)
-      .header("Access-Control-Allow-Methods", "GET, POST")
+      .header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
+      .header("Access-Control-Allow-Credentials", "true")
+      .header("Access-Control-Max-Age", "600")
       .header("Access-Control-Allow-Headers", "Content-Type")
       .send(),
   );
@@ -86,6 +90,16 @@ export function createApp({
   });
   app.setNotFoundHandler(() => fail("not_found", 404));
   app.get("/api/health", async () => ({ ok: true }));
+  const captcha = async (response) => {
+    const result = await http("https://api.hcaptcha.com/siteverify", {
+      method: "POST",
+      signal: AbortSignal.timeout(10000),
+      body: new URLSearchParams({ secret: env.HCAPTCHA_SECRET, response }),
+    });
+    if (!result.ok) throw Error("verification unavailable");
+    return (await result.json()).success === true;
+  };
+  registerAccounts(app, { db, store, env, http, clock, captcha });
   const links = async (id, names, expiresIn) =>
     Object.fromEntries(
       await Promise.all(names.map(async (name) => [name, await store.sign(id, name, expiresIn)])),
@@ -140,15 +154,7 @@ export function createApp({
       },
     },
     async (req, reply) => {
-      const { meta, contact, files } = await readSubmission(req, async (response) => {
-        const result = await http("https://api.hcaptcha.com/siteverify", {
-          method: "POST",
-          signal: AbortSignal.timeout(10000),
-          body: new URLSearchParams({ secret: env.HCAPTCHA_SECRET, response }),
-        });
-        if (!result.ok) throw Error("verification unavailable");
-        return (await result.json()).success === true;
-      });
+      const { meta, contact, files } = await readSubmission(req, captcha);
       const id = randomBytes(16).toString("hex");
       const names = [...files.keys()].sort();
       let issue;

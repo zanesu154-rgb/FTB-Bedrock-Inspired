@@ -29,6 +29,18 @@ export function storage(env) {
     },
     writeUses: (data) =>
       client.send(new PutObjectCommand({ Bucket, Key: "stats/uses.json", Body: JSON.stringify(data) })),
+    putFile: (Key, Body) =>
+      client.send(new PutObjectCommand({ Bucket, Key, Body, ContentType: "application/json" })),
+    deleteFile: (Key) => client.send(new DeleteObjectCommand({ Bucket, Key })),
+    async getFile(Key) {
+      try {
+        const res = await client.send(new GetObjectCommand({ Bucket, Key }));
+        return Buffer.from(await res.Body.transformToByteArray());
+      } catch (error) {
+        if (error.name === "NoSuchKey") return null;
+        throw error;
+      }
+    },
     put: (id, name, Body) => client.send(new PutObjectCommand({ ...object(id, name), Body })),
     delete: (id, name) => client.send(new DeleteObjectCommand(object(id, name))),
     sign: (id, name, expiresIn = 900) =>
