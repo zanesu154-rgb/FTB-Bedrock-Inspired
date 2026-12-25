@@ -2366,3 +2366,4 @@
 "move.bring","move","Bring projects from the old address","이전 주소의 프로젝트 가져오기","pending","","","","","把旧网址的项目搬过来","sha256:c5fab5088d3bfb24255cec49ee295a6cdce753ebe4cb2468a2a50d5d7f070d03"
 "move.bar","move","This site has moved to {site}. Tap to bring your projects","사이트가 {site}(으)로 옮겼습니다. 눌러서 프로젝트를 가져가세요","pending","","","","","网站已搬到 {site}，点这里把项目带过去","sha256:339ddcbaeb97e324fd0b3568a00e4b18dcaf6a001d3d421c17da470490848a77"
 "move.emptyZip","move","This ZIP file has no project backups","이 ZIP 파일에 프로젝트 백업이 없습니다","pending","","","","","这个压缩包里没有项目备份","sha256:087cc72ba0b43e4088620c833c617b77b0367001714206361d8ea92a961b2526"
+"ui.portholeCredit","ui","Some of the Journal skin art comes from Porthole Quest (MIT)","저널 스킨의 일부 그림은 Porthole Quest(MIT)에서 가져왔습니다","pending","","","","","「日志」皮肤的部分美术来自舷窗任务（Porthole Quest，MIT）","sha256:f50ce78be41990e741b441c94cb449aa83c0b549f9f8a459b7e0a467c6248916"

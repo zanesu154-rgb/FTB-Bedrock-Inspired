@@ -2365,5 +2365,6 @@
   "move.none": "旧网址里没有可以搬的项目。",
   "move.bring": "把旧网址的项目搬过来",
   "move.bar": "网站已搬到 {site}，点这里把项目带过去",
-  "move.emptyZip": "这个压缩包里没有项目备份"
+  "move.emptyZip": "这个压缩包里没有项目备份",
+  "ui.portholeCredit": "「日志」皮肤的部分美术来自舷窗任务（Porthole Quest，MIT）"
 }

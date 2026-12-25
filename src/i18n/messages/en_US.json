@@ -2365,5 +2365,6 @@
   "move.none": "There were no projects to move at the old address.",
   "move.bring": "Bring projects from the old address",
   "move.bar": "This site has moved to {site}. Tap to bring your projects",
-  "move.emptyZip": "This ZIP file has no project backups"
+  "move.emptyZip": "This ZIP file has no project backups",
+  "ui.portholeCredit": "Some of the Journal skin art comes from Porthole Quest (MIT)"
 }

@@ -2365,5 +2365,6 @@
   "move.none": "旧アドレスに移動できるプロジェクトはありませんでした。",
   "move.bring": "旧アドレスのプロジェクトを移動",
   "move.bar": "サイトは {site} に移転しました。タップしてプロジェクトを移動",
-  "move.emptyZip": "この ZIP にプロジェクトのバックアップはありません"
+  "move.emptyZip": "この ZIP にプロジェクトのバックアップはありません",
+  "ui.portholeCredit": "「ジャーナル」スキンの素材の一部は Porthole Quest（MIT）のものです"
 }

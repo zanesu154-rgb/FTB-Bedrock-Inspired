@@ -2366,3 +2366,4 @@
 "move.bring","move","Bring projects from the old address","Trazer projetos do endereço antigo","pending","","","","","把旧网址的项目搬过来","sha256:c5fab5088d3bfb24255cec49ee295a6cdce753ebe4cb2468a2a50d5d7f070d03"
 "move.bar","move","This site has moved to {site}. Tap to bring your projects","O site mudou para {site}. Toque para levar seus projetos","pending","","","","","网站已搬到 {site}，点这里把项目带过去","sha256:339ddcbaeb97e324fd0b3568a00e4b18dcaf6a001d3d421c17da470490848a77"
 "move.emptyZip","move","This ZIP file has no project backups","Este arquivo ZIP não tem backups de projetos","pending","","","","","这个压缩包里没有项目备份","sha256:087cc72ba0b43e4088620c833c617b77b0367001714206361d8ea92a961b2526"
+"ui.portholeCredit","ui","Some of the Journal skin art comes from Porthole Quest (MIT)","Parte da arte da skin Diário vem do Porthole Quest (MIT)","pending","","","","","「日志」皮肤的部分美术来自舷窗任务（Porthole Quest，MIT）","sha256:f50ce78be41990e741b441c94cb449aa83c0b549f9f8a459b7e0a467c6248916"

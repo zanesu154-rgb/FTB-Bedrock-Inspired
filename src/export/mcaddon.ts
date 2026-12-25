@@ -18,7 +18,7 @@ import { pageContentBounds } from "../editor/geometry";
 import { addSidebarLanguage } from "./sidebarText";
 import { addSelectedSeriesLanguage } from "./bookModals";
 import { journalRaster } from "./journalRaster";
-import { journalAssets, journalBaseAssets } from "../skin/journalAssets";
+import { journalAssets, journalBaseAssets, journalLicense } from "../skin/journalAssets";
 import { colorDescriptions } from "./journalLinks";
 import { JOURNAL_BAR, journalBars } from "./journalBar";
 import { addRelatedLanguage, RELATED_ICON, relatedSetups } from "./relatedUi";
@@ -243,7 +243,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const path = pollers.outputPath(source);
     if (!path) continue;
     if (path.startsWith("Quests_BP/") || path.startsWith("Quests_RP/")) {
-      if (replaced(path)) continue;
+      if (replaced(path) || (path === journalLicense && !journal)) continue;
       if (path.startsWith("Quests_BP/scripts/") && path.endsWith(".js")) {
         const script = decode(bytes);
         let output = addonScript(script, checkAddons);
@@ -309,6 +309,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (path.startsWith("Quests_RP/textures/tzgq/") && path.endsWith(".png")) required.push(path.slice("Quests_RP/".length));
   };
   if (journal) {
+    if (!files.has(journalLicense)) throw Error(uiText("validation.journalMissing", { files: journalLicense }));
     for (const path of input.config.journalFlowchart === false ? journalBaseAssets : journalAssets) {
       const bytes = input.template.get(path);
       if (!bytes?.length || (path.endsWith(".png") && !isPng(bytes))) {

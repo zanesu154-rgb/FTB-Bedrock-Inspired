@@ -1,5 +1,7 @@
 // Paths relative to the template root.
 export const journalRoot = "Quests_RP/textures/tzgq/journal/";
+// Licence of the borrowed journal art. Packs that carry the art must carry this file.
+export const journalLicense = "Quests_RP/PORTHOLE_QUEST_LICENSE.txt";
 const sliced = ["bar_bg", "highlight", "filter_ring", "stamp", "button_default", "button_hover", "button_pressed", "sheet"];
 const sprites = [
   ...sliced, "arrow_l", "badge_claimable", "badge_done", "arrow_r", "clip", "corner_back_default", "corner_back_hover",

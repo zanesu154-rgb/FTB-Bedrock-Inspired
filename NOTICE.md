@@ -37,6 +37,15 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
 5. **BedrockAdvancements**
    - 说明：仅作为界面与交互设计参考，本仓库不包含其任何代码或素材。
 
+6. **舷窗任务（Porthole Quest）**
+   - 范围：`public/template/Quests_RP/textures/tzgq/journal/` 中「日志」皮肤的部分贴图。
+     - 直接取自原项目：夹子 `journal_clip`、返回角 `journal_corner_back_default` / `_hover`、羊皮纸画布 `journal_canvas`、分隔线 `journal_divider_full`、节点框 `journal_node_default`、锁 `journal_badge_lock`、图标 `journal_icon_pin` / `journal_icon_graph`、分支线 `journal_tree_*`、连线零件与箭头 `journal_line_*` / `journal_arrow_*` / `journal_fold_*`。
+     - 在原素材上修改：书本底图 `journal_book`、返回角按下状态 `journal_corner_back_pressed`、图标框 `journal_icon_frame`、筛选圈 `journal_filter_ring`、`journal_icon_unpin`、关闭按钮 `journal_close_*`、节点框 `journal_node_hover` / `_pressed`、物品格 `journal_slot`、标题分隔线 `journal_title_divider`。
+   - 来源：https://github.com/HaooooZhang/Porthole-Quest
+   - 版权与条款：Copyright (c) 2026 Aurorisla，采用 MIT 协议，许可证全文见 [`PORTHOLE_QUEST_LICENSE.txt`](public/template/Quests_RP/PORTHOLE_QUEST_LICENSE.txt)。使用「日志」皮肤导出的附加包会自动带上这份文件，再分发时请保留。
+   - 更正：从 v1.7.0 起到 2026-12-26 一直没有注明这一来源，早期文档还误写为自绘。特此更正，并向舷窗任务团队致歉。在此期间导出的「日志」皮肤附加包没有带许可文件，请重新导出，或在发布页注明来源。
+   - 「日志」版式的设计思路同样受舷窗任务启发；代码为本项目自行编写。
+
 ### 关于导出的 `.mcaddon`
 
 使用本工具导出的 `.mcaddon` 附加包中，如包含上述第三方素材（例如 Minecraft 原版贴图/渲染图标，或用户自行导入的其他第三方贴图），这些素材仍受其原有版权与协议约束，不因本项目的 MIT 协议而改变其授权条款。
@@ -67,6 +76,15 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
 
 5. **BedrockAdvancements**
    - Note: Consulted strictly as a design reference; this repository contains no code or assets from BedrockAdvancements.
+
+6. **Porthole Quest**
+   - Scope: some of the Journal skin textures in `public/template/Quests_RP/textures/tzgq/journal/`.
+     - Taken directly: `journal_clip`, `journal_corner_back_default` / `_hover`, `journal_canvas`, `journal_divider_full`, `journal_node_default`, `journal_badge_lock`, `journal_icon_pin` / `journal_icon_graph`, `journal_tree_*`, `journal_line_*`, `journal_arrow_*` and `journal_fold_*`.
+     - Modified from the originals: `journal_book`, `journal_corner_back_pressed`, `journal_icon_frame`, `journal_filter_ring`, `journal_icon_unpin`, `journal_close_*`, `journal_node_hover` / `_pressed`, `journal_slot` and `journal_title_divider`.
+   - Source: https://github.com/HaooooZhang/Porthole-Quest
+   - Rights & Terms: Copyright (c) 2026 Aurorisla, MIT License. Full text: [`PORTHOLE_QUEST_LICENSE.txt`](public/template/Quests_RP/PORTHOLE_QUEST_LICENSE.txt). Packs exported with the Journal skin include this file; please keep it when you redistribute them.
+   - Correction: from v1.7.0 until 2026-12-26 this source was not credited, and early documents wrongly described the art as hand-drawn for this project. We correct this here and apologise to the Porthole Quest team. Journal skin packs exported during that time do not contain the license file; please export them again, or credit the source on the download page.
+   - The Journal layout was also inspired by Porthole Quest. Its code was written for this project.
 
 ### Exported `.mcaddon` Packages
 

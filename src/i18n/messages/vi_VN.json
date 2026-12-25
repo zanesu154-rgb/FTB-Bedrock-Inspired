@@ -2365,5 +2365,6 @@
   "move.none": "Địa chỉ cũ không có dự án nào để chuyển.",
   "move.bring": "Chuyển dự án từ địa chỉ cũ sang",
   "move.bar": "Trang web đã chuyển sang {site}. Chạm để mang dự án theo",
-  "move.emptyZip": "Tệp ZIP này không có bản sao lưu dự án"
+  "move.emptyZip": "Tệp ZIP này không có bản sao lưu dự án",
+  "ui.portholeCredit": "Một phần hình ảnh của giao diện Nhật ký lấy từ Porthole Quest (MIT)"
 }

@@ -13,7 +13,7 @@ import { journalRelated, colorDescriptions } from "../../src/export/journalLinks
 import { JOURNAL_BAR, journalBars } from "../../src/export/journalBar";
 import { JOURNAL_RIBBONS, JOURNAL_RIGHT_CONTENT } from "../../src/export/journal";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
-import { journalAssets, journalBaseAssets, journalInputs, journalRoot } from "../../src/skin/journalAssets";
+import { journalAssets, journalBaseAssets, journalInputs, journalLicense, journalRoot } from "../../src/skin/journalAssets";
 import { skinView } from "../../src/skin/vanilla-icons";
 import { newIdentity } from "../../src/store/progressMode";
 import { minimal, warningCodes, context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
@@ -52,6 +52,18 @@ it("rejects missing journal sprites only for journal exports", async () => {
   expect([...graph.files.keys()].some(path => path.startsWith(journalRoot))).toBe(false);
   expect(read(graph.files, "Quests_BP/scripts/ui/chest.js")).not.toContain("journalRows");
   expect(read(graph.files, "Quests_RP/texts/en_US.lang")).not.toContain("tzgq.ui.journal_");
+});
+
+it("ships the Porthole Quest license with journal packs only", async () => {
+  const data = input();
+  const { files } = await buildPackFiles(data);
+  const text = read(files, journalLicense);
+  expect(text).toContain("Copyright (c) 2026 Aurorisla");
+  expect(text).toContain("The above copyright notice and this permission notice shall be included");
+  const graph = await buildPackFiles({ ...data, skin: skinView("prototype") });
+  expect(graph.files.has(journalLicense)).toBe(false);
+  data.template.delete(journalLicense);
+  await expect(buildPackFiles(data)).rejects.toThrow(/PORTHOLE_QUEST_LICENSE/);
 });
 
 it("does not require or export flowchart assets when the journal button is disabled", async () => {

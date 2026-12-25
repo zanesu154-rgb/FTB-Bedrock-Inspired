@@ -2365,5 +2365,6 @@
   "move.none": "이전 주소에 옮길 프로젝트가 없습니다.",
   "move.bring": "이전 주소의 프로젝트 가져오기",
   "move.bar": "사이트가 {site}(으)로 옮겼습니다. 눌러서 프로젝트를 가져가세요",
-  "move.emptyZip": "이 ZIP 파일에 프로젝트 백업이 없습니다"
+  "move.emptyZip": "이 ZIP 파일에 프로젝트 백업이 없습니다",
+  "ui.portholeCredit": "저널 스킨의 일부 그림은 Porthole Quest(MIT)에서 가져왔습니다"
 }
