@@ -189,7 +189,7 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
   };
   const target = picking === undefined ? null : cellAt(shown, picking);
   const targetItems = target ? [...new Set(target.items.map(item => item.itemId))] : [];
-  return <><Modal title={uiText("ui.recipes")} busy={busy} onClose={onClose} onSubmit={() => void submit()} footer={<button className="primary">{uiText("ui.confirm")}</button>}>
+  return <><Modal title={uiText("ui.recipes")} busy={busy} onClose={onClose} onSubmit={() => void submit()} footer={<button data-tour="recipe-confirm" className="primary">{uiText("ui.confirm")}</button>}>
     <div className="recipe-dialog" data-recipe-dialog={quest.id}>
       <small className="field-hint">{uiText("ui.recipe.displayOnly")}</small>
       <div className="recipe-tabs">
@@ -230,7 +230,7 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
           return <button key={`tank_${i}`} type="button" className="recipe-slot" style={style} data-recipe-tank={i} aria-label={name} title={name} onClick={() => { select(undefined); pour(i); }} />;
         }}>
           {(slot, entry, style, place, frames) => <button key={`${slot}_${place}`} type="button" className="recipe-slot" style={style}
-            data-recipe-slot={place ? undefined : slot} aria-pressed={selected === slot && !!entry}
+            data-recipe-slot={place ? undefined : slot} data-tour={place ? undefined : "recipe-" + slot} aria-pressed={selected === slot && !!entry}
             aria-label={entry ? `${slotLabel(slot)} · ${cellName(entry, names)}` : slotLabel(slot)} title={entry ? cellName(entry, names) : slotLabel(slot)}
             onContextMenu={event => { event.preventDefault(); if (entry) { select(slot); pick(slot); } }}
             onClick={() => press(slot)}>
@@ -328,7 +328,7 @@ export function RecipeList({ owner }: { owner: RecipeOwner }) {
     list.splice(index + by, 0, moved);
     save(list);
   };
-  return <div className="recipe-list">
+  return <div className="recipe-list" data-tour="recipe-list">
     {recipes.map((recipe, i) => <div key={recipe.id} className="recipe-row" data-recipe-row={i}>
       <button type="button" className="recipe-open" onClick={() => setOpen(i)}>
         <span className="recipe-row-art">{made(recipe) ? <img className="recipe-row-fluid" alt="" src={fluidUrl(made(recipe)!.picture, backgroundUrls)} /> : <CellArt cell={recipe.output} />}</span>
@@ -339,7 +339,7 @@ export function RecipeList({ owner }: { owner: RecipeOwner }) {
       <button type="button" className="ghost" disabled={i === recipes.length - 1} aria-label={uiText("ui.moveDown")} title={uiText("ui.moveDown")} onClick={() => move(i, 1)}>↓</button>
       <button type="button" className="ghost" aria-label={uiText("ui.delete")} title={uiText("ui.delete")} onClick={() => save(recipes.filter(entry => entry !== recipe))}>×</button>
     </div>)}
-    {recipes.length < RECIPE_LIMIT && <button type="button" data-recipe-new onClick={() => setOpen("new")}>+ {uiText("ui.recipe.add")}</button>}
+    {recipes.length < RECIPE_LIMIT && <button type="button" data-recipe-new data-tour="recipe-new" onClick={() => setOpen("new")}>+ {uiText("ui.recipe.add")}</button>}
     <StationManagerButton className="ghost" />
     {open !== undefined && <RecipeDialog owner={owner} start={open} onClose={() => setOpen(undefined)} />}
   </div>;

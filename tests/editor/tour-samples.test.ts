@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { sampleFiles } from "../../src/editor/tour/samples";
 import { readPackImport } from "../../src/editor/mainPack";
-import { chapters } from "../../src/editor/tour/steps";
+import { chapters, phoneChapters } from "../../src/editor/tour/steps";
 import { uiText } from "../../src/ui/siteLanguage";
 
 describe("guided practice", () => {
-  it("keeps six independently replayable chapters and translates every instruction", () => {
-    expect(chapters.map((c) => c.steps.length)).toEqual([6, 6, 7, 10, 7, 7]);
+  it("keeps independently replayable chapters and translates every instruction", () => {
+    expect(chapters.map((c) => c.steps.length)).toEqual([6, 6, 7, 10, 7, 7, 6]);
+    expect(phoneChapters.map((c) => c.steps.length)).toEqual([4, 6, 4]);
     const ids = new Set<string>();
-    for (const chapter of chapters) {
+    for (const chapter of [...chapters, ...phoneChapters]) {
       expect(uiText(chapter.title, "en_US")).not.toBe(chapter.title);
       for (const step of chapter.steps) {
         expect(ids.has(step.id)).toBe(false);

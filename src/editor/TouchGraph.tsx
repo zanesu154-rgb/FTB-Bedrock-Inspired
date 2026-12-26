@@ -1,3 +1,4 @@
+import { demoFrame, phoneDemo } from "./tour/demo";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useEditor } from "../store/editorStore";
@@ -7,7 +8,7 @@ import "./touchGraph.css";
 const defaults = { touch: false, multi: false, taskFit: false, frame: undefined as { width: number; height: number } | undefined, detail: false, fit: false };
 export const TouchGraph = createContext(defaults);
 export function useTouchTools(page: string) {
-  const [touch, setTouch] = useState(false);
+  const [touch, setTouch] = useState(phoneDemo);
   const [multi, setMulti] = useState(false);
   useEffect(() => {
     const change = (e: PointerEvent) => {
@@ -80,7 +81,7 @@ export function TouchFitHint({ stage }: { stage: RefObject<HTMLDivElement | null
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const node = stage.current?.querySelector("[data-quest]");
-    if (!node || hinted) return;
+    if (!node || hinted || demoFrame) return;
     const width = node.getBoundingClientRect().width;
     if (!width || width >= 32) return;
     try {

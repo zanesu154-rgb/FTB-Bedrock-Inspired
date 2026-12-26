@@ -74,7 +74,7 @@ try {
   const before = await snapshot();
   writes.length = 0;
   await click("开始");
-  assert.equal(await dialog.locator(".tour-chapter").count(), 6);
+  assert.equal(await dialog.locator(".tour-chapter").count(), 7);
   assert.equal(requests, 0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const ids = [

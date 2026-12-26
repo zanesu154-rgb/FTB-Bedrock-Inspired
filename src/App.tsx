@@ -142,6 +142,7 @@ export function App() {
       closeContextMenu();
       const step = (event as CustomEvent<string>).detail;
       setEpoch(n => n + 1);
+      setSearching(false);
       setDemoStep(step);
     }, { signal: controller.signal });
     void loadDemo(controller.signal).catch(() => {
@@ -150,7 +151,7 @@ export function App() {
     return () => controller.abort();
   }, [boot]);
   useEffect(() => {
-    const find = () => { if (!demoFrame) setSearching(true); };
+    const find = () => setSearching(true);
     window.addEventListener("tzgq:find-quest", find);
     return () => window.removeEventListener("tzgq:find-quest", find);
   }, []);
@@ -226,7 +227,8 @@ export function App() {
     : demoFrame
       ? <div style={{ height: "100%" }} data-demo-step={demoStep} data-tour-epoch={epoch}>
           <Shell demoStep={demoStep} epoch={epoch} />
-          {demoStep === "install" && <Workshop key={epoch} />}
+          {demoStep.endsWith("install") && <Workshop key={epoch} />}
+          {searching && demoStep === "m-search" && <QuestSearch key={epoch} close={() => setSearching(false)} />}
         </div>
       : <><Shell /><Tour />{searching && <QuestSearch close={() => setSearching(false)} />}</>;
   return <>{screen}<StartupNotes ready={ready} corrupt={!!corrupt} /></>;
@@ -242,13 +244,14 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
     setBountyOpen(demoStep === "pool" || demoStep === "refresh");
     if (!demoStep) return;
     setTab(["skin","background"].includes(demoStep) ? "skin" : "quest");
+    setPhonePanel(["p-title","p-collect","p-reward","p-target"].includes(demoStep) ? "details" : "tree");
     setAdvanced(demoStep !== "mode");
   }, [projectId, demoStep, epoch]);
   useLayoutEffect(() => {
     if (!demoStep || bountyOpen) return;
-    const sectionId = demoStep === "collect" ? "conditions" : ["reward","choice","random","rarity"].includes(demoStep) ? "rewards" : ["item","block","icon"].includes(demoStep) ? "appearance" : "";
+    const sectionId = demoStep === "collect" ? "conditions" : ["reward","choice","random","rarity"].includes(demoStep) ? "rewards" : ["item","block","icon"].includes(demoStep) ? "appearance" : demoStep === "m-recipe" ? "recipes" : "";
     for (const section of document.querySelectorAll<HTMLDetailsElement>(
-      'details[data-tour="conditions"], details[data-tour="rewards"], details[data-tour="appearance"]'
+      'details[data-tour="conditions"], details[data-tour="rewards"], details[data-tour="appearance"], details[data-tour="recipes"]'
     )) section.open = section.dataset.tour === sectionId;
   }, [demoStep, bountyOpen, epoch]);
   const selection = useEditor((state) => state.selection);
@@ -269,7 +272,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
     if (!phone) return setOrdinary(next);
     if (next) {
       setPhonePanel(next);
-      localStorage.setItem("tzgq.phonePanel", next === "tree" ? "overview" : "detail");
+      if (!demoFrame) localStorage.setItem("tzgq.phonePanel", next === "tree" ? "overview" : "detail");
     }
   };
   const propertiesMode = usePropertiesMode();
@@ -700,7 +703,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setSourceLocale(state.siteLocale); setCommunityTab(false); setCreating(true); }}>{uiText("ui.startFromATemplate")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void transfer(state.duplicate()).catch(error => window.alert(errorMessage(error))); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
-          <div className="menu-group"><Backup epoch={epoch} />{!demoFrame && ACCOUNTS && <AccountMenu open={setAccountView} />}</div>
+          <div className="menu-group"><Backup epoch={epoch} />{ACCOUNTS && (demoFrame ? <button type="button" data-tour="account-entry">{dictionaryText("account.menu")}</button> : <AccountMenu open={setAccountView} />)}</div>
           <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /><StationManagerButton className="tree-btn" /></div>
           <div className="menu-group">
             <BookItemPanel />
@@ -836,7 +839,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
         aria-label={hintsOnly ? uiText("ui.hint") : issues.length ? `${blocking.length ? uiText("ui.nToReview").replace("{n}", String(blocking.length)) : ""} ${warningCount ? uiText("ui.nWarnings").replace("{n}", String(warningCount)) : ""}`.trim() : uiText("ui.noIssues")}>
         {issues.length ? (blocking.length || warningCount || issues.length) : "✓"}
       </button>
-      <button className="primary export-icon" disabled={!!blocking.length} aria-label={uiText("ui.exportAddOn")} title={exportLabel} onClick={() => setExporting(true)}>
+      <button data-tour="open-export" className="primary export-icon" disabled={!!blocking.length} aria-label={uiText("ui.exportAddOn")} title={exportLabel} onClick={() => setExporting(true)}>
         {uiText("ui.exportShort")}
       </button>
       {dialogs}
@@ -957,7 +960,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty, issue
   </small>);
   const tools = <div className="canvas-tools">
         <div className="segments" role="group" aria-label={uiText("ui.view")}>
-          <button aria-pressed={state.display === "graph"} onClick={() => state.setDisplay("graph")}>{uiText("ui.edit")}</button>
+          <button data-tour="edit-toggle" aria-pressed={state.display === "graph"} onClick={() => state.setDisplay("graph")}>{uiText("ui.edit")}</button>
           <button data-tour="player-toggle" aria-pressed={state.display === "package"} onClick={() => state.setDisplay("package")}>{uiText("ui.playerView")}</button>
         </div>
         {!phone && !bountyOpen && chapter && <label className="page-choice">{uiText("ui.page")}
@@ -1530,7 +1533,7 @@ function Aside({ phone, bountyOpen, tab, setTab, advanced, issues, onIssue }: { 
         <button className={tab === "quest" ? "on" : ""} onClick={() => setTab("quest")}><MiddleText>{uiText("ui.properties")}</MiddleText></button>
         <button className={tab === "issues" ? "on" : ""} onClick={() => setTab("issues")}><MiddleText>{uiText("ui.validation")}</MiddleText> {errors ? `(${errors})` : ""}</button>
         <button className={tab === "lang" ? "on" : ""} onClick={() => setTab("lang")}><MiddleText>{uiText("ui.language")}</MiddleText></button>
-        <button className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}><MiddleText>{uiText("ui.appearance")}</MiddleText></button>
+        <button data-tour="tab-skin" className={tab === "skin" ? "on" : ""} onClick={() => setTab("skin")}><MiddleText>{uiText("ui.appearance")}</MiddleText></button>
       </div>
       <div className="prop" ref={prop} data-tour="properties" data-tab={tab}>
         {tab === "quest" && (bountyOpen ? <BountyEditor key={projectId} phone={phone} /> : <Inspector phone={phone} advanced={advanced} issues={issues} />)}
@@ -1769,8 +1772,8 @@ function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar
     <div className="quest-sections space-y-2">
       {toolbar}
     <details open><SectionSummary label="ui.content" value={title || uiText("ui.none")} />
-      <Field key={locale} debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} {...projectField(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
-      <Field multiline field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} {...projectField(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
+      <Field key={locale} tour="quest-title" debounce={500} hint={uiText("ui.shownInTheQuestDetailTitleBar")} label={uiText("ui.title")} {...projectField(lang, locale, quest.titleKey)} onCommit={value => void useEditor.getState().setQuestTitle(quest.id, locale, value)} />
+      <Field multiline tour="description" field="description" hint={uiText("ui.describeTheQuestGoalsAndContext")} label={uiText("ui.description")} {...projectField(lang, locale, quest.descriptionKey)} onCommit={(value) => setLang(locale, quest.descriptionKey, value)} />
       <InsertLink quest={quest} field={() => document.querySelector<HTMLTextAreaElement>(".quest-sections textarea")} />
       <h3 className="quest-options-title">{uiText("ui.questOptions")}</h3>
       <QuestSwitches quest={quest} onChange={onChange}>
@@ -1794,7 +1797,7 @@ function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar
       <details data-related=""><SectionSummary label="ui.related" value={uiText(quest.related ? "ui.related.on" : "ui.none")} /><RelatedQuests quest={quest} onChange={onChange} /></details>
       <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details data-tour="rewards"><SectionSummary label="ui.rewards" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
-      <details><SectionSummary label="ui.recipes" value={quest.recipes?.length ? String(quest.recipes.length) : uiText("ui.none")} /><RecipeList owner={recipeOwner} /></details>
+      <details data-tour="recipes"><SectionSummary label="ui.recipes" value={quest.recipes?.length ? String(quest.recipes.length) : uiText("ui.none")} /><RecipeList owner={recipeOwner} /></details>
       <details data-tour="appearance"><SectionSummary label="ui.appearance" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("ui.frameSize")}
@@ -1910,7 +1913,7 @@ function SectionSummary({ label, value }: { label: string; value: string }) {
 /** Opens the same search as Ctrl+F, which phones and tablets cannot press. */
 function SearchButton() {
   const label = uiText("ui.findQuests");
-  return <button type="button" className="ghost quest-search-open" aria-label={label} title={label + " (Ctrl+F)"}
+  return <button type="button" data-tour="quest-search" className="ghost quest-search-open" aria-label={label} title={label + " (Ctrl+F)"}
     onClick={() => window.dispatchEvent(new Event("tzgq:find-quest"))}>
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
       <circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 4 4" />
@@ -1925,7 +1928,7 @@ function PhoneNodeActions({ ids }: { ids: string[] }) {
       <button className="ghost" onClick={useEditor.getState().copyNodes}>{uiText("ui.copy")}</button>
       <button className="ghost" onClick={() => useEditor.getState().setExclusive(ids)}>{uiText("ui.exclusive")}</button>
     </> : <>
-      <button className="ghost" disabled={!single} onClick={() => window.dispatchEvent(new Event("tzgq:connect-node"))}>
+      <button data-tour="phone-connect" className="ghost" disabled={!single} onClick={() => window.dispatchEvent(new Event("tzgq:connect-node"))}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
           <circle cx="3" cy="12" r="2" /><path d="M5 12h3V4h3" /><circle cx="13" cy="4" r="2" />
         </svg>{uiText("ui.connection")}
@@ -2015,7 +2018,7 @@ export function SkinPanel() {
     <div className="space-y-3">
       {skinId !== "journal" && <>
       <label className="field">{uiText("ui.targetDevice")}
-        <MiddleSelect value={bookTarget.kind} onChange={event => {
+        <MiddleSelect data-tour="book-target" value={bookTarget.kind} onChange={event => {
           const kind = event.target.value;
           setBookTarget(kind === "custom" ? { kind, width: 360, height: 170 } : { kind: kind === "phone" || kind === "full" ? kind : "desktop" });
         }}>

@@ -3,33 +3,58 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useEditor } from "../../store/editorStore";
 import { uiText } from "../../ui/siteLanguage";
 import { demoFrame } from "./demo";
-import { chapters, needsTourPreview } from "./steps";
+import { chapters, needsTourPreview, phoneChapters } from "./steps";
 import "./tour.css";
-import { results, frameTransform, visibleRect, place, placeBubble, reveal } from "./spotlight";
+import { hasLegacySettings } from "../../whatsNew/releases";
+import { results, dock, frameTransform, visibleRect, place, placeBubble, reveal } from "./spotlight";
 
-const seenKey = "btb.tour.v1.seen";
+type Device = "desktop" | "phone";
+const seenKey = { desktop: "btb.tour.v1.seen", phone: "btb.tour.phone.v1.seen" };
 const replay = "btb:tour";
-let seen = false;
-function hasSeen() {
+const seen = { desktop: false, phone: false };
+// The phone tour came later, so people who already use the editor are not asked.
+const returning = hasLegacySettings();
+function hasSeen(device: Device) {
   try {
-    return seen || !!localStorage.getItem(seenKey);
+    return seen[device] || !!localStorage.getItem(seenKey[device]) || (device === "phone" && returning);
   } catch {
-    return seen;
+    return seen[device];
+  }
+}
+function markSeen(device: Device) {
+  seen[device] = true;
+  try {
+    localStorage.setItem(seenKey[device], "1");
+  } catch {
+    /* session only */
   }
 }
 const media = "(min-width: 1101px) and (pointer: fine)";
+/** Phones keep the tour while they lie on their side, where it waits. Tablets have none yet (docs/spec/phone-tour.md). */
+function currentDevice(): Device | undefined {
+  if (demoFrame) return;
+  if (matchMedia(media).matches) return "desktop";
+  return matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 600 ? "phone" : undefined;
+}
+// A soft keyboard shortens the window but never widens it.
+const lying = () => innerWidth > innerHeight && innerWidth > 600;
 export function tourPromptPending() {
-  return !demoFrame && matchMedia(media).matches && !hasSeen();
+  const device = currentDevice();
+  return !!device && !hasSeen(device);
 }
 function subscribe(change: () => void) {
   const query = matchMedia(media);
   query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
+  window.addEventListener("resize", change);
+  return () => {
+    query.removeEventListener("change", change);
+    window.removeEventListener("resize", change);
+  };
 }
-const useDesktop = () => useSyncExternalStore(subscribe, () => !demoFrame && matchMedia(media).matches);
+const useDevice = () => useSyncExternalStore(subscribe, currentDevice);
 
 export function TourEntry() {
-  if (!useDesktop()) return null;
+  if (!useDevice()) return null;
   return (
     <button
       onClick={(event) => {
@@ -47,12 +72,18 @@ export function TourEntry() {
 }
 
 export function Tour() {
-  const desktop = useDesktop();
+  const device = useDevice();
   const corrupt = useEditor((state) => state.corrupt);
-  return desktop && !corrupt ? <Guide /> : null;
+  return device && !corrupt ? <Guide key={device} device={device} /> : null;
 }
 
-function Guide() {
+function Guide({ device }: { device: Device }) {
+  const phone = device === "phone";
+  const sideways = useSyncExternalStore(subscribe, lying) && phone;
+  // The question before leaving, and the button that fills in the example (phones have no Tab key).
+  const [asking, setAsking] = useState(false);
+  const [fill, setFill] = useState<{ put: () => void; done?: () => void }>();
+  const second = useRef<HTMLDivElement>(null);
   const site = useEditor((s) => s.siteLocale);
   const speed = useRef(1);
   const shade = useRef<HTMLDivElement>(null);
@@ -74,7 +105,8 @@ function Guide() {
   const active = useRef<HTMLElement | null>(null);
   const running = screen === "running";
   const open = screen !== "closed";
-  const { steps, title } = chapters[chapter];
+  const list = phone ? phoneChapters : chapters;
+  const { steps, title } = list[chapter];
   const { index, demo } = session;
   const step = steps[index];
   const text = (key: string) => uiText(key, site);
@@ -89,19 +121,14 @@ function Guide() {
 
     setStage("loading");
     setInstruction("");
+    setFill(undefined);
+    setAsking(false);
     pause.current = false;
     setPaused(false);
   }
   function close() {
     leave();
-    if (screen !== "error") {
-      seen = true;
-      try {
-        localStorage.setItem(seenKey, "1");
-      } catch {
-        /* session only */
-      }
-    }
+    if (screen !== "error") markSeen(device);
     setScreen("closed");
   }
   function chaptersMenu() {
@@ -111,12 +138,7 @@ function Guide() {
   function visit(next: number, show = true, commit = false) {
     leave();
     if (!steps[next]) {
-      seen = true;
-      try {
-        localStorage.setItem(seenKey, "1");
-      } catch {
-        /* session only */
-      }
+      markSeen(device);
       return setScreen("chapters");
     }
     run({ index: next, demo: show, previous: step.id, commit, back: next < index });
@@ -126,8 +148,8 @@ function Guide() {
     let timer: number;
     function prompt() {
       if (new URLSearchParams(location.search).has("template")) return;
-      if (hasSeen()) return;
-      if (document.querySelector("dialog[open]")) timer = window.setTimeout(prompt, 300);
+      if (hasSeen(device)) return;
+      if (document.querySelector("dialog[open]") || (phone && lying())) timer = window.setTimeout(prompt, 300);
       else setScreen("prompt");
     }
     function start() {
@@ -147,8 +169,53 @@ function Guide() {
     return () => el.close();
   }, [open]);
 
+  // The phone's back button leaves the tour, never the page.
+  const guarded = phone && open && screen !== "prompt";
+  const back = useRef(() => {});
+  back.current = () => {
+    if (!running) return close();
+    history.pushState({ ...history.state, btbTour: true }, "");
+    ask(true);
+  };
   useEffect(() => {
-    if (!running) return;
+    if (!guarded) return;
+    history.pushState({ ...history.state, btbTour: true }, "");
+    const pop = () => back.current();
+    window.addEventListener("popstate", pop);
+    return () => {
+      window.removeEventListener("popstate", pop);
+      if (history.state?.btbTour) history.back();
+    };
+  }, [guarded]);
+  function ask(next: boolean) {
+    pause.current = next || paused;
+    setAsking(next);
+  }
+  // Follow the part of the screen the keyboard leaves free. iOS never resizes the page itself.
+  useEffect(() => {
+    const el = dialog.current, view = window.visualViewport;
+    if (!phone || !running || !el || !view) return;
+    const fit = () => {
+      el.style.setProperty("--tour-top", view.offsetTop + "px");
+      el.style.setProperty("--tour-height", view.height + "px");
+    };
+    fit();
+    view.addEventListener("resize", fit);
+    view.addEventListener("scroll", fit);
+    return () => {
+      view.removeEventListener("resize", fit);
+      view.removeEventListener("scroll", fit);
+    };
+  }, [phone, running]);
+  // Turning the phone rebuilds the editor below, so the step starts over when it is upright again.
+  useEffect(() => {
+    if (!sideways || !running) return;
+    leave();
+    run((now) => ({ ...now, previous: step.id, commit: false }));
+  }, [sideways]);
+
+  useEffect(() => {
+    if (!running || sideways) return;
     const iframe = frame.current!,
       outline = hole.current!,
       bubble = panel.current!,
@@ -212,10 +279,13 @@ function Guide() {
         bubble.offsetHeight,
         innerWidth,
         innerHeight,
+        window.visualViewport?.height,
+        window.visualViewport?.offsetTop,
       ].join();
       if (key !== geometry) {
         geometry = key;
-        if (rects.length) {
+        if (rects.length && phone) dock(bubble, rects);
+        else if (rects.length) {
           const sidebar =
             regions.find(({ el }) => el.closest(".prop"))?.el.closest(".prop-col") ??
             regions[0].el.closest(".modal-panel");
@@ -298,7 +368,10 @@ function Guide() {
     }
     let previewReady = false;
     async function play() {
-      const api = await wait(() => iframe.contentWindow?.tourWorkshop, 60000);
+      const api = await wait(() => {
+        if (iframe.contentDocument?.body?.dataset.tourError) throw Error("Sample unavailable");
+        return iframe.contentWindow?.tourWorkshop;
+      }, phone ? 15000 : 60000);
       const doc = iframe.contentDocument!;
       const child = iframe.contentWindow!;
       if (step.mode === "ring") {
@@ -316,6 +389,8 @@ function Guide() {
       }
       let suggestion: { field: HTMLInputElement; value: string; commit: boolean } | undefined;
       let dragging: number | undefined;
+      // Gestures may outlast the moment they succeed: their fingers still have to lift.
+      const fingers = new Set<number>();
       let interacted = false;
       let activatedAt = Infinity;
       // Include file and select changes, which need not start with a click.
@@ -333,6 +408,11 @@ function Guide() {
           return;
         }
         const target = event.target as Element;
+        const finger = (event as PointerEvent).pointerId;
+        if (fingers.has(finger) && ["pointerup", "pointercancel", "lostpointercapture"].includes(event.type)) {
+          if (event.type !== "lostpointercapture") fingers.delete(finger);
+          return;
+        }
         if (event.isTrusted && allowed && event.timeStamp < activatedAt) {
           event.preventDefault();
           event.stopImmediatePropagation();
@@ -344,10 +424,26 @@ function Guide() {
           ["click", "dblclick", "contextmenu", "keydown", "pointerdown"].includes(event.type)
         )
           interacted = true;
+        if (event.isTrusted && event.type === "pointerdown" && allowed?.contains(target) && (phone || step.id === "m-box"))
+          fingers.add(finger);
+        // Both ways to search count, with the button or with Ctrl+F.
+        if (step.id === "m-search" && event.type === "keydown" && (event as KeyboardEvent).ctrlKey && key.toLowerCase() === "f"
+          && allowed?.dataset.tour === "quest-search") {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          allowed.click();
+          return;
+        }
+        if (phone && event.type === "keydown" && key === "Enter" && suggestion && !(event as KeyboardEvent).isComposing) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          suggestion.field.blur();
+          return;
+        }
         // Enter in a picker search would submit the form before the guided
         // selection and confirmation actions, leaving no target for either.
         if (
-          step.id.startsWith("d-") &&
+          (step.id.startsWith("d-") || step.id.startsWith("m-")) &&
           event.type === "keydown" &&
           key === "Enter" &&
           suggestion &&
@@ -405,12 +501,13 @@ function Guide() {
           !allowed?.contains(target) ||
           forbidden ||
           (event.type === "contextmenu" && step.id !== "link" && step.id !== "d-count") ||
-          (step.id === "add" && target.closest?.("[data-quest]"))
+          (["add", "p-add"].includes(step.id) && target.closest?.("[data-quest]"))
         ) {
           event.stopImmediatePropagation();
           event.preventDefault();
         }
       }
+      const slow = step.id.startsWith("d-") || phone;
       for (const type of [
         "pointerdown",
         "pointerup",
@@ -444,7 +541,7 @@ function Guide() {
       const pageReady = () => !doc.querySelector('[data-tour-ready="false"]');
       if (needsTourPreview(step.id))
         await wait(fresh, 60000);
-      else if (!session.previous || step.id === "page" || step.id === "select")
+      else if (!session.previous || ["page", "select", "p-page"].includes(step.id))
         await wait(() => doc.querySelector('[data-tour-ready="true"]'), 60000);
       else await wait(pageReady, 60000);
       previewReady = true;
@@ -464,14 +561,20 @@ function Guide() {
             setStage("loading");
             return null;
           },
-          step.id.startsWith("d-") ? 60000 : 3000,
+          slow ? 60000 : 3000,
         );
+        // Lets the action note where it starts from.
+        action.until?.();
         outline.dataset.action = action.target;
         setInstruction(
           !demo && action.kind === "type"
-            ? text("ui.pressTabToFillIn") + " · " + action.value
+            ? text(phone ? "ui.example" : "ui.pressTabToFillIn") + " · " + action.value
             : action.target === "weight"
               ? text("ui.enter2AndPressEnterToConfirm")
+              : phone && step.id === "p-canvas"
+                ? text(action.kind === "pinch" ? "tour.phone.pinch" : "tour.phone.pan")
+              : step.id === "m-box"
+                ? text(action.kind === "drag" ? "tour.more.boxMove" : "tour.more.boxSelect")
               : action.target === "animation"
                 ? text((target as HTMLInputElement).checked ? "ui.turnOffTheAnimationBeforeAdjustingTheWeight" : "ui.turnTheAnimationBackOn")
                 : action.target === "icon-search"
@@ -526,12 +629,35 @@ function Guide() {
           await delay(300 * speed.current);
           await settled();
         }
-        if (demo) {
-          pointer.classList.remove("tap");
+        if (demo && (action.kind === "pinch" || action.kind === "pan")) {
+          const dots = action.kind === "pinch" ? [pointer, second.current!] : [pointer];
+          const at = (t: number) => {
+            const points = api.fingers(action, target, t);
+            dots.forEach((dot, n) => {
+              dot.hidden = reduced.matches;
+              dot.style.transitionDuration = "0ms";
+              dot.style.left = transform.x + points[n].x * transform.sx + "px";
+              dot.style.top = transform.y + points[n].y * transform.sy + "px";
+            });
+            return points;
+          };
+          api.touch(target, "pointerdown", at(0));
+          if (!reduced.matches) await delay(300 * speed.current);
+          for (let t = 0; t < 1; ) {
+            const spent = await delay(0);
+            t = reduced.matches ? 1 : Math.min(1, t + spent / (900 * speed.current));
+            api.touch(target, "pointermove", at(t));
+          }
+          await delay(0);
+          api.touch(target, "pointerup", at(1));
+          second.current!.hidden = true;
+        } else if (demo) {
+          pointer.classList.remove("tap", "twice");
           pointer.getBoundingClientRect();
           pointer.classList.add("tap");
+          pointer.classList.toggle("twice", action.kind === "double");
           if (action.kind === "type" || action.kind === "select") {
-            target.focus({ preventScroll: true });
+            if (!phone) target.focus({ preventScroll: true });
             const value = action.value!;
             if (action.kind === "type" && !reduced.matches)
               for (let n = 1; n < value.length; n++) {
@@ -539,13 +665,14 @@ function Guide() {
                 await delay(70 * speed.current);
               }
             api.perform(action, target, value);
-            if (action.target === "name-input" || action.target === "weight") {
+            if (["name-input", "weight", "quest-title"].includes(action.target)) {
               if (doc.activeElement === target) target.blur();
               else target.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
             }
           } else {
-            if (action.kind === "drag") {
+            if (action.kind === "drag" || action.kind === "marquee") {
               pointer.style.left = x + point.dx * transform.sx + "px";
+              pointer.style.top = y + point.dy * transform.sy + "px";
               if (!reduced.matches) await delay(moveMs);
             }
             api.perform(action, target);
@@ -558,7 +685,7 @@ function Guide() {
           active.current = target;
           outline.dataset.active = action.target;
           iframe.inert = false;
-          if (target.matches("input,select")) target.focus({ preventScroll: true });
+          if (!phone && target.matches("input,select")) target.focus({ preventScroll: true });
           if (action.kind === "type" && action.value) {
             const field = target as HTMLInputElement;
             suggestion = {
@@ -569,11 +696,22 @@ function Guide() {
             field.placeholder = action.value;
             field.classList.add("tour-suggestion");
             field.value = "";
+            const { value } = action;
+            if (phone) setFill({
+              put: () => {
+                interacted = true;
+                api.perform({ target: "suggestion" }, field, value);
+                field.blur();
+                if (action.target === "quest-title") field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+              },
+              done: action.target === "quest-title" ? () => field.blur() : undefined,
+            });
           }
         }
         const satisfied = action.until ?? (() => api.completed(step.id));
         await wait(
           () => {
+            if (fingers.size) return false;
             // Let the user finish typing before moving the ring to Submit.
             if (suggestion && action.target === "create-name" && doc.activeElement === suggestion.field)
               return false;
@@ -588,11 +726,13 @@ function Guide() {
             )
               return false;
             // A result left by a previous visit cannot complete this exercise.
-            if (!demo && !interacted && (step.id.startsWith("d-") || i === actions.length - 1)) return false;
+            if (!demo && !interacted && (step.id.startsWith("d-") || phone || i === actions.length - 1)) return false;
             return satisfied();
           },
-          demo ? (step.id.startsWith("d-") ? 60000 : 5000) : Infinity,
+          demo ? (slow ? 60000 : 5000) : Infinity,
         );
+        if (phone && suggestion) suggestion.field.blur();
+        setFill(undefined);
         suggestion = undefined;
         allowed = null;
         active.current = null;
@@ -630,6 +770,7 @@ function Guide() {
         }
         visit(index, false);
       } else {
+        if (phone && doc.activeElement instanceof HTMLElement) doc.activeElement.blur();
         setInstruction("");
         setStage("done");
         bubble.querySelector<HTMLButtonElement>(".primary")?.focus();
@@ -657,7 +798,7 @@ function Guide() {
       pointer.hidden = true;
       delete outline.dataset.active;
     };
-  }, [session, running]);
+  }, [session, running, sideways]);
 
   if (!open) return null;
   const done = stage === "done";
@@ -666,10 +807,16 @@ function Guide() {
       ref={dialog}
       className="tour-dialog"
       data-running={running}
+      data-phone={phone || undefined}
       aria-label={text("ui.takeATour")}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        if (phone && running && !asking && !sideways) ask(true);
+        else close();
+      }}
+      // Pressing back twice closes the window whatever we answer; follow it.
+      onClose={() => {
+        if (!dialog.current?.open) close();
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
@@ -690,7 +837,7 @@ function Guide() {
         <>
           <iframe
             ref={frame}
-            name="btb-tour-demo"
+            name={phone ? "btb-tour-phone" : "btb-tour-demo"}
             src={location.pathname}
             inert
             tabIndex={-1}
@@ -700,6 +847,8 @@ function Guide() {
           <div ref={secondary} className="tour-result" hidden />
           <div ref={hole} className="tour-hole" hidden />
           <div ref={cursor} className="tour-cursor" aria-hidden hidden />
+          {phone && <div ref={second} className="tour-cursor" aria-hidden hidden />}
+          {sideways && <div className="tour-turn" />}
         </>
       )}
       <div
@@ -711,10 +860,25 @@ function Guide() {
         inert={running && stage === "loading"}
         data-waiting={running && stage === "loading"}
       >
-        {screen === "chapters" ? (
+        {sideways ? (
+          <>
+            <strong>{text("ui.takeATour")}</strong>
+            <p>{text("tour.phone.turn")}</p>
+            <div className="tour-controls"><button onClick={close}>{text("ui.skipTour")}</button></div>
+          </>
+        ) : asking ? (
+          <>
+            <strong>{text("tour.phone.leave")}</strong>
+            <div className="tour-controls">
+              <button onClick={close}>{text("tour.phone.leaveYes")}</button>
+              <button onClick={chaptersMenu}>{text("ui.chapters")}</button>
+              <button className="primary" onClick={() => ask(false)}>{text("ui.resume")}</button>
+            </div>
+          </>
+        ) : screen === "chapters" ? (
           <>
             <strong>{text("ui.chooseAChapter")}</strong>
-            {chapters.map((c, n) => (
+            {list.map((c, n) => (
               <button
                 key={c.title}
                 className="tour-chapter"
@@ -735,17 +899,18 @@ function Guide() {
           </>
         ) : running ? (
           <div aria-live="polite">
+            {phone && <button className="tour-leave" aria-label={text("ui.skipTour")} onClick={() => ask(true)}>×</button>}
             <strong>
               {text(title)} · {index + 1}/{steps.length}
             </strong>
             <progress value={index + 1} max={steps.length} />
-            <div>
+            <div className="tour-state">
               {stage === "loading"
                 ? text("ui.preparing") + "…"
                 : text(done ? "ui.done" : demo ? "ui.demonstrating" : "ui.yourTurn")}
             </div>
             <p>{text(step.text)}</p>
-            <label>
+            {!phone && <label>
               {text("ui.speed")}{" "}
               <MiddleSelect
                 defaultValue={speed.current}
@@ -757,8 +922,13 @@ function Guide() {
                 <option value="1">{text("ui.normal")}</option>
                 <option value="0.6">{text("ui.fast")}</option>
               </MiddleSelect>
-            </label>
-            {instruction && <div className="tour-instruction">{instruction}</div>}
+            </label>}
+            {instruction && <div className="tour-instruction">{instruction}
+              {fill && <span>
+                <button onClick={fill.put}>{text("tour.phone.fill")}</button>
+                {fill.done && <button onClick={fill.done}>{text("ui.confirm")}</button>}
+              </span>}
+            </div>}
           </div>
         ) : screen === "error" ? (
           text("ui.couldNotLoadTheSampleTryAgainLater")
@@ -769,7 +939,7 @@ function Guide() {
           </>
         )}
         {skipped && <small>{text("ui.targetUnavailableStepSkipped")}</small>}
-        {running && (
+        {running && !sideways && !asking && (
           <div className="tour-controls">
             {demo ? (
               <>
@@ -795,15 +965,15 @@ function Guide() {
                 {!done && <button onClick={() => visit(index + 1)}>{text("ui.skipPractice")}</button>}
               </>
             )}
-            <button disabled={!index} onClick={() => visit(index - 1)}>
+            {!phone && <button disabled={!index} onClick={() => visit(index - 1)}>
               {text("ui.previous")}
-            </button>
+            </button>}
             <button className="primary" disabled={!done} onClick={() => visit(index + 1, true, true)}>
               {text(index === steps.length - 1 ? "ui.complete" : "ui.next")}
             </button>
           </div>
         )}
-        <div className="tour-controls">
+        {!(phone && running) && !sideways && <div className="tour-controls">
           <button onClick={close}>{text(running ? "ui.skipTour" : "ui.skip")}</button>
           {running && <button onClick={chaptersMenu}>{text("ui.chapters")}</button>}
           {screen === "prompt" && (
@@ -811,7 +981,12 @@ function Guide() {
               {text("ui.start")}
             </button>
           )}
-        </div>
+          {phone && screen === "error" && (
+            <button className="primary" onClick={() => setScreen("running")}>
+              {text("ui.retry")}
+            </button>
+          )}
+        </div>}
       </div>
     </dialog>
   );

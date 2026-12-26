@@ -35,7 +35,7 @@ export function projectField(lang: LangPack, locale: SiteLocale, key?: string, d
   };
 }
 
-export function Field({ label, draftError, liveWarning, list, resetOnCommit, value, onCommit, validate, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { draftError?: string; liveWarning?: (text: string) => string | undefined; list?: string; resetOnCommit?: boolean; label: string; value: string; validate?: (draft: string) => string | undefined; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
+export function Field({ tour, label, draftError, liveWarning, list, resetOnCommit, value, onCommit, validate, hint, fallbackLabel, placeholder, field, debounce, autoFocus, multiline, title, labelExtra }: { tour?: string; draftError?: string; liveWarning?: (text: string) => string | undefined; list?: string; resetOnCommit?: boolean; label: string; value: string; validate?: (draft: string) => string | undefined; hint?: string; fallbackLabel?: string; placeholder?: string; field?: string; debounce?: number; autoFocus?: boolean; multiline?: boolean; title?: string; labelExtra?: ReactNode; onCommit: (value: string) => void }) {
   const [typing, setTyping] = useState<string>();
   const [validationError, setError] = useState<string>();
   const error = validationError ?? draftError;
@@ -50,7 +50,7 @@ export function Field({ label, draftError, liveWarning, list, resetOnCommit, val
     autoFocus,
     ...attributes,
     "aria-invalid": error ? true : attributes["aria-invalid"],
-    "data-tour": field?.endsWith(".pool.0.weight") ? "weight" : undefined,
+    "data-tour": field?.endsWith(".pool.0.weight") ? "weight" : tour,
     "aria-label": label,
     placeholder,
     defaultValue: value,

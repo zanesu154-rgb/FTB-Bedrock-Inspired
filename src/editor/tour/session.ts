@@ -3,6 +3,7 @@ import { baseLocales, projectLocale } from "../../i18n/registry";
 import { EDITOR_SCHEMA_VERSION } from "../../schema/limits";
 import { useEditor, viewFrom } from "../../store/editorStore";
 import { encodeBackup, decodeBackup } from "../../store/backup";
+import { phoneDemo } from "./demo";
 import { mosaic, readPracticePacks, sampleFiles } from "./samples";
 
 const store = useEditor.getState;
@@ -14,6 +15,14 @@ let archive = "";
 let result = "";
 let packs: Promise<File[]> | undefined;
 const history = new Map<string, Snapshot>();
+/** Where the phone tour adds its quest: the free corner of the sample page. */
+export const practiceSpot = { x: 66, y: 96 };
+/** The quest the visitor added, else the sample's first one. */
+export const subject = () => {
+  const quests = store().config.campaigns[0].quests;
+  const known = new Set(initial.config.campaigns[0].quests.map(quest => quest.id));
+  return (phoneDemo && quests.filter(quest => !known.has(quest.id)).at(-1)) || quests[0];
+};
 export const resetEvent = "btb:tour-reset";
 export const status = () => result;
 
@@ -155,21 +164,25 @@ export async function prepare(id: string, previous: string, commit: boolean, bac
       "backgroundUrls",
       "backgroundFiles",
       "backgroundSizes",
+      "bookTarget",
       "zoom",
       "pan",
     ] as const) {
       if (source[key] !== current[key]) Object.assign(patch, { [key]: source[key] });
     }
   }
+  const editing = ["p-title", "p-collect", "p-reward"].includes(id);
   const navigation: Partial<Snapshot> = {
     siteLocale: locale,
     locale: projectLocale(locale),
     campaignId: campaign.id,
     chapterId: quest?.chapterId ?? campaign.chapters[0].id,
     pageId: quest?.pageId ?? campaign.chapters[0].pages[0].id,
-    selection: id === "page" ? { kind: "page" } : quest ? { kind: "quest", id: quest.id } : null,
+    selection: id === "page" ? { kind: "page" } : quest && !phoneDemo ? { kind: "quest", id: quest.id } : null,
     display: id === "detail" ? "package" : "graph",
     dragPreview: null,
+    // Every phone step starts with the whole page in view.
+    ...(phoneDemo ? { zoom: 1, pan: initial.pan } : {}),
   };
   if (navigation.selection?.kind === "quest" && current.selection?.kind === "quest" && current.selection.id === quest?.id) delete navigation.selection;
   for (const [key, value] of Object.entries(navigation)) {
@@ -178,6 +191,10 @@ export async function prepare(id: string, previous: string, commit: boolean, bac
   if (Object.keys(patch).length) useEditor.setState(patch);
   if (["append", "addons", "item", "block"].includes(id) && !store().packFiles.length) await loadPacks(false);
   if (id === "addons" && store().packFiles.length < 2) await loadPacks(true);
+  signal.throwIfAborted();
+  if (phoneDemo && !saved) await practiceQuest(id);
+  if (editing) store().select({ kind: "quest", id: subject().id });
+  if (id === "m-full" && store().bookTarget.kind !== "desktop") store().setBookTarget({ kind: "desktop" });
   signal.throwIfAborted();
   if (id === "link" && campaign.quests[1].deps.includes(quest.id))
     store().removeDep(quest.id, campaign.quests[1].id);
@@ -238,6 +255,36 @@ export async function prepare(id: string, previous: string, commit: boolean, bac
     signal.throwIfAborted();
   }
   window.dispatchEvent(new CustomEvent(resetEvent, { detail: id }));
+  if (phoneDemo) await recentre(signal);
+}
+/** Zooming back out keeps the scroll position, so return the canvas to where the sample opened. */
+let home: { left: number; top: number } | undefined;
+async function recentre(signal: AbortSignal) {
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+  signal.throwIfAborted();
+  const canvas = document.querySelector<HTMLElement>('[data-tour="canvas"]');
+  if (!canvas) return;
+  home ??= { left: canvas.scrollLeft, top: canvas.scrollTop };
+  canvas.scrollTo(home);
+}
+/** Skipped exercises leave gaps: supply the quest, its condition and its reward where a later step needs them. */
+async function practiceQuest(id: string) {
+  const step = ["p-title", "p-collect", "p-reward", "p-link", "p-claim"].indexOf(id);
+  if (step < 0) {
+    // Something to change: the sample itself is made for phones already.
+    if (id === "p-target" && store().bookTarget.kind === "phone") store().setBookTarget({ kind: "desktop" });
+    return;
+  }
+  if (subject() === store().config.campaigns[0].quests[0]) store().addQuest(practiceSpot.x, practiceSpot.y);
+  const quest = subject();
+  const patch: Partial<typeof quest> = {};
+  if (step >= 2 && !quest.conditions.some(entry => entry.type === "collect"))
+    patch.conditions = [...quest.conditions, { id: "tour_stone", type: "collect", itemId: "minecraft:stone", count: 4 }];
+  if (step >= 3 && !quest.rewards.length) patch.rewards = [diamond];
+  if (Object.keys(patch).length) await store().updateQuest(quest.id, patch);
+  const next = store().config.campaigns[0].quests[1];
+  if (id === "p-link" && next.deps.includes(quest.id)) store().removeDep(quest.id, next.id);
+  store().select(null);
 }
 export const baseline = () => base;
 export function cancelStep() {
