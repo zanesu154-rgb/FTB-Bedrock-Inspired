@@ -913,6 +913,8 @@ function bpManifest(identity: ExportIdentity, external: PackReference[], hasStru
     dependencies: [
       { uuid: identity.rpHeader, version: identity.version },
       { module_name: "@minecraft/server", version: packVersions(hasStructures).server },
+      // The administrator menu (docs/spec/admin-commands.md).
+      { module_name: "@minecraft/server-ui", version: "2.0.0" },
       ...external.flatMap(({ uuid, version }) => uuid && version && uuid !== identity.bpHeader && uuid !== identity.rpHeader
         ? [{ uuid, version }] : []),
     ],

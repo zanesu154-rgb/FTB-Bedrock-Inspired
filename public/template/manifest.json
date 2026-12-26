@@ -1,4 +1,7 @@
 [
+  "Quests_BP/scripts/admin/commands.js",
+  "Quests_BP/scripts/admin/form.js",
+  "Quests_BP/scripts/admin/index.js",
   "Quests_BP/scripts/bounty/index.js",
   "Quests_BP/scripts/bounty/board.js",
   "Quests_BP/entities/quest_book_view.json",

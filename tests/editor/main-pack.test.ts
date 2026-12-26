@@ -158,11 +158,11 @@ it("references a used main pack texture, copies generated textures, and optional
   expect(direct.files.has("Quests_RP/textures/tzgq/imported/entity/ms/target_dummy.png")).toBe(true);
   expect(direct.files.has("Quests_RP/textures/tzgq/imported/item/ms/elixir_tieguteng.png")).toBe(false);
   expect(direct.packDependencies.map(pack => pack.version)).toEqual([[1, 8, 81], [1, 8, 81]]);
-  expect(manifest(direct.files).dependencies).toHaveLength(2);
+  expect(manifest(direct.files).dependencies).toHaveLength(3);
   const copied = await buildPackFiles({ ...input, copyImportedTextures: true, includeMainPackDependencies: true });
   expect(ui(copied.files)).toContain("textures/tzgq/imported/item/ms/elixir_chenlusui");
   expect(copied.files.has("Quests_RP/textures/tzgq/imported/item/ms/elixir_chenlusui.png")).toBe(true);
-  expect(manifest(copied.files).dependencies).toHaveLength(4);
+  expect(manifest(copied.files).dependencies).toHaveLength(5);
 });
 
 const fullAddon = process.env.TZGQ_FULL_ADDON;

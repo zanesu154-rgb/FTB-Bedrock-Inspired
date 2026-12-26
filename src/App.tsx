@@ -55,6 +55,7 @@ import { AppearancePresets } from "./editor/forms/AppearancePresets";
 import { QuestSearch } from "./editor/QuestSearch";
 import { QuestLinks } from "./editor/QuestLinks";
 import { nodeAt, pageNodes, type PageNode } from "./schema/links";
+import { adminCommandMenu } from "./editor/adminCommand";
 import { closeContextMenu, ContextMenu, openContextMenu, useMenuLongPress } from "./editor/ContextMenu";
 import { conditionSummary, listSummary, resourceName, rewardSummary } from "./editor/forms/summaries";
 import { Dependencies } from "./editor/forms/Dependencies";
@@ -1306,7 +1307,8 @@ function Tree({ issues, onNavigate, bountyOpen, onBounty }: {
           activate();
           setIconPicker({ value: chapter.icon, choose: selected => state.setChapterIcon(id, selected) });
         } }, chapter.group ? { label: uiText("ui.removeFromGroup"), run: () => { activate(); state.setChapterGroup(id, undefined); } }
-          : { label: uiText("ui.moveIntoANewGroup"), run: () => { activate(); newGroup(id); } }] : []),
+          : { label: uiText("ui.moveIntoANewGroup"), run: () => { activate(); newGroup(id); } },
+          adminCommandMenu("chapter", id, campaign.id)] : []),
         { label: uiText("ui.delete"), disabled: siblings.length < 2, run: () => {
           const message = uiText("ui.deleteThisEntryAndItsQuests") + (state.progressModeLocked || state.frozenQuestIds.length
             ? "\n\n" + uiText("ui.progressForTheseQuestsWillBeLostIn") : "");

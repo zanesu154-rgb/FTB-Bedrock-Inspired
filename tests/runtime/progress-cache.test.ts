@@ -56,7 +56,9 @@ it("reads each of 200 quest records at most once in a chained-chapter refresh", 
   const { runtime, view, owner } = setup();
   runtime.refreshGraph(view);
   const keys = owner.getDynamicProperty.mock.calls.map(([key]) => key);
-  expect(keys).toHaveLength(200);
+  // One more read: the chapters an administrator locked or unlocked.
+  expect(keys.filter(key => key.endsWith(":$chapters"))).toHaveLength(1);
+  expect(keys).toHaveLength(201);
   expect(new Set(keys).size).toBe(keys.length);
 });
 

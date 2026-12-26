@@ -1,3 +1,4 @@
+import { registerAdminCommands } from "./admin/commands.js";
 import { trackPins } from "./ui/pins.js";
 import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, CustomCommandStatus, ItemStack, system, world } from "@minecraft/server";
 import { buildId } from "./generated/build.js";
@@ -120,6 +121,7 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
       return { status: valid ? CustomCommandStatus.Success : CustomCommandStatus.Failure };
     });
   }
+  if (typeof registerAdminCommands === "function") registerAdminCommands(customCommandRegistry, campaigns);
   customCommandRegistry.registerEnum("tzgq:team_operation", ["create", "join", "remove"]);
   customCommandRegistry.registerCommand({
     name: "tzgq:team", description: "Manage Graph Quests teams",
