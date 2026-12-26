@@ -1,4 +1,8 @@
-export const chapters = [
+import { ACCOUNTS } from "../../account/api";
+
+export type Chapter = { title: string; steps: readonly { id: string; mode: "dim" | "ring"; text: string }[] };
+
+export const chapters: readonly Chapter[] = [
   {
     title: "tour.gettingStarted",
     steps: [
@@ -224,10 +228,54 @@ export const chapters = [
       },
     ],
   },
-] as const;
+  {
+    title: "tour.more",
+    steps: [
+      { id: "m-search", mode: "ring", text: "tour.more.search" },
+      { id: "m-box", mode: "dim", text: "tour.more.box" },
+      { id: "m-link", mode: "ring", text: "tour.more.link" },
+      { id: "m-recipe", mode: "ring", text: "tour.more.recipe" },
+      { id: "m-full", mode: "dim", text: "tour.more.full" },
+      { id: "m-menu", mode: "dim", text: ACCOUNTS ? "tour.more.menu" : "tour.more.menuBackup" },
+    ],
+  },
+];
+
+/** docs/spec/phone-tour.md §2.2 */
+export const phoneChapters: readonly Chapter[] = [
+  {
+    title: "tour.phone.look",
+    steps: [
+      { id: "p-page", mode: "dim", text: "tour.phone.page" },
+      { id: "p-canvas", mode: "dim", text: "tour.phone.canvas" },
+      { id: "p-select", mode: "dim", text: "tour.phone.select" },
+      { id: "p-player", mode: "dim", text: "tour.phone.player" },
+    ],
+  },
+  {
+    title: "tour.phone.quest",
+    steps: [
+      { id: "p-add", mode: "dim", text: "tour.phone.add" },
+      { id: "p-title", mode: "dim", text: "tour.phone.title" },
+      { id: "p-collect", mode: "ring", text: "tour.phone.collect" },
+      { id: "p-reward", mode: "ring", text: "tour.phone.reward" },
+      { id: "p-link", mode: "dim", text: "tour.phone.link" },
+      { id: "p-claim", mode: "dim", text: "tour.phone.claim" },
+    ],
+  },
+  {
+    title: "tour.phone.install",
+    steps: [
+      { id: "p-target", mode: "dim", text: "tour.phone.target" },
+      { id: "p-export", mode: "ring", text: "tour.phone.export" },
+      { id: "p-install", mode: "dim", text: "tour.phone.order" },
+      { id: "p-menu", mode: "dim", text: ACCOUNTS ? "tour.phone.menu" : "tour.phone.menuBackup" },
+    ],
+  },
+];
 
 // Most exercises only need the editable graph. Detail controls and player
 // simulation come from the generated pack, as do bounties and the drag practice layer.
 export function needsTourPreview(step: string) {
-  return step.startsWith("d-") || ["player", "detail", "drag", "bounty", "pool", "refresh"].includes(step);
+  return step.startsWith("d-") || ["player", "detail", "drag", "bounty", "pool", "refresh", "m-box", "p-player", "p-claim"].includes(step);
 }

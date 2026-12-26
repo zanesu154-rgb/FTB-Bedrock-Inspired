@@ -7,14 +7,17 @@ import { encodePNG } from "../../export/png";
 import type { decodeBackup } from "../../store/backup";
 import { useEditor } from "../../store/editorStore";
 
-export const demoFrame = typeof window !== "undefined" && window.parent !== window && window.name === "btb-tour-demo";
+const frameName = typeof window !== "undefined" && window.parent !== window ? window.name : "";
+/** The phone tour runs on a smaller sample and with touch gestures (docs/spec/phone-tour.md). */
+export const phoneDemo = frameName === "btb-tour-phone";
+export const demoFrame = phoneDemo || frameName === "btb-tour-demo";
 
 // This frame owns a fresh store. Never boot the user's database or assign a
 // projectId: both session persistence and project autosave require one.
 export async function loadDemo(signal: AbortSignal) {
   // Live-only chapters never generate a pack. Expose an explicit zero across replays.
   document.body.dataset.generations = "0";
-  const [response, scripts] = await Promise.all([fetch(publicUrl("tour/demo-project.json"), { signal }), loadModule(import("./scripts")), streamTourArt(signal)]);
+  const [response, scripts] = await Promise.all([fetch(publicUrl(phoneDemo ? "tour/demo-phone.json" : "tour/demo-project.json"), { signal }), loadModule(import("./scripts")), streamTourArt(signal, phoneDemo ? "tour/art-phone.ndjson" : "tour/art.ndjson")]);
   if (!response.ok) throw new Error("Demo unavailable");
   const text = await response.text();
   // bundle-tour-art validates the sample and its attachments at build time.
@@ -36,7 +39,7 @@ export async function loadDemo(signal: AbortSignal) {
     iconUrls, uploadedIconIds: new Set(Object.keys(iconUrls)),
     readUploads: async () => new Map(data.blobs.map(({ logicalId, base64 }) => [logicalId, bytes(base64)])),
     campaignId: campaign.id, chapterId: quest.chapterId, pageId: quest.pageId,
-    selection: { kind: "quest", id: quest.id }, history: [{ config, lang }], historyIndex: 0,
+    selection: phoneDemo ? null : { kind: "quest", id: quest.id }, history: [{ config, lang }], historyIndex: 0,
     edgeWidth: data.edgeWidth ?? 6, bookTarget: data.bookTarget ?? useEditor.getState().bookTarget, ready: true,
   });
   initWorkspace(text, signal, () => data.blobs.map(({ logicalId, type, base64 }) =>

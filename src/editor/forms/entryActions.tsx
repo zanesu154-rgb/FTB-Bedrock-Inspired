@@ -15,7 +15,7 @@ import { entryTarget, withResource } from "../resourceCatalog";
 import { type AnyOfCondition } from "../../schema/anyOf";
 import { blankCondition, blankReward, conditionChoices, EntryTypeDialog, nextEntryId, rewardChoices } from "./EntryCards";
 import { EntryTypeIcon } from "./EntryTypeIcon";
-import { demoFrame } from "../tour/demo";
+import { demoFrame, phoneDemo } from "../tour/demo";
 import { FamilyDialog } from "./FamilyDialog";
 import { FieldIssues } from "./FieldIssues";
 import { Caption } from "./Field";
@@ -76,7 +76,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
     hideTip();
     onMenu?.();
     // The tour points at menu items, so its demo keeps the menu.
-    if (!demoFrame && matchMedia("(pointer: coarse)").matches) return setAdding(group);
+    if ((!demoFrame || phoneDemo) && matchMedia("(pointer: coarse)").matches) return setAdding(group);
     const choices = group === "conditions" ? conditionChoices : rewardChoices;
     openContextMenu(x, y, Object.entries(choices).map(([type, [source, title]]) => ({
       tour: "detail-" + type, ...structureMenu(type, title), icon: <EntryTypeIcon source={source} />, run: () => pickType(group, type),

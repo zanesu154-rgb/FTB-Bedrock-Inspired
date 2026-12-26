@@ -1,3 +1,4 @@
+import { phoneDemo } from "../tour/demo";
 import { EntryPlus, conditionProgressText } from "../EntryVisuals";
 import { DETAIL_LIMIT, rewardCountText } from "../../export/detailUi";
 import { catalogLocale } from "../../i18n/registry";
@@ -42,7 +43,8 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
     const details = card.closest("details");
     if (details) details.open = true;
     const firstInput = card.querySelector<HTMLElement>('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)');
-    (firstInput ?? card).focus({ preventScroll: true });
+    // In the phone tour a focused field would raise the keyboard over the result.
+    (phoneDemo ? card : firstInput ?? card).focus({ preventScroll: true });
     card.scrollIntoView({ block: "nearest", behavior: "smooth" });
     setFocusEntry(undefined);
   }, [focusEntry, quest.conditions, quest.rewards]);
@@ -61,7 +63,7 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
       </button>;
     })}
     {quest[group].length >= DETAIL_LIMIT ? <small className="entry-toolbar-full">{quest[group].length}/{DETAIL_LIMIT}</small>
-      : <button type="button" className="entry-toolbar-add" aria-label={uiText(group === "conditions" ? "ui.addCondition" : "ui.addReward")}
+      : <button type="button" data-tour={group === "conditions" ? "toolbar-condition" : "toolbar-reward"} className="entry-toolbar-add" aria-label={uiText(group === "conditions" ? "ui.addCondition" : "ui.addReward")}
       onClick={event => {
         const rect = event.currentTarget.getBoundingClientRect();
         actions.openAddMenu(group, rect.left, rect.bottom + 2);

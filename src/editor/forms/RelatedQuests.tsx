@@ -80,7 +80,7 @@ export function InsertLink({ quest, field, className, hidden }: { quest: Quest; 
   const range = useRef<{ value: string; from: number; to: number }>(undefined);
   const { lang, locale, addQuestLink } = useEditor();
   return <>
-    <button type="button" className={className ?? "ghost"} data-insert-link="" hidden={hidden} title={uiText("ui.related.insertHint")}
+    <button type="button" className={className ?? "ghost"} data-insert-link="" data-tour="insert-link" hidden={hidden} title={uiText("ui.related.insertHint")}
       // Keep the text box focused until its selection is read.
       onPointerDown={event => event.preventDefault()} onMouseDown={event => event.preventDefault()}
       onClick={() => {

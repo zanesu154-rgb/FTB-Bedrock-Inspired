@@ -43,6 +43,26 @@ export const results: Record<string, string[]> = {
   bounty: ["properties"],
   pool: ["bounty-pool"],
   refresh: ["bounty-settings"],
+  "m-search": ["canvas", "tree"],
+  "m-box": ["canvas"],
+  "m-link": ["description"],
+  "m-recipe": ["recipe-list"],
+  "m-full": ["canvas", "book-target"],
+  "m-menu": ["backup-export", "account-entry"],
+  "p-page": ["canvas", "tree"],
+  "p-canvas": ["canvas"],
+  "p-select": ["properties"],
+  "p-player": ["canvas"],
+  "p-add": ["mine"],
+  "p-title": ["quest-title"],
+  "p-collect": ["last-condition"],
+  "p-reward": ["last-reward"],
+  "p-link": ["canvas"],
+  "p-claim": ["player"],
+  "p-target": ["book-target"],
+  "p-export": ["export"],
+  "p-install": ["install-order"],
+  "p-menu": ["backup-export", "account-entry"],
 };
 
 export function frameTransform(frame: HTMLIFrameElement) {
@@ -61,8 +81,9 @@ export function visibleRect(frame: HTMLIFrameElement, el: Element | null) {
     const css = win.getComputedStyle(p);
     if (css.overflowX === "visible" && css.overflowY === "visible") continue;
     const r = p.getBoundingClientRect();
-    const sx = p.offsetWidth ? r.width / p.offsetWidth : 1,
-      sy = p.offsetHeight ? r.height / p.offsetHeight : 1;
+    // A picture has no offset size to tell its scale from; its own box is the limit.
+    const sx = r.width / (p.offsetWidth || p.clientWidth || r.width),
+      sy = r.height / (p.offsetHeight || p.clientHeight || r.height);
     if (css.overflowX !== "visible") {
       left = Math.max(left, r.left + p.clientLeft * sx);
       right = Math.min(right, r.left + (p.clientLeft + p.clientWidth) * sx);
@@ -130,6 +151,20 @@ export async function reveal(
     p.scrollTop = end;
     position();
   }
+}
+
+/** On phones the note keeps to the top or bottom edge, and only changes sides when it would hide a target. */
+export function dock(el: HTMLElement, rects: DOMRect[]) {
+  const view = window.visualViewport;
+  const top = (view?.offsetTop ?? 0) + 8;
+  const bottom = (view?.offsetTop ?? 0) + (view?.height ?? innerHeight) - el.offsetHeight - 8;
+  const covered = (y: number) => rects.reduce((sum, r) =>
+    sum + Math.max(0, Math.min(y + el.offsetHeight, r.bottom) - Math.max(y, r.top)) / r.height, 0);
+  const now = el.dataset.dock === "top" ? top : bottom, other = now === top ? bottom : top;
+  const y = covered(now) > covered(other) + 0.05 ? other : now;
+  el.dataset.dock = y === top ? "top" : "bottom";
+  el.style.top = y + "px";
+  el.style.left = "8px";
 }
 
 export function placeBubble(el: HTMLElement, rects: DOMRect[], sidebar?: DOMRect) {

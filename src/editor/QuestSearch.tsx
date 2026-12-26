@@ -22,7 +22,7 @@ export function QuestSearch({ close, title = uiText("ui.findQuests"), accepts, c
   };
   return <Modal title={title} onClose={close} onSubmit={() => choose(active)} footer={null}>
     <label className="field">{uiText("ui.searchTitlesIDsItemsOrEntities")}
-      <input autoFocus value={query} onChange={event => { setQuery(event.target.value); setActive(0); }}
+      <input data-tour="quest-query" autoFocus value={query} onChange={event => { setQuery(event.target.value); setActive(0); }}
         onKeyDown={event => {
           if (!results.length || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
           event.preventDefault();
@@ -34,7 +34,7 @@ export function QuestSearch({ close, title = uiText("ui.findQuests"), accepts, c
     <div className="quest-search-results">{results.map((quest, index) => {
       const chapter = campaign?.chapters.find(entry => entry.id === quest.chapterId);
       const icon = editorArtwork(quest.icon, iconUrls, release, uploadedIconIds);
-      return <button key={quest.id} type="button" id={`quest-result-${index}`} aria-current={index === active} onClick={() => choose(index)}>
+      return <button key={quest.id} type="button" data-tour={"found-" + quest.id} id={`quest-result-${index}`} aria-current={index === active} onClick={() => choose(index)}>
         {icon && <img className="editor-icon" src={icon} alt="" />}
         <span><strong>{localized(lang, locale, quest.titleKey) || quest.id}</strong>
           <small>{chapter ? localized(lang, locale, chapter.titleKey) : quest.chapterId} / {quest.pageId}</small>

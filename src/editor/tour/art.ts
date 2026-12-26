@@ -15,7 +15,7 @@ export function pageArt(key: string) {
 }
 
 let publish: () => void = () => {};
-export function streamTourArt(signal: AbortSignal) {
+export function streamTourArt(signal: AbortSignal, path: string) {
   const ready = new Map<string, () => void>();
   const sources: Record<string, ArtSource> = {};
   let aliases: Row["aliases"];
@@ -47,7 +47,7 @@ export function streamTourArt(signal: AbortSignal) {
   }
   async function read() {
     if (import.meta.env.DEV) return;
-    const response = await fetch(publicUrl("tour/art.ndjson"), { signal });
+    const response = await fetch(publicUrl(path), { signal });
     if (!response.ok || !response.body) return;
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let fragments: string[] = [];

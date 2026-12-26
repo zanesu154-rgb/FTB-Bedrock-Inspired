@@ -451,6 +451,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     if (!demoFrame) return;
     const clear = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
+      if (id === "p-claim") setOverrides({});
       setDetail(id.startsWith("d-") && id !== "d-open" ? useEditor.getState().config.campaigns[0].quests[0].id : null);
       setClosed(false);
     };
@@ -1129,6 +1130,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           const kind = visual === "claimable" && quest.rewards.filter(r => r.type !== "choice").length >= 2
             ? "claim_all_quest" : "inspect";
           addData(d + 1, `|enabled|${kind}|`, text(`tzgq.ui.${kind}`));
+          if (demoFrame) slots[d].tour = "detail-check";
         }
         if (prev.length) addData(d + DETAIL_PREV_SLOT, "|enabled|", text("tzgq.ui.nav_view_prev"));
         if (next.length) addData(d + DETAIL_NEXT_SLOT, "|enabled|", text("tzgq.ui.nav_view_next"));
@@ -1826,7 +1828,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       {screenStatus}
       </div>, proofPanel)}
     </details>;
-  return <div className="package-preview" data-preview-ready={!!fresh} data-tour-detail={demoFrame ? detail : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
+  const shown = demoFrame && detail ? campaign?.quests.find(({ id }) => id === detail) : undefined;
+  return <div className="package-preview" data-preview-ready={!!fresh} data-tour-detail={demoFrame ? detail : undefined}
+    data-tour-status={shown && !editing ? questStatus(shown) : undefined} data-tour-fresh={demoFrame && fresh ? "true" : undefined}>
     {newOffer.dialog}
     {proofHost ? createPortal(proofTools, proofHost) : proofTools}
     {detailEditor}

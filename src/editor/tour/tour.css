@@ -224,3 +224,118 @@ body:has([data-demo-step]) :is(.modal-body, .resource-options) {
 body:has([data-demo-step]) dialog.modal-root::backdrop {
   background: transparent;
 }
+
+/* Phones (docs/spec/phone-tour.md §2.3): the note is docked, and a dot shows the finger. */
+.tour-dialog[data-phone] {
+  max-width: calc(100vw - 24px);
+}
+.tour-dialog[data-phone][data-running="true"] {
+  max-width: none;
+  width: 100%;
+  height: 100%;
+}
+.tour-dialog[data-phone] iframe {
+  width: 100%;
+  top: var(--tour-top, 0);
+  height: var(--tour-height, 100%);
+  bottom: auto;
+}
+.tour-dialog[data-phone] .tour-bubble {
+  width: min(360px, 100%);
+  max-height: none;
+}
+.tour-dialog[data-phone][data-running="true"] .tour-bubble {
+  width: calc(100% - 16px);
+  max-height: 60%;
+  padding: 10px 14px;
+}
+.tour-dialog[data-phone] .tour-bubble button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.tour-dialog[data-phone][data-running="true"] .tour-bubble p {
+  margin: 4px 0;
+  line-height: 1.45;
+}
+.tour-dialog[data-phone] .tour-bubble progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 4px;
+  margin: 0;
+}
+.tour-dialog[data-phone] .tour-state {
+  display: inline;
+  margin-left: 10px;
+  color: var(--muted);
+}
+.tour-dialog[data-phone] .tour-controls {
+  margin-top: 8px;
+}
+.tour-leave {
+  float: right;
+  margin: -6px -8px 0 8px;
+  font-size: 22px;
+  line-height: 1;
+}
+.tour-dialog[data-phone] .tour-instruction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+}
+.tour-dialog[data-phone] .tour-instruction span {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.tour-dialog[data-phone] .tour-cursor {
+  filter: none;
+}
+.tour-dialog[data-phone] .tour-cursor::before {
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #56df85b0;
+  box-shadow: 0 1px 6px #000a;
+  clip-path: none;
+}
+.tour-dialog[data-phone] .tour-cursor.tap::after {
+  inset: -20px auto auto -20px;
+  width: 34px;
+  height: 34px;
+}
+.tour-dialog[data-phone] .tour-cursor.twice::after {
+  animation-iteration-count: 2;
+}
+.tour-turn {
+  position: fixed;
+  inset: 0;
+  background: #0f141b;
+}
+.tour-dialog[data-phone][data-running="true"]:has(.tour-turn) .tour-bubble {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: min(360px, 90%);
+  transform: translate(-50%, -50%);
+}
+@media (max-width: 600px) {
+  .install-order {
+    top: 26%;
+    left: 5%;
+    width: 90%;
+  }
+  .install-order button {
+    min-height: 44px;
+    border: 1px solid var(--muted);
+  }
+}
+.tour-dialog[data-phone] .tour-instruction button {
+  padding-inline: 10px;
+  border: 1px solid var(--accent);
+  background: var(--panel);
+}

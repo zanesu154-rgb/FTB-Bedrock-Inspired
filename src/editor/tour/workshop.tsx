@@ -1,5 +1,6 @@
 import { useSiteNotice } from "../../ui/useSiteNotice";
 import { useState } from "react";
+import { phoneDemo } from "./demo";
 import { uiText as t } from "../../ui/siteLanguage";
 export function Workshop() {
   const [message, setMessage] = useSiteNotice();
@@ -26,6 +27,7 @@ export function Workshop() {
         </button>
       ))}
       <small>{message}</small>
+      {phoneDemo && <p>{t("tour.phone.openFile")}</p>}
     </div>
   );
 }
