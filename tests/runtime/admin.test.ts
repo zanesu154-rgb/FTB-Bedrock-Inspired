@@ -328,6 +328,7 @@ it("walks through the menu, asks before undoing and shows the command", async ()
   openAdminForm(op, new Map([["book", game.campaign]]));
   await vi.waitFor(() => expect(screens).toHaveLength(5));
   expect(screens[1].buttons[1]).toEqual({ rawtext: [{ translate: "t.a" }, { text: " · " }, { text: "§2" }, { translate: "tzgq.ui.admin_state_complete" }, { text: "§r" }] });
+  expect(screens[2].buttons.map((button: any) => button.rawtext?.[0].text)).toEqual(["§c", "§6§l", "§v", "§2", undefined, undefined]);
   expect(screens[3].body).toEqual({ translate: "tzgq.ui.admin_confirm" });
   expect(JSON.stringify(screens[4].body)).toContain("/tzgq:set_quest locked a @s book");
   expect(game.state(op, "a")).toBe("locked");

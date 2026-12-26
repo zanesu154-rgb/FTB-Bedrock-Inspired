@@ -119,7 +119,7 @@ it("pages through the matches, shows a summary with icons, and closes once a que
   expect(screens[1].buttons).toHaveLength(22);
   expect(screens[1].buttons.slice(-2)).toEqual(["search_next", "search_again"]);
   expect(screens[1].icons.slice(0, 2)).toEqual(["icon0", "still"]);
-  expect(screens[1].buttons[0]).toBe("t.a0 · §padmin_state_active§r\n§8t.ch");
+  expect(screens[1].buttons[0]).toBe("t.a0 · §6§ladmin_state_active§r\n§8t.ch");
   expect(screens[3].body).toBe("search_found(45) · search_page(3,3)");
   expect(screens[3].buttons).toHaveLength(7);
   expect(screens[6]).toMatchObject({ title: "t.a0", buttons: ["search_view"], back: "admin_back" });
@@ -132,7 +132,7 @@ it("keeps the words when searching again, and does not offer the book for a clos
   const campaign = book([{ id: "a0" }, { id: "b", chapterId: "two" }], [{ id: "ch" }, { id: "two", requires: { quests: ["a0"], mode: "all" } }]);
   const { run, screens, choose } = forms(campaign, texts({ b: ["bread", ""] }), [["bread", 0, 3], "t.b", "search_before t.a0", "back", "back", "search_again", undefined]);
   await run();
-  expect(screens[2]).toMatchObject({ buttons: ["search_before t.a0\n§padmin_state_active§r"], icons: ["icon0"], back: "admin_back" });
+  expect(screens[2]).toMatchObject({ buttons: ["search_before t.a0\n§6§ladmin_state_active§r"], icons: ["icon0"], back: "admin_back" });
   expect(screens[2].body).toContain("§r · §cadmin_state_locked§r");
   expect([screens[3].title, screens[4].title]).toEqual(["t.a0", "t.b"]);
   expect(screens[2].body).toContain("search_needs_all\n- t.a0\n\nsearch_chapter_closed");
@@ -147,7 +147,7 @@ it("lists the quests of one open chapter, and opens a quest that comes before", 
   save(campaign, "a0", true);
   await run();
   expect(screens[0].chapters).toEqual(["search_every_chapter", "t.ch · 1/1", "t.two · 0/2"]);
-  expect(screens[1]).toMatchObject({ body: "t.two\nsearch_found(2)", buttons: ["t.b · §padmin_state_active§r\n§8t.two", "t.c · §cadmin_state_locked§r\n§8t.two", "search_again"] });
+  expect(screens[1]).toMatchObject({ body: "t.two\nsearch_found(2)", buttons: ["t.b · §6§ladmin_state_active§r\n§8t.two", "t.c · §cadmin_state_locked§r\n§8t.two", "search_again"] });
   expect(screens[2].chosen).toEqual([2, 0]);
   expect(choose).toHaveBeenCalledExactlyOnceWith(campaign, campaign.questsById.get("b"));
 });
