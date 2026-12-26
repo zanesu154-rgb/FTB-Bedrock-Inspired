@@ -57,7 +57,10 @@ try {
       );
     });
     const elapsed = Date.now() - start;
-    const art = requests.filter((url) => url.includes("/editor-art/"));
+    // The full list follows in the background for the pickers. No picture may be fetched one by one.
+    const lists = requests.filter((url) => url.endsWith("/editor-art/index.json"));
+    assert.ok(lists.length <= 1, "the list is read once");
+    const art = requests.filter((url) => url.includes("/editor-art/") && !lists.includes(url));
     console.log({ slow, elapsed, requests: requests.length, art: art.length });
     assert.equal(requests.filter((url) => url.endsWith("/tour/art.ndjson")).length, 1);
     assert.deepEqual(art, []);
