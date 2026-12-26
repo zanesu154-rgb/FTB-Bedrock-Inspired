@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
 import { conditionTargets, supportsAnyOf } from "../../src/schema/anyOf";
-import { formatEnergy, parseEnergy } from "../../src/schema/energy";
+import { contentId, formatBuckets, formatEnergy, knownContents, packContents, parseBuckets, parseEnergy, tankProblem } from "../../src/schema/energy";
 import { validate } from "../../src/schema/validate";
 import { questConfigSchema, type Condition } from "../../src/schema/quest";
 import { chapterRequirements } from "../../src/export/chapterRequirements";
 import { canonicalize } from "../../src/export/configJs";
 import { defaultConditionText } from "../../src/export/detailUi";
+import { withStored } from "../../src/editor/forms/EntryCards";
 import { withResource } from "../../src/editor/resourceCatalog";
 import type { ImportedResources } from "../../src/editor/mainPack";
 import { context, loadSampleConfig } from "../helpers";
@@ -52,4 +53,59 @@ it("exports the condition, needs the pack and warns while it is not imported", (
   expect(codes(resources)).toEqual(["energy.radius", "energy.amount"]);
   quest.conditions = [energy()];
   expect(chapterRequirements(config, resources).trail[quest.chapterId].packs).toEqual(packs);
+});
+
+it("takes liquids and gases in buckets and keeps mB", () => {
+  expect(["1", "0.5", "0.001", "32", "2K", "1.5m", "1,000", "1T"].map(parseBuckets)).toEqual([1000, 500, 1, 32000, 2e6, 1.5e9, 1e6, 1e15]);
+  expect(["", "0", "-1", "0.0001", "2T", "1P", "K", "8 mB"].map(parseBuckets)).toEqual(Array(8).fill(undefined));
+  expect([1, 500, 1000, 1234, 32000, 2e6].map(formatBuckets)).toEqual(["0.001", "0.5", "1", "1.234", "32", "2K"]);
+  for (const amount of [1, 7, 1001, 123457, 2e6, 1234567]) expect(parseBuckets(formatBuckets(amount))).toBe(amount);
+});
+
+it("reads the name of a liquid or gas as players type it", () => {
+  expect(["Hydrogen", "hydrogen gas", " HYDROGEN_GAS "].map(name => contentId(name, "gas"))).toEqual(Array(3).fill("hydrogen"));
+  expect(contentId("Liquid  Oxygen", "liquid")).toBe("liquid_oxygen");
+  expect(contentId("\u6c34", "liquid")).toBeUndefined();
+  const names = (id: string) => ({ ["entity:utilitycraft:" + id]: {} });
+  const resources = { ...names("fluid_tank_water"), ...names("fluid_tank_molten_iron"), ...names("gas_tank_argon_gas") } as unknown as ImportedResources;
+  expect([packContents("liquid", resources), packContents("gas", resources)]).toEqual([["molten_iron"], ["argon"]]);
+});
+
+it("describes liquids and gases with translated names", () => {
+  const text = (extra: Parameters<typeof energy>[0], locale: "zh_CN" | "en_US") => defaultConditionText(energy({ amount: 32000, ...extra }), locale, key => key, {});
+  expect(text({ resource: "liquid", content: "diesel", target: "tank" }, "en_US")).toBe("Liquid tank within 8 blocks holding at least 32 buckets of Diesel");
+  expect(text({ resource: "liquid", content: "diesel", target: "tank" }, "zh_CN")).toBe("8 \u683c\u5185\u6709\u6db2\u4f53\u7f50\u5b58\u6709\u81f3\u5c11 32 \u6876\u67f4\u6cb9");
+  expect(text({ resource: "gas", amount: 1000 }, "en_US")).toBe("Any machine or tank within 8 blocks holding at least 1 bucket of any gas");
+  expect(text({ resource: "liquid", content: "molten_iron", target: "machine" }, "en_US")).toContain("Machine within 8 blocks holding at least 32 buckets of Molten Iron");
+  for (const locale of ["zh_CN", "en_US", "ja_JP", "ko_KR", "vi_VN", "ru_RU", "fr_FR", "pt_BR"] as const) for (const resource of ["liquid", "gas"] as const)
+    for (const content of knownContents[resource]) expect(defaultConditionText(energy({ resource, content, target: "tank" }), locale as "en_US", key => key, {}, locale)).not.toMatch(/ui\.|\{/);
+});
+
+it("switches between energy, liquids and gases", () => {
+  const diesel = energy({ resource: "liquid", content: "diesel", target: "tank", amount: 5000 });
+  expect(withStored(diesel, "gas")).toEqual(energy({ resource: "gas", target: "tank", amount: 5000 }));
+  expect(withStored(diesel, undefined)).toEqual(energy({ target: "battery" }));
+  expect(withStored(energy({ target: "battery" }), "liquid")).toEqual(energy({ resource: "liquid", target: "tank", amount: 8000 }));
+  expect(withStored(energy({ blockId: "utilitycraft:crusher" }), "gas").blockId).toBe("utilitycraft:basic_gas_tank");
+  expect(withStored(energy({ blockId: "utilitycraft:infuser" }), "gas").blockId).toBe("utilitycraft:infuser");
+});
+
+it("exports liquids and gases, and warns about tanks that cannot hold them", () => {
+  const config = loadSampleConfig();
+  const quest = config.campaigns[0].quests[0];
+  quest.conditions = [energy({ resource: "gas", content: "hydrogen", target: "tank", amount: 8000 })];
+  expect(questConfigSchema.safeParse(config).success).toBe(true);
+  expect((canonicalize(config).campaigns[0].quests[0] as { conditions: unknown[] }).conditions)
+    .toEqual([{ id: "power", type: "nearby_energy", resource: "gas", content: "hydrogen", target: "tank", amount: 8000, radius: 8 }]);
+  const codes = (extra: Parameters<typeof energy>[0]) => {
+    quest.conditions = [energy(extra)];
+    return validate(config, context()).filter(issue => /^energy\.(target|tank)/.test(issue.code)).map(issue => issue.code);
+  };
+  expect(codes({ target: "tank" })).toEqual(["energy.target"]);
+  expect(codes({ content: "water" })).toEqual(["energy.target"]);
+  expect(codes({ resource: "gas", target: "battery" })).toEqual(["energy.target"]);
+  expect(codes({ resource: "gas", blockId: "utilitycraft:basic_gas_tank", amount: 9000 })).toEqual(["energy.tank"]);
+  const [small, large, gas] = ["utilitycraft:basic_fluid_tank", "utilitycraft:ultimate_fluid_tank", "utilitycraft:basic_gas_tank"];
+  expect([tankProblem("liquid", [small], 8000), tankProblem("liquid", [small], 8001), tankProblem("liquid", [small, large], 8001), tankProblem("liquid", [gas], 1),
+    tankProblem("liquid", [gas, "utilitycraft:magmator"], 9e9), tankProblem(undefined, [small], 1)]).toEqual([undefined, "size", undefined, "kind", undefined, "kind"]);
 });

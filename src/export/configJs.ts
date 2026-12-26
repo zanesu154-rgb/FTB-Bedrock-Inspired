@@ -112,6 +112,8 @@ function canonCondition(condition: Condition): unknown {
     }
     base.count = condition.count;
   } else if (condition.type === "nearby_energy") {
+    if (condition.resource) base.resource = condition.resource;
+    if (condition.content) base.content = condition.content;
     if (condition.blockId) base.blockId = condition.blockId;
     else base.target = condition.target;
     base.amount = condition.amount;
