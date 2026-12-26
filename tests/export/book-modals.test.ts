@@ -94,7 +94,7 @@ it("paginates chapter tasks at eight rows and reuses slots and existing artwork"
   expect([...files.keys()].some(path => /textures\/tzgq\/modal_/.test(path))).toBe(false);
 });
 
-it("uses vanilla forms for the administrator menu only", async () => {
+it("uses vanilla forms outside the book only", async () => {
   const { lang, skin } = context();
   const { files } = await buildPackFiles({
     config: loadSampleConfig(), lang, skin, identity: newIdentity(), loadFrame: loadPublicFrame, template: loadTemplate(),
@@ -103,7 +103,7 @@ it("uses vanilla forms for the administrator menu only", async () => {
   expect([...files.keys()].some(path => path.endsWith("server_form.json"))).toBe(false);
   expect(files.has("Quests_BP/scripts/ui/index.js")).toBe(false);
   for (const [name, bytes] of files) {
-    if (!name.startsWith("Quests_BP/scripts/") || !name.endsWith(".js") || name === "Quests_BP/scripts/admin/form.js") continue;
+    if (!name.startsWith("Quests_BP/scripts/") || !name.endsWith(".js") || name === "Quests_BP/scripts/ui/forms.js") continue;
     expect(new TextDecoder().decode(bytes)).not.toMatch(/ActionFormData|@minecraft\/server-ui/);
   }
 });

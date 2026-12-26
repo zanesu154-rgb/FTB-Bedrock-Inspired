@@ -4,7 +4,7 @@ import { NO_TEAM_MODAL } from "../../src/export/contract";
 import { nodeStatusSlot } from "../../src/export/statusBadge";
 import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 
-function setup(events: "none" | "openOnly" | "both", deferInteraction = false) {
+function setup(events: "none" | "openOnly" | "both", deferInteraction = false, { sneaking = false, ...extra }: Record<string, any> = {}) {
   const callbacks: Record<string, (...args: any[]) => void> = {};
   const signal = (name: string) => ({ subscribe: (callback: (...args: any[]) => void) => { callbacks[name] = callback; } });
   const container = { ...mockContainer(500), clearAll: vi.fn() };
@@ -22,7 +22,7 @@ function setup(events: "none" | "openOnly" | "both", deferInteraction = false) {
   };
   const cursor = { item: new ItemStack("tzgq:quest_book_button", 2), clear: vi.fn() };
   const player = {
-    id: "player", typeId: "minecraft:player", isValid: true, isSneaking: false, selectedSlotIndex: 0,
+    id: "player", typeId: "minecraft:player", isValid: true, isSneaking: sneaking, selectedSlotIndex: 0,
     sendMessage: vi.fn(),
     getComponent: (id: string) => id === "minecraft:cursor_inventory" ? cursor : { container: bag },
     getHeadLocation: () => location, getViewDirection: () => ({ x: 0, y: 0, z: 1 }),
@@ -38,6 +38,7 @@ function setup(events: "none" | "openOnly" | "both", deferInteraction = false) {
     world: { getAllPlayers: () => [player], beforeEvents: { playerInteractWithEntity: signal("interact") },
       afterEvents: Object.fromEntries(["playerLeave", "playerDimensionChange", "entityLoad",
         ...(events === "none" ? [] : ["entityContainerOpened"]), ...(events === "both" ? ["entityContainerClosed"] : [])].map(name => [name, signal(name)])) },
+    ...extra,
   });
   runtime.trackQuestBooks();
   tick();
@@ -146,4 +147,27 @@ it("restores a consumed graph marker before dispatch, even when the action canno
   expect(runtime.views.has(player.id)).toBe(true);
   tick();
   expect(cursor.clear).toHaveBeenCalledOnce();
+});
+
+it("searches instead of opening the book while sneaking, even with a full inventory", () => {
+  const useWhileSneaking = vi.fn();
+  const { runtime, event, player, bag, callbacks, entity } = setup("both", false, { sneaking: true, useWhileSneaking });
+  expect(event.cancel).toBe(true);
+  expect(useWhileSneaking).toHaveBeenCalledExactlyOnceWith(player);
+  expect(runtime.views.get(player.id)?.open).toBe(false);
+  for (let i = 1; i < bag.size; i++) bag.setItem(i, new ItemStack("minecraft:stone", 64));
+  callbacks.interact({ player, target: entity, cancel: false });
+  expect(useWhileSneaking).toHaveBeenCalledTimes(2);
+  expect(player.sendMessage).not.toHaveBeenCalled();
+});
+
+it("lets a sneaking player open the book for a chosen quest, and waits for the game to really open it", () => {
+  const useWhileSneaking = vi.fn();
+  const aim = { campaign: "book", quest: "a" };
+  const { runtime, event, player, callbacks, entity } = setup("both", false, { sneaking: true, useWhileSneaking, aimedQuest: () => aim, takeAimedQuest: () => aim });
+  expect(event.cancel).toBe(false);
+  expect(useWhileSneaking).toHaveBeenCalledOnce();
+  expect(runtime.views.get(player.id)?.open).toBe(false);
+  callbacks.entityContainerOpened({ entity, openSource: { entity: player } });
+  expect(runtime.views.get(player.id)?.open).toBe(true);
 });

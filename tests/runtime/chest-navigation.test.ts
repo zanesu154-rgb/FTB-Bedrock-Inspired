@@ -20,7 +20,8 @@ it("switches campaign and opens the chapter list in the same container, then ope
     activate: (view: unknown, action: { kind: string }) => void;
     pollModal: (view: unknown) => void;
     pollDetail: (view: unknown) => void;
-  }>("ui/chest.js", ["populate", "activate", "pollModal", "pollDetail"], {
+    openAt: (view: unknown, aim: { campaign: string; quest: string }) => boolean;
+  }>("ui/chest.js", ["populate", "activate", "pollModal", "pollDetail", "openAt"], {
     ItemStack, campaigns, key: () => "", read: () => preference, write: (_: unknown, __: string, next: unknown) => { preference = next; },
     layouts: built.tree, bookModals: built.modals, modalStart: built.modalStart, inspect: vi.fn(), dependencyState: vi.fn(),
     scopeFor: () => scope, stateFor: () => "active", recordFor: () => ({ revision: 0 }),
@@ -64,4 +65,13 @@ it("switches campaign and opens the chapter list in the same container, then ope
   runtime.pollDetail(view);
   expect(container.getItem(0)?.nameTag).toContain(next);
   expect(entity.remove).not.toHaveBeenCalled();
+
+  // A quest chosen in the search opens on its own page, from any series.
+  const wanted = campaign.quests.at(-1)!;
+  Object.assign(view, { campaign: campaigns.get(team.id), chapter: team.chapters[0], page: team.chapters[0].pages[0], modal: undefined });
+  expect(runtime.openAt(view, { campaign: "trail", quest: wanted.id })).toBe(true);
+  expect(view.page.id).toBe(wanted.pageId);
+  expect((view as unknown as { detail: { quest: { id: string } } }).detail.quest.id).toBe(wanted.id);
+  expect(container.getItem(0)?.nameTag).toMatch(/\|detail:/);
+  expect(runtime.openAt(view, { campaign: "trail", quest: "gone" })).toBe(false);
 });
