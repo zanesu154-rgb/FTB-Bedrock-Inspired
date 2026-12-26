@@ -240,8 +240,11 @@ body:has([data-demo-step]) dialog.modal-root::backdrop {
   height: var(--tour-height, 100%);
   bottom: auto;
 }
+.tour-dialog[data-phone]:not([data-running="true"]) {
+  width: calc(100vw - 24px);
+}
 .tour-dialog[data-phone] .tour-bubble {
-  width: min(360px, 100%);
+  width: 100%;
   max-height: none;
 }
 .tour-dialog[data-phone][data-running="true"] .tour-bubble {
@@ -294,22 +297,37 @@ body:has([data-demo-step]) dialog.modal-root::backdrop {
   filter: none;
 }
 .tour-dialog[data-phone] .tour-cursor::before {
-  width: 34px;
-  height: 34px;
-  margin: -17px 0 0 -17px;
-  border: 2px solid #fff;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 2px solid #ffffffd0;
   border-radius: 50%;
-  background: #56df85b0;
-  box-shadow: 0 1px 6px #000a;
+  background: #56df8566;
+  box-shadow: 0 1px 4px #0006;
   clip-path: none;
 }
 .tour-dialog[data-phone] .tour-cursor.tap::after {
-  inset: -20px auto auto -20px;
-  width: 34px;
-  height: 34px;
+  inset: -13px auto auto -13px;
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  background: #56df8540;
+  animation: tour-ripple 0.6s ease-out both;
 }
 .tour-dialog[data-phone] .tour-cursor.twice::after {
+  animation-duration: 0.35s;
   animation-iteration-count: 2;
+}
+@keyframes tour-ripple {
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-dialog[data-phone] .tour-cursor.tap::after {
+    animation-name: tour-fade;
+  }
 }
 .tour-turn {
   position: fixed;

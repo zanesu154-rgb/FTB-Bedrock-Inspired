@@ -596,6 +596,13 @@ export const workshop = {
     if (action.kind === "pinch") return [-1, 1].map(side => ({ x: x + side * (30 + 45 * t), y: y + side * (8 + 12 * t) }));
     return [{ x: x + 55 - 110 * t, y: y + 20 - 40 * t }];
   },
+  /** One moment of drawing a selection box with the mouse. */
+  box(el: Element, name: string, from: { x: number; y: number; dx: number; dy: number }, t: number) {
+    el.dispatchEvent(new PointerEvent(name, {
+      bubbles: true, pointerType: "mouse", pointerId: 1, button: name === "pointermove" ? -1 : 0, buttons: name === "pointerup" ? 0 : 1,
+      clientX: from.x + from.dx * t, clientY: from.y + from.dy * t,
+    }));
+  },
   touch(el: Element, name: string, points: { x: number; y: number }[]) {
     points.forEach((point, i) => el.dispatchEvent(new PointerEvent(name, {
       bubbles: true, cancelable: true, pointerType: "touch", pointerId: 900 + i, isPrimary: !i,
