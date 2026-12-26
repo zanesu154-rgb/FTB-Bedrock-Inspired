@@ -12,6 +12,7 @@ import { LOTTERY_SPIN_TICKS, lotteryBigWin, lotteryDistance, lotteryFrame } from
 import { protectChestTitle } from "./chestTitleGuard.js";
 import { chestSlots, modalStatusSlot } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
+import { aimedQuest, bookHeld, bookPutAway, takeAimedQuest, useWhileSneaking } from "./bookUse.js";
 import { ui } from "./session.js";
 // @journal-begin
 import { JOURNAL_SLOT_DEBUG, JOURNAL_WIDE } from "../generated/settings.js";
@@ -1743,6 +1744,21 @@ function claimBatch(view, quests, snapshot) {
   return true;
 }
 
+/** Opens the book at the quest chosen in the search. */
+function openAt(view, { campaign: id, quest: questId }) {
+  const chosen = selectPage(view.player, id);
+  if (chosen?.campaign.id !== id) return false;
+  const quest = chosen.campaign.questsById.get(questId);
+  const chapter = chosen.campaign.chapters.find(entry => entry.id === quest?.chapterId);
+  const snapshot = createProgressSnapshot(chosen.scope, chosen.campaign);
+  if (!chapter || !chapterForScope(chosen.scope, chosen.campaign, chapter, snapshot)) return false;
+  if (view.detail) resetDetail(view, () => {});
+  Object.assign(view, chosen, { chapter, page: chapter.pages.find(entry => entry.id === quest.pageId) ?? chapter.pages[0] });
+  populate(view, snapshot);
+  showQuest(view, questId, undefined, snapshot);
+  return true;
+}
+
 function markOpened(player, entity) {
   if (!player?.isValid || player.typeId !== "minecraft:player" || entity.typeId !== VIEW) return;
   const view = views.get(player.id);
@@ -1752,6 +1768,8 @@ function markOpened(player, entity) {
     if (view.open) clearButtons(player);
     if (view.modal) closeModal(view);
     view.open = true;
+    const aim = takeAimedQuest(player.id);
+    if (aim && openAt(view, aim)) return;
     if (!view.chapter || !canUseChapter(view)) Object.assign(view, selectPage(player, view.campaign?.id));
 // @addons-begin
     if (!view.chapter && view.campaign) explainMissing(player, view.campaign, view.campaign.chapters);
@@ -1806,11 +1824,20 @@ export function trackQuestBooks() {
       event.cancel = true;
       return;
     }
-    if (player.isSneaking || !inventory(player)?.emptySlotsCount) {
+    // Searching needs no free slot. With a quest chosen, the next use opens the book as usual.
+    const search = player.isSneaking && !aimedQuest(player.id);
+    if (search || !inventory(player)?.emptySlotsCount) {
       event.cancel = true;
       system.run(() => {
-        if (player.isValid) player.sendMessage(ui(player.isSneaking ? "open_book_hint" : "chest_inventory_space"));
+        if (!player.isValid) return;
+        if (search) useWhileSneaking(player);
+        else player.sendMessage(ui("chest_inventory_space"));
       });
+      return;
+    }
+    if (player.isSneaking && tracksContainers) {
+      // The game may keep the book closed while sneaking, so only its own event counts here.
+      system.run(() => { if (player.isValid) useWhileSneaking(player); });
       return;
     }
     // Some clients expose the event without emitting it for the quest-book entity.
@@ -1844,9 +1871,11 @@ export function trackQuestBooks() {
       try {
         if (!player.isValid || !held(player)) {
           invalidateQuestBook(id);
+          bookPutAway(id);
           continue;
         }
         let view = views.get(id);
+        bookHeld(player, inventory(player), view?.open);
         const bag = view?.open ? inventory(player) : undefined;
         if (bag?.emptySlotsCount === 0) {
           // A just-clicked button may be using the last slot until we clear it.

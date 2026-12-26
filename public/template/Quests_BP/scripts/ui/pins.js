@@ -6,6 +6,9 @@ import { tr, ui } from "./session.js";
 
 const MAX_PINS = 3;
 const sessions = new Map();
+const shownAt = new Map();
+/** When this player last saw pinned progress in the action bar, which other hints leave alone. */
+export const lastPinMessage = id => shownAt.get(id) ?? -Infinity;
 const property = campaign => key("book", "pins", campaign.id);
 
 // Preferences belong to the player even when progress belongs to the world.
@@ -78,22 +81,27 @@ export function togglePin(view, quest, snapshot) {
   return true;
 }
 
+/** [count, goal] of every condition. Collected items are counted in the inventory, once per `bag`. */
+export function questCounts(player, quest, record, bag = {}) {
+  return quest.conditions.map(entry => {
+    const saved = conditionState(record, entry.id);
+    const goal = entry.count ?? 1;
+    if (!saved.done && entry.type === "collect" && !saved.intent) {
+      bag.items ??= countInventory(player);
+      return [Math.min(goal, collectCount(bag.items, entry)), goal];
+    }
+    if (entry.type === "scoreboard") {
+      const score = world.scoreboard?.getObjective(entry.objective)?.getScore(player);
+      return [score ?? 0, entry.min];
+    }
+    return [saved.done ? goal : saved.count, goal];
+  });
+}
+
 export function pinnedQuests(view, snapshot) {
-  let inventory;
+  const bag = {};
   return activePins(view, snapshot).map(({ quest, record, state }) => {
-    const counts = quest.conditions.map(entry => {
-      const saved = conditionState(record, entry.id);
-      const goal = entry.count ?? 1;
-      if (!saved.done && entry.type === "collect" && !saved.intent) {
-        inventory ??= countInventory(view.player);
-        return [Math.min(goal, collectCount(inventory, entry)), goal];
-      }
-      if (entry.type === "scoreboard") {
-        const score = world.scoreboard?.getObjective(entry.objective)?.getScore(view.player);
-        return [score ?? 0, entry.min];
-      }
-      return [saved.done ? goal : saved.count, goal];
-    });
+    const counts = questCounts(view.player, quest, record, bag);
     const current = counts.find(([count, target]) => count < target) ?? counts.at(-1);
     return { quest, state, counts, progress: current?.join("/") ?? "" };
   });
@@ -130,13 +138,18 @@ export function refreshPins(player, campaigns) {
     group.revision = revision;
     group.dirty = false;
   }
-  if (changes.length) player.onScreenDisplay.setActionBar({
+  if (!changes.length) return;
+  player.onScreenDisplay.setActionBar({
     rawtext: changes.flatMap((parts, i) => i ? [{ text: " · " }, ...parts] : parts),
   });
+  shownAt.set(player.id, system.currentTick);
 }
 
 export function trackPins(campaigns) {
-  world.afterEvents.playerLeave.subscribe(({ playerId }) => sessions.delete(playerId));
+  world.afterEvents.playerLeave.subscribe(({ playerId }) => {
+    sessions.delete(playerId);
+    shownAt.delete(playerId);
+  });
   world.afterEvents.playerInventoryItemChange?.subscribe(({ player }) => {
     for (const group of sessions.get(player.id)?.values() ?? []) group.dirty = true;
   });

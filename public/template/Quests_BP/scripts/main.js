@@ -9,6 +9,7 @@ import { clearPollState, startPolling } from "./conditions/poll.js";
 import { scopeFor } from "./progress/store.js";
 import { editTeam } from "./team/index.js";
 import { invalidateQuestBook, trackQuestBooks } from "./ui/chest.js";
+import { describeBook, forgetBookUse, openSearch, tellBookUse, useWhileSneaking } from "./ui/bookUse.js";
 import { ui } from "./ui/session.js";
 import { clearToastQueue, handleCustomHudBusy, initToastAdapter } from "./ui/toast.js";
 import { activeBountyCampaign, bountyBoards, bountyDeath, bountyEnabled, bountyTimerSettings, validBountyMinutes } from "./bounty/index.js";
@@ -68,7 +69,7 @@ function forPlayer(player, operation) {
 system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandRegistry }) => {
   itemComponentRegistry.registerCustomComponent("tzgq:open_book", {
     onUse: ({ source }) => system.run(() => {
-      if (source.isValid && source.typeId === "minecraft:player" && source.isSneaking) source.sendMessage(ui("open_book_hint"));
+      if (source.isValid && source.typeId === "minecraft:player" && source.isSneaking) useWhileSneaking(source);
     })
   });
   customCommandRegistry.registerCommand({
@@ -80,6 +81,15 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
       return { status: CustomCommandStatus.Failure };
     }
     system.run(() => { if (player.isValid) player.sendMessage(ui("open_book_hint")); });
+    return { status: CustomCommandStatus.Success };
+  });
+  customCommandRegistry.registerCommand({
+    name: "tzgq:search", description: "Search your quests",
+    permissionLevel: CommandPermissionLevel.Any, cheatsRequired: false
+  }, origin => {
+    const player = [origin.initiator, origin.sourceEntity].find(entity => entity?.typeId === "minecraft:player");
+    if (!player) return { status: CustomCommandStatus.Failure };
+    system.run(() => { if (player.isValid) openSearch(player); });
     return { status: CustomCommandStatus.Success };
   });
   if (typeof bountyEnabled !== "undefined" && bountyEnabled) {
@@ -370,6 +380,7 @@ world.afterEvents.playerInventoryItemChange?.subscribe(({ player }) => {
   scheduleCollectInspect(player);
 });
 world.afterEvents.playerLeave?.subscribe(({ playerId }) => {
+  forgetBookUse(playerId);
   chargingUse.delete(playerId);
   recentStop.delete(playerId);
   pendingInstantUse.delete(playerId);
@@ -382,13 +393,17 @@ world.afterEvents.playerDimensionChange.subscribe(({ player }) =>
 const STARTER_BOOK_RECEIVED = "tzgq:starter_book_received";
 
 export function giveStarterBook(player) {
-  if (!grantStarterBook || !player.isValid || player.getDynamicProperty(STARTER_BOOK_RECEIVED) === true) return;
+  if (!grantStarterBook || !player.isValid) return;
+  // Players who got their book from an earlier version learn about the search too.
+  if (player.getDynamicProperty(STARTER_BOOK_RECEIVED) === true) return tellBookUse(player);
   const inventory = player.getComponent("minecraft:inventory")?.container;
   if (!inventory) return;
   const book = new ItemStack("tzgq:quest_book");
+  describeBook(book);
   const remaining = inventory.addItem(book);
   if (remaining) player.dimension.spawnItem(remaining, player.location);
   player.setDynamicProperty(STARTER_BOOK_RECEIVED, true);
+  tellBookUse(player, remaining ? "feet" : "bag");
 }
 
 world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {

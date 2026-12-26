@@ -317,10 +317,12 @@ it("walks through the menu, asks before undoing and shows the command", async ()
   }
   let busy = false;
   const { ui } = loadRuntime<Record<string, any>>("ui/session.js", ["ui"], {});
+  const { pick } = loadRuntime<Record<string, any>>("ui/forms.js", ["pick"], {
+    ActionFormData: Form, ModalFormData: Form, system: { runTimeout: (job: () => void) => job() },
+  });
   const { openAdminForm } = loadRuntime<Record<string, any>>("admin/form.js", ["openAdminForm"], {
-    ActionFormData: Form, world: game.world, ui, requiredQuest: (quest: any) => !quest.optional, ...game.store, ...game.admin,
+    pick, world: game.world, ui, requiredQuest: (quest: any) => !quest.optional, ...game.store, ...game.admin,
     adminStates: ["locked", "unlocked", "claimable", "completed", "reset"], logChange: vi.fn(),
-    system: { runTimeout: (job: () => void) => job() },
   });
   openAdminForm(op, new Map([["book", game.campaign]]));
   await vi.waitFor(() => expect(screens).toHaveLength(5));

@@ -65,6 +65,7 @@ import { selfCheck } from "./selfCheck";
 import { pngSize } from "../editor/nineSlice";
 import { STATUS_BADGE_PREFIX, STATUS_BADGE_SOURCES } from "./statusBadge";
 import { BOUNTY_CAMPAIGN, bountyArtConfig, bountyDetailId, bountyQuest } from "../schema/bounty";
+import { SEARCH_SCRIPT, searchSource } from "./questSearch";
 import { addBountyLanguage, bountyBoardAssets, bountySource } from "./bountyUi";
 import { CLIENT_BUILD } from "./loadTemplate";
 import type { ExportIdentity } from "../store/progressMode";
@@ -648,6 +649,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);
   const toastIcons: Record<string, string> = {};
   const toastIds: Record<string, string> = {};
+  /** The first picture of a moving icon, for the search list, which shows still pictures only. */
+  const stillIcons: Record<string, string> = {};
   let toastSeq = 0;
   for (const campaign of input.config.campaigns) {
     for (const quest of campaign.quests) {
@@ -670,6 +673,12 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         if (candidate && !candidate.startsWith("textures/tzgq/strips/")) {
           resolved = candidate;
         } else if (candidate?.startsWith("textures/tzgq/strips/")) {
+          const still = !forPreview && releaseId ? input.releaseIconSequences?.get(releaseId)?.find(isPng) : undefined;
+          if (still) {
+            const texture = releaseIconTexture(releaseId!);
+            put(`Quests_RP/${texture}.png`, still);
+            stillIcons[questKey] = texture;
+          }
           const egg = `${iconId}_spawn_egg`;
           resolved = VANILLA_ICONS[egg] ?? spawnEggTextures[egg] ?? TOAST_DEFAULT_ICON;
         } else {
@@ -717,6 +726,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     }
   }
   writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", derive, input.config.bookItem?.name);
+  if (!forPreview) putText(files, SEARCH_SCRIPT, searchSource(input.config, details, stillIcons,
+    gameLocales.map(locale => parseLang(decode(files.get(`Quests_RP/texts/${locale}.lang`))))));
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, mandatory ? packDependencies : [], hasStructures), null, 2)}\n`);
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity, hasStructures), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);

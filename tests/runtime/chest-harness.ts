@@ -14,6 +14,11 @@ export function loadRuntime<T>(path: string, exports: string[], dependencies: Re
     const slots = loadRuntime<Record<string, unknown>>("ui/chestSlots.js", ["modalStatusSlot"], {});
     dependencies = { system: { currentTick: 0 }, modalStart: 0, pinStatus: () => undefined, pinnedQuests: () => [], JOURNAL_SLOT_DEBUG: false, JOURNAL_WIDE: {}, ...helpers, ...slots, ...dependencies };
   }
+  if (["ui/chest.js", "main.js"].includes(path)) {
+    const nothing = () => undefined;
+    dependencies = { aimedQuest: nothing, takeAimedQuest: nothing, bookHeld: nothing, bookPutAway: nothing, useWhileSneaking: nothing,
+      describeBook: nothing, forgetBookUse: nothing, openSearch: nothing, tellBookUse: nothing, ...dependencies };
+  }
   if (["ui/chest.js", "ui/chestDetail.js"].includes(path)) {
     const lottery = loadRuntime<Record<string, unknown>>("ui/lottery.js",
       ["LOTTERY_SUB", "LOTTERY_SPIN_TICKS", "LOTTERY_RARITIES", "lotteryBigWin", "lotteryDistance", "lotteryFrame", "lotteryTag"], {});
