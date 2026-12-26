@@ -1,0 +1,62 @@
+{
+  "version": "1.14.1",
+  "date": "2026-12-26",
+  "items": {
+    "zh_CN": [
+      "可以登录了：☰ 菜单 →「登录并备份到云端」，用邮箱验证码或 Discord。不登录也能使用编辑器的全部功能。",
+      "登录后，停止编辑 1 分钟会自动备份项目。清了浏览器数据或换了设备，都能恢复。",
+      "每个项目保留最近 5 份，另外最近 7 天每天 1 份。恢复会新建项目，不会覆盖现有的。",
+      "「账号」里可以绑定另一种登录方式、下载自己的数据或注销。",
+      "新增隐私说明页，写明存了什么、存多久、怎么删除。"
+    ],
+    "en_US": [
+      "You can now sign in with an email code or Discord: open ☰ and choose “Sign in and back up”. The whole editor still works without an account.",
+      "Once you are signed in, projects are backed up one minute after you stop editing. You can get them back if you clear your browser or change devices.",
+      "Each project keeps its last 5 backups, plus one a day for 7 days. Restoring makes a new project and never replaces one you have.",
+      "Under “Account” you can link a second way to sign in, download your data or delete your account.",
+      "A new privacy page says what is stored, for how long, and how to delete it."
+    ],
+    "ja_JP": [
+      "ログインできるようになりました。☰ メニューの「ログインしてバックアップ」から、メールのコードか Discord を使います。ログインしなくても、エディターの機能はすべて使えます。",
+      "ログインすると、編集を止めて 1 分後にプロジェクトを自動でバックアップします。ブラウザのデータを消したり端末を替えたりしても、元に戻せます。",
+      "プロジェクトごとに最新の 5 件と、直近 7 日間の 1 日 1 件を残します。復元すると新しいプロジェクトができ、今あるものは上書きしません。",
+      "「アカウント」で、別のログイン方法の連携、データのダウンロード、アカウントの削除ができます。",
+      "何をどのくらい保存し、どう削除するかを説明するプライバシーページを追加しました。"
+    ],
+    "ko_KR": [
+      "이제 로그인할 수 있습니다. ☰ 메뉴의 ‘로그인하고 백업하기’에서 이메일 코드나 Discord를 사용하세요. 로그인하지 않아도 편집기의 모든 기능을 쓸 수 있습니다.",
+      "로그인하면 편집을 멈추고 1분 후 프로젝트가 자동으로 백업됩니다. 브라우저 데이터를 지우거나 기기를 바꿔도 되찾을 수 있습니다.",
+      "프로젝트마다 최근 5개와 최근 7일간 하루 1개를 보관합니다. 복원하면 새 프로젝트가 만들어지고 기존 프로젝트는 바뀌지 않습니다.",
+      "‘계정’에서 다른 로그인 방법을 연결하거나, 데이터를 내려받거나, 계정을 삭제할 수 있습니다.",
+      "무엇을 얼마나 저장하고 어떻게 삭제하는지 알려 주는 개인정보 안내 페이지를 추가했습니다."
+    ],
+    "vi_VN": [
+      "Giờ bạn có thể đăng nhập bằng mã email hoặc Discord: mở ☰ và chọn “Đăng nhập và sao lưu”. Không đăng nhập vẫn dùng được toàn bộ trình chỉnh sửa.",
+      "Khi đã đăng nhập, dự án được sao lưu sau khi bạn ngừng chỉnh sửa 1 phút. Xóa dữ liệu trình duyệt hay đổi thiết bị, bạn vẫn lấy lại được.",
+      "Mỗi dự án giữ 5 bản gần nhất, cộng thêm mỗi ngày 1 bản trong 7 ngày. Khôi phục sẽ tạo dự án mới, không ghi đè dự án hiện có.",
+      "Trong “Tài khoản”, bạn có thể liên kết thêm cách đăng nhập, tải dữ liệu hoặc xóa tài khoản.",
+      "Trang quyền riêng tư mới nói rõ những gì được lưu, lưu bao lâu và cách xóa."
+    ],
+    "ru_RU": [
+      "Теперь можно войти по коду из письма или через Discord: откройте ☰ и выберите «Войти и сохранять копии». Без входа редактор работает полностью.",
+      "После входа копия проекта создаётся через минуту после последней правки. Проекты можно вернуть, даже если очистить браузер или сменить устройство.",
+      "Для каждого проекта хранятся 5 последних копий и по одной за каждый из 7 дней. При восстановлении создаётся новый проект, имеющиеся не меняются.",
+      "В разделе «Аккаунт» можно привязать второй способ входа, скачать свои данные или удалить аккаунт.",
+      "На новой странице о конфиденциальности сказано, что хранится, как долго и как это удалить."
+    ],
+    "fr_FR": [
+      "Vous pouvez maintenant vous connecter avec un code reçu par e-mail ou avec Discord : ouvrez ☰ et choisissez « Se connecter et sauvegarder ». L'éditeur fonctionne toujours entièrement sans compte.",
+      "Une fois connecté, vos projets sont sauvegardés une minute après votre dernière modification. Vous les retrouvez même si vous videz le navigateur ou changez d'appareil.",
+      "Chaque projet garde ses 5 dernières sauvegardes, plus une par jour pendant 7 jours. La restauration crée un nouveau projet et ne remplace rien.",
+      "Dans « Compte », vous pouvez associer un second moyen de connexion, télécharger vos données ou supprimer votre compte.",
+      "Une nouvelle page de confidentialité explique ce qui est conservé, combien de temps, et comment le supprimer."
+    ],
+    "pt_BR": [
+      "Agora você pode entrar com um código por e-mail ou com o Discord: abra ☰ e escolha “Entrar e fazer backup”. O editor inteiro continua funcionando sem conta.",
+      "Depois de entrar, o backup é feito um minuto depois que você para de editar. Você recupera os projetos mesmo se limpar o navegador ou trocar de aparelho.",
+      "Cada projeto guarda os 5 últimos backups e mais um por dia durante 7 dias. Restaurar cria um projeto novo e não substitui nenhum.",
+      "Em “Conta”, você pode vincular outra forma de entrar, baixar seus dados ou excluir a conta.",
+      "Uma nova página de privacidade diz o que é guardado, por quanto tempo e como excluir."
+    ]
+  }
+}
