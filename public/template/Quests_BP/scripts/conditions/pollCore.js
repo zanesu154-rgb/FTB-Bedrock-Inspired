@@ -11,6 +11,7 @@ export const MAX_CHECKS_PER_TICK = 64;
 function progressGate(scope, campaign, quest, snapshot) {
   if (snapshot.closed?.(quest.id)) return "skip"; // @exclusive
   const record = snapshot.record(quest.id);
+  if (snapshot.forced?.(quest.id) === "locked") return "skip";
   const open = unlocked(scope, campaign, quest, snapshot);
   if (scope.bountyRecord) return open ? "finish" : "skip";
   if ((record?.cycle ?? 0) > 0) return open ? "finish" : "skip";

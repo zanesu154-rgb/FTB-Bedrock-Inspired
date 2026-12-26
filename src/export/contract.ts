@@ -60,6 +60,7 @@ export const TEMPLATE_CHECKS: { file: string; snippets: string[] }[] = [
   { file: "Quests_BP/scripts/main.js", snippets: [STARTER_BOOK_SETTING, "giveStarterBook(player)", "playerSpawn.subscribe", "open_book_hint"] },
   { file: "Quests_BP/scripts/ui/chestDetail.js", snippets: [OVERLAY_MARKER, "claim_all_quest"] },
   { file: "Quests_BP/scripts/generated/layout.js", snippets: ["export const modalStart", "export const bookModals"] },
+  { file: "Quests_BP/scripts/admin/commands.js", snippets: ["registerAdminCommands", "tzgq:set_${kind}"] },
   { file: "Quests_BP/scripts/ui/session.js", snippets: ['tr("tzgq.ui." + id'] },
   {
     file: "Quests_BP/scripts/ui/chestSlots.js",

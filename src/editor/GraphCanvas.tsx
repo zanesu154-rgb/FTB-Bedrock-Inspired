@@ -8,6 +8,7 @@ import { EntryTypeIcon } from "./forms/EntryTypeIcon";
 import { flushSync } from "react-dom";
 import { canvasWheelAction } from "./canvasWheel";
 import { carouselFrames, editorArtwork, useReleaseArt } from "./releaseArt";
+import { adminCommandMenu } from "./adminCommand";
 import { closeContextMenu, openContextMenu, useMenuLongPress } from "./ContextMenu";
 import { structureMenu } from "./forms/StructureFields";
 import { QuestCreation } from "./QuestCreation";
@@ -123,6 +124,11 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
       window.removeEventListener("keyup", keys);
       window.removeEventListener("blur", reset);
     };
+  }, []);
+  useEffect(() => {
+    const notice = (event: Event) => setClipboardStatus({ key: (event as CustomEvent<string>).detail });
+    window.addEventListener("tzgq:notice", notice);
+    return () => window.removeEventListener("tzgq:notice", notice);
   }, []);
   useEffect(() => {
     if (!clipboardStatus) return;
@@ -539,6 +545,7 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
               setClipboardStatus({ key: "ui.couldNotAccessTheSystemClipboard" });
             }
           } },
+          ...campaign ? [adminCommandMenu("quest", id, campaign.id)] : [],
           { label: uiText("ui.addSuccessor"), run: () => chain(id, "x") },
           { label: uiText("ui.addBranch"), run: () => chain(id, "y") },
           { label: uiText("ui.addFork"), run: () => {

@@ -151,6 +151,7 @@ function progressGate(scope, campaign, quest, snapshot, indexed) {
   if (campaign.missingAddons?.(quest.chapterId)?.length) return "skip"; // @addons
   if (snapshot.closed?.(quest.id)) return "skip"; // @exclusive
   const record = snapshot.record(quest.id);
+  if (snapshot.forced?.(quest.id) === "locked") return "skip";
   const open = unlocked(scope, campaign, quest, snapshot);
   if (scope.bountyRecord) return open ? "finish" : "skip";
   if ((record?.cycle ?? 0) > 0) return open ? "finish" : "skip";
@@ -278,6 +279,20 @@ function runSettled(player, campaign, scope, snapshot, fn) {
     previous.push(...batch);
     for (const id of batch.silent) previous.silent.add(id);
   } else announceBatch(player, campaign, scope, batch, snapshot);
+}
+
+/** Opens what quests completed by an administrator lead to, then announces them together. */
+export function settleAdmin(player, campaign, scope, snapshot, completed, quiet) {
+  const batch = [];
+  batch.silent = new Set();
+  // The follow-up queue takes a limited number of quests at a time.
+  for (let index = 0; index < completed.length; index += 20) {
+    const part = completed.slice(index, index + 20);
+    const known = part.length;
+    releaseHeld(scope, campaign, snapshot, part);
+    for (const quest of quiet ? part.slice(known) : part) if (!batch.includes(quest)) batch.push(quest);
+  }
+  announceBatch(player, campaign, scope, batch, snapshot);
 }
 
 // Called only after a successful incomplete -> complete transaction. A ready

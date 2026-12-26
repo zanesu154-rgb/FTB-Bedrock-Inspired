@@ -98,7 +98,7 @@ const linkOn = (campaign, chapter, page, id) => layouts[campaign.id][chapter.id]
 function linkVisibility(campaign, link, quest, snapshot, page) {
   if (link.hide) {
     const owner = campaign.chapters.find(entry => entry.id === quest.chapterId);
-    if (!owner || owner.requires && !snapshot.chapter(owner.id)) return "hidden";
+    if (!owner || (owner.requires || snapshot.forcedChapter?.(owner.id)) && !snapshot.chapter(owner.id)) return "hidden";
     if (questVisibility(quest, snapshot, pageForQuest(campaign, quest)) === "hidden") return "hidden";
   }
   return questVisibility(quest, snapshot, page);
