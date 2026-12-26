@@ -118,7 +118,7 @@ export function submissions(app, { db, store, env, http, api, clock, session, it
           title: "申请认领 · " + discordText(owner?.title ?? record.meta?.title ?? id).slice(0, 200),
           url: issue.html_url,
           description: "账号 " + account.id + " · " + discordText(account.name ?? "未填名称") + "\n" + (discordText(note.trim()) || "没有说明"),
-          fields: [{ name: "同意时运行", value: "`npm run admin --prefix services/community -- claim " + id + " " + account.id + "`" }],
+          fields: [{ name: "同意时运行", value: "`sh services/community/admin.sh claim " + id + " " + account.id + "`" }],
         }],
       }),
     });

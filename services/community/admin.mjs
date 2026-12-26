@@ -1,4 +1,4 @@
-// Run in the Railway console: npm run admin --prefix services/community -- find someone
+// Run in the Railway console: sh services/community/admin.sh find someone
 import { pathToFileURL } from "node:url";
 import { connect } from "./accounts/db.mjs";
 import { restore } from "./accounts/upkeep.mjs";
