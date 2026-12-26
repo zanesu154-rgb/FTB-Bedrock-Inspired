@@ -1,5 +1,5 @@
 import { installTourImages, publicUrl } from "../../publicUrl";
-import { installTourIndex, type ArtSource } from "../releaseArt";
+import { installFullTourIndex, installTourIndex, type ArtSource } from "../releaseArt";
 
 type Row = {
   images: Record<string, string>;
@@ -72,6 +72,13 @@ export function streamTourArt(signal: AbortSignal, path: string) {
       }
       ready.forEach((resolve) => resolve());
       header();
-    });
+    })
+    .then(async () => {
+      publish();
+      await installFullTourIndex(signal);
+      publish = () => {};
+    })
+    // Without the full list the pickers show letters for the other items.
+    .catch(() => undefined);
   return started;
 }

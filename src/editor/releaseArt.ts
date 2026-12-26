@@ -43,6 +43,17 @@ export function installTourIndex(sources: Record<string, ArtSource>, entityAlias
   notify();
 }
 
+/**
+ * The tour starts with the few pictures its sample needs. The rest follow quietly, for the pickers:
+ * this counts as no new art, because the sample's own pictures stay the same and its preview need not be built again.
+ */
+export async function installFullTourIndex(signal: AbortSignal) {
+  const full = await fetchIndex(signal);
+  signal.throwIfAborted();
+  art = full;
+  notify();
+}
+
 export const getReleaseArt = () => art;
 export const releaseArtEpoch = () => artEpoch;
 export const releaseArtDownloadFailed = () => indexFailed || iconDownloadFailed;
@@ -61,12 +72,16 @@ function scheduleRetry() {
   retryTimer = timer;
 }
 
-async function readIndex() {
-  const response = await fetch(publicUrl("editor-art/index.json"), { signal: AbortSignal.timeout(INDEX_TIMEOUT_MS) });
+async function fetchIndex(signal: AbortSignal): Promise<ReleaseArt> {
+  const response = await fetch(publicUrl("editor-art/index.json"), { signal });
   if (!response.ok) throw new Error(String(response.status));
   const data = await response.json();
   if (!Array.isArray(data.blocks) || !Array.isArray(data.items)) throw new Error("format");
-  art = { texturePaths: data.texturePaths, blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases, sources: data.sources, catalog: data.catalog };
+  return { texturePaths: data.texturePaths, blocks: new Set(data.blocks), items: new Set(data.items), entities: new Set(Array.isArray(data.entities) ? data.entities : []), entityAliases: data.entityAliases, sources: data.sources, catalog: data.catalog };
+}
+
+async function readIndex() {
+  art = await fetchIndex(AbortSignal.timeout(INDEX_TIMEOUT_MS));
   indexFailed = false;
   retries = 0;
   artEpoch++;

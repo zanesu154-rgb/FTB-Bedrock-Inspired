@@ -670,12 +670,24 @@ function Guide({ device }: { device: Device }) {
               else target.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
             }
           } else {
-            if (action.kind === "drag" || action.kind === "marquee") {
+            if (action.kind === "marquee" && !reduced.matches) {
+              // Draw the box as the pointer goes, so that people see what to do.
+              pointer.style.transitionDuration = "0ms";
+              api.box(target, "pointerdown", point, 0);
+              for (let t = 0; t < 1; ) {
+                t = Math.min(1, t + (await delay(0)) / (1100 * speed.current));
+                pointer.style.left = x + point.dx * t * transform.sx + "px";
+                pointer.style.top = y + point.dy * t * transform.sy + "px";
+                api.box(target, "pointermove", point, t);
+              }
+              await delay(400 * speed.current);
+              api.box(target, "pointerup", point, 1);
+            } else if (action.kind === "drag" || action.kind === "marquee") {
               pointer.style.left = x + point.dx * transform.sx + "px";
               pointer.style.top = y + point.dy * transform.sy + "px";
               if (!reduced.matches) await delay(moveMs);
             }
-            api.perform(action, target);
+            if (action.kind !== "marquee" || reduced.matches) api.perform(action, target);
           }
         } else {
           activatedAt = child.performance.now();

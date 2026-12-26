@@ -28,6 +28,15 @@ try {
   const target = name => frame.locator(`[data-tour="${name}"]`).first();
   try {
     for (const id of ["m-search", "m-box", "m-link", "m-recipe", "m-full", "m-menu"]) {
+      // The box is drawn at normal speed; the other demonstrations jump ahead.
+      await page.emulateMedia({ reducedMotion: id === "m-box" ? "no-preference" : "reduce" });
+      if (id === "m-box") {
+        const box = frame.locator("[data-marquee]");
+        await box.waitFor();
+        await page.waitForTimeout(600);
+        assert.ok((await box.boundingBox()).width > 20);
+        if (shots) await page.screenshot({ path: `${shots}/m-box-demo.png` });
+      }
       await page.locator(`[data-step="${id}"][data-stage="practice"]`).waitFor();
       for (let j = 0; j < 14; j++) {
         await page.waitForFunction(() => document.querySelector(".tour-hole[data-active]") || document.querySelector('[data-stage="done"]'));

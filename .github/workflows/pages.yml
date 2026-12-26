@@ -42,10 +42,10 @@ jobs:
         if: vars.SITE_REPO != ''
         run: |
           mkdir "$RUNNER_TEMP/art"
-          mv dist/editor-art dist/tour/art.ndjson dist/tour/demo-project.json "$RUNNER_TEMP/art/"
+          mv dist/editor-art dist/tour "$RUNNER_TEMP/art/"
           npm run build
-          mv "$RUNNER_TEMP/art/editor-art" dist/
-          mv "$RUNNER_TEMP/art/art.ndjson" "$RUNNER_TEMP/art/demo-project.json" dist/tour/
+          rm -r dist/tour
+          mv "$RUNNER_TEMP/art/editor-art" "$RUNNER_TEMP/art/tour" dist/
           echo "$SITE_DOMAIN" > dist/CNAME
           touch dist/.nojekyll
         env:

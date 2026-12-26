@@ -38,6 +38,11 @@ async function walk({ width, height, locale }) {
     for (let i = 1; i <= 8; i++) await send("touchMove", from.map((p, n) => ({ x: p.x + (to[n].x - p.x) * i / 8, y: p.y + (to[n].y - p.y) * i / 8 })));
     await send("touchEnd", []);
   };
+  // The pickers show every item the site has a picture for, not only those in the sample.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.route("**/editor-art/**", route => route.request().url().endsWith("index.json")
+    ? route.fulfill({ json: { blocks: ["stone", "stone_bricks"], items: ["diamond", "diamond_sword"], entities: [] } })
+    : route.fulfill({ contentType: "image/png", body: png }));
   await page.goto(url);
   const dialog = page.locator(".tour-dialog"), bubble = page.locator(".tour-bubble"), hole = page.locator(".tour-hole");
   await dialog.locator(".primary").waitFor();
@@ -48,6 +53,8 @@ async function walk({ width, height, locale }) {
   const frame = page.frameLocator(".tour-dialog iframe");
   const target = name => frame.locator(`[data-tour="${name}"]`).first();
   assert.equal(await dialog.locator(".tour-chapter").count(), 3);
+  assert.ok((await bubble.boundingBox()).width >= width - 32, "the chapter list uses the width of the phone");
+  if (shots) await page.screenshot({ path: `${shots}/phone-tour-${width}-chapters.png` });
   for (let c = 0; c < chapters.length; c++) {
     await dialog.locator(".tour-chapter").nth(c).tap();
     for (const id of chapters[c]) {
@@ -68,6 +75,8 @@ async function walk({ width, height, locale }) {
           const { width, height } = await button.boundingBox();
           assert.ok(width >= 44 && height >= 44, id + " button size");
         }
+        if (name === "pick-minecraft:stone") await target("pick-minecraft:stone_bricks").locator("img").waitFor();
+        if (name === "pick-minecraft:diamond") await target("pick-minecraft:diamond_sword").locator("img").waitFor();
         const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
         if (id === "p-canvas") {
           if (j === 0) await gesture([{ x: centre.x - 30, y: centre.y }, { x: centre.x + 30, y: centre.y }], [{ x: centre.x - 90, y: centre.y }, { x: centre.x + 90, y: centre.y }]);
