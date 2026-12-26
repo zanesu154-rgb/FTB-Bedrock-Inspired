@@ -220,3 +220,6 @@ tzgq.ui.book_given_feet=インベントリがいっぱいです。%1は足元に
 tzgq.ui.book_how=%1の使い方
 tzgq.ui.book_how_open=そのまま使う：クエストを開く
 tzgq.ui.book_how_search=スニークしながら使う：クエストを検索
+tzgq.ui.search_chapter=章
+tzgq.ui.search_every_chapter=すべての章
+tzgq.ui.search_before=前提：

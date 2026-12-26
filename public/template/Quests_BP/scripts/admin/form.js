@@ -1,10 +1,10 @@
 import { world } from "@minecraft/server";
 import { createProgressSnapshot, requiredQuest, scopeFor, stateFor } from "../progress/store.js";
 import { adminStates, applyState, logChange, resultMessage } from "./index.js";
-import { pick } from "../ui/forms.js";
+import { inStateColor, pick, stateText } from "../ui/forms.js";
 import { ui } from "../ui/session.js";
 
-const joined = (...parts) => ({ rawtext: parts.flatMap((part, index) => index ? [{ text: " · " }, part] : [part]) });
+const joined = (...parts) => ({ rawtext: parts.flatMap((part, index) => index ? [{ text: " · " }, part].flat() : [part].flat()) });
 const HELP = { quest: ["open", "claimable", "completed", "reset"], chapter: ["open", "quests"] };
 const help = kind => ({ rawtext: HELP[kind].flatMap(line => [ui(`admin_help_${kind}_${line}`), { text: "\n" }]) });
 const EVERYONE = {}, WHOLE = {};
@@ -38,7 +38,9 @@ async function run(player, campaigns) {
       const chosen = await pick(player, { translate: campaign.titleKey }, campaign.chapters, row => {
         if (!view) return { translate: row.titleKey };
         const { done, total } = view.snapshot.progress(row.id);
-        return joined({ translate: row.titleKey }, ui(view.snapshot.chapter(row.id) ? "admin_unlocked" : "admin_locked"), { text: `${done}/${total}` });
+        const open = view.snapshot.chapter(row.id);
+        return joined({ translate: row.titleKey }, inStateColor(!open ? "locked" : total && done === total ? "complete" : "active",
+          ui(open ? "admin_unlocked" : "admin_locked")), { text: `${done}/${total}` });
       }, { body: ui("admin_pick_chapter"), back });
       if (!chosen) return;
       if (chosen === "back") { step = campaigns.size > 1 ? "campaign" : "player"; continue; }
@@ -50,7 +52,7 @@ async function run(player, campaigns) {
       const chosen = await pick(player, { translate: chapter.titleKey }, [WHOLE, ...quests], row => {
         if (row === WHOLE) return ui("admin_whole_chapter");
         if (!view) return { translate: row.titleKey };
-        const parts = [{ translate: row.titleKey }, ui("admin_state_" + stateFor(view.scope, campaign, row, undefined, view.snapshot))];
+        const parts = [{ translate: row.titleKey }, stateText(stateFor(view.scope, campaign, row, undefined, view.snapshot))];
         if (!requiredQuest(row)) parts.push(ui("admin_optional"));
         return joined(...parts);
       }, { body: ui("admin_pick_quest"), back: ui("admin_back") });

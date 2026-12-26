@@ -220,3 +220,6 @@ tzgq.ui.book_given_feet=Inventário cheio. %1 está aos seus pés
 tzgq.ui.book_how=Como usar %1
 tzgq.ui.book_how_open=Usar: abrir as missões
 tzgq.ui.book_how_search=Usar agachado: buscar missões
+tzgq.ui.search_chapter=Capítulo
+tzgq.ui.search_every_chapter=Todos os capítulos
+tzgq.ui.search_before=Antes desta:

@@ -2591,5 +2591,8 @@
   "tzgq.ui.book_given_feet": "Túi đồ đã đầy. %1 ở dưới chân bạn",
   "tzgq.ui.book_how": "Cách dùng %1",
   "tzgq.ui.book_how_open": "Dùng: mở nhiệm vụ",
-  "tzgq.ui.book_how_search": "Dùng khi ngồi: tìm nhiệm vụ"
+  "tzgq.ui.book_how_search": "Dùng khi ngồi: tìm nhiệm vụ",
+  "tzgq.ui.search_chapter": "Chương",
+  "tzgq.ui.search_every_chapter": "Tất cả các chương",
+  "tzgq.ui.search_before": "Cần trước:"
 }

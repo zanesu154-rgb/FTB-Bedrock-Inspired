@@ -2591,5 +2591,8 @@
   "tzgq.ui.book_given_feet": "인벤토리가 가득 찼습니다. 발밑에 있습니다: %1",
   "tzgq.ui.book_how": "%1 사용법",
   "tzgq.ui.book_how_open": "그냥 사용: 퀘스트 열기",
-  "tzgq.ui.book_how_search": "웅크리고 사용: 퀘스트 검색"
+  "tzgq.ui.book_how_search": "웅크리고 사용: 퀘스트 검색",
+  "tzgq.ui.search_chapter": "챕터",
+  "tzgq.ui.search_every_chapter": "모든 챕터",
+  "tzgq.ui.search_before": "선행:"
 }
