@@ -35,16 +35,18 @@ npm start
 站长在 Railway 控制台里运行：
 
 ```sh
-npm run admin --prefix services/community -- find <名称、编号或邮箱>
-npm run admin --prefix services/community -- disable <编号>
-npm run admin --prefix services/community -- enable <编号>
-npm run admin --prefix services/community -- rename <编号> <新名称>
-npm run admin --prefix services/community -- stats
-npm run admin --prefix services/community -- claim <投稿编号> <账号编号>
-npm run admin --prefix services/community -- unclaim <投稿编号>
-npm run admin --prefix services/community -- clean
-npm run admin --prefix services/community -- restore <YYYY-MM-DD>
+sh services/community/admin.sh find <名称、编号或邮箱>
+sh services/community/admin.sh disable <编号>
+sh services/community/admin.sh enable <编号>
+sh services/community/admin.sh rename <编号> <新名称>
+sh services/community/admin.sh stats
+sh services/community/admin.sh claim <投稿编号> <账号编号>
+sh services/community/admin.sh unclaim <投稿编号>
+sh services/community/admin.sh clean
+sh services/community/admin.sh restore <YYYY-MM-DD>
 ```
+
+在 `/app` 目录运行。不要用 npm：Railway 控制台是登录 shell，会重置 PATH，找不到 node 和 npm，脚本会自己找。
 
 `claim` 同意认领，命令会随申请通知一起发到私密频道。`clean` 立即清理未通过和已下架投稿的文件，不等 30 天。`restore` 从每天的副本恢复，只能写进空数据库。测试默认用内存版 Postgres；设置 TEST_DATABASE_URL 时改用真实的 Postgres（会清空其中的表）。
 
