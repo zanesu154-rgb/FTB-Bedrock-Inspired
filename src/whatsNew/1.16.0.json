@@ -1,0 +1,62 @@
+{
+  "version": "1.16.0",
+  "date": "2026-12-27",
+  "items": {
+    "zh_CN": [
+      "可以在游戏里搜索任务了。潜行时使用任务书，或输入 /tzgq:search，按任务名、章节名或物品查找，用哪种语言搜都行。",
+      "也可以选一个已解锁的章节，直接看里面的任务，或只看待领取、进行中、未完成的任务。",
+      "点开任务能看到说明、进度和前置任务。选「在任务书里查看」，下次打开书就停在这个任务。",
+      "第一次拿到任务书时，聊天栏会说明怎么打开和搜索。管理员菜单里的任务状态也有颜色了。",
+      "以前导出的任务书要重新导出才有这些功能。"
+    ],
+    "en_US": [
+      "You can now search quests in the game. Use the quest book while sneaking, or type /tzgq:search, and look for a quest, chapter or item in any language.",
+      "You can also pick an open chapter to see its quests, or list only what is ready to claim, in progress or not finished.",
+      "Select a quest to see its description, progress and the quests before it. Choose Show in the book, and the book opens there the next time you use it.",
+      "Players who get the book for the first time are told in the chat how to open and search it. The admin menu now shows quest states in color.",
+      "Export older quest books again to get all this."
+    ],
+    "ja_JP": [
+      "ゲーム内でクエストを検索できるようになりました。スニークしながらクエストの本を使うか、/tzgq:search と入力し、クエスト名、章の名前、アイテムで探せます。どの言語でも検索できます。",
+      "開いている章を選んで中のクエストを見たり、受け取り可能、進行中、未完了だけを表示したりできます。",
+      "クエストを選ぶと、説明、進み具合、前提のクエストが表示されます。「本で見る」を選ぶと、次に本を使ったときにそこが開きます。",
+      "初めて本を手に入れたとき、開き方と検索の方法がチャットに表示されます。管理者メニューの状態にも色が付きました。",
+      "以前のクエストブックは、もう一度エクスポートすると使えます。"
+    ],
+    "ko_KR": [
+      "게임 안에서 퀘스트를 검색할 수 있습니다. 웅크리고 퀘스트 북을 사용하거나 /tzgq:search를 입력해 퀘스트, 챕터, 아이템 이름으로 찾으세요. 어떤 언어로든 됩니다.",
+      "열린 챕터를 골라 그 안의 퀘스트를 보거나, 수령 가능, 진행 중, 미완료만 볼 수도 있습니다.",
+      "퀘스트를 고르면 설명, 진행 상황, 선행 퀘스트가 나옵니다. '책에서 보기'를 고르면 다음에 책을 쓸 때 그 퀘스트가 열립니다.",
+      "책을 처음 받으면 여는 방법과 검색 방법이 채팅에 나옵니다. 관리자 메뉴의 퀘스트 상태에도 색이 생겼습니다.",
+      "예전에 내보낸 퀘스트 북은 다시 내보내야 합니다."
+    ],
+    "vi_VN": [
+      "Giờ bạn có thể tìm nhiệm vụ ngay trong trò chơi. Ngồi và dùng sổ nhiệm vụ, hoặc nhập /tzgq:search, rồi tìm theo nhiệm vụ, chương hoặc vật phẩm bằng bất kỳ ngôn ngữ nào.",
+      "Bạn cũng có thể chọn một chương đã mở để xem các nhiệm vụ, hoặc chỉ xem nhiệm vụ chờ nhận thưởng, đang làm hay chưa hoàn thành.",
+      "Chọn một nhiệm vụ để xem mô tả, tiến độ và các nhiệm vụ cần trước. Chọn “Xem trong sổ” thì lần dùng sổ tiếp theo sẽ mở đúng nhiệm vụ đó.",
+      "Khi nhận sổ lần đầu, người chơi được hướng dẫn cách mở và tìm kiếm trong khung chat. Trạng thái trong trình đơn quản trị cũng có màu.",
+      "Hãy xuất lại các sổ nhiệm vụ cũ để có những tính năng này."
+    ],
+    "ru_RU": [
+      "Теперь задания можно искать прямо в игре. Используйте книгу заданий крадучись или введите /tzgq:search и ищите задание, главу или предмет на любом языке.",
+      "Можно выбрать открытую главу и посмотреть её задания или показать только те, что можно забрать, в процессе или не завершены.",
+      "Выберите задание, чтобы увидеть описание, прогресс и предыдущие задания. Нажмите «Показать в книге», и в следующий раз книга откроется на нём.",
+      "Кто получает книгу впервые, увидит в чате, как её открыть и как искать. В меню администратора состояния заданий теперь цветные.",
+      "Старые книги заданий экспортируйте заново."
+    ],
+    "fr_FR": [
+      "Vous pouvez maintenant rechercher des quêtes en jeu. Utilisez le livre de quêtes en étant accroupi, ou tapez /tzgq:search, puis cherchez une quête, un chapitre ou un objet dans n’importe quelle langue.",
+      "Vous pouvez aussi choisir un chapitre ouvert pour voir ses quêtes, ou n’afficher que celles à récupérer, en cours ou non terminées.",
+      "Choisissez une quête pour voir sa description, sa progression et les quêtes précédentes. Avec « Voir dans le livre », le livre s’ouvrira dessus la prochaine fois.",
+      "À la première réception du livre, le chat explique comment l’ouvrir et faire une recherche. Les états sont aussi en couleur dans le menu d’administration.",
+      "Exportez de nouveau vos anciens livres de quêtes pour en profiter."
+    ],
+    "pt_BR": [
+      "Agora dá para buscar missões dentro do jogo. Use o livro de missões agachado ou digite /tzgq:search e procure por missão, capítulo ou item em qualquer idioma.",
+      "Você também pode escolher um capítulo aberto para ver suas missões, ou mostrar só as prontas para resgate, em andamento ou não concluídas.",
+      "Escolha uma missão para ver a descrição, o progresso e as missões anteriores. Com “Ver no livro”, o livro abre nela na próxima vez.",
+      "Quem recebe o livro pela primeira vez vê no chat como abrir e buscar. O menu de administrador também mostra os estados em cores.",
+      "Exporte de novo os livros de missões antigos para ter tudo isso."
+    ]
+  }
+}

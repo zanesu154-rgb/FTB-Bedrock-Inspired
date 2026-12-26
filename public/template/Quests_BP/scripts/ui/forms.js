@@ -3,8 +3,9 @@ import { system } from "@minecraft/server";
 import { ui } from "./session.js";
 
 // Buttons are light and the text above them stands on a dark ground, so each has its own shades.
+// No yellow of the game is dark enough for a light button; bold letters make up for it.
 const COLORS = {
-  button: { locked: "§c", claimable: "§v", complete: "§2", active: "§p" },
+  button: { locked: "§c", claimable: "§v", complete: "§2", active: "§6§l" },
   body: { locked: "§c", claimable: "§6", complete: "§a", active: "§e" },
 };
 /** A text in the color of a quest state: red locked, orange ready to claim, green completed, yellow in progress. */

@@ -7,6 +7,9 @@ import { ui } from "../ui/session.js";
 const joined = (...parts) => ({ rawtext: parts.flatMap((part, index) => index ? [{ text: " · " }, part].flat() : [part].flat()) });
 const HELP = { quest: ["open", "claimable", "completed", "reset"], chapter: ["open", "quests"] };
 const help = kind => ({ rawtext: HELP[kind].flatMap(line => [ui(`admin_help_${kind}_${line}`), { text: "\n" }]) });
+/** What an action does to a quest decides its color. Resetting has none. */
+const RESULTS = { locked: "locked", unlocked: "active", claimable: "claimable", completed: "complete" };
+const actionLabel = action => RESULTS[action] ? { rawtext: inStateColor(RESULTS[action], ui("admin_" + action)) } : ui("admin_" + action);
 const EVERYONE = {}, WHOLE = {};
 
 async function run(player, campaigns) {
@@ -60,7 +63,7 @@ async function run(player, campaigns) {
       if (chosen === "back") { step = "chapter"; continue; }
       const kind = chosen === WHOLE ? "chapter" : "quest";
       const entry = chosen === WHOLE ? chapter : chosen;
-      const state = await pick(player, { translate: entry.titleKey }, adminStates, row => ui("admin_" + row),
+      const state = await pick(player, { translate: entry.titleKey }, adminStates, actionLabel,
         { body: help(kind), back: ui("admin_back") });
       if (!state) return;
       if (state === "back") continue;
@@ -95,7 +98,7 @@ async function confirmed(player, target, campaign, kind, entry, state) {
     return view.snapshot.complete(quest.id) || (state === "reset" && Object.keys(record.conditions).length > 0);
   });
   if (!undone) return true;
-  return (await pick(player, { translate: entry.titleKey }, [state], row => ui("admin_" + row), { body: ui("admin_confirm"), back: ui("admin_back") })) === state;
+  return (await pick(player, { translate: entry.titleKey }, [state], actionLabel, { body: ui("admin_confirm"), back: ui("admin_back") })) === state;
 }
 
 export function openAdminForm(player, campaigns) {

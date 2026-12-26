@@ -42,6 +42,7 @@
 - 1.14.1 · Missing / 缺少翻译 —
 - 1.14.2 · Missing / 缺少翻译 —
 - 1.15.0 · Missing / 缺少翻译 —
+- 1.16.0 · Missing / 缺少翻译 —
 - 1.2.1 · Missing / 缺少翻译 —
 - 1.3.0 · Missing / 缺少翻译 —
 - 1.3.1 · Missing / 缺少翻译 —
