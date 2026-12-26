@@ -20,7 +20,7 @@ function setup(campaigns: Any[], texts: Any) {
     const saved = record.conditions[entry.id];
     return [saved?.done ? entry.count : saved?.count ?? 0, entry.count ?? 1];
   });
-  const search = loadRuntime<Any>("search/index.js", ["findQuests", "describeQuest", "RANGES"], { ...store, searchTexts: texts, questCounts });
+  const search = loadRuntime<Any>("search/index.js", ["findQuests", "describeQuest", "openChapters", "RANGES"], { ...store, searchTexts: texts, questCounts });
   const map = new Map(campaigns.map(campaign => [campaign.id, campaign]));
   const save = (campaign: Any, id: string, complete: boolean, count = complete ? 3 : 0, rewards = {}) =>
     store.write(player, store.key("solo", campaign.id, id), { version: 1, revision: 1, complete, conditions: { c: { count, done: complete } }, rewards });
@@ -93,10 +93,11 @@ function forms(campaign: Any, texts: Any, answers: (string | unknown[] | undefin
   const plain = (value: any): string => value === undefined ? "" : typeof value === "string" ? value
     : value.rawtext ? value.rawtext.map(plain).join("") : value.text ?? value.translate.replace("tzgq.ui.", "") + (value.with ? `(${value.with})` : "");
   const { ui } = loadRuntime<Any>("ui/session.js", ["ui"], {});
+  const { stateText } = loadRuntime<Any>("ui/forms.js", ["stateText"], { ui });
   const { openSearchForm } = loadRuntime<Any>("search/form.js", ["openSearchForm"], {
     ui, layouts: { book: { ch: { p: { details: { a0: "x0" } } } } }, searchIcons: { "book/a1": "still" }, toastIcons: { "book/a0": "icon0", "book/a1": "egg" },
-    RANGES: game.search.RANGES, findQuests: game.search.findQuests, describeQuest: game.search.describeQuest,
-    ask: async (_player: unknown, _title: unknown, options: Any) => { screens.push({ ask: options.text, chosen: options.chosen }); return answers.shift(); },
+    RANGES: game.search.RANGES, openChapters: game.search.openChapters, stateText, findQuests: game.search.findQuests, describeQuest: game.search.describeQuest,
+    ask: async (_player: unknown, _title: unknown, options: Any) => { screens.push({ ask: options.text, chosen: options.lists.map((list: Any) => list.chosen), chapters: options.lists[0].items.map(plain) }); return answers.shift(); },
     pick: async (_player: unknown, title: unknown, rows: any[], label: (row: any) => any, { body, back, icon }: Any) => {
       const buttons = rows.map(row => plain(label(row)));
       screens.push({ title: plain(title), body: plain(body), buttons, icons: rows.map(row => icon?.(row)), back: plain(back) });
@@ -113,12 +114,12 @@ function forms(campaign: Any, texts: Any, answers: (string | unknown[] | undefin
 
 it("pages through the matches, shows a summary with icons, and closes once a quest is chosen", async () => {
   const campaign = book(Array.from({ length: 45 }, (_, i) => ({ id: "a" + i })));
-  const { run, screens, choose } = forms(campaign, texts({}), [["", 0], "search_next", "search_next", "search_previous", "search_previous", "t.a0", "back", "t.a0", "search_view"]);
+  const { run, screens, choose } = forms(campaign, texts({}), [["", 0, 0], "search_next", "search_next", "search_previous", "search_previous", "t.a0", "back", "t.a0", "search_view"]);
   await run();
   expect(screens[1].buttons).toHaveLength(22);
   expect(screens[1].buttons.slice(-2)).toEqual(["search_next", "search_again"]);
   expect(screens[1].icons.slice(0, 2)).toEqual(["icon0", "still"]);
-  expect(screens[1].buttons[0]).toBe("t.a0 · admin_state_active\n§8t.ch");
+  expect(screens[1].buttons[0]).toBe("t.a0 · §padmin_state_active§r\n§8t.ch");
   expect(screens[3].body).toBe("search_found(45) · search_page(3,3)");
   expect(screens[3].buttons).toHaveLength(7);
   expect(screens[6]).toMatchObject({ title: "t.a0", buttons: ["search_view"], back: "admin_back" });
@@ -129,12 +130,26 @@ it("pages through the matches, shows a summary with icons, and closes once a que
 
 it("keeps the words when searching again, and does not offer the book for a closed chapter", async () => {
   const campaign = book([{ id: "a0" }, { id: "b", chapterId: "two" }], [{ id: "ch" }, { id: "two", requires: { quests: ["a0"], mode: "all" } }]);
-  const { run, screens, choose } = forms(campaign, texts({ b: ["bread", ""] }), [["bread", 3], "t.b", "back", "search_again", undefined]);
+  const { run, screens, choose } = forms(campaign, texts({ b: ["bread", ""] }), [["bread", 0, 3], "t.b", "search_before t.a0", "back", "back", "search_again", undefined]);
   await run();
-  expect(screens[2]).toMatchObject({ buttons: [], back: "admin_back" });
+  expect(screens[2]).toMatchObject({ buttons: ["search_before t.a0\n§padmin_state_active§r"], icons: ["icon0"], back: "admin_back" });
+  expect(screens[2].body).toContain("§r · §cadmin_state_locked§r");
+  expect([screens[3].title, screens[4].title]).toEqual(["t.a0", "t.b"]);
   expect(screens[2].body).toContain("search_needs_all\n- t.a0\n\nsearch_chapter_closed");
-  expect(screens[4]).toEqual({ ask: "bread", chosen: 3 });
+  expect(screens[6]).toEqual({ ask: "bread", chosen: [0, 3], chapters: ["search_every_chapter", "t.ch · 0/1"] });
   expect(choose).not.toHaveBeenCalled();
+});
+
+it("lists the quests of one open chapter, and opens a quest that comes before", async () => {
+  const campaign = book([{ id: "a0" }, { id: "b", chapterId: "two" }, { id: "c", chapterId: "two", deps: ["b"] }, { id: "d", chapterId: "three" }],
+    [{ id: "ch" }, { id: "two" }, { id: "three", requires: { quests: ["c"], mode: "all" } }]);
+  const { run, screens, choose, save } = forms(campaign, texts({}), [["", 2, 0], "search_again", ["", 2, 0], "t.c", "search_before t.b", "search_view"]);
+  save(campaign, "a0", true);
+  await run();
+  expect(screens[0].chapters).toEqual(["search_every_chapter", "t.ch · 1/1", "t.two · 0/2"]);
+  expect(screens[1]).toMatchObject({ body: "t.two\nsearch_found(2)", buttons: ["t.b · §padmin_state_active§r\n§8t.two", "t.c · §cadmin_state_locked§r\n§8t.two", "search_again"] });
+  expect(screens[2].chosen).toEqual([2, 0]);
+  expect(choose).toHaveBeenCalledExactlyOnceWith(campaign, campaign.questsById.get("b"));
 });
 
 function use(open: (player: Any, campaigns: unknown, choose: (...args: any[]) => void) => Promise<void> = async () => {}) {

@@ -317,16 +317,17 @@ it("walks through the menu, asks before undoing and shows the command", async ()
   }
   let busy = false;
   const { ui } = loadRuntime<Record<string, any>>("ui/session.js", ["ui"], {});
-  const { pick } = loadRuntime<Record<string, any>>("ui/forms.js", ["pick"], {
+  const { pick, inStateColor, stateText } = loadRuntime<Record<string, any>>("ui/forms.js", ["pick", "inStateColor", "stateText"], {
+    ui,
     ActionFormData: Form, ModalFormData: Form, system: { runTimeout: (job: () => void) => job() },
   });
   const { openAdminForm } = loadRuntime<Record<string, any>>("admin/form.js", ["openAdminForm"], {
-    pick, world: game.world, ui, requiredQuest: (quest: any) => !quest.optional, ...game.store, ...game.admin,
+    pick, inStateColor, stateText, world: game.world, ui, requiredQuest: (quest: any) => !quest.optional, ...game.store, ...game.admin,
     adminStates: ["locked", "unlocked", "claimable", "completed", "reset"], logChange: vi.fn(),
   });
   openAdminForm(op, new Map([["book", game.campaign]]));
   await vi.waitFor(() => expect(screens).toHaveLength(5));
-  expect(screens[1].buttons[1]).toEqual({ rawtext: [{ translate: "t.a" }, { text: " · " }, { translate: "tzgq.ui.admin_state_complete" }] });
+  expect(screens[1].buttons[1]).toEqual({ rawtext: [{ translate: "t.a" }, { text: " · " }, { text: "§2" }, { translate: "tzgq.ui.admin_state_complete" }, { text: "§r" }] });
   expect(screens[3].body).toEqual({ translate: "tzgq.ui.admin_confirm" });
   expect(JSON.stringify(screens[4].body)).toContain("/tzgq:set_quest locked a @s book");
   expect(game.state(op, "a")).toBe("locked");

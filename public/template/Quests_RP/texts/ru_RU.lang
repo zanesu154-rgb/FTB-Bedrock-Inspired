@@ -220,3 +220,6 @@ tzgq.ui.book_given_feet=Инвентарь полон. У ваших ног: %1
 tzgq.ui.book_how=%1: как пользоваться
 tzgq.ui.book_how_open=Использовать: открыть задания
 tzgq.ui.book_how_search=Использовать крадучись: искать задания
+tzgq.ui.search_chapter=Глава
+tzgq.ui.search_every_chapter=Все главы
+tzgq.ui.search_before=Перед этим:

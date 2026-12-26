@@ -242,3 +242,6 @@ tzgq.ui.book_given_feet=背包满了，%1在你脚边
 tzgq.ui.book_how=%1的用法
 tzgq.ui.book_how_open=直接使用：打开任务
 tzgq.ui.book_how_search=潜行时使用：搜索任务
+tzgq.ui.search_chapter=章节
+tzgq.ui.search_every_chapter=全部章节
+tzgq.ui.search_before=前置：

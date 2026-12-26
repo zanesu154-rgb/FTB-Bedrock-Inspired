@@ -220,3 +220,6 @@ tzgq.ui.book_given_feet=Inventaire plein. À vos pieds : %1
 tzgq.ui.book_how=%1 : mode d'emploi
 tzgq.ui.book_how_open=Utiliser : ouvrir les quêtes
 tzgq.ui.book_how_search=Utiliser accroupi : rechercher une quête
+tzgq.ui.search_chapter=Chapitre
+tzgq.ui.search_every_chapter=Tous les chapitres
+tzgq.ui.search_before=Avant :

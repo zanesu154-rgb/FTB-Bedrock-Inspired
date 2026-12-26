@@ -1,5 +1,15 @@
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import { system } from "@minecraft/server";
+import { ui } from "./session.js";
+
+// Buttons are light and the text above them stands on a dark ground, so each has its own shades.
+const COLORS = {
+  button: { locked: "§c", claimable: "§v", complete: "§2", active: "§p" },
+  body: { locked: "§c", claimable: "§6", complete: "§a", active: "§e" },
+};
+/** A text in the color of a quest state: red locked, orange ready to claim, green completed, yellow in progress. */
+export const inStateColor = (state, text, place = "button") => [{ text: COLORS[place][state] }, text, { text: "§r" }];
+export const stateText = (state, place) => inStateColor(state, ui("admin_state_" + state), place);
 
 const wait = ticks => new Promise(resolve => system.runTimeout(resolve, ticks));
 
@@ -27,11 +37,10 @@ export async function pick(player, title, rows, label, { body, back, icon } = {}
   return choice < rows.length ? rows[choice] : "back";
 }
 
-/** One text field and one list. Returns [text, index], or undefined when closed. */
-export async function ask(player, title, { field, placeholder, text, list, items, chosen, submit }) {
-  const form = new ModalFormData().title(title)
-    .textField(field, placeholder, { defaultValue: text })
-    .dropdown(list, items, { defaultValueIndex: chosen })
-    .submitButton(submit);
+/** One text field and some lists: [{ label, items, chosen }]. Returns [text, ...indexes], or undefined when closed. */
+export async function ask(player, title, { field, placeholder, text, lists, submit }) {
+  const form = new ModalFormData().title(title).textField(field, placeholder, { defaultValue: text });
+  for (const { label, items, chosen } of lists) form.dropdown(label, items, { defaultValueIndex: chosen });
+  form.submitButton(submit);
   return (await show(form, player))?.formValues;
 }

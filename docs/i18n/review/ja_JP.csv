@@ -2592,3 +2592,6 @@
 "tzgq.ui.book_how","tzgq","How to use %1","%1の使い方","pending","","","","","%1的用法","sha256:82095c98b21aadf96ffcf958c3fec9bb8c143b3cd32b563ba149034e94456707"
 "tzgq.ui.book_how_open","tzgq","Use it: open your quests","そのまま使う：クエストを開く","pending","","","","","直接使用：打开任务","sha256:f1253c4dca3baafdb8007de92557e6520a33918cc931877d3b9bd87e920c2783"
 "tzgq.ui.book_how_search","tzgq","Use it while sneaking: search quests","スニークしながら使う：クエストを検索","pending","","","","","潜行时使用：搜索任务","sha256:a9d1d84f5bc9c38e46bd8f80ec74b27643f2562c10d58f885d38f0847cfabfd4"
+"tzgq.ui.search_chapter","tzgq","Chapter","章","pending","","","","","章节","sha256:719b663224d6ec47aa24cadb6e543e054ffcedf747fba4d855c7c7aa7060f638"
+"tzgq.ui.search_every_chapter","tzgq","All chapters","すべての章","pending","","","","","全部章节","sha256:136300ca3aa0f5ac347415487f5b44e9c22d888c2e16d7771588f2dc28de0126"
+"tzgq.ui.search_before","tzgq","Before this:","前提：","pending","","","","","前置：","sha256:48552735a7dbff1dfee26b1ea6938a1442022c04e00c9a4bb5640b03198ac3a8"
