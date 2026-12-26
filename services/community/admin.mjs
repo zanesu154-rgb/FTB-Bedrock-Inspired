@@ -2,9 +2,10 @@
 import { pathToFileURL } from "node:url";
 import { connect } from "./accounts/db.mjs";
 import { restore } from "./accounts/upkeep.mjs";
-import { storage } from "./storage.mjs";
+import { github } from "./action/shared.mjs";
+import { cleanup, storage } from "./storage.mjs";
 
-export async function admin(db, store, [command, value, ...rest]) {
+export async function admin(db, store, api, [command, value, ...rest]) {
   const find = (id) =>
     db.query(
       `select a.id, a.name, a.disabled, a.created_at, count(distinct b.project)::int as projects,
@@ -22,8 +23,24 @@ export async function admin(db, store, [command, value, ...rest]) {
   };
   if (command === "stats") return db.query("select count(*)::int as accounts, (select coalesce(sum(size), 0)::bigint from project_backups) as bytes, (select count(*)::int from login_codes where created_at > $1) as mails_24h from accounts", [Date.now() - 86400000]);
   if (command === "restore" && value) return "Restored accounts: " + (await restore({ db, store }, value));
-  if (!value) return "find <name|id|email>, disable <id>, enable <id>, rename <id> <name>, stats, restore <YYYY-MM-DD>";
+  if (command === "clean") return "Posts cleaned: " + (await cleanup(store, api, Date.now(), 0));
+  if (!value) return "claim <post> <account id>, unclaim <post>, clean, find <name|id|email>, disable <id>, enable <id>, rename <id> <name>, stats, restore <YYYY-MM-DD>";
   if (command === "find") return (await find(value)).map((row) => ({ ...row, created_at: new Date(row.created_at).toISOString() }));
+  if (command === "claim") {
+    const record = await store.record(value);
+    if (!record) throw Error("No such post");
+    const [account] = await db.query("select id, name from accounts where id = $1", [rest[0] ?? ""]);
+    if (!account) throw Error("No such account");
+    const issue = await api("issues/" + record.issueNumber);
+    await db.query(
+      `insert into submissions (id, account, issue, title, created_at) values ($1, $2, $3, $4, $5)
+       on conflict (id) do update set account = excluded.account`,
+      [value, account.id, record.issueNumber, record.meta?.title ?? issue.title.replace(/^\[\w+\] /, ""), Date.parse(issue.created_at)],
+    );
+    await db.query("delete from claims where id = $1", [value]);
+    return account;
+  }
+  if (command === "unclaim") return db.query("update submissions set account = null, contact_hash = null where id = $1 returning id, title", [value]);
   if (command === "enable") return update("update accounts set disabled = false where id = $1", [value]);
   if (command === "rename") return update("update accounts set name = $2 where id = $1", [value, rest.join(" ") || null]);
   if (command === "disable") {
@@ -37,7 +54,7 @@ export async function admin(db, store, [command, value, ...rest]) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const db = connect(process.env.DATABASE_URL);
   try {
-    console.log(await admin(db, storage(process.env), process.argv.slice(2)));
+    console.log(await admin(db, storage(process.env), github(process.env.BTB_Community), process.argv.slice(2)));
   } catch (error) {
     console.error(error.publicCode ?? error.message);
     process.exitCode = 1;

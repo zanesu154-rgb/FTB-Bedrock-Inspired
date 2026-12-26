@@ -29,7 +29,7 @@ export function github(token, http = fetch) {
   };
 }
 
-const discordText = (text) => text.replace(/[\\`*_~|<>@#\[\]()]/g, "\\$&").replace(/^([>+\-])/gm, "\\$1");
+export const discordText = (text) => text.replace(/[\\`*_~|<>@#\[\]()]/g, "\\$&").replace(/^([>+\-])/gm, "\\$1");
 
 export async function notify(url, issue, meta, result, review, http = fetch) {
   if (!url) return console.info("Discord disabled");

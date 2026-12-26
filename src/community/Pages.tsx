@@ -4,6 +4,7 @@ import { licenses, reusable, type Item } from "./api";
 import { c, languageName, licenseName } from "./labels";
 import { matches } from "./Catalog";
 import { Markdown, summary } from "./Markdown";
+import { Credit, Favorite, useCredit } from "./People";
 
 const paths = {
   arrow: "M4 12h16m-7-7 7 7-7 7",
@@ -80,7 +81,8 @@ const scale = (item: Item) =>
 function Meta({ item }: { item: Item }) {
   return (
     <p className="meta">
-      {[item.author, languageName(item.language), scale(item)].filter(Boolean).join(" · ")}
+      <Credit item={item} />
+      {" · " + [languageName(item.language), scale(item)].filter(Boolean).join(" · ")}
     </p>
   );
 }
@@ -124,7 +126,7 @@ function Downloads({ item }: { item: Item }) {
     </div>
   );
 }
-function Card({ item }: { item: Item }) {
+export function Card({ item }: { item: Item }) {
   const template = item.type === "template";
   const excerpt = useMemo(() => summary(item.description), [item.description]);
   const download = item.downloads.pc || item.downloads.mobile;
@@ -153,6 +155,7 @@ function Card({ item }: { item: Item }) {
               <Icon name="arrow" />
             </a>
           )}
+          <Favorite id={item.id} title={item.title} />
         </div>
       </div>
       <a className="phone-action btn" href={href(item)} aria-label={c("details")}>
@@ -259,7 +262,8 @@ export function Browse({ items, templates, locale }: { items: Item[]; templates:
   );
 }
 export function Detail({ item: i, back }: { item: Item; back: string }) {
-  const [copied, set] = useState("");
+  const [copied, set] = useState(""),
+    { name: credit } = useCredit(i);
   const template = i.type === "template",
     date = new Date(i.approvedAt);
   return (
@@ -276,7 +280,7 @@ export function Detail({ item: i, back }: { item: Item; back: string }) {
             </div>
             <h1>{i.title}</h1>
             <p className="meta">
-              {i.author}
+              <Credit item={i} />
               {Number.isFinite(date.getTime()) &&
                 " · " + date.toLocaleDateString(document.documentElement.lang, { dateStyle: "long" })}
             </p>
@@ -340,6 +344,7 @@ export function Detail({ item: i, back }: { item: Item; back: string }) {
                 <Icon name="link" />
                 {c("copy")}
               </button>
+              <Favorite id={i.id} title={i.title} />
             </div>
             {copied && <small role="status">{copied}</small>}
             <Counts item={i} all />
@@ -381,7 +386,7 @@ export function Detail({ item: i, back }: { item: Item; back: string }) {
             )}
           </dl>
           {template && reusable(i) && i.license !== "CC0" && (
-            <p className="credit">{c("attribution", { author: i.author, title: i.title })}</p>
+            <p className="credit">{c("attribution", { author: credit, title: i.title })}</p>
           )}
         </aside>
       </div>

@@ -1,6 +1,6 @@
 import { day } from "./sessions.mjs";
 
-const saved = ["accounts", "identities", "project_backups"];
+const saved = ["accounts", "identities", "project_backups", "submissions", "favorites"];
 const keep = 7;
 const copy = (now) => "database/" + new Date(now).toISOString().slice(0, 10) + ".json";
 
@@ -10,6 +10,7 @@ export async function upkeep({ db, store, clock }) {
   await db.query("delete from sessions where expires_at <= $1", [now]);
   // The daily mail count reads the codes of today, so keep two days.
   await db.query("delete from login_codes where created_at < $1", [now - 2 * day]);
+  await db.query("delete from claims where at < $1", [now - 30 * day]);
   await db.query(
     `with gone as (delete from project_backups where delete_after <= $1 returning id, account)
      insert into dead_files (key, at) select 'backups/' || account || '/' || id || '.json', 0 from gone on conflict do nothing`,
@@ -36,7 +37,7 @@ export async function restore({ db, store }, date) {
   return db.tx(async (query) => {
     if ((await query("select 1 from accounts limit 1")).length) throw Error("The database is not empty");
     for (const table of saved)
-      for (const row of tables[table]) {
+      for (const row of tables[table] ?? []) {
         const names = Object.keys(row).filter((name) => /^[a-z_]+$/.test(name));
         await query(
           `insert into ${table} (${names.join(", ")}) values (${names.map((_, i) => "$" + (i + 1)).join(", ")})`,

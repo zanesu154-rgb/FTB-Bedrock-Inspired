@@ -15,22 +15,22 @@ export function cleanEmail(value) {
   return email.length <= 254 && /^[^\s@<>"(),:;\\[\]]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email) ? email : null;
 }
 
-export function hourly(clock, max) {
+export function hourly(clock, max, span = 60 * minute) {
   const visits = new Map();
   let sweep = 0;
   return (key) => {
     const now = clock();
     if (now >= sweep) {
-      for (const [id, times] of visits) if (times.at(-1) <= now - 60 * minute) visits.delete(id);
-      sweep = now + 60 * minute;
+      for (const [id, times] of visits) if (times.at(-1) <= now - span) visits.delete(id);
+      sweep = now + span;
     }
-    const recent = (visits.get(key) ?? []).filter((at) => at > now - 60 * minute);
+    const recent = (visits.get(key) ?? []).filter((at) => at > now - span);
     if (recent.length >= max) fail("rate_limited", 429);
     visits.set(key, [...recent, now]);
   };
 }
 
-export function signIn(app, { db, env, http, clock, session, captcha, methods, site }) {
+export function signIn(app, { db, env, http, clock, session, captcha, methods, site, adopt }) {
   const sendLimit = hourly(clock, 10);
   const tryLimit = hourly(clock, 60);
   const oauthLimit = hourly(clock, 30);
@@ -60,6 +60,7 @@ export function signIn(app, { db, env, http, clock, session, captcha, methods, s
         const [owner] = await query("select account from identities where type = $1 and value = $2", [type, value]);
         if (owner?.account !== signedIn.id) fail(owner ? "identity_taken" : "already_linked", 409);
       });
+      if (type === "email") await adopt(db.query, signedIn.id, value);
       return { created: false };
     }
     return db.tx(async (query) => {
@@ -78,6 +79,7 @@ export function signIn(app, { db, env, http, clock, session, captcha, methods, s
       if (row.disabled) fail("account_disabled", 403);
       if (signedIn) await query("delete from sessions where hash = $1", [signedIn.hash]);
       await session.start(reply, row.id, query);
+      if (type === "email") await adopt(query, row.id, value);
       return { created };
     });
   }

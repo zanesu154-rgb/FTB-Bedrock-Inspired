@@ -118,6 +118,12 @@ async function internal(http, env, id, operation, data) {
   return response.json();
 }
 
+const releaseBody = (issueNumber, meta) =>
+  JSON.stringify({ issueNumber, ...meta }).replace(
+    /[<>`@!*_]/g,
+    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
+
 async function publish(api, http, env, issue, meta, tag) {
   const { issueNumber, files } = await internal(http, env, meta.id, "files");
   if (issueNumber !== issue.number) throw Error("Issue mismatch");
@@ -125,10 +131,7 @@ async function publish(api, http, env, issue, meta, tag) {
     tag_name: tag,
     draft: true,
     name: meta.title,
-    body: JSON.stringify({ issueNumber, ...meta }).replace(
-      /[<>`@!*_]/g,
-      (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
-    ),
+    body: releaseBody(issueNumber, meta),
   });
   const path = "releases/" + draft.id;
   let backup;
@@ -161,6 +164,8 @@ export async function review(number, env, http = fetch) {
     await api("issues/" + number + "/labels/relink", "DELETE", undefined, true);
     return;
   }
+  const refresh = env.TRIGGER_LABEL === "refresh";
+  if (refresh && !issue.labels.some((l) => l.name === "refresh")) return;
   if (result === "pending") return;
   const meta = payload(issue);
   const tag = "sub-" + meta.id;
@@ -176,6 +181,9 @@ export async function review(number, env, http = fetch) {
     await api("releases/" + existing.id, "DELETE");
     await api("git/refs/tags/" + tag, "DELETE", undefined, true);
   }
+  // The author's name was taken off the review: publish the review's text again, not the files.
+  if (refresh && result === "approved" && existing && !existing.draft)
+    await api("releases/" + existing.id, "PATCH", { body: releaseBody(issue.number, meta) });
   let backup;
   if (result === "approved" && (!existing || existing.draft)) {
     backup = await publish(api, http, env, issue, meta, tag);
@@ -188,6 +196,7 @@ export async function review(number, env, http = fetch) {
     backup,
     issue.labels.some((l) => l.name === "featured"),
   );
-  if (env.TRIGGER_LABEL === "featured") return;
+  if (refresh) await api("issues/" + number + "/labels/refresh", "DELETE", undefined, true);
+  if (refresh || env.TRIGGER_LABEL === "featured") return;
   await notify(env.DISCORD_WEBHOOK_URL, issue, meta, result, undefined, http);
 }

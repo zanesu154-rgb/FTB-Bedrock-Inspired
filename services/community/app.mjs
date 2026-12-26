@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import multipart from "@fastify/multipart";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { github, notify, status, validId } from "./action/shared.mjs";
+import { issueBody } from "./issue.mjs";
 import { readSubmission, fail, totalLimit } from "./validation.mjs";
 
 const digest = (text) => createHash("sha256").update(text).digest();
@@ -23,28 +24,11 @@ function rateLimiter(clock) {
   };
 }
 
-// Escape Markdown in the summary and keep the fenced JSON unambiguous.
-const escape = (text) => text.replace(/[^\p{L}\p{N} ]/gu, (c) => "&#" + c.codePointAt(0) + ";");
 function issueData(id, meta) {
-  const lines = [
-    meta.type + " · " + escape(meta.title),
-    escape(meta.description),
-    escape(meta.author) + " · " + escape(meta.language) + " · " + escape(meta.license),
-    meta.hasScripts ? "含脚本" : "无脚本",
-    "附属包 " + escape(meta.requiredAddons.map((a) => a.name).join("、")),
-  ];
-  lines.push(
-    "```json\n" +
-      JSON.stringify({ id, ...meta }).replace(
-        /[`<>]/g,
-        (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
-      ) +
-      "\n```",
-  );
   return {
     title: "[" + meta.type + "] " + meta.title,
     labels: ["submission", "type:" + meta.type],
-    body: lines.join("\n\n"),
+    body: issueBody(id, meta),
   };
 }
 
@@ -99,7 +83,7 @@ export function createApp({
     if (!result.ok) throw Error("verification unavailable");
     return (await result.json()).success === true;
   };
-  registerAccounts(app, { db, store, env, http, clock, captcha });
+  const accounts = registerAccounts(app, { db, store, env, http, api, clock, captcha });
   const links = async (id, names, expiresIn) =>
     Object.fromEntries(
       await Promise.all(names.map(async (name) => [name, await store.sign(id, name, expiresIn)])),
@@ -154,7 +138,9 @@ export function createApp({
       },
     },
     async (req, reply) => {
-      const { meta, contact, files } = await readSubmission(req, captcha);
+      // Asked first: when the database is down, a signed-in post must fail instead of becoming anonymous.
+      const account = await accounts.submitter(req, reply);
+      const { meta, contact, files } = await readSubmission(req, captcha, account);
       const id = randomBytes(16).toString("hex");
       const names = [...files.keys()].sort();
       let issue;
@@ -163,10 +149,11 @@ export function createApp({
         issue = await api("issues", "POST", issueData(id, meta));
         const record = { issueNumber: issue.number, files: names, contact, meta };
         await store.put(id, "record.json", JSON.stringify(record));
+        await accounts.remember({ id, issue: issue.number, title: meta.title, contact, account });
         await sendReview(id, record, issue, "待审").catch(() => console.warn("Review signing failed"));
         return reply.code(201).send({ id, issueNumber: issue.number });
       } catch (error) {
-        await Promise.allSettled(names.map((name) => store.delete(id, name)));
+        await Promise.allSettled([...names, "record.json"].map((name) => store.delete(id, name)));
         if (issue) await api("issues/" + issue.number, "PATCH", { state: "closed" }).catch(() => {});
         throw error;
       }

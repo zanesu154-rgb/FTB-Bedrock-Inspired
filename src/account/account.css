@@ -1,0 +1,22 @@
+/* Account and cloud backups. docs/spec/accounts.md */
+.account, .account-step, .account-actions { display: flex; flex-direction: column; gap: 10px; }
+.account > .segments { align-self: flex-start; }
+.account > .segments button { min-height: 36px; padding: 0 14px; }
+.account a:not(.ghost) { color: var(--accent); text-decoration: underline; }
+.account small { color: var(--muted); }
+.account-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-height: 40px; }
+.account-row > span:first-child { flex: 1 1 10rem; min-width: 0; }
+.account-row > span:first-child small { display: block; }
+.account-row > input { flex: 1; min-width: 0; }
+.account-or { text-align: center; color: var(--muted); }
+.account .account-code { font-size: 24px; letter-spacing: 8px; text-align: center; }
+.account-message { padding: 8px 10px; border-radius: 8px; background: var(--surface); }
+.account-message[role="alert"] { color: var(--danger); }
+.account-step { padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.account-project { border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; }
+.account-project > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 10px 0; cursor: pointer; }
+.account-project[open] { padding-bottom: 10px; }
+.account-actions > * { text-align: left; min-height: 40px; }
+.account-choice { display: flex; flex-direction: column; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.account-choice label { display: flex; align-items: flex-start; gap: 8px; }
+.account textarea { width: 100%; resize: vertical; }

@@ -6,7 +6,11 @@ import { useEffect, useState } from "react";
 import { initialSiteLocale, siteLanguages } from "../i18n/registry";
 import { bindSiteLocale, uiText } from "../i18n/messages";
 import { useIndex } from "./Catalog";
-import { Browse, Detail, Icon } from "./Pages";
+import { ACCOUNTS } from "../account/api";
+import { returnedView } from "../account/parts";
+import { Browse, Card, Detail, Icon } from "./Pages";
+import { Author, Favorites, Me, Mine, SignInPage, startPeople, Toast } from "./People";
+import type { Item } from "./api";
 import { c } from "./labels";
 import "./theme.css";
 
@@ -26,6 +30,9 @@ function theme() {
 theme();
 system.addEventListener("change", theme);
 window.addEventListener("storage", theme);
+const returned = ACCOUNTS ? returnedView() : null;
+// Links and errors belong to the account page. A sign-in goes back to where it started.
+if (returned && returned.note !== "account.signedIn") location.hash = "#/account";
 const viewKey = "btb.community.view";
 function route() {
   const page = location.hash.slice(2);
@@ -41,10 +48,15 @@ function route() {
   }
   const view = works ? "works" : "templates";
   if (!location.hash) history.replaceState(null, "", "#/" + view);
-  return { view, id: page.match(/^item\/([\w-]+)$/)?.[1] };
+  return {
+    view,
+    id: page.match(/^item\/([\w-]+)$/)?.[1],
+    user: page.match(/^u\/([\w-]+)$/)?.[1],
+    own: ACCOUNTS && ["mine", "favorites", "account"].includes(page) ? page : "",
+  };
 }
 function App() {
-  const [{ view, id }, setRoute] = useState(route),
+  const [{ view, id, user, own }, setRoute] = useState(route),
     [open, show] = useState(false);
   const { items, indicator } = useIndex();
   useEffect(() => {
@@ -57,6 +69,7 @@ function App() {
     return () => window.removeEventListener("hashchange", change);
   }, []);
   const item = items?.find((row) => row.id === id);
+  const card = (row: Item) => <Card key={row.id} item={row} />;
   const back = "#/" + (item ? (item.type === "work" ? "works" : "templates") : view);
   return (
     <div className="community-site">
@@ -69,7 +82,8 @@ function App() {
           <nav data-open={open} onClick={() => show(false)}>
             <a href={back}>{c("explore")}</a>
             <a href="../?community=submit">{c("post")}</a>
-            <a href="../?community=history">{c("mine")}</a>
+            <a href={ACCOUNTS ? "#/mine" : "../?community=history"}>{c("mine")}</a>
+            <Me />
             <a className="btn" href="../">
               {c("editor")}
               <Icon name="external" />
@@ -104,8 +118,16 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        {!items ? (
+        {own === "account" ? (
+          <SignInPage start={returned?.note === "account.signedIn" ? null : returned} locale={locale} />
+        ) : !items ? (
           indicator
+        ) : own === "mine" ? (
+          <Mine items={items} />
+        ) : own === "favorites" ? (
+          <Favorites items={items} card={card} />
+        ) : user && ACCOUNTS ? (
+          <Author id={user} items={items} card={card} />
         ) : id ? (
           item ? (
             <Detail key={id} item={item} back={back} />
@@ -118,6 +140,7 @@ function App() {
           <Browse key={view} items={items} templates={view === "templates"} locale={locale} />
         )}
       </main>
+      <Toast />
       <footer>
         <div className="wrap">
           <span>{c("notice")}</span>
@@ -127,6 +150,7 @@ function App() {
     </div>
   );
 }
+startPeople(returned);
 const render = () => createRoot(document.getElementById("root")!).render(<App />);
 // The old address keeps the page for people whose submissions are listed in this browser.
 if (MOVE_TO && !historyRows().length)

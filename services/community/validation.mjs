@@ -100,7 +100,8 @@ async function validate(name, bytes) {
   }
 }
 
-export async function readSubmission(request, verify) {
+/** With an account the check for robots is not needed, and the credit is always the display name. */
+export async function readSubmission(request, verify, account) {
   if (!request.isMultipart()) fail("invalid_form");
   const fields = new Map(),
     files = new Map();
@@ -151,7 +152,8 @@ export async function readSubmission(request, verify) {
   )
     fail("invalid_submission");
   const token = fields.get("hcaptchaToken");
-  if (!token || !(await verify(token))) fail("captcha_failed", 403);
+  if (account) meta.author = account.name;
+  else if (!token || !(await verify(token))) fail("captcha_failed", 403);
   for (const [name, bytes] of files) await validate(name, bytes);
   return { meta, contact, files };
 }

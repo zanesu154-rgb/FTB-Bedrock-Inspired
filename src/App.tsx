@@ -1,5 +1,7 @@
 import { BringProjects, MoveBar } from "./site/move/MoveBar";
-import { AccountDialog, AccountMenu, returnedView, type AccountView } from "./account/AccountDialog";
+import { AccountDialog, AccountMenu } from "./account/AccountDialog";
+import { returnedView, type AccountView } from "./account/parts";
+import { carried, carry } from "./account/session";
 import { ACCOUNTS } from "./account/api";
 import { strFromU8, unzipSync } from "fflate";
 import { useMissingJournalAssets } from "./editor/useJournalAssets";
@@ -661,6 +663,12 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const [communitySource, setCommunitySource] = useState<CommunityItem | string | null>(() =>
     demoFrame ? null : new URLSearchParams(location.search).get("template"));
   const [accountView, setAccountView] = useState<AccountView | null>(() => demoFrame || !ACCOUNTS ? null : returnedView());
+  useEffect(() => {
+    // Signing in with Discord started in the submission window: go back there.
+    const posting = carried("btb.posting");
+    carry("btb.posting", null);
+    if (posting && accountView?.note === "account.signedIn") { setAccountView(null); setPosting("submit"); }
+  }, []);
   const [creating, setCreating] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
