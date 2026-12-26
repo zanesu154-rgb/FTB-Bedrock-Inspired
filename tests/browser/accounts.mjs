@@ -24,11 +24,26 @@ let later = 0, down = false;
 const db = database(new PGlite());
 const env = {
   NODE_ENV: "test", BTB_Community: "x", HCAPTCHA_SECRET: "x", AUTH_SECRET: "k".repeat(32), RESEND_API_KEY: "x", EMAIL_FROM: "x",
-  DISCORD_CLIENT_ID: "1", DISCORD_CLIENT_SECRET: "x", SITE_ORIGIN: origin, ALLOWED_ORIGINS: origin,
+  DISCORD_WEBHOOK_URL: "https://hook.test/", DISCORD_CLIENT_ID: "1", DISCORD_CLIENT_SECRET: "x", SITE_ORIGIN: origin, ALLOWED_ORIGINS: origin,
 };
+const issues = [], objects = new Map(), claims = [];
+const has = (issue, name) => issue.labels.some(label => label.name === name);
+const metaOf = issue => JSON.parse(issue.body.match(/^```json\n(.*?)\n```$/m)[1]);
+const index = () => ({ version: 1, items: issues.filter(issue => has(issue, "approved") && !has(issue, "removed")).map(issue => {
+  const { issueNumber, ...meta } = metaOf(issue);
+  return { ...meta, screenshots: [], downloads: { pc: "https://github.test/a.mcaddon" }, stats: { downloads: 3, uses: 0 }, approvedAt: "2026-12-26T00:00:00Z" };
+}) });
 const service = createApp({
-  env, db, clock: () => Date.now() + later, api: async () => { throw Error("unused"); },
+  env, db, clock: () => Date.now() + later, api: async (path, method, data) => {
+    if (path === "issues") return issues[issues.push({ ...data, number: issues.length + 1, state: "open", html_url: "https://github.test/1", labels: data.labels.map(name => ({ name })) }) - 1];
+    const issue = issues[path.match(/^issues\/(\d+)/)[1] - 1];
+    if (path.endsWith("/labels")) issue.labels.push(...data.labels.map(name => ({ name })));
+    else if (method === "PATCH") Object.assign(issue, data);
+    return issue;
+  },
   store: {
+    put: async (id, name, bytes) => void objects.set(id + "/" + name, bytes), delete: async (id, name) => void objects.delete(id + "/" + name),
+    sign: async () => "https://bucket.test/x", record: async id => JSON.parse(objects.get(id + "/record.json") ?? "null"),
     readUses: async () => null, writeUses: async () => {}, getFile: async key => files.get(key) ?? null,
     putFile: async (key, body) => void files.set(key, Buffer.from(body)), deleteFile: async key => void files.delete(key),
   },
@@ -38,7 +53,8 @@ const service = createApp({
     if (hostname === "api.resend.com") { mails.push(JSON.parse(init.body)); return Response.json({}); }
     if (pathname.endsWith("/token")) return Response.json({ access_token: "t" });
     if (pathname.endsWith("/@me")) return Response.json({ id: "123456789", username: "joe" });
-    return Response.json({ version: 1, items: [] });
+    if (hostname === "hook.test") { claims.push(init.body); return new Response(null, { status: 204 }); }
+    return Response.json(index());
   },
 });
 await service.listen({ host: "localhost", port: 0 });
@@ -51,7 +67,7 @@ async function device({ viewport = { width: 1200, height: 800 }, delay = 400, ac
   const context = await browser.newContext({ locale: "zh-CN", viewport, acceptDownloads: true });
   context.setDefaultTimeout(15000);
   await skipStartupDialogs(context);
-  await context.addInitScript(([accounts, delay]) => { window.__btbAccounts = accounts; window.__btbBackupDelay = delay; }, [accounts, delay]);
+  await context.addInitScript(([accounts, delay]) => { window.__btbAccounts = accounts; if (accounts) window.__btbCommunity = accounts; window.__btbBackupDelay = delay; }, [accounts, delay]);
   await context.route("https://js.hcaptcha.com/**", route => route.fulfill({ contentType: "text/javascript",
     body: `window.hcaptcha = { render(el, options) { el.innerHTML = '<button type="button" id="robot">robot</button>'; el.firstChild.onclick = () => options.callback("yes"); return "1"; }, remove() {} };` }));
   await context.route(url => url.href.startsWith(api), async route => {
@@ -62,10 +78,12 @@ async function device({ viewport = { width: 1200, height: 800 }, delay = 400, ac
     const response = await route.fetch({ maxRedirects: 0 });
     let next = new URL(response.headers().location);
     if (next.hostname === "discord.com") next = api + "/api/auth/discord/callback?" + new URLSearchParams({ state: next.searchParams.get("state"), code: "c" });
-    else next = origin + base + next.search;
+    else next = origin + base + next.pathname.slice(1) + next.search;
     const cookies = response.headersArray().filter(row => row.name.toLowerCase() === "set-cookie").map(row => row.value).join("\n");
     return route.fulfill({ status: 200, contentType: "text/html", headers: cookies ? { "set-cookie": cookies } : {}, body: `<script>location.replace(${JSON.stringify(String(next))})</script>` });
   });
+  await context.route("**/BTB-Community/community/index.json", route => route.fulfill({ json: index() }));
+  await context.route("https://fonts.googleapis.com/**", route => route.abort());
   const calls = [];
   const page = await context.newPage();
   page.on("request", request => { if (request.url().startsWith(api)) calls.push(request.method() + " " + new URL(request.url()).pathname); });
@@ -193,10 +211,10 @@ try {
   await phone.dialog.getByText("已绑定，两种方式").waitFor();
   assert.ok(!phone.page.url().includes("account="));
   await phone.dialog.getByLabel("显示名称").fill("admin");
-  await phone.dialog.getByRole("button", { name: "保存" }).click();
+  await phone.dialog.getByRole("button", { name: "保存" }).first().click();
   await phone.dialog.getByText("不能像站长").waitFor();
   await phone.dialog.getByLabel("显示名称").fill("小明");
-  await phone.dialog.getByRole("button", { name: "保存" }).click();
+  await phone.dialog.getByRole("button", { name: "保存" }).first().click();
   await phone.dialog.getByText("已保存").waitFor();
   await shot(phone.page, "account-profile-phone");
 
@@ -221,6 +239,113 @@ try {
   await pc.dialog.getByRole("button", { name: "用 Discord 登录" }).click();
   await pc.dialog.getByText("已登录").waitFor();
   assert.deepEqual([...pc.problems, ...phone.problems], []);
+
+  // Posts, favorites and author pages. docs/spec/accounts.md §13
+  issues.length = 0;
+  const png = { name: "a.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
+  const post = async (title, signedIn) => {
+    const { page, dialog } = pc;
+    await page.goto(origin + base + "?community=submit");
+    if (signedIn) await dialog.getByText("以「joe」投稿").waitFor();
+    else await dialog.getByRole("button", { name: "登录" }).waitFor();
+    await dialog.getByRole("button", { name: "下一步" }).click();
+    await dialog.locator('input[type="file"]').setInputFiles(png);
+    await dialog.getByRole("button", { name: "下一步" }).click();
+    await dialog.getByLabel("标题").fill(title);
+    await dialog.getByRole("textbox", { name: "说明" }).fill("Text");
+    const credit = dialog.getByRole("textbox", { name: "署名" });
+    if (signedIn) { assert.equal(await credit.inputValue(), "joe"); assert.equal(await credit.isEditable(), false); } else await credit.fill("Someone");
+    await dialog.getByLabel(/我拥有这些内容/).check();
+    await dialog.getByRole("button", { name: "下一步" }).click();
+    assert.equal(await page.locator("#robot").count(), 0 + !signedIn);
+    if (!signedIn) await page.locator("#robot").click();
+    await dialog.getByRole("button", { name: "投稿到社区" }).click();
+    await dialog.getByText("已提交").waitFor();
+  };
+  await post("第一本", true);
+  await post("第二本", true);
+  issues[0].labels.push({ name: "approved" });
+  later += 2 * 60000;
+  const community = pc.page;
+  await community.goto(origin + base + "community/#/works");
+  await community.locator(".card").getByRole("link", { name: "joe" }).click();
+  await community.getByRole("heading", { name: "joe" }).waitFor();
+  assert.equal(await community.locator(".card").count(), 1);
+
+  // A visitor picks a favorite, signs in with Discord, and finds it saved on the page where it started.
+  const fan = await device({ viewport: { width: 390, height: 800 } });
+  await fan.page.goto(origin + base + "community/#/works");
+  await fan.page.locator(".card h2 a").click();
+  await fan.page.getByRole("button", { name: "收藏" }).click();
+  await fan.page.getByRole("heading", { name: "登录" }).waitFor();
+  await shot(fan.page, "community-sign-in");
+  await fan.page.getByLabel("邮箱").fill("fan@example.com");
+  await fan.page.locator("#robot").click();
+  await fan.page.getByRole("button", { name: "发送验证码" }).click();
+  await fan.page.getByLabel("6 位验证码").waitFor();
+  await fan.page.getByLabel("6 位验证码").fill(code());
+  await fan.page.getByRole("button", { name: "取消收藏" }).waitFor();
+  assert.match(fan.page.url(), /#\/item\/\w+$/);
+  await shot(fan.page, "community-works");
+  await fan.page.locator(".menu").click();
+  await fan.page.locator(".me summary").click();
+  await shot(fan.page, "community-menu");
+  await fan.page.locator(".me").getByRole("link", { name: "我的收藏" }).click();
+  await fan.page.locator(".card").getByText("第一本").waitFor();
+
+  // The author takes one down and withdraws the other.
+  await community.goto(origin + base + "community/#/mine");
+  await community.reload();
+  const row = title => community.locator(".posts article", { hasText: title });
+  await row("第一本").getByText("下载 3 次").waitFor();
+  await shot(community, "community-mine");
+  await row("第二本").getByRole("button", { name: "撤回" }).click();
+  await row("第二本").getByRole("button", { name: "撤回" }).click();
+  await row("第二本").getByText("已下架").waitFor();
+  await row("第一本").getByRole("button", { name: "下架" }).click();
+  await row("第一本").getByText("不能恢复").waitFor();
+  await row("第一本").getByRole("button", { name: "下架" }).click();
+  await row("第一本").getByText("已下架").waitFor();
+  assert.ok(issues.every(issue => has(issue, "removed")));
+  assert.ok([...objects.keys()].every(key => key.endsWith("record.json")));
+  await fan.page.reload();
+  await fan.page.locator(".posts article", { hasText: "第一本" }).getByText("已下架").waitFor();
+
+  // An anonymous post from this browser can be claimed.
+  await community.locator(".me summary").click();
+  await community.locator(".me").getByRole("button", { name: "退出登录" }).click();
+  await community.locator(".top").getByRole("link", { name: "登录" }).waitFor();
+  await post("匿名的", false);
+  await community.goto(origin + base + "community/#/account");
+  await community.getByRole("button", { name: "用 Discord 登录" }).click();
+  await row("匿名的").getByRole("button", { name: "申请认领" }).click();
+  await row("匿名的").getByLabel(/怎么证明/).fill("是我");
+  await row("匿名的").getByRole("button", { name: "申请认领" }).click();
+  await row("匿名的").getByText("已申请").waitFor();
+  assert.equal(claims.filter(text => text.includes("申请认领")).length, 1);
+
+  // Deleting the account asks about the posts first.
+  issues[0].labels = issues[0].labels.filter(label => label.name !== "removed");
+  later += 2 * 60000;
+  await community.goto(origin + base + "community/#/account");
+  await community.getByRole("button", { name: "注销账号" }).click();
+  const last = community.getByRole("button", { name: "确认注销" });
+  await last.waitFor();
+  assert.equal(await last.isDisabled(), true);
+  await community.getByLabel(/保留作品/).check();
+  await shot(community, "community-delete");
+  await last.click();
+  await community.locator(".top").getByRole("link", { name: "登录" }).waitFor();
+  assert.equal(metaOf(issues[0]).author, "Anonymous");
+
+  // Without the service the community still opens.
+  down = true;
+  issues[2].labels.push({ name: "approved" });
+  await fan.page.goto(origin + base + "community/#/works");
+  await fan.page.reload();
+  await fan.page.locator(".card").getByText("Someone").waitFor();
+  down = false;
+  assert.deepEqual([...pc.problems, ...fan.problems], []);
 
   for (const locale of ["zh_CN", "ru_RU"]) {
     await phone.page.evaluate(locale => localStorage.setItem("tzgq.siteLocale", locale), locale);

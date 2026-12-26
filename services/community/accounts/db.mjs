@@ -51,6 +51,30 @@ create table if not exists project_backups (
   delete_after bigint
 );
 create index if not exists project_backups_project on project_backups (account, project, created_at);
+create table if not exists submissions (
+  id text primary key,
+  account text references accounts on delete set null,
+  issue bigint not null,
+  title text not null,
+  contact_hash text,
+  created_at bigint not null
+);
+create index if not exists submissions_account on submissions (account, created_at);
+create index if not exists submissions_contact on submissions (contact_hash) where account is null;
+create table if not exists claims (
+  id text not null,
+  account text not null references accounts on delete cascade,
+  note text not null,
+  at bigint not null,
+  primary key (id, account)
+);
+create table if not exists favorites (
+  account text not null references accounts on delete cascade,
+  item text not null,
+  title text not null,
+  at bigint not null,
+  primary key (account, item)
+);
 create table if not exists dead_files (
   key text primary key,
   at bigint not null

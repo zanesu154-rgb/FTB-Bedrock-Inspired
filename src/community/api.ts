@@ -1,5 +1,6 @@
 import { z } from "zod";
 import wire from "./licenseValues.json";
+import { ACCOUNTS } from "../account/api";
 import { API, INDEX } from "./config";
 
 // Wire values agreed with the receiver. Only licenseName renders them.
@@ -114,19 +115,20 @@ export function multipart(
   images: Blob[],
   rights: boolean,
   modify: boolean,
-  token: string,
+  /** null: signed in, no check for robots. */
+  token: string | null,
 ) {
   const data = new FormData();
   if (
     !rights ||
-    !token.trim() ||
+    (token !== null && !token.trim()) ||
     images.length < 1 ||
     images.length > 4 ||
     (meta.type === "template" ? !modify || !files.backup : !files.mcaddon_pc && !files.mcaddon_mobile)
   )
     throw Error("invalid");
   data.set("meta", JSON.stringify(metadata.parse(meta)));
-  data.set("hcaptchaToken", token);
+  if (token !== null) data.set("hcaptchaToken", token);
   let total = 0;
   function add(key: string, file: Blob, max: number, ext: string) {
     total += file.size;
@@ -166,10 +168,12 @@ export async function checkStatus(key: string) {
   if (!r.ok) throw Error();
   return z.object({ status }).parse(await r.json()).status;
 }
-export function upload(data: FormData, onProgress: (n: number) => void) {
+export function upload(data: FormData, onProgress: (n: number) => void, account = false) {
   return new Promise<z.infer<typeof receipt>>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", API + "/api/submissions");
+    // The cookie belongs to the accounts address. Both names reach the same service.
+    xhr.open("POST", (account ? ACCOUNTS : API) + "/api/submissions");
+    xhr.withCredentials = account;
     xhr.responseType = "json";
     xhr.timeout = 180000;
     xhr.upload.onprogress = (e) => {

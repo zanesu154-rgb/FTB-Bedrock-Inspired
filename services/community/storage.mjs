@@ -5,6 +5,8 @@ import {
   DeleteObjectCommand,
   ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
+import { dropFiles } from "./accounts/submissions.mjs";
+import { status } from "./action/shared.mjs";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const prefix = "submissions/";
@@ -70,19 +72,29 @@ export function storage(env) {
   };
 }
 
-export async function cleanup(store, api, now = Date.now()) {
-  for await (const id of store.old(now - 30 * 86400000)) {
+/**
+ * After 30 days. Refused and removed posts lose their contact address too. Published ones keep it,
+ * so the author can still get them, and only when GitHub really has the files.
+ * With days = 0 (the owner's command) only refused and removed posts are touched.
+ */
+export async function cleanup(store, api, now = Date.now(), days = 30) {
+  let count = 0;
+  for await (const id of store.old(now - days * 86400000)) {
     try {
       const record = await store.record(id);
       if (!record?.files.length) continue;
       const issue = await api("issues/" + record.issueNumber);
-      if (issue.state !== "closed" && !issue.labels.some((l) => ["rejected", "removed"].includes(l.name)))
-        continue;
-      for (const name of record.files) await store.delete(id, name);
-      // Keep only the Issue pointer for status queries after file expiry.
-      await store.put(id, "record.json", JSON.stringify({ issueNumber: record.issueNumber, files: [] }));
+      const result = status(issue);
+      if (result === "pending") continue;
+      if (result === "approved") {
+        const release = days && (await api("releases/tags/sub-" + id, "GET", undefined, true));
+        if (!release || release.draft) continue;
+      }
+      await dropFiles(store, id, record, result === "approved");
+      count++;
     } catch {
       console.warn("Cleanup deferred", id);
     }
   }
+  return count;
 }

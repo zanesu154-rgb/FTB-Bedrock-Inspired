@@ -1,12 +1,11 @@
 import { create } from "zustand";
 import { useEditor } from "../store/editorStore";
 import { db } from "../store/db";
-import { ACCOUNTS, accountApi, AccountError, type Account, type Methods } from "./api";
+import { ACCOUNTS, accountApi } from "./api";
 import { contentHash, fileLimit, pending, readLedger, type Ledger } from "./plan";
+import { codeOf, ledgerKey, load, resumeAccount, save, setAccount, useAccount } from "./session";
 
-type AccountState = {
-  account: Account | null;
-  methods?: Methods;
+type BackupState = {
   saving: boolean;
   lastSaved?: number;
   /** An error code, shown until a backup succeeds. */
@@ -14,37 +13,11 @@ type AccountState = {
   /** Names of projects that cannot be saved as they are. */
   blocked: string[];
 };
-export const useAccount = create<AccountState>()(() => ({ account: null, saving: false, blocked: [] }));
-
-const signedInKey = "btb.account";
-const ledgerKey = (id: string) => "btb.backup." + id;
-const store = (key: string, value: string | null) => {
-  try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* Private browsing can deny access. */ }
-};
-const load = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+export const useBackup = create<BackupState>()(() => ({ saving: false, blocked: [] }));
 
 const idle = Number((typeof window !== "undefined" && (window as { __btbBackupDelay?: number }).__btbBackupDelay) || 60000);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<void> | undefined;
-
-export const codeOf = (error: unknown) => error instanceof AccountError ? error.code : "network";
-
-export function setAccount(account: Account | null) {
-  const before = useAccount.getState().account?.id;
-  store(signedInKey, account ? "1" : null);
-  useAccount.setState({ account, ...(before === account?.id ? {} : {
-    problem: undefined, blocked: [], lastSaved: account ? readLedger(load(ledgerKey(account.id))).lastSaved : undefined,
-  }) });
-  if (!account) clearTimeout(timer);
-  else if (before !== account.id) schedule(Math.min(idle, 5000));
-}
-
-export async function refreshAccount() {
-  const { methods, account } = await accountApi.me();
-  useAccount.setState({ methods });
-  setAccount(account);
-  return account;
-}
 
 function schedule(delay = idle) {
   clearTimeout(timer);
@@ -62,9 +35,9 @@ async function run(manual: boolean) {
   const key = ledgerKey(account.id);
   let ledger = readLedger(load(key));
   // Read again each time: a project may be deleted while another one is being sent.
-  const keep = (change: (ledger: Ledger) => void) => { ledger = load(key) ? readLedger(load(key)) : ledger; change(ledger); store(key, JSON.stringify(ledger)); };
+  const keep = (change: (ledger: Ledger) => void) => { ledger = load(key) ? readLedger(load(key)) : ledger; change(ledger); save(key, JSON.stringify(ledger)); };
   const signedIn = () => useAccount.getState().account?.id === account.id;
-  useAccount.setState({ saving: true });
+  useBackup.setState({ saving: true });
   let problem: string | undefined;
   const blocked: string[] = [];
   try {
@@ -106,14 +79,20 @@ async function run(manual: boolean) {
     if (problem === "signed_out") { setAccount(null); return; }
     schedule(Math.max(idle, 5 * idle));
   } finally {
-    if (signedIn()) useAccount.setState({ saving: false, problem, blocked, lastSaved: ledger.lastSaved });
-    else useAccount.setState({ saving: false });
+    if (signedIn()) useBackup.setState({ saving: false, problem, blocked, lastSaved: ledger.lastSaved });
+    else useBackup.setState({ saving: false });
   }
 }
 
 /** Called once for the editor. People who never signed in cause no request. */
 export function startAccounts() {
   if (!ACCOUNTS) return;
+  useAccount.subscribe(({ account }, { account: before }) => {
+    if (account?.id !== before?.id) {
+      useBackup.setState({ problem: undefined, blocked: [], lastSaved: account ? readLedger(load(ledgerKey(account.id))).lastSaved : undefined });
+      schedule(Math.min(idle, 5000));
+    } else if (account?.autoBackup !== before?.autoBackup) schedule();
+  });
   useEditor.subscribe((state, before) => {
     const { account } = useAccount.getState();
     if (!account) return;
@@ -124,17 +103,12 @@ export function startAccounts() {
       if (gone.length) {
         const ledger = readLedger(load(ledgerKey(account.id)));
         ledger.removed.push(...gone.map(row => row.id).filter(id => ledger.sent[id] && !ledger.removed.includes(id)));
-        store(ledgerKey(account.id), JSON.stringify(ledger));
+        save(ledgerKey(account.id), JSON.stringify(ledger));
         schedule();
       }
     }
     if (state.config !== before.config || state.lang !== before.lang || state.projects !== before.projects || state.saveStates !== before.saveStates) schedule();
   });
-  window.addEventListener("online", () => { if (useAccount.getState().problem === "network") schedule(Math.min(idle, 5000)); });
-  if (load(signedInKey)) void refreshAccount().catch(() => undefined);
-}
-
-export function forgetAccount(id: string) {
-  store(ledgerKey(id), null);
-  setAccount(null);
+  window.addEventListener("online", () => { if (useBackup.getState().problem === "network") schedule(Math.min(idle, 5000)); });
+  void resumeAccount();
 }

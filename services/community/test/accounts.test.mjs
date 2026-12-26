@@ -1,6 +1,9 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
+import JSZip from "jszip";
 import { createApp } from "../app.mjs";
+import { cleanup } from "../storage.mjs";
+import { issueMeta } from "../issue.mjs";
 import { connect, database } from "../accounts/db.mjs";
 import { displayName, biography } from "../accounts/names.mjs";
 import { codeMail, mailLocales } from "../accounts/mail.mjs";
@@ -22,7 +25,7 @@ const apps = [];
 const logs = [];
 for (const level of ["error", "warn", "log"]) vi.spyOn(console, level).mockImplementation((...row) => logs.push(row.join(" ")));
 
-beforeEach(() => db.query("truncate accounts, identities, sessions, login_codes, project_backups, dead_files"));
+beforeEach(() => db.query("truncate accounts, identities, sessions, login_codes, project_backups, dead_files, submissions, claims, favorites"));
 afterEach(async () => { for (const app of apps.splice(0)) await app.close(); });
 afterAll(() => db.close());
 
@@ -31,7 +34,28 @@ async function service({ env = {}, database: source = db } = {}) {
   let ip = 0;
   const files = new Map(), mails = [], hooks = [], calls = [];
   const world = { mailStatus: 200, captcha: true, discordUser: { id: "111222333", username: "miner", global_name: "Miner Joe" }, tokenStatus: 200, putFails: false };
+  const issues = new Map(), releases = new Set(), objects = new Map();
+  const api = async (path, method = "GET", data) => {
+    if (world.githubDown) throw Error("github");
+    if (path === "issues" && method === "POST") {
+      const issue = { ...data, number: issues.size + 1, state: "open", html_url: "https://github.test/" + (issues.size + 1), created_at: "2026-12-20T00:00:00Z", labels: data.labels.map((name) => ({ name })) };
+      issues.set(issue.number, issue);
+      return issue;
+    }
+    if (path.startsWith("releases/tags/")) return releases.has(path.slice(18)) ? { draft: false } : null;
+    const [, number, labels] = /^issues\/(\d+)(\/labels)?$/.exec(path);
+    const issue = issues.get(+number);
+    if (labels) issue.labels.push(...data.labels.map((name) => ({ name })));
+    else if (method === "PATCH") Object.assign(issue, data);
+    return structuredClone(issue);
+  };
+  const published = () => [...issues.values()].filter((i) => i.labels.some((l) => l.name === "approved") && !i.labels.some((l) => l.name === "removed"))
+    .map((i) => ({ id: issueMeta(i.body).id, title: issueMeta(i.body).title }));
   const store = {
+    put: async (id, name, bytes) => void objects.set(id + "/" + name, bytes), delete: async (id, name) => void objects.delete(id + "/" + name),
+    sign: async (id, name) => "https://bucket.test/" + id + "/" + name,
+    record: async (id) => JSON.parse(objects.get(id + "/record.json") ?? "null"),
+    async *old() { yield* [...objects.keys()].filter((key) => key.endsWith("/record.json")).map((key) => key.split("/")[0]); },
     readUses: async () => null, writeUses: async () => {},
     putFile: async (key, body) => { if (world.putFails) throw Error("bucket"); files.set(key, Buffer.from(body)); },
     getFile: async (key) => files.get(key) ?? null,
@@ -49,10 +73,11 @@ async function service({ env = {}, database: source = db } = {}) {
     if (hostname === "hook.test") { hooks.push(JSON.parse(init.body)); return new Response(null, { status: 204 }); }
     if (pathname === "/api/oauth2/token") return world.tokenStatus === 200 ? Response.json({ access_token: "discord-token" }) : new Response("", { status: world.tokenStatus });
     if (pathname === "/api/users/@me") return Response.json(world.discordUser);
-    return Response.json({ version: 1, items: [] });
+    if (world.indexDown) return new Response("", { status: 500 });
+    return Response.json({ version: 1, items: published() });
   };
   const shared = source && { ...source, close: async () => {} };
-  const app = createApp({ env: { ...settings, ...env }, store, db: shared, http, api: async () => { throw Error("unused"); }, clock: () => now });
+  const app = createApp({ env: { ...settings, ...env }, store, db: shared, http, api, clock: () => now });
   apps.push(app);
   await app.ready();
 
@@ -67,7 +92,7 @@ async function service({ env = {}, database: source = db } = {}) {
           ...(jar.size ? { cookie: [...jar].map((row) => row.join("=")).join("; ") } : {}),
           ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers,
         },
-        payload: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+        payload: body === undefined ? undefined : typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body),
       });
       for (const row of [res.headers["set-cookie"] ?? []].flat()) {
         expect(row).toMatch(/^__Host-btb_\w+=[^;]*; Path=\/; Max-Age=\d+; HttpOnly; Secure; SameSite=Lax$/);
@@ -91,10 +116,21 @@ async function service({ env = {}, database: source = db } = {}) {
       const params = new URLSearchParams({ state: to.searchParams.get("state"), code: "grant", ...query });
       return (await call("GET", "/api/auth/discord/callback?" + params)).headers.location;
     }
-    return { call, email, discord, code, jar, me: async () => (await call("GET", "/api/me")).body.account };
+    async function post({ title = "Book", author = "Someone", contact, captcha = "answer", origin = site } = {}) {
+      const form = new FormData();
+      form.set("meta", JSON.stringify({ type: "work", title, description: "Text", author, contact, language: "en_US", hasScripts: false, license: "CC0", requiredAddons: [] }));
+      if (captcha) form.set("hcaptchaToken", captcha);
+      form.set("mcaddon_pc", new Blob([pack]), "book.mcaddon");
+      form.set("screenshot_0", new Blob([Buffer.from("89504e470d0a1a0a", "hex")]), "a.png");
+      const request = new Request("https://x.test", { method: "POST", body: form });
+      return call("POST", "/api/submissions", Buffer.from(await request.arrayBuffer()), { "content-type": request.headers.get("content-type"), origin });
+    }
+    return { call, post, email, discord, code, jar, me: async () => (await call("GET", "/api/me")).body.account };
   }
-  return { app, store, files, mails, hooks, calls, world, browser, pass: (ms) => (now += ms), now: () => now, clock: () => now };
+  const mark = (id, ...names) => [...issues.values()].find((i) => issueMeta(i.body).id === id).labels.push(...names.map((name) => ({ name })));
+  return { api, issues, releases, objects, mark, app, store, files, mails, hooks, calls, world, browser, pass: (ms) => (now += ms), now: () => now, clock: () => now };
 }
+const pack = await new JSZip().file("BP/manifest.json", "{}").generateAsync({ type: "nodebuffer" });
 const project = (name = "Book", extra = {}) => ({ backupVersion: 4, name, config: { campaigns: [] }, lang: {}, view: { zoom: 1 }, blobs: [], ...extra });
 
 describe("email sign-in", () => {
@@ -431,7 +467,7 @@ describe("project backups", () => {
     s.world.putFails = false;
     await upkeep({ db, store: s.store, clock: () => s.now() + 2 * 3600000 });
     expect([...s.files.keys()].filter((key) => key.startsWith("backups/"))).toEqual([]);
-    expect(await db.query("select * from dead_files")).toEqual([]);
+    expect(await db.query("select * from dead_files, submissions, claims, favorites")).toEqual([]);
   });
 
   it("keeps the backups of a deleted project for 30 days, and longer once it is saved again", async () => {
@@ -452,6 +488,180 @@ describe("project backups", () => {
   });
 });
 
+describe("posts", () => {
+  const named = async (s, email, name) => {
+    const b = s.browser();
+    await b.email(email);
+    if (name) await b.call("PATCH", "/api/me", { name });
+    return b;
+  };
+  const mine = async (b) => (await b.call("GET", "/api/me/submissions")).body.submissions;
+
+  it("belong to the account, carry its name and need no captcha", async () => {
+    const s = await service();
+    const a = await named(s, "a@example.com");
+    expect((await a.post()).body.error).toBe("name_required");
+    await a.call("PATCH", "/api/me", { name: "Ada" });
+    s.world.captcha = false;
+    const { status, body, headers } = await a.post({ author: "Someone Else", captcha: "" });
+    expect([status, headers["access-control-allow-credentials"]]).toEqual([201, "true"]);
+    expect(issueMeta(s.issues.get(1).body).author).toBe("Ada");
+    expect(JSON.stringify([...s.issues.values()])).not.toContain((await a.me()).id);
+    expect(await mine(a)).toMatchObject([{ id: body.id, title: "Book", status: "pending" }]);
+    expect((await s.browser().post()).body.error).toBe("captcha_failed");
+    // The old address can post, but never for an account.
+    s.world.captcha = true;
+    expect((await a.post({ origin: "https://zanesu154-rgb.github.io" })).status).toBe(201);
+    expect(await mine(a)).toHaveLength(1);
+  });
+
+  it("fail instead of becoming anonymous when the database is down", async () => {
+    const down = database({ query: async () => { throw Object.assign(Error("x"), { code: "ECONNREFUSED" }); } });
+    const s = await service({ database: down }), b = s.browser();
+    expect((await b.post()).status).toBe(201);
+    b.jar.set("__Host-btb_session", "x");
+    expect((await b.post()).body.error).toBe("accounts_unavailable");
+    expect(s.issues.size).toBe(1);
+  });
+
+  it("can be withdrawn by their owner only, which deletes the files at once", async () => {
+    const s = await service();
+    const a = await named(s, "a@example.com", "Ada"), b = await named(s, "b@example.com", "Bob");
+    const { id } = (await a.post({ contact: "a@example.com" })).body;
+    expect((await b.call("POST", `/api/me/submissions/${id}/withdraw`, {})).status).toBe(404);
+    expect(await mine(b)).toEqual([]);
+    s.world.githubDown = true;
+    expect((await a.call("POST", `/api/me/submissions/${id}/withdraw`, {})).body.error).toBe("upstream_failed");
+    expect(s.objects.size).toBe(3);
+    s.world.githubDown = false;
+    expect((await a.call("POST", `/api/me/submissions/${id}/withdraw`, {})).body).toEqual({ status: "removed" });
+    expect([...s.objects.keys()]).toEqual([id + "/record.json"]);
+    expect(s.objects.get(id + "/record.json")).toBe('{"issueNumber":1,"files":[]}');
+    expect((await mine(a))[0].status).toBe("removed");
+  });
+
+  it("are found again through the verified contact address", async () => {
+    const s = await service();
+    const { id } = (await s.browser().post({ contact: "Ada@Example.com" })).body;
+    expect(JSON.stringify(await db.query("select * from submissions"))).not.toMatch(/example/i);
+    expect(await mine(await named(s, "b@example.com"))).toEqual([]);
+    const a = await named(s, "ada@example.com");
+    expect((await mine(a)).map((row) => row.id)).toEqual([id]);
+    // Linking the address works too, and an owned post is never taken.
+    const second = (await s.browser().post({ contact: "c@example.com" })).body.id;
+    const c = s.browser();
+    await c.discord();
+    await c.email("c@example.com", "link");
+    expect((await mine(c)).map((row) => row.id)).toEqual([second]);
+  });
+
+  it("can be claimed by hand, without showing an address", async () => {
+    const s = await service();
+    const { id } = (await s.browser().post()).body;
+    const a = await named(s, "a@example.com", "Ada"), b = await named(s, "b@example.com", "Bob");
+    s.hooks.length = 0;
+    expect((await a.call("POST", "/api/me/claims", { id: "f".repeat(32) })).status).toBe(404);
+    for (let i = 0; i < 2; i++) expect((await a.call("POST", "/api/me/claims", { id, note: "It is <@1> mine" })).body).toEqual({ ok: true });
+    expect(s.hooks).toHaveLength(1);
+    const text = JSON.stringify(s.hooks);
+    expect(text).toContain((await a.me()).id);
+    expect(text).not.toMatch(/example\.com|[^\\]<@/);
+    expect((await a.call("GET", "/api/me/submissions")).body).toEqual({ submissions: [], claims: [id] });
+    await admin(db, s.store, s.api, ["claim", id, (await a.me()).id]);
+    expect((await a.call("GET", "/api/me/submissions")).body).toMatchObject({ submissions: [{ id, title: "Book" }], claims: [] });
+    expect((await b.call("POST", "/api/me/claims", { id })).body.error).toBe("claim_taken");
+    await admin(db, s.store, s.api, ["unclaim", id]);
+    expect(await mine(a)).toEqual([]);
+    for (let i = 0; i < 2; i++) await b.call("POST", "/api/me/claims", { id: (await s.browser().post()).body.id });
+    const more = [];
+    for (let i = 0; i < 2; i++) more.push((await b.call("POST", "/api/me/claims", { id: (await s.browser().post()).body.id })).body.error);
+    expect(more).toEqual([undefined, "rate_limited"]);
+  });
+
+  it("show their author only once published", async () => {
+    const s = await service(), a = await named(s, "a@example.com", "Ada"), visitor = s.browser();
+    const { id } = (await a.post()).body;
+    const waiting = (await a.post({ title: "Second" })).body.id;
+    const account = (await a.me()).id;
+    const authors = async () => (await visitor.call("GET", "/api/authors")).body;
+    expect(await authors()).toEqual({ items: {}, names: {} });
+    expect((await visitor.call("GET", "/api/users/" + account)).status).toBe(404);
+    s.mark(id, "approved");
+    s.pass(2 * minute);
+    await a.call("PATCH", "/api/me", { name: "Ada L", bio: "Hi" });
+    expect(await authors()).toEqual({ items: { [id]: account }, names: { [account]: "Ada L" } });
+    const page = await visitor.call("GET", "/api/users/" + account);
+    expect(page.body).toEqual({ id: account, name: "Ada L", bio: "Hi", items: [id] });
+    expect(page.text).not.toContain(waiting);
+    await admin(db, s.store, s.api, ["disable", account]);
+    expect(await authors()).toEqual({ items: {}, names: {} });
+  });
+
+  it("are settled before the account is deleted", async () => {
+    for (const choice of ["keep", "remove"]) {
+      await db.query("truncate accounts, identities, sessions, login_codes, project_backups, dead_files, submissions, claims, favorites");
+      const s = await service(), a = await named(s, "a@example.com", "Ada");
+      const [live, waiting] = [(await a.post({ contact: "a@example.com" })).body.id, (await a.post({ title: "Two", contact: "a@example.com" })).body.id];
+      s.mark(live, "approved");
+      expect((await a.call("DELETE", "/api/me", {})).body.error).toBe("choose_submissions");
+      s.world.githubDown = true;
+      expect((await a.call("DELETE", "/api/me", { submissions: choice })).body.error).toBe("upstream_failed");
+      s.world.githubDown = false;
+      expect((await a.me()).name).toBe("Ada");
+      expect((await a.call("DELETE", "/api/me", { submissions: choice })).body).toEqual({ ok: true });
+      const [one, two] = [...s.issues.values()];
+      for (const issue of [one, two]) {
+        expect(issue.body).not.toContain("Ada");
+        expect(issueMeta(issue.body)).toMatchObject({ author: "Anonymous", description: "Text" });
+      }
+      const labels = [one, two].map((issue) => issue.labels.map((l) => l.name).slice(2));
+      expect(labels).toEqual(choice === "keep" ? [["approved", "refresh"], []] : [["approved", "removed"], ["removed"]]);
+      expect(s.objects.has(waiting + "/mcaddon_pc.mcaddon")).toBe(choice === "keep");
+      expect([...s.objects.entries()].filter(([key]) => key.endsWith("record.json")).map((row) => row[1]).join()).not.toMatch(/Ada|example/);
+      s.pass(2 * minute);
+      await a.email("a@example.com");
+      expect(await mine(a)).toEqual([]);
+    }
+  });
+
+  it("lose their files after 30 days once GitHub has them, and at once with the owner's command", async () => {
+    const s = await service(), ids = [];
+    for (const title of ["pending", "live", "stuck", "refused"]) ids.push((await s.browser().post({ title, contact: "a@example.com" })).body.id);
+    s.mark(ids[1], "approved"); s.mark(ids[2], "approved"); s.mark(ids[3], "rejected");
+    s.releases.add(ids[1]);
+    const left = () => ids.map((id) => [...s.objects.keys()].filter((key) => key.startsWith(id)).length);
+    expect(await admin(db, s.store, s.api, ["clean"])).toBe("Posts cleaned: 1");
+    expect(left()).toEqual([3, 3, 3, 1]);
+    expect(await cleanup(s.store, s.api)).toBe(1);
+    expect(left()).toEqual([3, 1, 3, 1]);
+    expect(s.objects.get(ids[1] + "/record.json")).toContain("a@example.com");
+    expect(s.objects.get(ids[3] + "/record.json")).not.toContain("a@example.com");
+  });
+});
+
+describe("favorites", () => {
+  it("hold up to 500 published items and stay when one is removed", async () => {
+    const s = await service(), a = s.browser();
+    await a.email("a@example.com");
+    const { id } = (await s.browser().post()).body;
+    expect((await a.call("PUT", "/api/me/favorites/" + id)).status).toBe(404);
+    s.mark(id, "approved");
+    s.pass(2 * minute);
+    for (let i = 0; i < 2; i++) expect((await a.call("PUT", "/api/me/favorites/" + id)).body).toEqual({ ok: true });
+    s.mark(id, "removed");
+    s.pass(2 * minute);
+    expect((await a.call("GET", "/api/me/favorites")).body.favorites).toMatchObject([{ id, title: "Book" }]);
+    await a.call("DELETE", "/api/me/favorites/" + id);
+    const account = (await a.me()).id;
+    await db.query("insert into favorites select $1, 'x' || n, 't', n from generate_series(1, 500) n", [account]);
+    const next = (await s.browser().post()).body.id;
+    s.mark(next, "approved");
+    s.pass(2 * minute);
+    expect((await a.call("PUT", "/api/me/favorites/" + next)).body.error).toBe("favorites_full");
+    expect((await a.call("GET", "/api/me/favorites")).body.favorites).toHaveLength(500);
+  });
+});
+
 describe("running the service", () => {
   it("copies the tables every day, keeps seven copies and restores into an empty database only", async () => {
     const s = await service(), b = s.browser();
@@ -463,7 +673,7 @@ describe("running the service", () => {
     expect(copies).toHaveLength(7);
     expect(s.files.get(copies[0]).toString()).not.toMatch(/sessions|login_codes/);
     await expect(restore({ db, store: s.store }, "2026-12-30")).rejects.toThrow();
-    await db.query("truncate accounts, identities, sessions, login_codes, project_backups, dead_files");
+    await db.query("truncate accounts, identities, sessions, login_codes, project_backups, dead_files, submissions, claims, favorites");
     expect(await restore({ db, store: s.store }, "2026-12-30")).toBe(1);
     expect((await b.email("a@example.com")).body.created).toBe(false);
     expect((await b.me()).id).toBe(id);
@@ -474,16 +684,16 @@ describe("running the service", () => {
     const s = await service(), b = s.browser();
     await b.email("a@example.com");
     await b.call("PATCH", "/api/me", { name: "Ada" });
-    const [found] = await admin(db, s.store, ["find", "A@example.com"]);
+    const [found] = await admin(db, s.store, null, ["find", "A@example.com"]);
     expect(found).toMatchObject({ name: "Ada", methods: "email", disabled: false });
-    await admin(db, s.store, ["disable", found.id]);
+    await admin(db, s.store, null, ["disable", found.id]);
     expect(await b.me()).toBe(null);
     s.pass(2 * minute);
     expect((await b.email("a@example.com")).body.error).toBe("account_disabled");
-    await admin(db, s.store, ["enable", found.id]);
+    await admin(db, s.store, null, ["enable", found.id]);
     s.pass(2 * minute);
     expect((await b.email("a@example.com")).status).toBe(200);
-    await expect(admin(db, s.store, ["disable", "nobody"])).rejects.toThrow();
+    await expect(admin(db, s.store, null, ["disable", "nobody"])).rejects.toThrow();
   });
 
   it("keeps the public routes when the database is down or not set", async () => {

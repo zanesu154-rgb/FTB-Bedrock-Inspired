@@ -14,12 +14,14 @@
           "投稿到社区时",
           "作品名称、简介、署名、截图和文件通过审核后公开。",
           "联系邮箱只有站长能看到，只用来沟通审核。",
-          "IP 地址只用来限制次数，留在内存里，不写入数据库。模板使用次数用不可还原的编号去重，保留 24 小时。"
+          "IP 地址只用来限制次数，留在内存里，不写入数据库。模板使用次数用不可还原的编号去重，保留 24 小时。",
+          "上传的原始文件存在 Railway。你自己撤回或下架时立即删除，其他情况在投稿 30 天后删除。通过审核的作品由 GitHub 公开提供。"
         ],
         [
           "登录后存的内容",
           "你的邮箱，或者 Discord 用户编号。",
           "显示名称、设置、账号创建时间和登录时间。用 Discord 登录时，会用你的 Discord 名称预填显示名称。",
+          "你的投稿、收藏和简介。名称、简介和已上架的作品会公开在作者主页，收藏只有你能看到。",
           "一个保持登录的 Cookie，只用于登录。",
           "不读取你的 Discord 邮箱、好友和服务器，也不保存 Discord 的登录凭据。"
         ],
@@ -33,7 +35,8 @@
           "登录状态：30 天不用就失效。",
           "验证码记录：2 天。",
           "云备份：每个项目最近 5 份，加最近 7 天每天 1 份。在编辑器里删除项目后，云端再留 30 天。",
-          "注销账号：账号和全部云备份立即删除。每天的数据库副本最多再留 7 天，里面有邮箱或 Discord 编号，没有项目内容。"
+          "注销账号：账号和全部云备份立即删除。每天的数据库副本最多再留 7 天，里面有邮箱或 Discord 编号，没有项目内容。",
+          "注销时可以选择把投稿一起下架，或保留作品并去掉署名。GitHub 会保留审核单的修改记录，旧署名在那里仍能查到。"
         ],
         [
           "用到的服务",
@@ -74,12 +77,14 @@
           "When you post to the community",
           "The title, description, credit, screenshots and files become public after review.",
           "Only the site owner sees your contact email. It is used only to talk about the review.",
-          "Your IP address is used only to limit requests. It stays in memory and is not written to the database. Template uses are counted with a code that cannot be turned back into your address, kept for 24 hours."
+          "Your IP address is used only to limit requests. It stays in memory and is not written to the database. Template uses are counted with a code that cannot be turned back into your address, kept for 24 hours.",
+          "The files you upload are stored on Railway. They are deleted at once if you take the post down yourself, and otherwise 30 days after you posted. GitHub serves approved work to everyone."
         ],
         [
           "What an account stores",
           "Your email address, or your Discord user ID.",
           "Your display name, settings, and the times you created the account and signed in. If you use Discord, your Discord name is filled in as the display name.",
+          "Your posts, favorites and the text about you. Your name, that text and your published work are shown on your author page. Only you see your favorites.",
           "One cookie that keeps you signed in. It has no other use.",
           "We do not read your Discord email, friends or servers, and we do not keep Discord access."
         ],
@@ -93,7 +98,8 @@
           "Sign-in: ends after 30 days without use.",
           "Records of sign-in codes: 2 days.",
           "Cloud backups: the last 5 of each project, plus one a day for 7 days. If you delete a project in the editor, its backups stay for 30 more days.",
-          "Deleting your account removes the account and all cloud backups at once. Daily copies of the database stay for up to 7 more days. They hold your email or Discord ID, but no project content."
+          "Deleting your account removes the account and all cloud backups at once. Daily copies of the database stay for up to 7 more days. They hold your email or Discord ID, but no project content.",
+          "When you delete your account, you choose to take your posts down, or to keep them without your name. GitHub keeps the edit history of reviews, so the old name can still be found there."
         ],
         [
           "Services we use",
@@ -134,12 +140,14 @@
           "コミュニティに投稿するとき",
           "タイトル、説明、作者名、スクリーンショット、ファイルは、審査のあと公開されます。",
           "連絡用メールアドレスを見られるのはサイト管理者だけで、審査の連絡にだけ使います。",
-          "IP アドレスは回数の制限にだけ使い、メモリ上に置くだけでデータベースには書き込みません。テンプレートの使用回数は、元に戻せない番号で重複を除き、その番号を 24 時間保存します。"
+          "IP アドレスは回数の制限にだけ使い、メモリ上に置くだけでデータベースには書き込みません。テンプレートの使用回数は、元に戻せない番号で重複を除き、その番号を 24 時間保存します。",
+          "アップロードしたファイルは Railway に保存します。自分で取り下げるとすぐに、それ以外は投稿の 30 日後に削除します。承認された作品は GitHub から公開されます。"
         ],
         [
           "アカウントに保存するもの",
           "メールアドレス、または Discord のユーザー ID。",
           "表示名、設定、アカウントの作成日時とログイン日時。Discord でログインすると、Discord の名前が表示名に入ります。",
+          "投稿、お気に入り、自己紹介。表示名、自己紹介、公開中の作品は作者ページで公開されます。お気に入りは自分だけが見られます。",
           "ログインを保つための Cookie が 1 つ。ほかの用途には使いません。",
           "Discord のメールアドレス、フレンド、サーバーは読み取りません。Discord の認証情報も保存しません。"
         ],
@@ -153,7 +161,8 @@
           "ログイン状態：30 日間使わないと切れます。",
           "確認コードの記録：2 日。",
           "クラウドバックアップ：プロジェクトごとに最新の 5 件と、直近 7 日間の 1 日 1 件。エディターでプロジェクトを削除しても、さらに 30 日間残ります。",
-          "アカウントを削除すると、アカウントとすべてのクラウドバックアップがすぐに消えます。毎日のデータベースのコピーは最長 7 日間残ります。メールアドレスか Discord ID を含みますが、プロジェクトの内容は含みません。"
+          "アカウントを削除すると、アカウントとすべてのクラウドバックアップがすぐに消えます。毎日のデータベースのコピーは最長 7 日間残ります。メールアドレスか Discord ID を含みますが、プロジェクトの内容は含みません。",
+          "アカウントを削除するとき、投稿をすべて取り下げるか、作者名を外して残すかを選べます。GitHub には審査記録の変更履歴が残るため、以前の名前はそこで確認できます。"
         ],
         [
           "利用しているサービス",
@@ -194,12 +203,14 @@
           "커뮤니티에 올릴 때",
           "제목, 설명, 작성자 이름, 스크린샷, 파일은 검토 후 공개됩니다.",
           "연락용 이메일은 사이트 운영자만 볼 수 있으며 검토 연락에만 씁니다.",
-          "IP 주소는 요청 횟수를 제한하는 데만 쓰고, 메모리에만 두며 데이터베이스에 기록하지 않습니다. 템플릿 사용 횟수는 되돌릴 수 없는 번호로 중복을 거르며, 이 번호는 24시간 보관합니다."
+          "IP 주소는 요청 횟수를 제한하는 데만 쓰고, 메모리에만 두며 데이터베이스에 기록하지 않습니다. 템플릿 사용 횟수는 되돌릴 수 없는 번호로 중복을 거르며, 이 번호는 24시간 보관합니다.",
+          "올린 파일은 Railway에 저장합니다. 직접 내리면 바로, 그 밖에는 게시 30일 후 삭제합니다. 승인된 작품은 GitHub에서 공개로 제공합니다."
         ],
         [
           "계정에 저장하는 내용",
           "이메일 주소 또는 Discord 사용자 ID.",
           "표시 이름, 설정, 계정을 만든 시각과 로그인한 시각. Discord로 로그인하면 Discord 이름이 표시 이름으로 들어갑니다.",
+          "게시물, 즐겨찾기, 소개. 이름, 소개, 공개된 작품은 작성자 페이지에 공개됩니다. 즐겨찾기는 나만 볼 수 있습니다.",
           "로그인을 유지하는 쿠키 하나. 다른 용도로 쓰지 않습니다.",
           "Discord 이메일, 친구, 서버를 읽지 않으며 Discord 인증 정보도 보관하지 않습니다."
         ],
@@ -213,7 +224,8 @@
           "로그인 상태: 30일 동안 쓰지 않으면 끝납니다.",
           "인증 코드 기록: 2일.",
           "클라우드 백업: 프로젝트마다 최근 5개와 최근 7일간 하루 1개. 편집기에서 프로젝트를 삭제해도 30일 더 보관합니다.",
-          "계정을 삭제하면 계정과 모든 클라우드 백업이 바로 삭제됩니다. 매일 만드는 데이터베이스 사본은 최대 7일 더 남습니다. 이메일이나 Discord ID는 있지만 프로젝트 내용은 없습니다."
+          "계정을 삭제하면 계정과 모든 클라우드 백업이 바로 삭제됩니다. 매일 만드는 데이터베이스 사본은 최대 7일 더 남습니다. 이메일이나 Discord ID는 있지만 프로젝트 내용은 없습니다.",
+          "계정을 삭제할 때 게시물을 모두 내리거나, 이름을 빼고 남길 수 있습니다. GitHub에 검토 기록의 수정 내역이 남아 이전 이름을 볼 수 있습니다."
         ],
         [
           "사용하는 서비스",
@@ -254,12 +266,14 @@
           "Khi đăng lên cộng đồng",
           "Tên, mô tả, tên tác giả, ảnh chụp và tệp sẽ công khai sau khi được duyệt.",
           "Chỉ chủ trang thấy email liên hệ và chỉ dùng để trao đổi về việc duyệt bài.",
-          "Địa chỉ IP chỉ dùng để giới hạn số lần gửi, chỉ nằm trong bộ nhớ và không ghi vào cơ sở dữ liệu. Lượt dùng mẫu được đếm bằng một mã không thể đổi ngược, mã này giữ 24 giờ."
+          "Địa chỉ IP chỉ dùng để giới hạn số lần gửi, chỉ nằm trong bộ nhớ và không ghi vào cơ sở dữ liệu. Lượt dùng mẫu được đếm bằng một mã không thể đổi ngược, mã này giữ 24 giờ.",
+          "Tệp bạn tải lên được lưu trên Railway. Tệp bị xóa ngay nếu bạn tự gỡ bài, còn lại sẽ bị xóa sau 30 ngày kể từ khi đăng. GitHub cung cấp công khai các tác phẩm đã duyệt."
         ],
         [
           "Tài khoản lưu những gì",
           "Địa chỉ email hoặc ID người dùng Discord của bạn.",
           "Tên hiển thị, cài đặt, thời điểm tạo tài khoản và đăng nhập. Nếu dùng Discord, tên Discord sẽ được điền làm tên hiển thị.",
+          "Bài đăng, mục yêu thích và phần giới thiệu của bạn. Tên, phần giới thiệu và tác phẩm đã đăng hiện công khai trên trang tác giả. Chỉ bạn thấy mục yêu thích.",
           "Một cookie để giữ trạng thái đăng nhập, không dùng vào việc khác.",
           "Chúng tôi không đọc email, bạn bè hay máy chủ Discord của bạn và không giữ quyền truy cập Discord."
         ],
@@ -273,7 +287,8 @@
           "Đăng nhập: hết hạn sau 30 ngày không dùng.",
           "Bản ghi mã đăng nhập: 2 ngày.",
           "Sao lưu đám mây: 5 bản gần nhất của mỗi dự án, cộng thêm mỗi ngày 1 bản trong 7 ngày. Khi bạn xóa dự án trong trình chỉnh sửa, bản sao lưu được giữ thêm 30 ngày.",
-          "Khi xóa tài khoản, tài khoản và mọi bản sao lưu đám mây bị xóa ngay. Bản sao cơ sở dữ liệu hằng ngày còn lại tối đa 7 ngày nữa, có email hoặc ID Discord nhưng không có nội dung dự án."
+          "Khi xóa tài khoản, tài khoản và mọi bản sao lưu đám mây bị xóa ngay. Bản sao cơ sở dữ liệu hằng ngày còn lại tối đa 7 ngày nữa, có email hoặc ID Discord nhưng không có nội dung dự án.",
+          "Khi xóa tài khoản, bạn chọn gỡ hết bài đăng, hoặc giữ lại nhưng bỏ tên bạn. GitHub giữ lịch sử chỉnh sửa của bài duyệt nên vẫn tìm được tên cũ ở đó."
         ],
         [
           "Dịch vụ được dùng",
@@ -314,12 +329,14 @@
           "Когда вы публикуете работу",
           "Название, описание, имя автора, снимки и файлы становятся общедоступными после проверки.",
           "Почту для связи видит только владелец сайта. Она нужна только для вопросов о проверке.",
-          "IP-адрес используется только для ограничения числа запросов. Он остаётся в памяти и не записывается в базу данных. Использования шаблонов считаются по коду, из которого нельзя получить адрес. Код хранится 24 часа."
+          "IP-адрес используется только для ограничения числа запросов. Он остаётся в памяти и не записывается в базу данных. Использования шаблонов считаются по коду, из которого нельзя получить адрес. Код хранится 24 часа.",
+          "Загруженные файлы хранятся на Railway. Если вы снимаете публикацию сами, они удаляются сразу, в остальных случаях — через 30 дней после отправки. Одобренные работы открыто раздаёт GitHub."
         ],
         [
           "Что хранит аккаунт",
           "Адрес почты или ваш идентификатор в Discord.",
           "Имя, настройки, время создания аккаунта и время входов. При входе через Discord имя берётся оттуда.",
+          "Ваши публикации, избранное и текст о себе. Имя, этот текст и опубликованные работы видны на странице автора. Избранное видите только вы.",
           "Один файл cookie, который сохраняет вход. Для другого он не используется.",
           "Мы не читаем вашу почту, друзей и серверы в Discord и не храним доступ к Discord."
         ],
@@ -333,7 +350,8 @@
           "Вход: заканчивается через 30 дней без использования.",
           "Записи о кодах входа: 2 дня.",
           "Облачные копии: 5 последних для каждого проекта и по одной за каждый из 7 дней. Если удалить проект в редакторе, копии останутся ещё на 30 дней.",
-          "При удалении аккаунта он и все облачные копии удаляются сразу. Ежедневные копии базы данных хранятся ещё до 7 дней. В них есть почта или идентификатор Discord, но нет содержимого проектов."
+          "При удалении аккаунта он и все облачные копии удаляются сразу. Ежедневные копии базы данных хранятся ещё до 7 дней. В них есть почта или идентификатор Discord, но нет содержимого проектов.",
+          "При удалении аккаунта можно снять все публикации или оставить их без вашего имени. GitHub хранит историю правок, поэтому прежнее имя там всё ещё можно найти."
         ],
         [
           "Какие службы мы используем",
@@ -374,12 +392,14 @@
           "Quand vous publiez dans la communauté",
           "Le titre, la description, le nom d'auteur, les captures et les fichiers deviennent publics après vérification.",
           "Seul le responsable du site voit votre e-mail de contact. Il ne sert qu'à parler de la vérification.",
-          "Votre adresse IP sert seulement à limiter le nombre de demandes. Elle reste en mémoire et n'est pas écrite dans la base de données. Les utilisations de modèles sont comptées avec un code qui ne permet pas de retrouver l'adresse, gardé 24 heures."
+          "Votre adresse IP sert seulement à limiter le nombre de demandes. Elle reste en mémoire et n'est pas écrite dans la base de données. Les utilisations de modèles sont comptées avec un code qui ne permet pas de retrouver l'adresse, gardé 24 heures.",
+          "Les fichiers envoyés sont conservés chez Railway. Ils sont supprimés tout de suite si vous retirez vous-même la publication, sinon 30 jours après l'envoi. GitHub fournit publiquement les créations approuvées."
         ],
         [
           "Ce que contient un compte",
           "Votre adresse e-mail ou votre identifiant Discord.",
           "Votre nom affiché, vos réglages, la date de création du compte et celles de vos connexions. Avec Discord, votre nom Discord devient le nom affiché.",
+          "Vos publications, vos favoris et votre présentation. Votre nom, ce texte et vos créations publiées figurent sur votre page d'auteur. Vous seul voyez vos favoris.",
           "Un cookie qui vous garde connecté. Il n'a pas d'autre usage.",
           "Nous ne lisons ni votre e-mail Discord, ni vos amis, ni vos serveurs, et nous ne gardons aucun accès à Discord."
         ],
@@ -393,7 +413,8 @@
           "Connexion : elle prend fin après 30 jours sans utilisation.",
           "Traces des codes de connexion : 2 jours.",
           "Sauvegardes en ligne : les 5 dernières de chaque projet, plus une par jour pendant 7 jours. Si vous supprimez un projet dans l'éditeur, ses sauvegardes restent encore 30 jours.",
-          "Si vous supprimez votre compte, le compte et toutes les sauvegardes en ligne sont effacés immédiatement. Les copies quotidiennes de la base de données restent encore 7 jours au plus. Elles contiennent votre e-mail ou votre identifiant Discord, mais aucun contenu de projet."
+          "Si vous supprimez votre compte, le compte et toutes les sauvegardes en ligne sont effacés immédiatement. Les copies quotidiennes de la base de données restent encore 7 jours au plus. Elles contiennent votre e-mail ou votre identifiant Discord, mais aucun contenu de projet.",
+          "En supprimant votre compte, vous choisissez de retirer vos publications ou de les garder sans votre nom. GitHub garde l'historique des vérifications, l'ancien nom y reste donc visible."
         ],
         [
           "Services utilisés",
@@ -434,12 +455,14 @@
           "Quando você publica na comunidade",
           "O título, a descrição, o nome do autor, as capturas e os arquivos ficam públicos depois da análise.",
           "Só o dono do site vê o seu e-mail de contato. Ele serve apenas para falar sobre a análise.",
-          "O endereço IP serve apenas para limitar pedidos. Ele fica na memória e não é gravado no banco de dados. Os usos de modelos são contados com um código que não permite descobrir o endereço, guardado por 24 horas."
+          "O endereço IP serve apenas para limitar pedidos. Ele fica na memória e não é gravado no banco de dados. Os usos de modelos são contados com um código que não permite descobrir o endereço, guardado por 24 horas.",
+          "Os arquivos enviados ficam no Railway. São apagados na hora se você mesmo retirar a publicação e, nos outros casos, 30 dias depois do envio. O GitHub oferece publicamente os trabalhos aprovados."
         ],
         [
           "O que a conta guarda",
           "Seu e-mail ou seu ID de usuário do Discord.",
           "Seu nome exibido, as configurações, a data em que criou a conta e as datas em que entrou. Com o Discord, seu nome de lá é usado como nome exibido.",
+          "Suas publicações, favoritos e o texto sobre você. Seu nome, esse texto e os trabalhos publicados aparecem na sua página de autor. Só você vê os favoritos.",
           "Um cookie que mantém você conectado. Ele não tem outro uso.",
           "Não lemos seu e-mail, amigos ou servidores do Discord e não guardamos acesso ao Discord."
         ],
@@ -453,7 +476,8 @@
           "Sessão: termina depois de 30 dias sem uso.",
           "Registros dos códigos: 2 dias.",
           "Backups na nuvem: os 5 últimos de cada projeto e mais um por dia durante 7 dias. Se você excluir um projeto no editor, os backups ficam por mais 30 dias.",
-          "Ao excluir a conta, ela e todos os backups na nuvem são apagados na hora. As cópias diárias do banco de dados ficam por até mais 7 dias. Elas têm seu e-mail ou ID do Discord, mas nenhum conteúdo de projeto."
+          "Ao excluir a conta, ela e todos os backups na nuvem são apagados na hora. As cópias diárias do banco de dados ficam por até mais 7 dias. Elas têm seu e-mail ou ID do Discord, mas nenhum conteúdo de projeto.",
+          "Ao excluir a conta, você escolhe retirar as publicações ou mantê-las sem o seu nome. O GitHub guarda o histórico das análises, então o nome antigo ainda pode ser encontrado lá."
         ],
         [
           "Serviços que usamos",

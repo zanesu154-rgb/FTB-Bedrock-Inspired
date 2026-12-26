@@ -7,6 +7,11 @@ import { siteLanguages } from "../i18n/registry";
 import { useEditor } from "../store/editorStore";
 import { c, licenseName } from "./labels";
 import { Captcha } from "./Captcha";
+import { ACCOUNTS, accountApi } from "../account/api";
+import { settle } from "../account/AccountDialog";
+import { AccountPage, problemText, SignIn, useJobs } from "../account/parts";
+import { carry, refreshAccount, setAccount, useAccount } from "../account/session";
+import { publicUrl } from "../publicUrl";
 import { prepare, capture } from "./files";
 import {
   validAddonUrl,
@@ -70,6 +75,16 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
     [number, success] = useState(0);
   const [history, update] = useState(historyRows);
   const work = type === "work";
+  const account = useAccount((state) => state.account),
+    jobs = useJobs();
+  const [challenge, setChallenge] = useState(false),
+    [display, setDisplay] = useState("");
+  // The credit of a signed-in post is always the display name.
+  const credit = account ? (account.name ?? "") : author;
+  useEffect(() => {
+    if (account?.email) contact((value) => value || account.email!);
+    if (account && step === 6) go(0);
+  }, [account?.id]);
   const [hasArt] = useState(() =>
     s.packCatalog.packs.some((p) => Object.values(p.resources).some((r) => r.icon)),
   );
@@ -89,6 +104,14 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
       await job();
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
+      if (account && step === 3) {
+        // Without a valid session the service asks for the check for robots.
+        if (code === "captcha_failed") {
+          await refreshAccount().catch(() => setAccount(null));
+          return warn(problemText("signed_out"));
+        }
+        if (["name_required", "accounts_unavailable"].includes(code)) return warn(problemText(code));
+      }
       warn(
         code === "limits"
           ? c("limits")
@@ -104,7 +127,7 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
     type,
     title,
     description,
-    author,
+    author: credit,
     language,
     license,
     contact: email.trim() || undefined,
@@ -128,9 +151,9 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
     } else if (step === 3) {
       report(0);
       try {
-        const data = multipart(meta, files, images, rights, modify, token);
-        const row = await transfer(upload(data, report));
-        const rows = [{ ...row, title, status: "pending" as const }, ...historyRows()];
+        const data = multipart(meta, files, images, rights, modify, account ? null : token);
+        const row = await transfer(upload(data, report, !!account));
+        const rows = account ? historyRows() : [{ ...row, title, status: "pending" as const }, ...historyRows()];
         update(rows);
         if (!saveHistory(rows)) warn(c("history") + " · " + c("failed"));
         success(row.issueNumber);
@@ -151,8 +174,9 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
         invalidAddons ||
         length > 2000 ||
         !description.trim() ||
-        [title, author].some((v) => !v.replace(/<[^>]*>/g, "").trim()))) ||
-    (step === 3 && !token);
+        [title, credit].some((v) => !v.replace(/<[^>]*>/g, "").trim()))) ||
+    (step === 0 && !!account && !account.name) ||
+    (step === 3 && !token && !account);
   function check(label: string, value: boolean, set: (v: boolean) => void) {
     return (
       <label>
@@ -163,12 +187,12 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
   }
   return (
     <Modal
-      title={c(step === 5 ? "mine" : "submit")}
+      title={step === 6 ? t("account.signIn") : c(step === 5 ? "mine" : "submit")}
       busy={busy}
       onClose={close}
       onSubmit={() => void run(next)}
       hideCancel={step === 4 || historyOnly}
-      externalChallenge={step === 3}
+      externalChallenge={(step === 3 && !account) || (step === 6 && challenge)}
       footer={
         <>
           {step !== 0 && step !== 4 && (
@@ -179,7 +203,7 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
                 warn("");
                 setToken("");
                 if (historyOnly) close();
-                else go(step === 5 ? 0 : step - 1);
+                else go(step >= 5 ? 0 : step - 1);
               }}
             >
               {t("ui.back")}
@@ -190,7 +214,7 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
               {t("ui.close")}
             </button>
           ) : (
-            step !== 5 && (
+            step < 5 && (
               <button className="modal-action" disabled={disabled}>
                 {step === 3 ? c("submit") : t("ui.next")}
               </button>
@@ -202,9 +226,50 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
       <fieldset className="co-form" disabled={busy}>
         {step === 0 && (
           <>
-            <button type="button" onClick={() => go(5)}>
-              {c("history")}
-            </button>
+            {account ? (
+              <a href={publicUrl("community/#/mine")} target="_blank" rel="noreferrer">
+                {c("mine")}
+              </a>
+            ) : (
+              <button type="button" onClick={() => go(5)}>
+                {c("history")}
+              </button>
+            )}
+            {account?.name && <p>{t("account.postAs", { name: account.name })}</p>}
+            {account && !account.name && (
+              <div className="account">
+                {jobs.message}
+                <label className="field">
+                  {t("account.name")}
+                  <input maxLength={48} value={display} onChange={(e) => setDisplay(e.target.value)} />
+                </label>
+                <small>{t("account.nameFirst")}</small>
+                <button
+                  type="button"
+                  disabled={jobs.busy || !display.trim()}
+                  onClick={() =>
+                    jobs.clearly(async () => setAccount((await accountApi.update({ name: display })).account))
+                  }
+                >
+                  {t("account.save")}
+                </button>
+              </div>
+            )}
+            {ACCOUNTS && !account && (
+              <div className="co-bar">
+                <span>{t("account.postHint")}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    carry("btb.posting", "1");
+                    jobs.clearly(refreshAccount);
+                    go(6);
+                  }}
+                >
+                  {t("account.signIn")}
+                </button>
+              </div>
+            )}
             <label className="field">
               {c("type")}
               <select
@@ -316,7 +381,13 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
             </label>
             <label className="field">
               {c("author")}
-              <input required maxLength={80} value={author} onChange={(e) => sign(e.target.value)} />
+              <input
+                required
+                maxLength={80}
+                readOnly={!!account}
+                value={credit}
+                onChange={(e) => sign(e.target.value)}
+              />
             </label>
             <label className="field">
               {c("email")}
@@ -383,9 +454,9 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
         {step === 3 && (
           <>
             <p>
-              {title} · {author} · {licenseName(license)}
+              {title} · {credit} · {licenseName(license)}
             </p>
-            <Captcha key={attempt} set={setToken} />
+            {!account && <Captcha key={attempt} set={setToken} />}
             {busy && <progress max="100" value={progress} />}
           </>
         )}
@@ -393,6 +464,14 @@ export function Submit({ close, historyOnly = false }: { close: () => void; hist
           <strong>
             {c("sent")} · #{number}
           </strong>
+        )}
+        {step === 6 && (
+          <AccountPage.Provider value={{ page: "editor", locale: s.siteLocale, settle }}>
+            <div className="account">
+              {jobs.message}
+              <SignIn busy={jobs.busy} act={jobs.clearly} onChallenge={setChallenge} why={t("account.whyCommunity")} />
+            </div>
+          </AccountPage.Provider>
         )}
         {step === 5 &&
           (!history.length

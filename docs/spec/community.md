@@ -22,7 +22,7 @@
 ```
 
 - **接收端**：Railway 上的一个小型 Node 服务（作者已有 Hobby 订阅，服务常驻不休眠）。只做：校验、限流、人机验证、写存储桶、在内容仓库开 Issue，以及给 Action 提供带签名的临时下载链接。GitHub 令牌只存在服务的环境变量里，前端不接触。
-- **存储**：Railway 存储桶，私有，只放待审文件。审核通过后由 Action 把文件发布为内容仓库的 Release 附件，公开下载不经过 Railway；被拒或下架的待审文件定期清理（保留 30 天）。
+- **存储**：Railway 存储桶，私有，只放待审文件。审核通过后由 Action 把文件发布为内容仓库的 Release 附件，公开下载不经过 Railway；投稿满 30 天后清理（未处理的除外；已通过的先确认 Release 还在）。作者自己撤回或下架时立即清理，站长也可以用脚本提前清。
 - **内容仓库**：新建 `zanesu154-rgb/BTB-Community`（与主仓库分开，避免投稿刷屏主仓库的 Issue 和提交历史）。审核单是 Issue，公开正文仅含摘要与公开元数据，联系方式仅存于私有桶 record.json 并发送至私密审核频道。
 - **索引**：Action 在 Issue 加上 `approved` 标签时，发布 Release 附件并生成 `community/index.json`（标题、作者、类型、语言、所需附属包、预览图、附件链接、通过时间），发布到 BTB-Community 的 Pages；编辑器跨域读取（Pages 默认允许跨域 GET）。
 - **下架**：Issue 改为 `removed` 标签或关闭，Action 重建索引并删除对应 Release 附件。

@@ -12,6 +12,7 @@ export type Methods = { email: boolean; discord: boolean };
 export type Version = { id: string; size: number; at: number };
 export type CloudProject = { project: string; name: string; deleteAfter?: number; versions: Version[] };
 export type CloudBackups = { used: number; limit: number; projects: CloudProject[] };
+export type Post = { id: string; title: string; at: number; status: "pending" | "approved" | "rejected" | "removed" | null };
 export type Purpose = "login" | "link" | "confirm";
 
 export class AccountError extends Error {
@@ -22,7 +23,8 @@ async function request(method: string, path: string, body?: unknown, timeout = 2
   let response: Response;
   try {
     response = await fetch(ACCOUNTS + "/api/" + path, {
-      method, credentials: "include", cache: "no-store", signal: AbortSignal.timeout(timeout),
+      // The public lists do not take the cookie, and a browser may keep them for a minute.
+      method, ...(/^(me|auth)\b/.test(path) ? { credentials: "include", cache: "no-store" } as const : { credentials: "omit" } as const), signal: AbortSignal.timeout(timeout),
       ...(body === undefined ? {} : {
         headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body),
       }),
@@ -38,15 +40,22 @@ const at = (...parts: string[]) => "me/backups/" + parts.map(encodeURIComponent)
 
 export const accountApi = {
   me: () => json<{ methods: Methods; account: Account | null }>("GET", "me"),
-  update: (change: { name?: string; autoBackup?: boolean }) => json<{ account: Account }>("PATCH", "me", change),
+  update: (change: { name?: string; bio?: string; autoBackup?: boolean }) => json<{ account: Account }>("PATCH", "me", change),
   sendCode: (body: { email?: string; purpose: Purpose; locale: SiteLocale; captcha?: string }) =>
     json<{ challenge: string }>("POST", "auth/email/start", body, 30000),
   verifyCode: (challenge: string, code: string) => json<{ created: boolean }>("POST", "auth/email/verify", { challenge, code }),
-  discord: (purpose: Purpose) => `${ACCOUNTS}/api/auth/discord/start?purpose=${purpose}&page=editor`,
+  discord: (purpose: Purpose, page: "editor" | "community") => `${ACCOUNTS}/api/auth/discord/start?purpose=${purpose}&page=${page}`,
   signOut: (all = false) => json("POST", "auth/logout", { all }),
   unlink: (type: "email" | "discord") => json("DELETE", "me/identities/" + type),
   exportData: async () => (await request("GET", "me/export")).blob(),
-  remove: () => json("DELETE", "me"),
+  remove: (submissions: "remove" | "keep") => json("DELETE", "me", { submissions }, 280000),
+  submissions: () => json<{ submissions: Post[]; claims: string[] }>("GET", "me/submissions", undefined, 60000),
+  withdraw: (id: string) => json<{ status: Post["status"] }>("POST", `me/submissions/${id}/withdraw`, {}, 60000),
+  claim: (id: string, note: string) => json("POST", "me/claims", { id, note }),
+  favorites: () => json<{ favorites: { id: string; title: string; at: number }[] }>("GET", "me/favorites"),
+  favorite: (id: string, on: boolean) => json(on ? "PUT" : "DELETE", "me/favorites/" + id),
+  authors: () => json<{ items: Record<string, string>; names: Record<string, string> }>("GET", "authors"),
+  author: (id: string) => json<{ id: string; name: string; bio: string; items: string[] }>("GET", "users/" + encodeURIComponent(id)),
   backups: () => json<CloudBackups>("GET", "me/backups"),
   save: (project: string, text: string) => json<{ saved: boolean }>("PUT", at(project), text, 280000),
   read: async (project: string, version: string) => (await request("GET", at(project, version), undefined, 280000)).text(),

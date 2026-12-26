@@ -99,8 +99,8 @@ function fixture(captcha = true, discordStatus = 204) {
       };
       return Response.json(issue);
     }
-    if (path === "issues/7/labels/relink" && init.method === "DELETE") {
-      issue.labels = issue.labels.filter((l) => l.name !== "relink");
+    if (/^issues\/7\/labels\/(relink|refresh)$/.test(path) && init.method === "DELETE") {
+      issue.labels = issue.labels.filter((l) => l.name !== path.split("/").pop());
       return Response.json(issue.labels);
     }
     if (path === "issues/7") return Response.json(issue);
@@ -421,6 +421,19 @@ describe("community", () => {
     const f = fixture(captcha);
     expect((await f.submit(meta, { ...standard, ...files })).json()).toEqual({ error });
     expect(f.objects.size).toBe(0);
+  });
+  it("publishes a changed credit without a new review notice", async () => {
+    const f = fixture();
+    await f.submit();
+    f.issue.labels.push({ name: "approved" });
+    await review(7, env, f.http);
+    const notices = f.notifications.length;
+    f.issue.body = f.issue.body.replaceAll("Player", "Anonymous");
+    f.issue.labels.push({ name: "refresh" });
+    await review(7, { ...env, TRIGGER_LABEL: "refresh" }, f.http);
+    expect(f.index.items[0]).toMatchObject({ author: "Anonymous", downloads: { pc: expect.any(String) } });
+    expect(f.issue.labels.map((l) => l.name)).not.toContain("refresh");
+    expect(f.notifications).toHaveLength(notices);
   });
   it.each([204, 503])("removes relink only after private delivery (%s)", async (code) => {
     const f = fixture(true, code);
