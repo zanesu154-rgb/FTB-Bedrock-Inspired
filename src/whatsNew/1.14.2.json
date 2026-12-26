@@ -1,0 +1,62 @@
+{
+  "version": "1.14.2",
+  "date": "2026-12-26",
+  "items": {
+    "zh_CN": [
+      "社区页可以登录了。登录后投稿不用做人机验证，也能在「我的投稿」里查看状态和下载量，自己撤回或下架。",
+      "新增作者主页，显示你的名称、简介和已上架的作品。点作品的署名就能进去。",
+      "可以收藏作品和模板，只有你自己看得到。",
+      "以前投稿时填过邮箱的，用同一个邮箱登录，投稿会自动归到你的账号；没填的可以申请认领。",
+      "不登录也能投稿，和以前一样。"
+    ],
+    "en_US": [
+      "You can now sign in on the community page. Posting skips the robot check, and “My submissions” shows the status and downloads of your posts. You can withdraw them or take them down yourself.",
+      "New author pages show your name, a short text about you and your published work. Select the credit on any item to open one.",
+      "You can add works and templates to your favorites. Only you can see them.",
+      "If you gave an email when you posted before, sign in with it and those posts are added to your account. If not, you can claim them.",
+      "You can still post without signing in."
+    ],
+    "ja_JP": [
+      "コミュニティページでログインできるようになりました。投稿時のロボット確認が不要になり、「自分の投稿」で状態やダウンロード数を確認したり、自分で取り下げたりできます。",
+      "作者ページを追加しました。表示名、自己紹介、公開中の作品が表示されます。作品の作者名を押すと開きます。",
+      "作品やテンプレートをお気に入りに登録できます。自分だけが見られます。",
+      "以前の投稿でメールアドレスを入力していれば、同じアドレスでログインすると自動でアカウントに追加されます。入力していない場合は申請できます。",
+      "これまでどおり、ログインしなくても投稿できます。"
+    ],
+    "ko_KR": [
+      "커뮤니티 페이지에서 로그인할 수 있습니다. 게시할 때 로봇 확인이 필요 없고, 내 게시물의 상태와 다운로드 수를 보거나 직접 내릴 수 있습니다.",
+      "작성자 페이지가 생겼습니다. 이름, 소개, 공개된 작품이 표시됩니다. 작품의 작성자 이름을 누르면 열립니다.",
+      "작품과 템플릿을 즐겨찾기에 추가할 수 있습니다. 나만 볼 수 있습니다.",
+      "예전에 게시할 때 이메일을 적었다면 같은 이메일로 로그인하세요. 게시물이 계정에 자동으로 추가됩니다. 적지 않았다면 신청할 수 있습니다.",
+      "지금처럼 로그인하지 않고도 게시할 수 있습니다."
+    ],
+    "vi_VN": [
+      "Giờ bạn có thể đăng nhập ở trang cộng đồng. Khi đăng bài không cần xác minh robot, và bạn có thể xem trạng thái, lượt tải hoặc tự gỡ bài của mình.",
+      "Có trang tác giả mới, hiện tên, phần giới thiệu và tác phẩm đã đăng. Bấm vào tên tác giả của tác phẩm để mở.",
+      "Bạn có thể thêm tác phẩm và mẫu vào mục yêu thích. Chỉ bạn thấy được.",
+      "Nếu trước đây bạn đã điền email khi đăng, hãy đăng nhập bằng email đó, bài sẽ tự được thêm vào tài khoản. Nếu không, bạn có thể gửi yêu cầu nhận bài.",
+      "Bạn vẫn có thể đăng bài mà không cần đăng nhập."
+    ],
+    "ru_RU": [
+      "Теперь можно войти на странице сообщества. Проверка на робота при отправке не нужна, а в списке своих публикаций видны статус и число загрузок. Снять публикацию можно самому.",
+      "Появились страницы авторов: имя, текст о себе и опубликованные работы. Чтобы открыть страницу, нажмите на имя автора.",
+      "Работы и шаблоны можно добавлять в избранное. Его видите только вы.",
+      "Если раньше вы указывали почту при отправке, войдите с ней, и публикации сами добавятся в аккаунт. Если нет, можно подать заявку.",
+      "Публиковать без входа по-прежнему можно."
+    ],
+    "fr_FR": [
+      "Vous pouvez maintenant vous connecter sur la page de la communauté. Plus de vérification anti-robot pour publier, et vous voyez l'état et les téléchargements de vos publications. Vous pouvez aussi les retirer vous-même.",
+      "Les pages d'auteur affichent votre nom, votre présentation et vos créations publiées. Cliquez sur le nom d'auteur d'une création pour ouvrir sa page.",
+      "Vous pouvez ajouter des créations et des modèles à vos favoris. Vous seul les voyez.",
+      "Si vous aviez indiqué un e-mail en publiant, connectez-vous avec : vos publications rejoignent votre compte. Sinon, vous pouvez les revendiquer.",
+      "Vous pouvez toujours publier sans vous connecter."
+    ],
+    "pt_BR": [
+      "Agora você pode entrar na página da comunidade. Não há mais verificação de robô ao publicar, e você vê o status e os downloads das suas publicações. Também pode retirá-las por conta própria.",
+      "As novas páginas de autor mostram seu nome, um texto sobre você e seus trabalhos publicados. Clique no nome do autor de um item para abrir.",
+      "Você pode adicionar trabalhos e modelos aos favoritos. Só você pode vê-los.",
+      "Se você informou um e-mail ao publicar antes, entre com ele e as publicações vão para a sua conta. Se não informou, pode reivindicá-las.",
+      "Você ainda pode publicar sem entrar."
+    ]
+  }
+}
