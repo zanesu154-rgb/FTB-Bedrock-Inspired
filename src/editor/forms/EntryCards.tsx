@@ -23,7 +23,9 @@ import { AnyOfFields } from "./AnyOfFields";
 import { conditionTargets, isAnyOf, supportsAnyOf } from "../../schema/anyOf";
 import { Caption, Field, IntegerField, projectField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
-import { energyKinds, ENERGY_RADIUS, formatEnergy, parseEnergy, type EnergyKind } from "../../schema/energy";
+import { defaultAmount, defaultBlock, ENERGY_RADIUS, formatBuckets, formatEnergy, parseBuckets, parseEnergy, storedResources, targetsFor, type EnergyKind, type StoredResource } from "../../schema/energy";
+import { contentName, storageTarget } from "../../export/detailUi";
+import { ContentDialog } from "./ContentDialog";
 import { whenIsActive } from "../../export/whenText";
 import { conditionPlaceholder } from "../editLanguage";
 import { conditionSummary, rewardSummary } from "./summaries";
@@ -274,13 +276,20 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
             onCommit={value => replace({ ...entry, family: value.trim() })} />
         </>}
         {entry.type === "nearby_energy" && <>
+          <div className="field"><span>{uiText("ui.storage.resource")}</span>
+            <div className="segments stored-kinds" role="group" aria-label={uiText("ui.storage.resource")}>
+              {[undefined, ...storedResources].map(resource => <button key={resource ?? "energy"} type="button" data-stored={resource ?? "energy"} aria-pressed={entry.resource === resource}
+                onClick={() => { if (entry.resource !== resource) replace(withStored(entry, resource)); }}>{uiText("ui.storage." + (resource ?? "energy"))}</button>)}
+            </div>
+          </div>
+          {entry.resource && <ContentField resource={entry.resource} value={entry.content} onChange={content => replace({ ...entry, content })} />}
           <label className="field">{uiText("ui.energy.target")}
             <MiddleSelect value={entry.blockId === undefined ? entry.target : "block"} onChange={event => {
               const { blockId: _block, blockIds: _blocks, ...rest } = entry;
               const kind = event.target.value;
-              replace(kind === "block" ? { ...rest, target: "any", blockId: "utilitycraft:crusher" } : { ...rest, target: kind as EnergyKind });
+              replace(kind === "block" ? { ...rest, target: "any", blockId: defaultBlock(entry.resource) } : { ...rest, target: kind as EnergyKind });
             }}>
-              {energyKinds.map(kind => <option key={kind} value={kind}>{uiText("ui.energy." + kind)}</option>)}
+              {targetsFor(entry.resource).map(kind => <option key={kind} value={kind}>{uiText(storageTarget(entry.resource, kind))}</option>)}
               <option value="block">{uiText("ui.energy.block")}</option>
             </MiddleSelect>
           </label>
@@ -306,10 +315,14 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
             onClick={() => replace({ ...entry, dimensionId: undefined })}>{uiText("ui.nearbyAnyDimension")}</button>
         </>}
         {entry.type === "nearby_energy" && <>
-          <Field field={`conditions.${index}.amount`} label={uiText("ui.energy.amount")} value={formatEnergy(entry.amount)}
+          {entry.resource ? <Field key={entry.resource} field={`conditions.${index}.amount`} label={uiText("ui.storage.amount")} value={formatBuckets(entry.amount)}
+            hint={`${entry.amount.toLocaleString("en-US")} mB · ${uiText("ui.storage.amountHint")}`}
+            validate={text => parseBuckets(text) === undefined ? uiText("ui.storage.amountError") : undefined}
+            onCommit={text => replace({ ...entry, amount: parseBuckets(text)! })} />
+          : <Field key="energy" field={`conditions.${index}.amount`} label={uiText("ui.energy.amount")} value={formatEnergy(entry.amount)}
             hint={`${entry.amount.toLocaleString("en-US")} DE · ${uiText("ui.energy.amountHint")}`}
             validate={text => parseEnergy(text) === undefined ? uiText("ui.energy.amountError") : undefined}
-            onCommit={text => replace({ ...entry, amount: parseEnergy(text)! })} />
+            onCommit={text => replace({ ...entry, amount: parseEnergy(text)! })} />}
           <IntegerField {...ENERGY_RADIUS} field={`conditions.${index}.radius`} label={uiText("ui.energy.radius")} value={String(entry.radius)}
             onCommit={value => replace({ ...entry, radius: value })} />
           <ResourceField advanced={advanced} field={`conditions.${index}.dimensionId`}
@@ -609,6 +622,25 @@ function RewardUnit({ field, value, onChange }: { field: string; value: "points"
   return <><MiddleSelect {...attributes} value={value} onChange={event => onChange(event.target.value as "points" | "levels")}>
     <option value="points">{uiText("ui.points")}</option><option value="levels">{uiText("ui.levels")}</option>
   </MiddleSelect>{feedback}</>;
+}
+
+type StoredCondition = Extract<Condition, { type: "nearby_energy" }>;
+
+/** Another kind of contents starts with its own name and amount. The block stays, unless it was only the suggested one. */
+export function withStored({ resource: old, content: _content, ...entry }: StoredCondition, resource: StoredResource | undefined): StoredCondition {
+  const target = resource && entry.target === "battery" ? "tank" : !resource && entry.target === "tank" ? "battery" : entry.target;
+  const amount = !old === !resource ? entry.amount : defaultAmount(resource);
+  const suggested = entry.blockId === defaultBlock(old) && !entry.blockIds?.length;
+  return { ...entry, ...(resource ? { resource } : {}), target, amount, ...(suggested ? { blockId: defaultBlock(resource) } : {}) };
+}
+
+function ContentField({ resource, value, onChange }: { resource: StoredResource; value?: string; onChange: (content: string | undefined) => void }) {
+  const [open, setOpen] = useState(false);
+  const site = useEditor(state => state.siteLocale);
+  return <div className="field"><span>{uiText("ui.storage." + resource)}</span>
+    <button type="button" className="content-field" data-content-field onClick={() => setOpen(true)}>{contentName(resource, value, site)}</button>
+    {open && <ContentDialog resource={resource} value={value} onSave={onChange} onClose={() => setOpen(false)} />}
+  </div>;
 }
 
 export function blankCondition(id: string, type: Condition["type"]): Condition {

@@ -1,4 +1,4 @@
-import { energyKinds, ENERGY_RADIUS, MAX_ENERGY } from "./energy";
+import { CONTENT, energyKinds, ENERGY_RADIUS, MAX_ENERGY, storedResources } from "./energy";
 import { REVEAL_LIMIT } from "./reveal";
 import { projectSounds, soundAssets, soundRef } from "./sounds";
 import { uiText } from "../i18n/messages";
@@ -111,7 +111,7 @@ const conditionV2 = z.discriminatedUnion("type", [
   }).strict(),
   // A block takes the place of the kind of machine.
   z.object({
-    id: configId, type: z.literal("nearby_energy"), target: z.enum(energyKinds).default("any"),
+    id: configId, type: z.literal("nearby_energy"), resource: z.enum(storedResources).optional(), content: z.string().regex(CONTENT).optional(), target: z.enum(energyKinds).default("any"),
     blockId: resourceId.optional(), blockIds: z.array(resourceId).min(1).max(7).optional(),
     amount: positiveInt.refine(value => value <= MAX_ENERGY),
     radius: z.number().int().min(ENERGY_RADIUS.min).max(ENERGY_RADIUS.max).default(8), dimensionId: resourceId.optional(), textKey: langKey.optional(),

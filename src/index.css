@@ -2016,6 +2016,17 @@ dialog.modal-root[open] {
 .entry-tooltip { position: fixed; z-index: 120; max-width: 260px; padding: 4px 6px; pointer-events: none; color: #fff; background: rgb(16 0 16 / 0.94); border: 1px solid #2b0f63; border-radius: 2px; font-size: 12px; line-height: 1.35; }
 .entry-tooltip-sub { color: #aaa; }
 .entry-tooltip-error { color: #ff6b6b; }
+.stored-kinds { display: flex; margin-top: 4px; }
+.shell .stored-kinds button { flex: 1; min-height: 30px; }
+.shell .content-field { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 36px; margin-top: 4px; padding: 6px 9px; text-align: left; background: var(--subtle); border: 1px solid var(--border); border-radius: 8px; }
+.shell .content-field:hover { border-color: var(--accent); }
+.content-field::after { content: "\203a"; color: var(--muted); font-size: 16px; line-height: 1; }
+.shell[data-phone] :is(.content-field, .stored-kinds button) { min-height: 44px; }
+.content-choices { display: grid; gap: 8px; }
+.content-choices > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.content-choices > div > button { border: 1px solid var(--border); border-radius: 8px; display: grid; align-content: center; min-height: 44px; padding: 6px 10px; text-align: left; overflow-wrap: anywhere; }
+.content-choices button[aria-pressed="true"] { border-color: var(--accent); }
+.content-choices small { color: var(--muted); }
 .family-choices { display: grid; gap: 6px; }
 .family-choices > button:not(.ghost) { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; align-items: center; padding: 6px; text-align: left; border: 1px solid var(--border); border-radius: 6px; }
 .family-choices > button small { grid-column: 2; color: var(--muted); }

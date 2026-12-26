@@ -1,22 +1,26 @@
 import { expect, it, vi } from "vitest";
 import { loadRuntime } from "./chest-harness";
 
-type Machine = { id: string; family: string; block: string; x: number; energy?: number; exponent?: number };
+type Machine = { id: string; family: string | string[]; block: string; x: number; typeId?: string; energy?: number; exponent?: number; tags?: string[]; scores?: Record<string, number> };
 
 function world(machines: Machine[], conditions: Record<string, unknown>[], boards = true) {
   const quest = { id: "q", chapterId: "ch", conditions: conditions.map((condition, i) => ({ id: "c" + i, type: "nearby_energy", radius: 8, amount: 64000, target: "any", ...condition })) };
   const campaign = { id: "book", quests: [quest] };
   const done = new Set<string>();
-  const entities = machines.map(machine => ({ ...machine, location: { x: machine.x, y: 0, z: 0 } }));
-  const score = (key: "energy" | "exponent") => ({ getScore: (entity: Machine) => { if (entity[key] === undefined) throw Error("no score"); return entity[key]; } });
-  const getEntities = vi.fn(({ maxDistance, families }: { maxDistance: number; families: string[] }) =>
-    entities.filter(entity => entity.x <= maxDistance && families.every(family => entity.family === family)));
+  const entities = machines.map(machine => ({ ...machine, getTags: () => machine.tags ?? [], location: { x: machine.x, y: 0, z: 0 } }));
+  const score = (name: string) => ({ getScore: (entity: Machine) => {
+    const value = name === "energy" ? entity.energy : name === "energyExp" ? entity.exponent : entity.scores?.[name];
+    if (value === undefined) throw Error("no score");
+    return value;
+  } });
+  const getEntities = vi.fn(({ maxDistance, families, type }: { maxDistance: number; families: string[]; type?: string }) =>
+    entities.filter(entity => entity.x <= maxDistance && (!type || entity.typeId === type) && families.every(family => [entity.family].flat().includes(family))));
   const player = { id: "p", isValid: true, location: { x: 0, y: 0, z: 0 }, dimension: { id: "minecraft:overworld", getEntities,
     getBlock: (at: { x: number }) => ({ typeId: entities.find(entity => entity.location.x === at.x)!.block }) } };
   let step = () => {};
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const api = loadRuntime<{ startEnergy: (gate: unknown) => void }>("conditions/nearbyEnergy.js", ["startEnergy"], {
-    world: { getAllPlayers: () => [player], scoreboard: { getObjective: (name: string) => boards ? score(name === "energy" ? "energy" : "exponent") : undefined } },
+    world: { getAllPlayers: () => [player], scoreboard: { getObjective: (name: string) => boards ? score(name) : undefined } },
     system: { currentTick: 1, runInterval: (run: () => void) => { step = run; } },
     campaigns: new Map([["book", campaign]]), activeBountyCampaign: () => undefined, scopeFor: () => ({}),
     createProgressSnapshot: () => ({ record: () => ({}) }), rollRepeatable: vi.fn(), conditionState: (_: unknown, id: string) => ({ done: done.has(id) }),
@@ -59,4 +63,27 @@ it("does nothing without UtilityCraft or for machines without a score", () => {
   expect(done).toEqual([]);
   expect(getEntities).not.toHaveBeenCalled();
   expect(world([{ ...machines[1], energy: undefined }], [{ amount: 1 }]).done).toEqual([]);
+});
+
+const tanks: Machine[] = [
+  { id: "1", family: ["tank", "dorios:fluid_container"], block: "utilitycraft:basic_fluid_tank", x: 1, tags: ["fluid0Type:water"], scores: { fluid_0: 3000 } },
+  { id: "2", typeId: "utilitycraft:infinite_tank", family: ["dorios:gas_container"], block: "utilitycraft:creative_hydrogen_tank", x: 2, tags: ["gas0Type:hydrogen_gas"], scores: { gas_0: 1e9, gasExp_0: 0 } },
+  { id: "3", family: ["dorios:machine", "dorios:fluid_container", "dorios:gas_container"], block: "utilitycraft:electrolyzer", x: 3, energy: 5000,
+    tags: ["other", "fluid0Type:water", "gas0Type:hydrogen_gas", "gas1Type:oxygen_gas"], scores: { fluid_0: 2500, gas_0: 2000, gas_1: 4, gasExp_1: 3 } },
+];
+const done = (...conditions: Record<string, unknown>[]) => world(tanks, conditions).done;
+
+it("finds a liquid or gas by name, amount and kind of container", () => {
+  const liquid = { resource: "liquid" }, gas = { resource: "gas" };
+  expect(done({ ...liquid, content: "water", amount: 3000 }, { ...liquid, content: "lava", amount: 1 }, { ...liquid, content: "water", amount: 3001 })).toEqual(["c0"]);
+  expect(done({ ...gas, content: "hydrogen", target: "tank" }, { ...gas, content: "hydrogen_gas", target: "tank" }, { ...gas, content: "oxygen", target: "tank", amount: 1 })).toEqual(["c0", "c1"]);
+  expect(done({ ...liquid, target: "machine", amount: 2500 }, { ...liquid, target: "machine", amount: 2501 }, { ...liquid, target: "tank", amount: 3000 }, { ...liquid, target: "generator", amount: 1 })).toEqual(["c0", "c2"]);
+  expect(done({ ...liquid, blockId: "utilitycraft:basic_fluid_tank", amount: 3000 }, { ...liquid, blockId: "utilitycraft:ultimate_fluid_tank", amount: 1 })).toEqual(["c0"]);
+});
+
+it("looks at each slot on its own and keeps liquids, gases and energy apart", () => {
+  const machine = { target: "machine" };
+  expect(done({ ...machine, resource: "gas", content: "oxygen", amount: 4000 }, { ...machine, resource: "gas", amount: 4001 }, { ...machine, resource: "gas", content: "water", amount: 1 },
+    { ...machine, amount: 5000 }, { ...machine, amount: 5001 })).toEqual(["c0", "c3"]);
+  expect(world([{ ...tanks[0], tags: [] }, { ...tanks[0], id: "4", scores: undefined }], [{ resource: "liquid", amount: 1 }]).done).toEqual([]);
 });
