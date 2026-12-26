@@ -1,6 +1,6 @@
 # 手机新手引导与电脑引导补全
 
-状态：站长已确认（2026-12-26）。计划 v1.15.0。电脑端的基础做法见 [onboarding-tour.md](onboarding-tour.md)，手机布局见 [mobile-touch.md](mobile-touch.md)。
+状态：已在 v1.15.0 发布（2026-12-26）。电脑端的基础做法见 [onboarding-tour.md](onboarding-tour.md)，手机布局见 [mobile-touch.md](mobile-touch.md)。
 
 ## 1. 目标
 

@@ -1,0 +1,62 @@
+{
+  "version": "1.15.0",
+  "date": "2026-12-26",
+  "items": {
+    "zh_CN": [
+      "新增管理员指令，在游戏里直接改任务或整个章节的状态：锁定、解锁、待领取、完成或重置。输入 /tzgq:admin 打开菜单，不用打字。",
+      "也可以把指令放进命令方块。在编辑器里右键任务或章节（手机长按），选「复制管理员指令」。",
+      "使用指令需要管理员权限并开启作弊。以前导出的任务书要重新导出才有这个功能。",
+      "手机有新手引导了，一步步教你做出第一个任务并装进游戏。在 ☰ 里点「新手引导」。电脑引导也多了一章「更多功能」。",
+      "iPhone 和 iPad 上点输入框时，画面不再自动放大。"
+    ],
+    "en_US": [
+      "New admin commands change a quest or a whole chapter in the game: lock, unlock, make claimable, complete or reset. Run /tzgq:admin to open a menu, no typing needed.",
+      "The commands also work in command blocks. In the editor, right-click a quest or chapter (long-press on phones) and choose the option to copy an admin command.",
+      "You need operator permission and cheats turned on. Export older quest books again to get the commands.",
+      "Phones now have a guided tour that takes you from your first quest to a pack in the game. Open ☰ and choose Take a tour. The computer tour has a new chapter, More tools.",
+      "iPhones and iPads no longer zoom in when you tap a text field."
+    ],
+    "ja_JP": [
+      "管理者コマンドを追加しました。ゲーム内でクエストや章全体を、ロック、解放、受け取り可能、完了、リセットに変更できます。/tzgq:admin でメニューが開きます。",
+      "コマンドブロックでも使えます。エディターでクエストや章を右クリック（スマホは長押し）すると、管理者コマンドをコピーできます。",
+      "管理者権限とチートの有効化が必要です。以前のクエストブックは、もう一度エクスポートすると使えます。",
+      "スマホ用のガイドができました。最初のクエスト作りからゲームへの導入まで案内します。☰ から開けます。パソコン版には「その他の機能」の章を追加しました。",
+      "iPhone と iPad で入力欄を押しても、画面が拡大されなくなりました。"
+    ],
+    "ko_KR": [
+      "관리자 명령어가 생겼습니다. 게임 안에서 퀘스트나 챕터 전체를 잠금, 해제, 수령 가능, 완료, 초기화로 바꿀 수 있습니다. /tzgq:admin을 입력하면 메뉴가 열립니다.",
+      "명령 블록에서도 쓸 수 있습니다. 편집기에서 퀘스트나 챕터를 오른쪽 클릭(휴대폰은 길게 누르기)하면 관리자 명령어를 복사할 수 있습니다.",
+      "관리자 권한과 치트 활성화가 필요합니다. 예전에 내보낸 퀘스트 북은 다시 내보내야 합니다.",
+      "휴대폰용 안내가 생겼습니다. 첫 퀘스트 만들기부터 게임에 넣기까지 알려 줍니다. ☰에서 열 수 있습니다. 컴퓨터 안내에는 '추가 기능' 장이 늘었습니다.",
+      "iPhone과 iPad에서 입력란을 눌러도 화면이 확대되지 않습니다."
+    ],
+    "vi_VN": [
+      "Có lệnh quản trị mới để đổi trạng thái nhiệm vụ hoặc cả chương ngay trong trò chơi: khóa, mở khóa, chờ nhận, hoàn thành hoặc đặt lại. Nhập /tzgq:admin để mở menu.",
+      "Lệnh cũng dùng được trong khối lệnh. Trong trình chỉnh sửa, nhấp chuột phải vào nhiệm vụ hoặc chương (nhấn giữ trên điện thoại) để sao chép lệnh quản trị.",
+      "Bạn cần quyền quản trị và bật gian lận. Hãy xuất lại các sổ nhiệm vụ cũ để dùng lệnh.",
+      "Điện thoại đã có hướng dẫn từng bước, từ nhiệm vụ đầu tiên đến khi đưa gói vào trò chơi. Mở trong ☰. Hướng dẫn trên máy tính có thêm chương “Tính năng khác”.",
+      "iPhone và iPad không còn tự phóng to khi chạm vào ô nhập."
+    ],
+    "ru_RU": [
+      "Новые команды администратора меняют задание или целую главу прямо в игре: закрыть, открыть, сделать доступной награду, завершить или сбросить. Введите /tzgq:admin, чтобы открыть меню.",
+      "Команды работают и в командных блоках. В редакторе нажмите на задание или главу правой кнопкой (на телефоне удерживайте), чтобы скопировать команду администратора.",
+      "Нужны права администратора и включённые читы. Старые книги заданий экспортируйте заново.",
+      "На телефонах появилось обучение: от первого задания до установки в игру. Откройте его в ☰. В обучении для компьютера есть новая глава «Другие возможности».",
+      "iPhone и iPad больше не увеличивают экран при нажатии на поле ввода."
+    ],
+    "fr_FR": [
+      "De nouvelles commandes d’administration modifient une quête ou un chapitre entier en jeu : verrouiller, déverrouiller, rendre récupérable, terminer ou réinitialiser. Tapez /tzgq:admin pour ouvrir un menu.",
+      "Elles fonctionnent aussi dans les blocs de commande. Dans l’éditeur, faites un clic droit sur une quête ou un chapitre (appui long sur téléphone) pour copier une commande d’administration.",
+      "Il faut les droits d’opérateur et les triches activées. Exportez de nouveau vos anciens livres de quêtes.",
+      "Une visite guidée existe maintenant sur téléphone, de la première quête à l’installation en jeu. Ouvrez-la dans ☰. Celle pour ordinateur a un nouveau chapitre, « Autres outils ».",
+      "Les iPhone et iPad n’agrandissent plus l’écran quand vous touchez un champ."
+    ],
+    "pt_BR": [
+      "Novos comandos de administrador mudam uma missão ou um capítulo inteiro dentro do jogo: bloquear, desbloquear, liberar para resgate, concluir ou redefinir. Use /tzgq:admin para abrir um menu.",
+      "Eles também funcionam em blocos de comando. No editor, clique com o botão direito em uma missão ou capítulo (toque longo no celular) para copiar um comando de administrador.",
+      "É preciso ter permissão de operador e trapaças ativadas. Exporte de novo os livros de missões antigos.",
+      "O celular agora tem um tour guiado, da primeira missão até o pacote no jogo. Abra em ☰. O tour do computador ganhou um capítulo novo, “Mais recursos”.",
+      "iPhones e iPads não ampliam mais a tela ao tocar em um campo de texto."
+    ]
+  }
+}
