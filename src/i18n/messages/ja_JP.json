@@ -2552,7 +2552,7 @@
   "tour.phone.target": "スマホで遊ぶ人が多いなら、「外観」で対象デバイスをスマホにします。",
   "tour.phone.export": "右上の「出力」を押し、バージョンを確かめます。練習ではダウンロードしません。",
   "tour.phone.order": "ダウンロードしたファイルの入れ方です。順番に押してください。",
-  "tour.phone.openFile": "iPhone：「ファイル」で開き、Minecraft を選びます。Android：ダウンロード一覧から開きます。",
+  "tour.phone.openFile": "スマホのファイル管理アプリでファイルを押し、Minecraft で開きます。iPhone も Android も同じです。",
   "tour.phone.menu": "☰ を開きます。バックアップの書き出しや、サインインしてクラウド保存ができます。",
   "tour.phone.menuBackup": "☰ を開きます。機種変更やブラウザの整理の前に、バックアップを書き出します。",
   "tour.phone.sampleTitle": "石を集める",

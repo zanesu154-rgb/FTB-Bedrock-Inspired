@@ -112,6 +112,77 @@ async function walk({ width, height, locale }) {
   await context.close();
 }
 
+/** An iPhone lays its keyboard over the page: only the visual viewport shrinks, and the page slides up under it. */
+async function iphone() {
+  const { context, page, problems } = await open({ locale: "zh-CN", viewport: { width: 393, height: 660 },
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+  await page.addInitScript(() => {
+    if (window.parent !== window) return;
+    const view = Object.assign(new EventTarget(), { width: innerWidth, height: innerHeight, offsetTop: 0, offsetLeft: 0, scale: 1 });
+    Object.defineProperty(window, "visualViewport", { value: view });
+    window.scrolledBack = 0;
+    window.scrollTo = () => { window.scrolledBack++; };
+    window.keyboard = (height, offsetTop, width = view.width) => { Object.assign(view, { height, offsetTop, width }); view.dispatchEvent(new Event("resize")); };
+  });
+  await page.goto(url);
+  await page.evaluate(() => window.keyboard(innerHeight, 0, innerWidth));
+  assert.match(await page.locator('meta[name="viewport"]').getAttribute("content"), /maximum-scale=1/);
+  const dialog = page.locator(".tour-dialog");
+  await dialog.locator(".primary").tap();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await dialog.locator(".tour-chapter").nth(1).tap();
+  await page.locator('[data-step="p-add"][data-stage="practice"]').waitFor();
+  await dialog.getByRole("button", { name: "跳过练习", exact: true }).tap();
+  await page.locator('[data-step="p-title"][data-stage="practice"]').waitFor();
+  await page.locator(".tour-hole[data-active]").waitFor();
+  const frame = page.frameLocator(".tour-dialog iframe");
+  const field = frame.locator('[data-tour="quest-title"]');
+  await field.tap();
+  for (const offset of [0, 90]) {
+    await page.evaluate(([height, top]) => window.keyboard(height, top), [342, offset]);
+    await page.waitForTimeout(900);
+    if (shots) await page.screenshot({ path: `${shots}/iphone-${offset}.png` });
+    const box = await field.boundingBox(), note = await page.locator(".tour-bubble").boundingBox(), ring = await page.locator(".tour-hole").boundingBox();
+    const place = JSON.stringify({ offset, box, note, ring });
+    for (const part of [box, note]) assert.ok(part.y >= offset && part.y + part.height <= offset + 342 && part.x >= 0 && part.x + part.width <= 393, place);
+    assert.ok(box.y >= note.y + note.height || box.y + box.height <= note.y, place);
+    assert.ok(Math.abs(ring.y - box.y) < 3 && Math.abs(ring.height - box.height) < 4, place);
+    // The bright hole in the shade sits exactly on the ring.
+    const hole = await page.locator(".tour-shade").evaluate(el => el.style.mask.match(/([\d.]+)px ([\d.]+)px \/ /).slice(1).map(Number));
+    assert.ok(Math.abs(hole[1] + offset - ring.y) < 2, place + hole);
+  }
+  assert.ok(await page.evaluate(() => window.scrolledBack) > 0);
+  // Dragging the dimmed page moves nothing.
+  const stopped = await page.evaluate(() => {
+    const event = new Event("touchmove", { bubbles: true, cancelable: true });
+    document.querySelector(".tour-shade").dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  assert.ok(stopped);
+  await field.fill("Stone");
+  await page.locator(".tour-instruction button").last().tap();
+  await page.evaluate(() => window.keyboard(660, 24));
+  await page.locator('[data-stage="done"]').waitFor();
+  await page.waitForTimeout(200);
+  if (shots) await page.screenshot({ path: `${shots}/iphone-done.png` });
+  assert.equal((await dialog.boundingBox()).y, 0);
+  await dialog.locator(".primary").tap();
+  // The picker is a window of its own: its search field needs the same room.
+  await page.locator('[data-step="p-collect"][data-stage="practice"]').waitFor();
+  for (const name of ["toolbar-condition", "entry-collect"]) {
+    await page.locator(`.tour-hole[data-active="${name}"]`).waitFor();
+    await frame.locator(`[data-tour="${name}"]`).tap();
+  }
+  await page.locator('.tour-hole[data-active="resource-search"]').waitFor();
+  await page.evaluate(() => window.keyboard(342, 0));
+  await page.waitForTimeout(900);
+  if (shots) await page.screenshot({ path: `${shots}/iphone-search.png` });
+  const search = await frame.locator('[data-tour="resource-search"]').boundingBox(), note = await page.locator(".tour-bubble").boundingBox();
+  assert.ok(search.y >= 0 && search.y + search.height <= 342 && (search.y >= note.y + note.height || search.y + search.height <= note.y), JSON.stringify([search, note]));
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** Turning the phone, going back, and a sample that will not load. */
 async function trouble() {
   const { context, page, problems } = await open({ locale: "zh-CN", viewport: { width: 412, height: 915 } });
@@ -184,6 +255,7 @@ async function trouble() {
 }
 
 try {
+  await iphone();
   await trouble();
   await walk({ width: 412, height: 915, locale: "zh-CN" });
   await walk({ width: 360, height: 740, locale: "en-US" });
