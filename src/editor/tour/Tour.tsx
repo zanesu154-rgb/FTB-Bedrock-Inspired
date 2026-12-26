@@ -191,13 +191,24 @@ function Guide({ device }: { device: Device }) {
     pause.current = next || paused;
     setAsking(next);
   }
-  // Follow the part of the screen the keyboard leaves free. iOS never resizes the page itself.
+  // Follow the part of the screen the keyboard leaves free. iOS never resizes the page itself:
+  // it lays the keyboard over it and slides the page about, so put the page back each time.
+  const [typing, setTyping] = useState(false);
+  const uncover = useRef(() => {});
   useEffect(() => {
     const el = dialog.current, view = window.visualViewport;
     if (!phone || !running || !el || !view) return;
+    let full = view.height, width = view.width;
     const fit = () => {
-      el.style.setProperty("--tour-top", view.offsetTop + "px");
+      if (width !== view.width) full = view.height;
+      width = view.width;
+      full = Math.max(full, view.height);
+      const keyboard = full - view.height > 120;
+      if (view.offsetTop || view.offsetLeft || window.scrollY) window.scrollTo(0, 0);
+      // Without a keyboard nothing is slid away, whatever a slow report says.
+      el.style.setProperty("--tour-top", (keyboard ? view.offsetTop : 0) + "px");
       el.style.setProperty("--tour-height", view.height + "px");
+      setTyping(keyboard);
     };
     fit();
     view.addEventListener("resize", fit);
@@ -207,6 +218,23 @@ function Guide({ device }: { device: Device }) {
       view.removeEventListener("scroll", fit);
     };
   }, [phone, running]);
+  useEffect(() => {
+    if (!typing) return;
+    // After the editor has rearranged itself for the keyboard.
+    const timer = window.setTimeout(() => uncover.current(), 300);
+    return () => clearTimeout(timer);
+  }, [typing]);
+  // A finger outside the dimmed page's one target must not drag the page along.
+  useEffect(() => {
+    if (!phone || !open) return;
+    const hold = (event: Event) => {
+      const note = panel.current;
+      if (note?.contains(event.target as Node) && note.scrollHeight > note.clientHeight + 1) return;
+      if (event.cancelable) event.preventDefault();
+    };
+    document.addEventListener("touchmove", hold, { passive: false });
+    return () => document.removeEventListener("touchmove", hold);
+  }, [phone, open]);
   // Turning the phone rebuilds the editor below, so the step starts over when it is upright again.
   useEffect(() => {
     if (!sideways || !running) return;
@@ -279,8 +307,7 @@ function Guide({ device }: { device: Device }) {
         bubble.offsetHeight,
         innerWidth,
         innerHeight,
-        window.visualViewport?.height,
-        window.visualViewport?.offsetTop,
+        dialog.current?.clientHeight,
       ].join();
       if (key !== geometry) {
         geometry = key;
@@ -324,7 +351,10 @@ function Guide({ device }: { device: Device }) {
       const holes =
         opening && !modalPanel?.matches(".detail-popover")
           ? [opening]
-          : [outline, extra].filter((node) => !node.hidden).map((node) => node.getBoundingClientRect());
+          : [outline, extra].filter((node) => !node.hidden).map((node) => {
+              const r = node.getBoundingClientRect(), host = dim.getBoundingClientRect();
+              return new DOMRect(r.x - host.x, r.y - host.y, r.width, r.height);
+            });
       // Floating entry editors are dismissed via the adjacent entry icon.
       if (opening && modalPanel?.matches(".detail-popover")) holes.push(opening);
       const mask = holes.map(
@@ -507,6 +537,8 @@ function Guide({ device }: { device: Device }) {
           event.preventDefault();
         }
       }
+      // The canvas works with pointer events, so holding the page still does not stop its gestures.
+      if (phone) child.addEventListener("touchmove", (event) => { if (event.cancelable) event.preventDefault(); }, { capture: true, passive: false, signal });
       const slow = step.id.startsWith("d-") || phone;
       for (const type of [
         "pointerdown",
@@ -607,6 +639,9 @@ function Guide({ device }: { device: Device }) {
         );
         delete outline.dataset.scrolling;
         position();
+        uncover.current = () => {
+          if (!signal.aborted && scope.isConnected) void reveal(scope, reduced, () => delay(0), position).catch(() => {});
+        };
         setStage(demo ? "demo" : "practice");
         await settled();
         outline.dataset.moving = "false";
@@ -820,6 +855,7 @@ function Guide({ device }: { device: Device }) {
       className="tour-dialog"
       data-running={running}
       data-phone={phone || undefined}
+      data-typing={(phone && typing) || undefined}
       aria-label={text("ui.takeATour")}
       onCancel={(e) => {
         e.preventDefault();
@@ -921,7 +957,7 @@ function Guide({ device }: { device: Device }) {
                 ? text("ui.preparing") + "…"
                 : text(done ? "ui.done" : demo ? "ui.demonstrating" : "ui.yourTurn")}
             </div>
-            <p>{text(step.text)}</p>
+            <p className="tour-text">{text(step.text)}</p>
             {!phone && <label>
               {text("ui.speed")}{" "}
               <MiddleSelect

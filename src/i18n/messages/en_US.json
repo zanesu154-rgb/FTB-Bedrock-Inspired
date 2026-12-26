@@ -2552,7 +2552,7 @@
   "tour.phone.target": "Will people play on phones? Set the target device to Phone under Appearance.",
   "tour.phone.export": "Tap Export at the top right and check the version. Nothing is downloaded here.",
   "tour.phone.order": "How do you install the file you downloaded? Tap the steps in order.",
-  "tour.phone.openFile": "iPhone: tap the file in the Files app and choose Minecraft. Android: tap it in your downloads list.",
+  "tour.phone.openFile": "Find the file in your phone's file manager, tap it and choose Minecraft. This works the same on iPhone and Android.",
   "tour.phone.menu": "Open ☰. Export a backup, or sign in to back up your projects to the cloud.",
   "tour.phone.menuBackup": "Open ☰. Export a backup before you change phones or clear your browser.",
   "tour.phone.sampleTitle": "Gather stone",

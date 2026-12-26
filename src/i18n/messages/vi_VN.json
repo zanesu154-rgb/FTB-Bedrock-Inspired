@@ -2552,7 +2552,7 @@
   "tour.phone.target": "Mọi người chơi trên điện thoại? Hãy đổi thiết bị đích thành Điện thoại trong mục Diện mạo.",
   "tour.phone.export": "Chạm Xuất ở góc trên bên phải và kiểm tra phiên bản. Ở đây không tải tệp nào.",
   "tour.phone.order": "Cài tệp đã tải thế nào? Chạm các bước theo đúng thứ tự.",
-  "tour.phone.openFile": "iPhone: chạm tệp trong ứng dụng Tệp và chọn Minecraft. Android: chạm tệp trong danh sách tải xuống.",
+  "tour.phone.openFile": "Tìm tệp trong trình quản lý tệp của điện thoại, chạm vào và chọn mở bằng Minecraft. iPhone và Android đều như nhau.",
   "tour.phone.menu": "Mở ☰. Xuất bản sao lưu, hoặc đăng nhập để sao lưu dự án lên đám mây.",
   "tour.phone.menuBackup": "Mở ☰. Xuất bản sao lưu trước khi đổi điện thoại hoặc xóa dữ liệu trình duyệt.",
   "tour.phone.sampleTitle": "Thu thập đá",

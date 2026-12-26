@@ -66,10 +66,12 @@ export const results: Record<string, string[]> = {
 };
 
 export function frameTransform(frame: HTMLIFrameElement) {
+  // Everything is placed inside the dialog, which follows the keyboard on phones.
   const r = frame.getBoundingClientRect(),
+    host = frame.closest("dialog")!.getBoundingClientRect(),
     sx = r.width / frame.offsetWidth,
     sy = r.height / frame.offsetHeight;
-  return { sx, sy, x: r.left + frame.clientLeft * sx, y: r.top + frame.clientTop * sy };
+  return { sx, sy, x: r.left - host.left + frame.clientLeft * sx, y: r.top - host.top + frame.clientTop * sy };
 }
 
 export function visibleRect(frame: HTMLIFrameElement, el: Element | null) {
@@ -96,8 +98,9 @@ export function visibleRect(frame: HTMLIFrameElement, el: Element | null) {
   const { sx, sy, x, y } = frameTransform(frame);
   left = Math.max(0, x + sx * Math.max(0, left));
   top = Math.max(0, y + sy * Math.max(0, top));
-  right = Math.min(innerWidth, x + sx * Math.min(win.innerWidth, right));
-  bottom = Math.min(innerHeight, y + sy * Math.min(win.innerHeight, bottom));
+  const host = frame.closest("dialog")!;
+  right = Math.min(host.clientWidth, x + sx * Math.min(win.innerWidth, right));
+  bottom = Math.min(host.clientHeight, y + sy * Math.min(win.innerHeight, bottom));
   if (right > left && bottom > top) return new DOMRect(left, top, right - left, bottom - top);
 }
 
@@ -155,9 +158,8 @@ export async function reveal(
 
 /** On phones the note keeps to the top or bottom edge, and only changes sides when it would hide a target. */
 export function dock(el: HTMLElement, rects: DOMRect[]) {
-  const view = window.visualViewport;
-  const top = (view?.offsetTop ?? 0) + 8;
-  const bottom = (view?.offsetTop ?? 0) + (view?.height ?? innerHeight) - el.offsetHeight - 8;
+  const top = 8;
+  const bottom = el.closest("dialog")!.clientHeight - el.offsetHeight - 8;
   const covered = (y: number) => rects.reduce((sum, r) =>
     sum + Math.max(0, Math.min(y + el.offsetHeight, r.bottom) - Math.max(y, r.top)) / r.height, 0);
   const now = el.dataset.dock === "top" ? top : bottom, other = now === top ? bottom : top;

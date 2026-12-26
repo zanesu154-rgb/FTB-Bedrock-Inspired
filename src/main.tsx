@@ -10,6 +10,13 @@ import { startAccounts } from "./account/state";
 import { MOVE_FROM, MOVE_TO } from "./site/move/config";
 import { beforeEditor } from "./site/move/start";
 
+// iPhones and iPads zoom into any field with small text and stay there. This stops only that:
+// they still let people pinch, while other browsers would not, so it is for them alone.
+if (!demoFrame && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))) {
+  const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  if (viewport) viewport.content += ", maximum-scale=1";
+}
+
 listenForUpdate(() => {
   const banner = document.createElement("div");
   banner.className = "site-update";

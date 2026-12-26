@@ -229,16 +229,28 @@ body:has([data-demo-step]) dialog.modal-root::backdrop {
 .tour-dialog[data-phone] {
   max-width: calc(100vw - 24px);
 }
+.tour-dialog[data-phone] {
+  overscroll-behavior: none;
+}
+/* One box follows the keyboard, and everything else is placed inside it. */
 .tour-dialog[data-phone][data-running="true"] {
   max-width: none;
   width: 100%;
-  height: 100%;
+  top: var(--tour-top, 0);
+  bottom: auto;
+  height: var(--tour-height, 100%);
 }
 .tour-dialog[data-phone] iframe {
   width: 100%;
-  top: var(--tour-top, 0);
-  height: var(--tour-height, 100%);
-  bottom: auto;
+  height: 100%;
+}
+.tour-dialog[data-phone][data-running="true"]
+  :is(iframe, .tour-shade, .tour-hole, .tour-result, .tour-cursor, .tour-turn, .tour-bubble) {
+  position: absolute;
+}
+/* While typing there is room for the field and the example, not for more. */
+.tour-dialog[data-typing] :is(.tour-text, .tour-controls) {
+  display: none;
 }
 .tour-dialog[data-phone]:not([data-running="true"]) {
   width: calc(100vw - 24px);
@@ -356,4 +368,8 @@ body:has([data-demo-step]) dialog.modal-root::backdrop {
   padding-inline: 10px;
   border: 1px solid var(--accent);
   background: var(--panel);
+}
+/* Nothing of the visitor's own project shows through while the keyboard comes and goes. */
+.tour-dialog[data-phone][data-running="true"]::backdrop {
+  background: #0f141b;
 }

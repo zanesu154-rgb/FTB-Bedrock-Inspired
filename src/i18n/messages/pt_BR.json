@@ -2552,7 +2552,7 @@
   "tour.phone.target": "Vão jogar no celular? Em Aparência, mude o dispositivo de destino para celular.",
   "tour.phone.export": "Toque em Exportar no canto superior direito e confira a versão. Nada é baixado aqui.",
   "tour.phone.order": "Como instalar o arquivo baixado? Toque nos passos na ordem.",
-  "tour.phone.openFile": "iPhone: toque no arquivo no app Arquivos e escolha Minecraft. Android: toque nele na lista de downloads.",
+  "tour.phone.openFile": "Encontre o arquivo no gerenciador de arquivos do celular, toque nele e escolha Minecraft. É igual no iPhone e no Android.",
   "tour.phone.menu": "Abra ☰. Exporte um backup ou entre na conta para guardar os projetos na nuvem.",
   "tour.phone.menuBackup": "Abra ☰. Exporte um backup antes de trocar de celular ou limpar o navegador.",
   "tour.phone.sampleTitle": "Coletar pedra",
