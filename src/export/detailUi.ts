@@ -1,3 +1,4 @@
+import { enchantKey, enchantLevel } from "../schema/enchant";
 import { contentTitle, formatBuckets, formatEnergy, knownContents, type StoredResource } from "../schema/energy";
 import { NORMALIZED_HOVER } from "./statusBadge";
 import type { SiteLocale } from "../i18n/registry";
@@ -420,7 +421,7 @@ export function conditionArt(condition: Condition, release?: ReadonlyMap<string,
 }
 
 const COUNTABLE_CONDITIONS = new Set<Condition["type"]>([
-  "collect", "kill", "tame", "breed", "break_block", "place_block", "nearby_block", "interact_entity", "use_item", "scoreboard",
+  "collect", "kill", "tame", "breed", "break_block", "place_block", "nearby_block", "interact_entity", "use_item", "enchanted_item", "scoreboard",
 ]);
 
 export const signed = (amount: number) => amount < 0 ? String(amount) : `+${amount}`;
@@ -1076,7 +1077,7 @@ export const vanillaItemNameIds = [...new Set([
 ])];
 
 const isEntityType = (type: string) => (type === "kill" || type === "tame" || type === "breed") || type === "interact_entity";
-const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "nearby_energy" || type === "use_item";
+const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "nearby_energy" || type === "enchanted_item" || type === "use_item";
 
 export function detailName(id: string, type: string, itemNames?: ItemNames) {
   const imported = isEntityType(type) ? itemNames?.["entity:" + id] : isItemType(type) ? itemNames?.[id] :
@@ -1123,6 +1124,15 @@ export function contentName(resource: StoredResource, content: string | undefine
   return knownContents[resource].includes(content) ? message(locale, `ui.${resource}.${content}`) : contentTitle(content);
 }
 
+/** "Any weapon with Sharpness III and Fire Aspect II" (docs/spec/enchanted-item-condition.md §5). */
+export function enchantedText(entry: Extract<Condition, { type: "enchanted_item" }>, locale: SiteLocale, name?: string) {
+  const enchants = entry.enchantments.map(need => `${message(locale, enchantKey(need.id))} ${enchantLevel(need)}`.trim())
+    .join(entry.match ? message(locale, "ui.sameItem.or") : message(locale, "ui.enchanted.and"));
+  return message(locale, entry.count === 1 ? "ui.enchanted.textOne" : "ui.enchanted.text", {
+    name: name ?? message(locale, "ui.enchanted." + entry.target), count: entry.count, enchants: enchants || message(locale, "ui.enchanted.anyEnchant"),
+  });
+}
+
 /** Tanks of liquids and gases have names of their own; machines and generators are the same as for energy. */
 export const storageTarget = (resource: StoredResource | undefined, target: string) =>
   resource && target === "any" ? "ui.storage.any" : resource && target === "tank" ? `ui.storage.tank.${resource}` : "ui.energy." + target;
@@ -1165,6 +1175,9 @@ export function defaultConditionText(entry: Condition, locale: SiteLocale, forma
   if (entry.type === "nearby_block") {
     const dimension = entry.dimensionId && (detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId);
     return nearbyText(entry, targetLocale ?? locale, anyOfName(entry, targetLocale ?? locale, itemNames), dimension);
+  }
+  if (entry.type === "enchanted_item") {
+    return enchantedText(entry, targetLocale ?? locale, entry.itemId && anyOfName(entry, targetLocale ?? locale, itemNames));
   }
   if (entry.type === "nearby_energy") {
     const dimension = entry.dimensionId && (detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId);

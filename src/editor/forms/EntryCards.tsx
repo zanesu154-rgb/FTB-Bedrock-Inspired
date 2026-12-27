@@ -25,6 +25,7 @@ import { Caption, Field, IntegerField, projectField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
 import { defaultAmount, defaultBlock, ENERGY_RADIUS, formatBuckets, formatEnergy, parseBuckets, parseEnergy, storedResources, targetsFor, type EnergyKind, type StoredResource } from "../../schema/energy";
 import { contentName, storageTarget } from "../../export/detailUi";
+import { EnchantedItemFields, EnchantmentFields } from "./EnchantFields";
 import { ContentDialog } from "./ContentDialog";
 import { whenIsActive } from "../../export/whenText";
 import { conditionPlaceholder } from "../editLanguage";
@@ -35,6 +36,7 @@ import { LOOT_TABLE_GROUPS, OFFICIAL_LOOT_TABLES, lootTableGroup, lootTableName 
 
 export const conditionChoices = {
   collect: ["minecraft:oak_planks", "ui.collect", "ui.checksForTheSpecifiedItemsInThePlayer"],
+  enchanted_item: ["minecraft:enchanted_book", "ui.enchanted.title", "ui.enchanted.help"],
   kill: ["minecraft:iron_sword", "ui.defeat", "ui.countDefeatingASpecificEntityOrEntityFamily"],
   tame: ["minecraft:bone", "ui.tame.label", "ui.tame.help"],
   breed: ["minecraft:wheat", "ui.breed.label", "ui.breed.help"],
@@ -209,7 +211,7 @@ function CopySnippet({ label, code }: { label: string; code: string }) {
 }
 
 function anyOfField(entry: Condition): string {
-  if (entry.type === "collect" || entry.type === "use_item") return "itemIds";
+  if (entry.type === "collect" || entry.type === "use_item" || entry.type === "enchanted_item") return "itemIds";
   if (entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block" || entry.type === "nearby_energy") return "blockIds";
   return "entityIds";
 }
@@ -295,6 +297,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           </label>
           {entry.target === "battery" && <Caption text="ui.energy.creative" />}
         </>}
+        {entry.type === "enchanted_item" && <EnchantedItemFields entry={entry} onChange={replace} />}
         {target && <ResourceField advanced={advanced} target={target}
           field={`conditions.${index}.${conditionResourceField(entry)}`}
           onCommit={(id, count, alternatives) => replace(withResource(entry, id, count, alternatives))} />}
@@ -304,6 +307,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
             onChange={event => replace({ ...entry, sameItem: event.target.checked || undefined })} />{uiText("ui.sameItem.label")}</label>
           <Caption text="ui.sameItem.help" />
         </>}
+        {entry.type === "enchanted_item" && <EnchantmentFields entry={entry} field={`conditions.${index}.enchantments`} onChange={replace} />}
         {entry.type === "nearby_block" && <>
           <Caption text="ui.nearbyLimit" />
           <IntegerField min={2} max={8} field={`conditions.${index}.radius`} label={uiText("ui.nearbyRadius")} value={String(entry.radius)}
@@ -387,7 +391,7 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
         {supportsWhen(entry.type) && <WhenFields type={entry.type} field={`conditions.${index}.when`} when={"when" in entry ? entry.when : undefined} onChange={when => replace({ ...entry, when } as Condition)} />}
         {toolWarnings(entry, resources).map(key => <small className="field-hint" key={key}>{uiText(key)}</small>)}
         {targetChanged && <Caption text="ui.keepingTheSameConditionIDPreservesExistingProgress" />}
-        {"count" in entry && <IntegerField min={1} field={`conditions.${index}.count`} label={uiText("ui.count")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: value })} />}
+        {"count" in entry && <IntegerField min={1} max={entry.type === "enchanted_item" ? 64 : undefined} field={`conditions.${index}.count`} label={uiText("ui.count")} value={String(entry.count)} onCommit={value => replace({ ...entry, count: value })} />}
         {entry.type === "collect" && <label className="entry-checkbox"><input type="checkbox" checked={entry.consume === true}
           onChange={event => replace({ ...entry, consume: event.target.checked })} />{uiText("ui.consume")}</label>}
         {entry.type === "collect" && entry.consume === true && <small className="field-hint">{uiText("ui.submitAfterUnlock")}</small>}
@@ -655,6 +659,7 @@ export function blankCondition(id: string, type: Condition["type"]): Condition {
   if (type === "reach_dimension") return { id, type, dimensionId: "minecraft:nether" };
   if (type === "reach_biome") return { id, type, biomeId: "minecraft:hell" };
   if (type === "nearby_block") return { id, type, blockId: "minecraft:trial_spawner", count: 1, radius: 6 };
+  if (type === "enchanted_item") return { id, type, target: "weapon", enchantments: [{ id: "minecraft:sharpness", level: 1 }], count: 1 };
   if (type === "nearby_energy") return { id, type, target: "any", amount: 64000, radius: 8 };
   if (type === "reach_height") return { id, type, y: 200, direction: "above" };
   if (type === "enter_structure") return { id, type, structureId: firstStructure() ?? "", radius: 32 };

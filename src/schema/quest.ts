@@ -1,3 +1,4 @@
+import { enchantIds, enchantTargets, MAX_ENCHANTED_ITEMS, MAX_ENCHANT_LEVEL, MAX_ENCHANTS } from "./enchant";
 import { CONTENT, energyKinds, ENERGY_RADIUS, MAX_ENERGY, storedResources } from "./energy";
 import { REVEAL_LIMIT } from "./reveal";
 import { projectSounds, soundAssets, soundRef } from "./sounds";
@@ -103,7 +104,15 @@ const groupId = z.string().regex(/^[a-z0-9_]{1,32}$/).optional();
 const itemAlts = { itemIds: altIds, itemTag: resourceId.optional(), group: groupId };
 const blockAlts = { blockIds: altIds, group: groupId };
 
+const enchantment = z.object({ id: z.string().refine(id => enchantIds.includes(id)), level: z.number().int().min(1).max(MAX_ENCHANT_LEVEL) }).strict();
+
 const conditionV2 = z.discriminatedUnion("type", [
+  // An item takes the place of the kind of gear. No enchantment means any.
+  z.object({
+    id: configId, type: z.literal("enchanted_item"), target: z.enum(enchantTargets).default("any"), itemId: resourceId.optional(), ...itemAlts,
+    enchantments: z.array(enchantment).max(MAX_ENCHANTS).refine(list => new Set(list.map(entry => entry.id)).size === list.length),
+    match: z.literal("any").optional(), count: z.number().int().min(1).max(MAX_ENCHANTED_ITEMS).default(1), textKey: langKey.optional(),
+  }).strict(),
   z.object({
     id: configId, type: z.literal("nearby_block"), blockId: resourceId, ...blockAlts,
     radius: z.number().int().min(2).max(8).default(6), dimensionId: resourceId.optional(),

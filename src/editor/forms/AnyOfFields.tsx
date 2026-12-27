@@ -11,7 +11,7 @@ import { describeResource, targetFamilies, targetRestriction } from "../resource
 import { useFieldIssues } from "./FieldIssues";
 
 function primaryOf(entry: AnyOfCondition): string {
-  return entry.type === "collect" || entry.type === "use_item" ? entry.itemId
+  return entry.type === "collect" || entry.type === "use_item" || entry.type === "enchanted_item" ? entry.itemId ?? ""
     : entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block" || entry.type === "nearby_energy" ? entry.blockId ?? ""
     : entry.entityId ?? "";
 }

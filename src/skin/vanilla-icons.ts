@@ -89,6 +89,8 @@ const COMMON_VANILLA_ICONS: Record<string, string> = {
   "minecraft:command_block": "textures/blocks/command_block_front_mipmap",
   "minecraft:lead": "textures/items/lead",
   "minecraft:iron_pickaxe": "textures/items/iron_pickaxe",
+  "minecraft:iron_chestplate": "textures/items/iron_chestplate",
+  "minecraft:enchanted_book": "textures/items/book_enchanted",
   "minecraft:grass_block": "textures/blocks/grass_side_carried",
 };
 

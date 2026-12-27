@@ -30,6 +30,7 @@ import { bookSize, projectBook, canvasViewport, pageInset, canvasOverflows, full
 import { CONTAINER_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { edgeHidden, visibleEdges, pageEdges, samePageDepEdges } from "./edges";
+import { ENCHANTS, enchantConflict, enchantFits, enchantKey } from "./enchant";
 import { conditionTargets } from "./anyOf";
 import { ENERGY_RADIUS, hasEnergyPack, MAX_ENERGY, tankProblem, targetsFor } from "./energy";
 import { isAt, linkedNode, pageNodes } from "./links";
@@ -239,7 +240,7 @@ function addonHints(config: QuestConfig, ctx: ValidateContext, requirements: Cha
 }
 
 /** Conditions a player may already meet at the moment a quest unlocks. */
-const INSTANT_CONDITIONS = new Set<string>(["collect", "has_tag", "scoreboard", "reach_area", "reach_height", "reach_dimension", "reach_biome", "nearby_block", "nearby_energy", "enter_structure"]);
+const INSTANT_CONDITIONS = new Set<string>(["collect", "enchanted_item", "has_tag", "scoreboard", "reach_area", "reach_height", "reach_dimension", "reach_biome", "nearby_block", "nearby_energy", "enter_structure"]);
 
 function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetails = false): Issue[] {
   const issues: Issue[] = [];
@@ -564,6 +565,17 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           if (!hasEnergyPack(ctx.importedResources)) {
             push({ severity: "warning", code: "energy.pack", message: message(site, "ui.energy.pack"), loc: at("target") });
           }
+        }
+        if (condition.type === "enchanted_item") {
+          const warn = (code: string, key: string, args = {}) => push({ severity: "warning", code, message: message(site, key, args), loc: at("enchantments") });
+          for (const need of condition.enchantments) {
+            const known = ENCHANTS[need.id];
+            if (!known) { push({ severity: "error", code: "enchant.unknown", message: message(site, "ui.enchanted.unknown", { name: need.id }), loc: at("enchantments") }); continue; }
+            const name = message(site, enchantKey(need.id));
+            if (need.level > known.max) warn("enchant.level", "ui.enchanted.level", { name, max: known.max });
+            if (!enchantFits(need.id, condition)) warn("enchant.item", "ui.enchanted.misfit", { name });
+          }
+          if (!condition.match && enchantConflict(condition.enchantments)) warn("enchant.conflict", "ui.enchanted.conflict");
         }
         if (!knownCondition(condition.type)) {
           push({ severity: "error", code: "type.unknown", message: message(site, "validation.unknownConditionTypeP0", { p0: condition.type }), loc: qloc });
@@ -1157,7 +1169,7 @@ function isPositiveInt(value: unknown): boolean {
 function knownCondition(type: string): boolean {
   return [
     "collect", "kill", "tame", "breed", "break_block", "place_block", "interact_entity", "use_item",
-    "reach_dimension", "reach_biome", "nearby_block", "nearby_energy", "reach_height", "enter_structure", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
+    "reach_dimension", "reach_biome", "nearby_block", "nearby_energy", "enchanted_item", "reach_height", "enter_structure", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
   ].includes(type);
 }
 

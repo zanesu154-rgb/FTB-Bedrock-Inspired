@@ -111,6 +111,12 @@ function canonCondition(condition: Condition): unknown {
       if (condition.dimensionId) base.dimensionId = condition.dimensionId;
     }
     base.count = condition.count;
+  } else if (condition.type === "enchanted_item") {
+    if (condition.itemId) base.itemId = condition.itemId;
+    else base.target = condition.target;
+    base.enchantments = condition.enchantments.map(({ id, level }) => ({ id, level }));
+    if (condition.match && condition.enchantments.length > 1) base.match = condition.match;
+    base.count = condition.count;
   } else if (condition.type === "nearby_energy") {
     if (condition.resource) base.resource = condition.resource;
     if (condition.content) base.content = condition.content;
