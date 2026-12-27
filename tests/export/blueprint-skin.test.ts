@@ -11,16 +11,15 @@ import { loadPublicFrame, loadTemplate, withLang } from "../helpers";
 
 const screens = [[640, 373], [805, 360], [603, 270], [482, 216]] as const;
 const kids = (control: UiControl): Record<string, UiControl> => Object.assign({}, ...control.controls ?? []);
-const png = readFileSync("public/skin/blueprint/panel_bg.png");
 
-async function pack(target: BookTarget = FULL_TARGET, change?: (config: ReturnType<typeof loadSampleConfig>) => void, id: SkinId = "blueprint", backgrounds?: Map<string, Uint8Array>) {
+async function pack(target: BookTarget = FULL_TARGET, change?: (config: ReturnType<typeof loadSampleConfig>) => void, id: SkinId = "blueprint") {
   const config = loadSampleConfig();
   config.bounties = [{ id: "board", titleKey: "board", icon: "book", slots: 6, refreshMinutes: 60, reroll: { cost: { type: "xp", amount: 3, unit: "levels" } }, pools: [{ id: "pool", weight: 1,
     bounties: [{ id: "hunt", weight: 1, titleKey: "hunt", descriptionKey: "hunt", icon: "book", conditions: [{ id: "a", type: "checkmark" }], rewards: [{ id: "r", type: "item", itemId: "minecraft:apple", count: 1 }] }] }] }] as never;
   change?.(config);
   const { lang, skin } = withLang(config);
   for (const locale of ["en_US", "zh_CN"]) Object.assign(lang[locale], { board: "Board", hunt: "Hunt" });
-  const { files } = await buildPackFiles({ config, lang, bookTarget: target, skin: { ...skin, id }, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame, backgrounds });
+  const { files } = await buildPackFiles({ config, lang, bookTarget: target, skin: { ...skin, id }, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame });
   const text = new TextDecoder().decode(files.get("Quests_RP/ui/chest_screen.json"));
   const ui = JSON.parse(text) as Record<string, UiControl>;
   const root = kids(ui.tzgq_quest_book).tzgq_data;
@@ -54,8 +53,8 @@ describe("Blueprint skin", () => {
         expect(tools.length).toBeGreaterThanOrEqual(4);
         expect(tools[0].y).toBe(0);
         tools.forEach((tool, index) => {
-          expect([tool.x, tool.width, tool.height]).toEqual([area.x, 19, 18]);
-          if (index) expect(tool.y).toBeGreaterThanOrEqual(tools[index - 1].y + 18);
+          expect([tool.x, tool.width, tool.height]).toEqual([area.x, 19, index ? 18 : 22]);
+          if (index) expect(tool.y).toBeGreaterThanOrEqual(tools[index - 1].y + tools[index - 1].height);
           expect(tool.y + 18).toBeLessThanOrEqual(height);
         });
       }
@@ -97,24 +96,15 @@ describe("Blueprint skin", () => {
     expect(quests.every(([, control]) => JSON.stringify(control).includes('"type":"button"'))).toBe(true);
   });
 
-  it("scrolls the drafting grid with the page, under every picture", async () => {
+  it("draws the lines once, on a sheet that stays put under the page and the scroll bar", async () => {
     const { ui, all } = await pack();
-    for (const name of Object.keys(all).filter(entry => entry.startsWith("tzgq_page_"))) {
-      const content = ui[name.replace("tzgq_page", "graph_scroll_content")];
-      const { page_layer, canvas_grid } = kids(content);
-      expect(content.size).toEqual(["100%", page_layer.size![1]]);
-      expect(content.min_size).toEqual(["100%", "100%"]);
-      expect(canvas_grid).toMatchObject({ tiled: true, size: ["100%", "100%"], layer: 0 });
-      expect(page_layer.layer).toBeGreaterThan(0);
-      expect(kids(kids(all[name]).graph).canvas_grid).toBeUndefined();
+    for (const name of [...Object.keys(all).filter(entry => entry.startsWith("tzgq_page_")), "tzgq_bounty_board"]) {
+      const parts = kids(all[name]), order = Object.keys(parts);
+      expect(parts.canvas_grid).toMatchObject({ tiled: true, offset: [0, 0], size: ["100%", "100%"], layer: 0 });
+      expect(order.indexOf("canvas_grid")).toBeGreaterThan(order.indexOf("canvas_shade"));
+      expect(JSON.stringify(all[name]).match(/blueprint_grid/g)).toHaveLength(1);
+      if (name.startsWith("tzgq_page_")) expect(Object.keys(kids(ui[name.replace("tzgq_page", "graph_scroll_content")]))).toEqual(["page_layer"]);
     }
-    const fixed = await pack(FULL_TARGET, config => {
-      config.backgroundLayers = [{ id: "sky", assetId: "sky", visible: true, scroll: "fixed", fit: "stretch", opacity: 1 }] as never;
-    }, "blueprint", new Map([["sky", new Uint8Array(png)]]));
-    const [name, page] = Object.entries(fixed.all).find(([entry]) => entry.startsWith("tzgq_page_"))!;
-    const order = Object.keys(kids(kids(page).graph));
-    expect(order.indexOf("canvas_grid")).toBeLessThan(order.findIndex(key => key.startsWith("custom_bg")));
-    expect(kids(fixed.ui[name.replace("tzgq_page", "graph_scroll_content")]).canvas_grid).toBeUndefined();
   });
 
   it("ships its own pictures only", async () => {
@@ -176,7 +166,7 @@ describe("Blueprint skin", () => {
       const at = (key: string) => controlRect(frame, parts[key]);
       expect(at("inner")).toEqual({ x: 96, y: 0, width: width - 115, height });
       for (const key of ["heading", "reputation", "refresh_time"]) expect(at(key).x + at(key).width).toBeLessThanOrEqual(95);
-      expect(["close", "campaigns", "reroll"].map(key => at(key))).toEqual([0, 19, 37].map(y => ({ x: width - 19, y, width: 19, height: 18 })));
+      expect(["close", "campaigns", "reroll"].map(key => at(key))).toEqual([[0, 22], [23, 18], [41, 18]].map(([y, high]) => ({ x: width - 19, y, width: 19, height: high })));
     }
     expect(["close", "campaigns", "reroll"].map(key => kids(parts[key]).press.collection_index)).toEqual([29, 20, 19]);
   });

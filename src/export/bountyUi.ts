@@ -2,9 +2,9 @@ import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
 import { BOUNTY_SLOT_LIMIT, boardRarities, boardSlots, bountyDetailId, bountyPage, bountyQuest, bountyToastId, bountyUrgency, bountyWood } from "../schema/bounty";
 import { bountyWoods, type Bounty, type BountyBoard } from "../schema/quest";
 import { BTB_CLOSE, btbTexture } from "../skin/btb";
-import { BLUEPRINT_SIDE, BLUEPRINT_TOOL, BLUEPRINT_TOOLS, type BlueprintTool } from "../skin/blueprint";
+import { BLUEPRINT_HEAD, BLUEPRINT_SIDE, BLUEPRINT_TOOL, BLUEPRINT_TOOLS, type BlueprintTool } from "../skin/blueprint";
 import { darkSkin, type SkinId } from "../skin/frames";
-import { blueprintBook, blueprintGrid, toolHighlight, toolIcon, toolName, toolY } from "./blueprintUi";
+import { blueprintBook, toolHighlight, toolIcon, toolIconY, toolName, toolY } from "./blueprintUi";
 import { canonQuest } from "./configJs";
 import { MODAL_SLOTS, OVERLAY_MARKER } from "./contract";
 import { DETAIL_SLOTS, detailName, hasTag, tooltipContents, tooltipContentWidth, OVERLAY_TEXTURE } from "./detailUi";
@@ -164,11 +164,11 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
     ] });
   };
   // Blueprint has no title bar or footer: the board's standing is in the left column, its actions in the tools.
-  const tool = (slot: number, name: BlueprintTool | "reroll", caption: string, index: number, tip?: UiControl, enabled?: string): UiControl =>
-    panel({ ...box(0, toolY(index), BLUEPRINT_TOOLS, BLUEPRINT_TOOL), layer: 33, allow_clipping: false,
+  const tool = (slot: number, name: BlueprintTool | "reroll", caption: string, index: number, tip?: UiControl, enabled?: string, height: number = BLUEPRINT_TOOL): UiControl =>
+    panel({ ...box(0, toolY(index), BLUEPRINT_TOOLS, height), layer: 33, allow_clipping: false,
       anchor_from: "top_right", anchor_to: "top_right", controls: [
-        { icon: toolIcon(name) },
-        { press: button(slot, 0, 0, BLUEPRINT_TOOLS, BLUEPRINT_TOOL, [{ highlight: toolHighlight(tip ? [{ tooltip: tip }] : toolName(caption)) }], enabled) },
+        { tool: toolIcon(name) },
+        { press: button(slot, 0, 0, BLUEPRINT_TOOLS, height, [{ highlight: toolHighlight(tip ? [{ tooltip: tip }] : toolName(caption), 0, toolIconY(name)) }], enabled) },
         ...(enabled ? [
           { inactive_shade: keyed(slot, { ...image(OVERLAY_TEXTURE, 1, 0, BLUEPRINT_TOOL, BLUEPRINT_TOOL, 8), alpha: 0.5 }, "|disabled|") },
           { inactive: keyed(slot, {
@@ -181,13 +181,12 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   const column = BLUEPRINT_SIDE - 14;
   const blueprint = (): Record<string, UiControl>[] => [
     ...blueprintBook(!!full),
-    { heading: small(label(board.titleKey, 7, 6, column)) },
-    { reputation_label: small(label("tzgq.ui.bounty_reputation", 7, 25, column)) },
-    { reputation: keyed(17, { ...label("#hover_text", 7, 36, column), localize: false }) },
-    { refresh_label: small(label("tzgq.ui.bounty_refresh", 7, 54, column)) },
-    { refresh_time: keyed(18, { ...label("#hover_text", 7, 65, column), localize: false }) },
-    { canvas_grid: blueprintGrid(innerX, top, across(innerWidth), down(innerHeight)) },
-    { close: tool(29, "close", "tzgq.ui.close", 0) },
+    { heading: small(label(board.titleKey, 7, 8, column)) },
+    { reputation_label: small(label("tzgq.ui.bounty_reputation", 7, 29, column)) },
+    { reputation: keyed(17, { ...label("#hover_text", 7, 40, column), localize: false }) },
+    { refresh_label: small(label("tzgq.ui.bounty_refresh", 7, 58, column)) },
+    { refresh_time: keyed(18, { ...label("#hover_text", 7, 69, column), localize: false }) },
+    { close: tool(29, "close", "tzgq.ui.close", 0, undefined, undefined, BLUEPRINT_HEAD) },
     { campaigns: tool(20, "back", "tzgq.ui.switch_campaign", 1) },
     ...(board.reroll ? [{ reroll: tool(19, "reroll", "tzgq.ui.bounty_reroll", 2, costTooltip(prices, 172, index, language, 30, true), "|enabled|") }] : []),
   ];

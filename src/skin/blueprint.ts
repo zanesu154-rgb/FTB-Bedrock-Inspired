@@ -7,8 +7,8 @@ export const BLUEPRINT_SIDE = 96;
 /** One unit of it is the divider, so a tool is as wide as it is high. */
 export const BLUEPRINT_TOOLS = 19;
 export const BLUEPRINT_TOOL = 18;
-/** Below the campaign's name and the close button. */
-export const BLUEPRINT_HEAD = 18;
+/** Below the campaign's name and the close button, which stay clear of a phone's rounded corners. */
+export const BLUEPRINT_HEAD = 22;
 
 /** How much of the paper shows through the columns, in percent. */
 export const BLUEPRINT_SIDE_CLEAR = 40;
@@ -47,7 +47,7 @@ export function skinParts(skin: SkinId): SkinPart[] {
       metadata: { base_size: [16, 16], nineslice_size: part === "btn_hover" || part === "btn_pressed" ? 2 : 1 } })),
     ...own.map((part): SkinPart => {
       const units = part === "grid" ? 64 : part.startsWith("tool_") ? 12 : 1;
-      const pixels = part === "grid" ? 64 : units * 2;
+      const pixels = part === "grid" ? 64 : part.startsWith("tool_") ? 96 : 2;
       return { file: `skin/blueprint/${part}`, texture: blueprintTexture(part), pixels: [pixels, pixels], metadata: plain(units) };
     }),
   ];
