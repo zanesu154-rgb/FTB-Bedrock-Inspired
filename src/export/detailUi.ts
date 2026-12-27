@@ -1128,8 +1128,10 @@ export function contentName(resource: StoredResource, content: string | undefine
 export function enchantedText(entry: Extract<Condition, { type: "enchanted_item" }>, locale: SiteLocale, name?: string) {
   const enchants = entry.enchantments.map(need => `${message(locale, enchantKey(need.id))} ${enchantLevel(need)}`.trim())
     .join(entry.match ? message(locale, "ui.sameItem.or") : message(locale, "ui.enchanted.and"));
+  // Chinese sets a space between a level and the words after it.
+  const gap = locale === "zh_CN" && /[A-Z0-9]$/.test(enchants) ? " " : "";
   return message(locale, entry.count === 1 ? "ui.enchanted.textOne" : "ui.enchanted.text", {
-    name: name ?? message(locale, "ui.enchanted." + entry.target), count: entry.count, enchants: enchants || message(locale, "ui.enchanted.anyEnchant"),
+    name: name ?? message(locale, "ui.enchanted." + entry.target), count: entry.count, enchants: enchants ? enchants + gap : message(locale, "ui.enchanted.anyEnchant"),
   });
 }
 

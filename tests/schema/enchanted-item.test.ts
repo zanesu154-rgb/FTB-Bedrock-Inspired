@@ -17,7 +17,9 @@ const locales = ["zh_CN", "en_US", "ja_JP", "ko_KR", "vi_VN", "ru_RU", "fr_FR", 
 it("describes the gear, the enchantments and how many", () => {
   const text = (extra: Partial<Entry>, locale: "zh_CN" | "en_US" = "en_US") => defaultConditionText(entry(extra), locale, key => key, { "minecraft:diamond_sword": { zh_CN: "\u94bb\u77f3\u5251", en_US: "Diamond Sword" } });
   expect(text({})).toBe("Any weapon with Sharpness III");
-  expect(text({}, "zh_CN")).toBe("\u62e5\u6709 1 \u4ef6\u4efb\u610f\u6b66\u5668\uff0c\u9644\u9b54\uff1a\u950b\u5229 III");
+  expect(text({}, "zh_CN")).toBe("拥有 1 件锋利 III 的任意武器");
+  expect(text({ target: "armor", enchantments: [need("mending")], count: 4 }, "zh_CN")).toBe("拥有 4 件经验修补的任意护甲");
+  expect(text({ itemId: "minecraft:diamond_sword", enchantments: [] }, "zh_CN")).toBe("拥有 1 件任意附魔的钻石剑");
   expect(text({ enchantments: [need("sharpness", 5), need("mending")] })).toBe("Any weapon with Sharpness V, Mending");
   expect(text({ enchantments: [need("sharpness", 5), need("smite")], match: "any" })).toBe("Any weapon with Sharpness V or Smite I");
   expect(text({ target: "armor", enchantments: [need("protection")], count: 4 })).toBe("Any armor with Protection I (4 items)");
