@@ -4,10 +4,6 @@
 
 ## [未发布]
 
-### 新增
-
-- 条件「附近机器的能量」改为「附近机器的存量」（[规范](docs/spec/liquid-gas-condition.md)）：除了能量，还能检测 UtilityCraft 的液体和气体。按名字选，不用填 ID；列表里没有的可以输入英文名。数量按桶填写，可以限定罐子、机器、发电机或某种方块。原来的能量条件不受影响。
-
 ### 规划
 
 - **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
@@ -15,6 +11,16 @@
 - **以后**　投稿更新版本和评分；导出包可内嵌项目备份；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
+
+## [1.16.1] - 2026-12-27
+
+### 新增
+
+- 条件「附近机器的能量」改为「附近机器的存量」（[规范](docs/spec/liquid-gas-condition.md)）：除了能量，还能检测 UtilityCraft 的液体和气体。按名字选，不用填 ID；列表里没有的可以输入英文名。数量按桶填写，可以限定罐子、机器、发电机或某种方块。原来的能量条件不受影响。
+
+### 修复
+
+- 导入附属包时，有些方块的模型只用原版贴图，编辑器画不出图标，例如 UtilityCraft 的研钵。现在改用包里自带的成品图（同名的 `_render` 或 `_icon` 图片）。需要重新导入附属包。
 
 ## [1.16.0] - 2026-12-27
 
@@ -654,7 +660,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.16.0...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.16.1...HEAD
+[1.16.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.16.0...v1.16.1
 [1.16.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.14.2...v1.15.0
 [1.14.2]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.14.1...v1.14.2

@@ -283,3 +283,17 @@ it.each([true, false])("groups manifest pairs for display only (UUID dependency:
   expect(addonLabels(refs)).toEqual(["Gems · 2.3.4"]);
   expect(addonLabels([...refs, { name: "Gems", version: [3, 0, 0] }])).toEqual(["Gems · 2.3.4", "Gems · 3.0.0"]);
 });
+
+it("uses the pack's own picture of a block whose model only wears vanilla textures", async () => {
+  const zip = new JSZip();
+  const block = (id: string) => JSON.stringify({ "minecraft:block": { description: { identifier: "demo:" + id }, components: {
+    "minecraft:geometry": "geometry.bowl", "minecraft:material_instances": { "*": { texture: "bowl_stone" } } } } });
+  zip.file("BP/manifest.json", JSON.stringify({ header: { name: "Demo", uuid: "a" }, modules: [{ type: "data" }] }));
+  for (const id of ["mortar", "bowl"]) zip.file(`BP/blocks/${id}.json`, block(id));
+  zip.file("RP/manifest.json", JSON.stringify({ header: { name: "Demo RP", uuid: "b" }, modules: [{ type: "resources" }] }));
+  zip.file("RP/textures/terrain_texture.json", JSON.stringify({ texture_data: { bowl_stone: { textures: "textures/blocks/cobblestone" } } }));
+  zip.file("RP/textures/guide/mortar_render.png", encodePNG(new Uint8Array(16 * 16 * 4).fill(200), 16, 16));
+  const resources = await readMainPackCatalog([await zip.generateAsync({ type: "uint8array" })]);
+  expect(resources["demo:mortar"].icon?.path).toBe("textures/guide/mortar_render");
+  expect(resources["demo:bowl"].icon).toBeUndefined();
+});

@@ -1,0 +1,54 @@
+{
+  "version": "1.16.1",
+  "date": "2026-12-27",
+  "items": {
+    "zh_CN": [
+      "「附近机器的能量」条件现在也能检测 UtilityCraft 的液体和气体，改名为「附近机器的存量」。",
+      "液体和气体按名字选，不用填 ID。列表里没有的，输入英文名即可。",
+      "数量按桶填写，可以有小数。还能限定罐子、机器、发电机或某种方块。",
+      "修复了有些附属包方块没有图标的问题，例如 UtilityCraft 的研钵。重新导入附属包后生效。"
+    ],
+    "en_US": [
+      "The nearby machine energy condition now checks UtilityCraft liquids and gases too. It is called Nearby machine storage.",
+      "Pick a liquid or gas by name, no ID needed. If it is not in the list, type its English name.",
+      "Amounts are in buckets, and decimals work. You can also limit it to tanks, machines, generators or a specific block.",
+      "Fixed missing icons for some add-on blocks, such as the Mortar from UtilityCraft. Import the add-on again to see them."
+    ],
+    "ja_JP": [
+      "「近くの機械のエネルギー」条件で、UtilityCraft の液体と気体も確認できるようになりました。名前は「近くの機械の貯蔵量」に変わりました。",
+      "液体と気体は名前で選べます。ID は不要です。一覧にないものは英語名を入力してください。",
+      "量はバケツ単位で、小数も使えます。タンク、機械、発電機、特定のブロックに限定することもできます。",
+      "UtilityCraft のすり鉢など、一部のアドオンのブロックにアイコンが表示されない問題を修正しました。アドオンをもう一度インポートすると反映されます。"
+    ],
+    "ko_KR": [
+      "'근처 기계의 에너지' 조건으로 이제 UtilityCraft의 액체와 기체도 확인할 수 있습니다. 이름은 '근처 기계의 저장량'으로 바뀌었습니다.",
+      "액체와 기체는 이름으로 고르며 ID가 필요 없습니다. 목록에 없으면 영어 이름을 입력하세요.",
+      "양은 양동이 단위이고 소수도 쓸 수 있습니다. 탱크, 기계, 발전기 또는 특정 블록으로 제한할 수도 있습니다.",
+      "UtilityCraft의 절구처럼 일부 애드온 블록에 아이콘이 없던 문제를 고쳤습니다. 애드온을 다시 가져오면 적용됩니다."
+    ],
+    "vi_VN": [
+      "Điều kiện năng lượng của máy gần đó giờ kiểm tra được cả chất lỏng và chất khí của UtilityCraft. Tên mới là “Lượng chứa của máy gần đó”.",
+      "Chọn chất lỏng hoặc chất khí theo tên, không cần ID. Nếu không có trong danh sách, hãy nhập tên tiếng Anh.",
+      "Số lượng tính bằng xô và dùng được số thập phân. Bạn cũng có thể giới hạn ở bể, máy, máy phát điện hoặc một khối cụ thể.",
+      "Đã sửa lỗi một số khối của addon không có biểu tượng, ví dụ cối giã của UtilityCraft. Hãy nhập lại addon để thấy thay đổi."
+    ],
+    "ru_RU": [
+      "Условие «Энергия ближайшей машины» теперь проверяет и жидкости с газами из UtilityCraft. Новое название: «Запас ближайшей машины».",
+      "Жидкость или газ выбирается по названию, ID не нужен. Если в списке их нет, введите английское название.",
+      "Количество указывается в вёдрах, можно с дробями. Условие можно ограничить баками, машинами, генераторами или определённым блоком.",
+      "Исправлены пропавшие значки некоторых блоков из дополнений, например ступки из UtilityCraft. Импортируйте дополнение заново."
+    ],
+    "fr_FR": [
+      "La condition d’énergie d’une machine proche vérifie aussi les liquides et les gaz d’UtilityCraft. Elle s’appelle maintenant « Contenu d’une machine proche ».",
+      "Choisissez un liquide ou un gaz par son nom, sans ID. S’il n’est pas dans la liste, saisissez son nom anglais.",
+      "Les quantités sont en seaux, décimales comprises. Vous pouvez aussi vous limiter aux réservoirs, aux machines, aux générateurs ou à un bloc précis.",
+      "Correction des icônes manquantes de certains blocs d’add-ons, comme le mortier d’UtilityCraft. Importez de nouveau l’add-on pour les voir."
+    ],
+    "pt_BR": [
+      "A condição de energia de máquina próxima agora também verifica líquidos e gases do UtilityCraft. Ela passou a se chamar “Conteúdo de máquina próxima”.",
+      "Escolha o líquido ou gás pelo nome, sem ID. Se não estiver na lista, digite o nome em inglês.",
+      "As quantidades são em baldes e aceitam decimais. Você também pode limitar a tanques, máquinas, geradores ou um bloco específico.",
+      "Corrigidos os ícones que faltavam em alguns blocos de add-ons, como o almofariz do UtilityCraft. Importe o add-on de novo para vê-los."
+    ]
+  }
+}

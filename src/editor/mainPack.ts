@@ -218,6 +218,15 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
     }
     const atlas = (type: "items" | "terrain", key: string | undefined, variant = 0) => key?.startsWith("textures/") ? key :
       key && resources.map(pack => atlasTexture(pack[type], key, variant)).find(Boolean);
+    // A model covered in vanilla textures cannot be drawn from the pack alone. Many packs ship a finished picture of it for their guide.
+    let guidePictures: Map<string, string> | undefined;
+    const guidePicture = (short: string) => {
+      guidePictures ??= new Map(resources.flatMap(pack => [...pack.files.keys()]).flatMap(path => {
+        const name = /^textures\/(?:.+\/)?([^/]+_(?:render|icon))\.(?:png|tga)$/i.exec(path)?.[1];
+        return name ? [[name.toLowerCase(), path] as const] : [];
+      }).reverse());
+      return guidePictures.get(short.toLowerCase() + "_render") ?? guidePictures.get(short.toLowerCase() + "_icon");
+    };
     const itemPath = (...keys: (string | undefined)[]) => keys.map(key => atlas("items", key)).find(Boolean);
 
     function addWorldResource(worldKind: "dimension" | "biome", id: string) {
@@ -333,7 +342,7 @@ export async function readPackImport(archives: Archive[], directory: readonly Fi
         flatPath = typeof egg.texture === "string" ? atlas("items", egg.texture, Number(egg.texture_index ?? 0)) : itemPath(`${short}_spawn_egg`, `spawn_egg_${short}`);
       }
       if (!png) {
-        const flat = await findTexture(flatPath);
+        const flat = await findTexture(flatPath) ?? (kind === "entity" ? undefined : await findTexture(guidePicture(short)));
         if (flat) {
           png = flatIcon(flat.pixels);
           sourcePath = flat.path;
