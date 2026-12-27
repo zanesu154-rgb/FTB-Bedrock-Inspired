@@ -30,7 +30,8 @@ import { bookSize, projectBook, canvasViewport, pageInset, canvasOverflows, full
 import { CONTAINER_SLOTS, QUEST_STATES } from "../export/contract";
 import { resolveFrame, type SkinId } from "../skin/frames";
 import { edgeHidden, visibleEdges, pageEdges, samePageDepEdges } from "./edges";
-import { ENERGY_RADIUS, hasEnergyPack, MAX_ENERGY } from "./energy";
+import { conditionTargets } from "./anyOf";
+import { ENERGY_RADIUS, hasEnergyPack, MAX_ENERGY, tankProblem, targetsFor } from "./energy";
 import { isAt, linkedNode, pageNodes } from "./links";
 import { inPageSafeArea } from "../editor/safeArea";
 import { boxesOverlap, CANVAS_Y, pageContentBounds } from "../editor/geometry";
@@ -553,8 +554,13 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
             push({ severity: "error", code: "energy.radius", message: message(site, "ui.integerBounds", ENERGY_RADIUS), loc: at("radius") });
           }
           if (!isPositiveInt(condition.amount) || condition.amount > MAX_ENERGY) {
-            push({ severity: "error", code: "energy.amount", message: message(site, "ui.energy.amountError"), loc: at("amount") });
+            push({ severity: "error", code: "energy.amount", message: message(site, condition.resource ? "ui.storage.amountError" : "ui.energy.amountError"), loc: at("amount") });
           }
+          if (!condition.blockId && !targetsFor(condition.resource).includes(condition.target) || !condition.resource && condition.content) {
+            push({ severity: "error", code: "energy.target", message: message(site, "ui.storage.targetError"), loc: at("target") });
+          }
+          const problem = condition.blockId && tankProblem(condition.resource, conditionTargets(condition), condition.amount);
+          if (problem) push({ severity: "warning", code: "energy.tank", message: message(site, `ui.storage.tank.${problem}`), loc: at(problem === "size" ? "amount" : "blockId") });
           if (!hasEnergyPack(ctx.importedResources)) {
             push({ severity: "warning", code: "energy.pack", message: message(site, "ui.energy.pack"), loc: at("target") });
           }

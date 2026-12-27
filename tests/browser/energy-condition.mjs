@@ -17,7 +17,7 @@ try {
   await page.locator('[data-quest="ready"] svg').first().click();
   const toolbar = page.locator(".entry-toolbar");
   await toolbar.getByRole("button", { name: "添加条件" }).click();
-  await page.getByRole("menuitem", { name: /^附近机器的能量/ }).click();
+  await page.getByRole("menuitem", { name: /^附近机器的存量/ }).click();
   const conditions = page.locator('[data-entry-key^="conditions/"]').last();
   await conditions.waitFor();
   await page.waitForTimeout(400);
@@ -37,7 +37,31 @@ try {
   await target.selectOption("block");
   await conditions.getByText(/utilitycraft:crusher存有至少 1.5M DE/).first().waitFor();
   if (process.env.BOARD_SHOTS) await page.screenshot({ path: process.env.BOARD_SHOTS + "/energy.png" });
+  // Liquids and gases are chosen by name and counted in buckets (docs/spec/liquid-gas-condition.md).
+  await target.selectOption("battery");
+  await conditions.locator('[data-stored="liquid"]').click();
+  await conditions.getByText("8 格内有液体罐存有至少 8 桶任意液体").first().waitFor();
+  await conditions.locator("[data-content-field]").click();
+  if (process.env.BOARD_SHOTS) await page.screenshot({ path: process.env.BOARD_SHOTS + "/liquids.png" });
+  await page.locator('[data-content="diesel"]').click();
+  const buckets = conditions.locator("label.field").filter({ hasText: /^数量（桶）/ }).locator("input");
+  await buckets.fill("32");
+  await buckets.press("Enter");
+  await conditions.getByText("8 格内有液体罐存有至少 32 桶柴油").first().waitFor();
+  await conditions.getByText(/32,000 mB/).waitFor();
+  if (process.env.BOARD_SHOTS) await page.screenshot({ path: process.env.BOARD_SHOTS + "/liquid.png" });
+  await conditions.locator('[data-stored="gas"]').click();
+  await conditions.locator("[data-content-field]").click();
+  await page.locator("[data-content-search]").fill("氢气");
+  assert.equal(await page.locator("[data-content]").count(), 1);
+  await page.locator("[data-content-search]").fill("Argon Gas");
+  if (process.env.BOARD_SHOTS) await page.screenshot({ path: process.env.BOARD_SHOTS + "/own.png" });
+  await page.locator("[data-content-search]").press("Enter");
+  await conditions.getByText("8 格内有气体罐存有至少 32 桶Argon").first().waitFor();
+  await target.selectOption("block");
+  await conditions.getByText(/utilitycraft:basic_gas_tank存有至少 32 桶Argon/).first().waitFor();
   await page.getByRole("button", { name: "校验", exact: true }).click();
   await page.getByText(/没有导入 UtilityCraft/).first().waitFor();
+  await page.getByText(/超过了选中罐子的容量/).first().waitFor();
   assert.deepEqual(errors, []);
 } finally { await browser.close(); await server.close(); }

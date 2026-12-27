@@ -1,4 +1,4 @@
-import { formatEnergy } from "../schema/energy";
+import { contentTitle, formatBuckets, formatEnergy, knownContents, type StoredResource } from "../schema/energy";
 import { NORMALIZED_HOVER } from "./statusBadge";
 import type { SiteLocale } from "../i18n/registry";
 import { message } from "../i18n/messages";
@@ -1117,8 +1117,21 @@ export function nearbyText(entry: Extract<Condition, { type: "nearby_block" }>, 
   return dimension ? dimension + " · " + text : text;
 }
 
+/** The names the editor brings along are translated. Others show as the author typed them. */
+export function contentName(resource: StoredResource, content: string | undefined, locale: SiteLocale) {
+  if (!content) return message(locale, `ui.storage.any.${resource}`);
+  return knownContents[resource].includes(content) ? message(locale, `ui.${resource}.${content}`) : contentTitle(content);
+}
+
+/** Tanks of liquids and gases have names of their own; machines and generators are the same as for energy. */
+export const storageTarget = (resource: StoredResource | undefined, target: string) =>
+  resource && target === "any" ? "ui.storage.any" : resource && target === "tank" ? `ui.storage.tank.${resource}` : "ui.energy." + target;
+
 export function energyText(entry: Extract<Condition, { type: "nearby_energy" }>, locale: SiteLocale, name?: string, dimension?: string) {
-  const text = message(locale, "ui.energy.text", { name: name ?? message(locale, "ui.energy." + entry.target), amount: formatEnergy(entry.amount), radius: entry.radius });
+  const values = { name: name ?? message(locale, storageTarget(entry.resource, entry.target)), radius: entry.radius };
+  const text = entry.resource
+    ? message(locale, entry.amount === 1000 ? "ui.storage.textOne" : "ui.storage.text", { ...values, amount: formatBuckets(entry.amount), content: contentName(entry.resource, entry.content, locale) })
+    : message(locale, "ui.energy.text", { ...values, amount: formatEnergy(entry.amount) });
   return dimension ? dimension + " · " + text : text;
 }
 

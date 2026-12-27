@@ -1,3 +1,4 @@
+import { storedIcon } from "../schema/energy";
 import entityArtVariants from "../editor/entityArtVariants.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
 import { biomeItem, dimensionItem } from "../schema/conditionArt";
@@ -58,7 +59,7 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
         if (condition.type === "reach_height") add("minecraft:elytra");
         if (condition.type === "has_tag") add("minecraft:name_tag");
         if (condition.type === "scoreboard") add("minecraft:oak_sign");
-        if (condition.type === "nearby_energy") add(condition.blockId ?? "minecraft:redstone");
+        if (condition.type === "nearby_energy") add(condition.blockId ?? storedIcon(condition));
         if (condition.type === "script_event") add("minecraft:command_block");
       }
       for (const cell of shownCells(quest)) if (!cell.items[0].potion) add(cell.items[0].itemId);
