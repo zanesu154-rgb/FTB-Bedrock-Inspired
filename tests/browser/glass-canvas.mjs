@@ -36,7 +36,7 @@ try {
   assert.equal(await page.locator(".glass-scene").count(), 0);
   await set(50);
   await opacity(0.4);
-  const scenery = () => shell.evaluate(node => getComputedStyle(node).backgroundImage);
+  const scenery = () => page.locator(".package-viewport:not([inert]) .package-scaled").evaluate(node => getComputedStyle(node).backgroundImage);
   assert.match(await scenery(), /day/);
   await shot("edit");
   await page.locator('[data-glass-time="night"]').click();
@@ -47,6 +47,9 @@ try {
   await shell.locator('[data-preview-quest="ready"]').waitFor();
   await opacity(0.4);
   await shot("player");
+  // The default book keeps the 8 units around it that the game leaves, and the landscape fills them.
+  const [screen, book] = await Promise.all([page.locator(".package-viewport:not([inert]) .package-scaled").boundingBox(), shell.boundingBox()]);
+  assert.ok(book.x - screen.x > 4 && book.y - screen.y > 4);
   await page.getByRole("combobox", { name: "皮肤", exact: true }).selectOption("btb");
   await shell.locator('[data-ui-control="btb_drawer_toggle"]').waitFor();
   await opacity(0.5);

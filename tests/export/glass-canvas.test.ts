@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { decodeTexture } from "../../src/editor/textureAsset";
 import type { BookTarget } from "../../src/editor/canvasFit";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
-import { GLASS_SHELL } from "../../src/export/glass";
+import { GLASS_PANE, GLASS_SHELL } from "../../src/export/glass";
 import type { UiControl } from "../../src/export/jsonUi";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { parseConfig, questConfigSchema } from "../../src/schema/quest";
@@ -54,6 +54,8 @@ it.each([{ kind: "full" }, { kind: "desktop" }, { kind: "phone" }, { kind: "cust
   expect(shell.texture).toBe(GLASS_SHELL);
   expect(shade.alpha).toBe(0.5);
   const { base_size: [width, height], nineslice_size: [left, top, right, bottom] } = JSON.parse(new TextDecoder().decode(files.get(`Quests_RP/${GLASS_SHELL}.json`)));
+  expect(shade.texture).toBe(GLASS_PANE);
+  expect(files.has(`Quests_RP/${GLASS_PANE}.png`)).toBe(true);
   expect([left, top]).toEqual(shade.offset);
   const page = Object.entries(all).find(([name]) => name.startsWith("tzgq_page_"))![1];
   const rest = (axis: 0 | 1) => {
@@ -68,6 +70,8 @@ it.each([{ kind: "full" }, { kind: "desktop" }, { kind: "phone" }, { kind: "cust
     const inside = x >= left * 2 && x < (width - right) * 2 && y >= top * 2 && y < (height - bottom) * 2;
     if (inside !== (alpha(x, y) === 0)) throw Error(`${x},${y}`);
   }
+  // The engraved rim around the pane stays solid.
+  for (let depth = 1; depth <= 6; depth++) expect(alpha(left * 2 + 1, top * 2 - depth)).toBe(255);
 });
 
 it("leaves books without transparency, and the journal, as they were", async () => {
