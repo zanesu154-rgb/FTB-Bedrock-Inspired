@@ -1,0 +1,54 @@
+{
+  "version": "1.17.0",
+  "date": "2026-12-27",
+  "items": {
+    "zh_CN": [
+      "新皮肤「蓝图」：左边是章节，右边是一条图标工具栏，任务图从屏幕顶铺到底，没有标题栏和底栏。在「外观」里选择。",
+      "灰色图纸带细格线，默认透出 15% 的游戏画面，可以用「画布透明度」调整或关掉。任务节点和连线不变。",
+      "蓝图皮肤的悬赏榜在左栏显示声望、下次刷新和刷新花费。",
+      "修复了全屏任务书里，页面不高但很宽时，靠边的任务在游戏里点不开的问题。所有皮肤都已修好，重新导出即可。"
+    ],
+    "en_US": [
+      "New skin: Blueprint. Chapters on the left, a strip of icon tools on the right, and a quest map that runs from the top of the screen to the bottom. Choose it under Appearance.",
+      "Grey drafting paper with a fine grid. It lets 15% of the game show through by default; change or turn that off with Canvas transparency. Quest nodes and lines stay the same.",
+      "With Blueprint, the bounty board shows reputation, the next refresh and the refresh cost on the left.",
+      "Fixed quests near the edge of a low, wide page that could not be opened in game in full-screen books. This affected every skin; export your pack again to get the fix."
+    ],
+    "ja_JP": [
+      "新しいスキン「設計図」：左に章、右にアイコンのツールバーがあり、クエスト図が画面の上から下まで広がります。「外観」で選べます。",
+      "細かい方眼の入ったグレーの図面です。初期設定ではゲーム画面が 15% 透けて見え、「キャンバスの透明度」で変更やオフにできます。クエストのノードと線は変わりません。",
+      "設計図スキンの懸賞掲示板では、評判、次の更新、更新の費用が左側に表示されます。",
+      "全画面のクエストブックで、低くて横に長いページの端にあるクエストをゲーム内で開けない問題を修正しました。すべてのスキンが対象です。もう一度書き出してください。"
+    ],
+    "ko_KR": [
+      "새 스킨 '청사진': 왼쪽에는 챕터, 오른쪽에는 아이콘 도구 모음이 있고, 퀘스트 지도가 화면 위에서 아래까지 이어집니다. '외형'에서 고를 수 있습니다.",
+      "가는 모눈이 있는 회색 도면입니다. 기본으로 게임 화면이 15% 비치며, 캔버스 투명도에서 바꾸거나 끌 수 있습니다. 퀘스트 노드와 선은 그대로입니다.",
+      "청사진 스킨의 현상금 의뢰 게시판은 왼쪽에 평판, 다음 새로고침, 새로고침 비용을 보여 줍니다.",
+      "전체 화면 퀘스트 북에서 낮고 넓은 페이지의 가장자리 퀘스트를 게임에서 열 수 없던 문제를 고쳤습니다. 모든 스킨에 해당하며, 팩을 다시 내보내면 적용됩니다."
+    ],
+    "vi_VN": [
+      "Giao diện mới “Bản thiết kế”: chương ở bên trái, thanh công cụ biểu tượng ở bên phải, sơ đồ nhiệm vụ trải từ đỉnh đến đáy màn hình. Chọn trong mục Diện mạo.",
+      "Nền giấy vẽ màu xám có lưới mảnh. Mặc định để lộ 15% khung cảnh trò chơi; bạn có thể chỉnh hoặc tắt bằng Độ trong suốt của khung nhiệm vụ. Các ô nhiệm vụ và đường nối giữ nguyên.",
+      "Với giao diện này, bảng nhiệm vụ thưởng hiển thị danh tiếng, lần làm mới tiếp theo và chi phí làm mới ở bên trái.",
+      "Đã sửa lỗi trong sách toàn màn hình: nhiệm vụ ở rìa trang thấp và rộng không mở được trong trò chơi. Lỗi có ở mọi giao diện; hãy xuất lại gói để nhận bản sửa."
+    ],
+    "ru_RU": [
+      "Новый скин «Чертёж»: главы слева, полоса со значками справа, а карта заданий занимает экран от верха до низа. Выбирается в разделе «Внешний вид».",
+      "Серая чертёжная бумага с тонкой сеткой. По умолчанию сквозь неё на 15% видна игра; это можно изменить или отключить параметром «Прозрачность холста». Узлы заданий и линии остались прежними.",
+      "В этом скине доска контрактов показывает слева репутацию, следующее обновление и его стоимость.",
+      "Исправлено: в полноэкранной книге задания у края невысокой, но широкой страницы не открывались в игре. Ошибка была во всех скинах; экспортируйте пак заново."
+    ],
+    "fr_FR": [
+      "Nouvelle apparence : Plan technique. Les chapitres à gauche, une barre d’icônes à droite et une carte des quêtes qui occupe toute la hauteur de l’écran. À choisir dans Apparence.",
+      "Un papier gris finement quadrillé. Il laisse voir 15 % du jeu par défaut ; la transparence du canevas permet de changer ou de désactiver cet effet. Les quêtes et les liens ne changent pas.",
+      "Avec cette apparence, le tableau des primes affiche à gauche la réputation, la prochaine actualisation et son coût.",
+      "Correction : dans un livre en plein écran, les quêtes au bord d’une page basse et large ne s’ouvraient pas en jeu. Toutes les apparences étaient touchées ; exportez de nouveau votre pack."
+    ],
+    "pt_BR": [
+      "Novo visual: Planta técnica. Capítulos à esquerda, uma faixa de ícones à direita e um mapa de missões que vai do topo à base da tela. Escolha em Aparência.",
+      "Papel cinza com uma grade fina. Por padrão, deixa ver 15% do jogo; mude ou desative isso em Transparência do quadro. As missões e as linhas continuam iguais.",
+      "Com esse visual, o quadro de contratos mostra à esquerda a reputação, a próxima atualização e o custo dela.",
+      "Corrigido: em livros de tela cheia, missões na borda de uma página baixa e larga não abriam no jogo. Isso afetava todos os visuais; exporte o pacote de novo."
+    ]
+  }
+}

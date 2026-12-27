@@ -181,9 +181,12 @@ describe("Blueprint skin", () => {
     expect(["close", "campaigns", "reroll"].map(key => kids(parts[key]).press.collection_index)).toEqual([29, 20, 19]);
     // The price has the script's tags of the slot that already carries it.
     const cost = kids(parts.side_cost);
-    expect(cost.price_icon.texture).toBe("textures/items/experience_bottle");
-    expect(cost.price_3).toMatchObject({ text: "Lv.3", collection_index: 30 });
-    expect(cost.need_3.color).toBeDefined();
+    expect(cost.price_3.collection_index).toBe(30);
+    const { amount, price_icon } = kids(cost.price_3);
+    expect(amount).toMatchObject({ text: "Lv.3", offset: [0, 0] });
+    expect(price_icon.texture).toBe("textures/items/experience_bottle");
+    expect(price_icon.offset![0]).toBeGreaterThan(12);
+    expect(kids(cost.need_3).amount.color).toBeDefined();
   });
 
   it("keeps details and lists on the smallest screen", async () => {

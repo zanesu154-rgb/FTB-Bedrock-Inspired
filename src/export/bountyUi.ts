@@ -199,12 +199,14 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
     datum("reputation", "tzgq.ui.bounty_reputation", 0, [{ reputation: keyed(17, { ...label("#hover_text", 4, 13, column - 8), localize: false }) }]),
     datum("refresh", "tzgq.ui.bounty_refresh", 1, [{ refresh_time: keyed(18, { ...label("#hover_text", 4, 13, column - 8), localize: false }) }]),
     ...(price ? [datum("cost", "tzgq.ui.bounty_price", 2, [
-      ...(price.art ? [{ price_icon: image(price.art, 4, 13, 10, 10, 5) }] : []),
-      // Red while the player has too little.
-      ...prices.flatMap(amount => (["price", "need"] as const).map(mode => ({ [`${mode}_${amount}`]: keyed(30, {
-        ...label(price.text(amount), price.art ? 17 : 4, 13, column - (price.art ? 21 : 8)), localize: false,
-        ...(mode === "need" ? { color: [1, 0.42, 0.38] as [number, number, number] } : {}),
-      }, `|${mode}:${amount}|`) }))),
+      // The amount, then its picture. Red while the player has too little.
+      ...prices.flatMap(amount => (["price", "need"] as const).map(mode => ({ [`${mode}_${amount}`]: keyed(30, panel({
+        ...box(4, 13, column - 8, 12), layer: 1, controls: [
+          { amount: { ...label(price.text(amount), 0, 0, column - (price.art ? 20 : 8)), localize: false,
+            ...(mode === "need" ? { color: [1, 0.42, 0.38] as [number, number, number] } : {}) } },
+          ...(price.art ? [{ price_icon: image(price.art, glyphs(price.text(amount)) + 2, 0, 10, 10, 5) }] : []),
+        ],
+      }), `|${mode}:${amount}|`) }))),
     ])] : []),
     { close: tool(29, "close", "tzgq.ui.close", 0, undefined, undefined, BLUEPRINT_HEAD) },
     { campaigns: tool(20, "back", "tzgq.ui.switch_campaign", 1) },
