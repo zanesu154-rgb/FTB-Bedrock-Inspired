@@ -25,6 +25,7 @@ const fallbackSymbols = {
   "textures/ui/icon_blackfriday": "🎁",
   [BTB_CHECK]: "✓",
   "minecraft:experience_bottle": "✦",
+  "minecraft:enchanted_book": "✧",
 } as const;
 
 const localBlockArt: Partial<Record<keyof typeof fallbackSymbols, string>> = {

@@ -2035,6 +2035,14 @@ dialog.modal-root[open] {
 .content-choices > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .content-choices > div > button { border: 1px solid var(--border); border-radius: 8px; display: grid; align-content: center; min-height: 44px; padding: 6px 10px; text-align: left; overflow-wrap: anywhere; }
 .content-choices button[aria-pressed="true"] { border-color: var(--accent); }
+.content-choices h4 { margin: 4px 0; color: var(--muted); font-size: 12px; }
+.content-choices > section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.content-choices > section > div > button { display: grid; align-content: center; min-height: 44px; padding: 6px 10px; text-align: left; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: 8px; }
+.enchant-fields { display: grid; gap: 6px; }
+.enchant-fields > .ghost { justify-self: start; }
+.enchant-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto; gap: 6px; align-items: center; }
+.enchant-row > span:first-child { overflow-wrap: anywhere; }
+.shell .enchant-row select { margin-top: 0; }
 .content-choices small { color: var(--muted); }
 .family-choices { display: grid; gap: 6px; }
 .family-choices > button:not(.ghost) { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; align-items: center; padding: 6px; text-align: left; border: 1px solid var(--border); border-radius: 6px; }

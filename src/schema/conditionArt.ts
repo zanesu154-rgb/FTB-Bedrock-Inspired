@@ -1,3 +1,4 @@
+import { enchantIcon } from "./enchant";
 import { storedIcon } from "./energy";
 import type { Condition } from "./quest";
 
@@ -39,6 +40,7 @@ export function conditionIconItem(condition: Condition): string | undefined {
     : condition.type === "kill" ? "minecraft:iron_sword"
     : condition.type === "collect" || condition.type === "use_item" ? condition.itemId
     : condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block" ? condition.blockId
+    : condition.type === "enchanted_item" ? enchantIcon(condition)
     : condition.type === "nearby_energy" ? condition.blockId ?? storedIcon(condition)
     : condition.type === "enter_structure" ? "minecraft:compass"
     : condition.type === "reach_dimension" || condition.type === "reach_area" ? dimensionItem(condition.dimensionId)

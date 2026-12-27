@@ -86,3 +86,16 @@ it("ships the energy poller only for books that use it", async () => {
   expect(files.has(nearby)).toBe(false);
   expect(new TextDecoder().decode(files.get(generated))).toContain('registerPoller("nearby_energy", startEnergy)');
 });
+
+it("ships the enchantment check only for books that use it", async () => {
+  const enchanted = root + "conditions/enchanted.js";
+  const build = async (used: boolean) => {
+    const config = loadSampleConfig();
+    if (used) config.campaigns[0].quests[0].conditions.push({ id: "magic", type: "enchanted_item", target: "weapon", enchantments: [{ id: "minecraft:sharpness", level: 1 }], count: 1 });
+    return (await buildPackFiles({ config, ...context(), template: loadTemplate(), identity: newIdentity(), loadFrame: loadPublicFrame, confirmOverLimit: true })).files;
+  };
+  expect((await build(false)).has(enchanted)).toBe(false);
+  const files = await build(true);
+  expect(files.has(enchanted)).toBe(true);
+  expect(new TextDecoder().decode(files.get(generated))).toContain('registerPoller("enchanted_item", startEnchanted)');
+});
