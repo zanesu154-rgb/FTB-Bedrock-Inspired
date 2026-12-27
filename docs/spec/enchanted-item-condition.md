@@ -1,8 +1,8 @@
 # 附魔物品条件
 
-状态：站长已确认，已实现，待游戏内验收。计划 v1.16.3。来源：DC Iraqimustafa，2026-12-25。
+状态：已在 v1.16.3 发布（2026-12-27）。来源：DC Iraqimustafa，2026-12-25。
 
-> 依据：`@minecraft/server` 2.4.0（我们现在依赖的正式版）的类型定义。`ItemEnchantableComponent.getEnchantments()` 能读到每个附魔的 ID 和等级，`slots` 能读到物品属于哪一类。附魔书和重锤的读法要在游戏里核实，见 §8。
+> 依据：`@minecraft/server` 2.4.0（我们现在依赖的正式版）的类型定义。`ItemEnchantableComponent.getEnchantments()` 能读到每个附魔的 ID 和等级，`slots` 能读到物品属于哪一类。附魔书、重锤、武器和护甲已由站长在游戏内验收（2026-12-27）。
 
 ## 1. 目标
 
