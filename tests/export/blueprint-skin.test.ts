@@ -145,8 +145,14 @@ describe("Blueprint skin", () => {
     const modals = Object.entries(all).filter(([name]) => name.startsWith("tzgq_modal_"));
     expect(modals.length).toBeGreaterThan(0);
     for (const [name, modal] of modals) expect(kids(kids(modal).modal_body).paper_grid, name).toMatchObject({ tiled: true, offset: [1, 1] });
-    // One line of text, given because the game would measure the name too narrow.
-    expect(text).toContain('"size":["default",10]');
+    // A tooltip's background grows to the highest control beside it, so it must not share a panel with the frame around the tool.
+    const alone = (control: UiControl) => {
+      const parts = kids(control);
+      if (parts.body_text) expect(Object.keys(parts)).toEqual(["background", "body_text"]);
+      Object.values(parts).forEach(alone);
+    };
+    for (const [name, chrome] of Object.entries(all)) if (name.startsWith("scroll_chrome_")) alone(chrome);
+    alone(all.tzgq_bounty_board);
   });
 
   it("fades only the paper of a transparent canvas", async () => {
@@ -165,10 +171,19 @@ describe("Blueprint skin", () => {
       const frame = controlRect(controlRect({ x: 0, y: 0, width, height }, root), board);
       const at = (key: string) => controlRect(frame, parts[key]);
       expect(at("inner")).toEqual({ x: 96, y: 0, width: width - 115, height });
-      for (const key of ["heading", "reputation", "refresh_time"]) expect(at(key).x + at(key).width).toBeLessThanOrEqual(95);
+      const rows = ["side_title", "side_reputation", "side_refresh", "side_cost"].map(at);
+      rows.forEach((row, index) => {
+        expect([row.x, row.width]).toEqual([3, 89]);
+        if (index) expect(row.y).toBeGreaterThanOrEqual(rows[index - 1].y + rows[index - 1].height);
+      });
       expect(["close", "campaigns", "reroll"].map(key => at(key))).toEqual([[0, 22], [23, 18], [41, 18]].map(([y, high]) => ({ x: width - 19, y, width: 19, height: high })));
     }
     expect(["close", "campaigns", "reroll"].map(key => kids(parts[key]).press.collection_index)).toEqual([29, 20, 19]);
+    // The price has the script's tags of the slot that already carries it.
+    const cost = kids(parts.side_cost);
+    expect(cost.price_icon.texture).toBe("textures/items/experience_bottle");
+    expect(cost.price_3).toMatchObject({ text: "Lv.3", collection_index: 30 });
+    expect(cost.need_3.color).toBeDefined();
   });
 
   it("keeps details and lists on the smallest screen", async () => {

@@ -16,6 +16,10 @@ export const BLUEPRINT_TOOLS_CLEAR = 25;
 /** The canvas transparency of a project that sets none. */
 export const BLUEPRINT_CLEAR = 15;
 
+/** Where the n-th figure of a bounty board stands in the left column. */
+export const blueprintRow = (index: number) => BLUEPRINT_HEAD + 4 + index * 28;
+export const BLUEPRINT_COST_ROW = blueprintRow(2);
+
 export const BLUEPRINT_TOOL_NAMES = ["close", "back", "list", "claim_all", "prev", "next"] as const;
 export type BlueprintTool = typeof BLUEPRINT_TOOL_NAMES[number];
 type BlueprintPart = "side" | "canvas" | "line" | "grid" | `tool_${BlueprintTool}`;

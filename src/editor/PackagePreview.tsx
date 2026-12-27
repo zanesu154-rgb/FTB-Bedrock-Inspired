@@ -25,7 +25,7 @@ import { glassAlpha, glassPage, GLASS_SCREEN_ALPHA } from "../export/glass";
 import dayScene from "./glass-scene/day.webp?url";
 import nightScene from "./glass-scene/night.webp?url";
 import { btbTexture } from "../skin/btb";
-import { canvasClear, skinParts } from "../skin/blueprint";
+import { BLUEPRINT_COST_ROW, canvasClear, skinParts } from "../skin/blueprint";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { carouselFrames, conditionIcon, editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
@@ -1585,7 +1585,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         const spot = (part: BoardPart, extra: Partial<Hotspot> = {}): Hotspot => ({ label: uiText(boardPartLabel[part]),
           open: element => boardPopover.toggle(part, element), expanded: boardPopover.state?.part === part, ...extra });
         const missing = spot("cost", { place: signs ? "above" : "right", caption: "+ " + uiText("ui.bountyRefreshCost") });
-        sceneBase.hotspots = { heading: spot("title"), ...(signs
+        // The left column of the Blueprint skin has a row for each setting, and room for the one that is not set.
+        sceneBase.hotspots = skinId === "blueprint" ? { side_title: spot("title"), side_reputation: spot("reputation"), side_refresh: spot("refresh"),
+          ...(openBoard.reroll ? { side_cost: spot("cost"), reroll: spot("cost") } : { side_chapters_line: { ...missing, at: { x: 3, y: BLUEPRINT_COST_ROW, width: 89, height: 16 } } }),
+        } : { heading: spot("title"), ...(signs
           ? { side_reputation: spot("reputation"), side_refresh: spot("refresh"), side_cost: spot("cost"), ...(openBoard.reroll ? {} : { campaigns: missing }) }
           : { reputation_label: spot("reputation", { width: 105 }), refresh_label: spot("refresh", { until: "refresh_time" }), reroll: spot("cost"), ...(openBoard.reroll ? {} : { campaigns: missing }) }) };
       }
@@ -1888,6 +1891,8 @@ type Hotspot = {
   label: string; open: (element: Element) => void; expanded: boolean; caption?: string;
   /** Beside or above the control instead of on it. */
   place?: "above" | "right"; width?: number; until?: string;
+  /** A place of its own, beside the control it belongs to. */
+  at?: { x: number; y: number; width: number; height: number };
 };
 
 type Scene = {
@@ -2140,19 +2145,18 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     const hover = highlight?.texture && scene.textures.get(highlight.texture);
     const pressedKey = control.controls?.find(group => group.pressed)?.pressed.texture;
     const pressed = pressedKey && scene.textures.get(pressedKey);
-    const tooltipKey = highlight?.controls?.find(group => group.body_text)?.body_text.controls
+    // A tool of the Blueprint skin keeps its tooltip in a panel beside its highlight.
+    const tip = highlight?.controls?.find(group => group.tool_name)?.tool_name ?? highlight;
+    const tooltipKey = tip?.controls?.find(group => group.body_text)?.body_text.controls
       ?.find(group => group.name)?.name.text;
-    const hoverPanel = highlight ? drawTooltip(name, highlight, scene) : undefined;
+    const hoverPanel = tip ? drawTooltip(name, tip, scene) : undefined;
     if (name.startsWith("idle_bundle_") && hoverPanel && tooltipKey) {
       return <ReelHover key={name} name={name} style={style} label={stripFormatting(scene.text(tooltipKey))}>{hoverPanel}</ReelHover>;
     }
     // A tool of the Blueprint skin lights up besides showing its name.
     const hoverSurface = highlight?.controls?.find(group => group.surface)?.surface;
-    // Its highlight starts beside the button, and the children below are placed from the button.
-    const moved = (group: Record<string, UiControl>) => !hoverSurface ? group : Object.fromEntries(Object.entries(group).map(([key, child]) => [key, {
-      ...child, offset: [0, 1].map(axis => Number(child.offset?.[axis] ?? 0) + Number(highlight?.offset?.[axis] ?? 0)) as [number, number] }]));
     const hoverChildren = !hover && !hoverPanel && (highlight?.type === "panel" || highlight?.type === "collection_panel") && highlight.controls?.length
-      ? drawChildren({ ...highlight, controls: highlight.controls.filter(group => !isHoverEdge(group)).map(moved) }, rect, scene, slot) : null;
+      ? drawChildren({ ...highlight, controls: highlight.controls.filter(group => !isHoverEdge(group)) }, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
       style={buttonStyle} data-tour={slot?.tour ?? (slot?.questId ? "preview-node" : undefined)} data-preview-quest={slot?.questId} aria-disabled={scene.bounty && name === "inactive" ? true : undefined}
@@ -2166,7 +2170,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       {!normal && icon && drawControl("icon", icon, rect, scene, slot)}
       {(hover || hoverPanel || hoverChildren) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : <>
-          {hoverSurface && hoverPanel && drawChildren({ controls: [moved({ surface: hoverSurface })] }, rect, scene, slot)}{hoverPanel ?? hoverChildren}
+          {hoverSurface && hoverPanel && drawChildren({ controls: [{ surface: hoverSurface }] }, rect, scene, slot)}{hoverPanel ?? hoverChildren}
         </>}
       </span>}
       {pressed && <span className="json-ui-button-pressed"><UiTexture texture={pressed} width={rect.width} height={rect.height} /></span>}
@@ -2260,13 +2264,13 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   </div>;
   const hotspot = scene.hotspots?.[name];
   if (hotspot) {
-    const { place, caption, until } = hotspot;
+    const { place, caption, until, at } = hotspot;
     const width = hotspot.width ?? (until ? rect.width + 47 : rect.width);
     return <Fragment key={key}>
       {element()}
       <button type="button" className={"detail-hotspot board-hotspot" + (caption ? " board-missing" : "")} aria-label={hotspot.label} title={hotspot.label}
         data-place={place} aria-haspopup="dialog" aria-expanded={hotspot.expanded} onClick={event => hotspot.open(event.currentTarget)}
-        style={{ position: "absolute", zIndex: 30, left: place === "right" ? rect.x + rect.width : rect.x, top: place === "above" ? rect.y - rect.height - 3 : rect.y, width, height: rect.height }}>{caption}</button>
+        style={{ position: "absolute", zIndex: 30, left: place === "right" ? rect.x + rect.width : rect.x, top: place === "above" ? rect.y - rect.height - 3 : rect.y, width, height: rect.height, ...(at ? { left: at.x, top: at.y, width: at.width, height: at.height } : {}) }}>{caption}</button>
     </Fragment>;
   }
   const rendered = !canScroll && !descScroll ? element() : <PreviewScroll key={key} style={style}

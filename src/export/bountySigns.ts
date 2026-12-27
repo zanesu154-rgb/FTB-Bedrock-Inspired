@@ -1,10 +1,10 @@
 import { BOUNTY_SLOT_LIMIT, boardSlots, bountyPage } from "../schema/bounty";
 import type { BountyBoard } from "../schema/quest";
 import { darkSkin, type SkinId } from "../skin/frames";
-import { active, bountyAssets as assets, boardLength, box, button, closeHighlight, costTooltip, details, goalTooltip, hover, image, keyed, label, panel, rerollPrices, texture, view, BOUNTY_FAILED_TEXTURE } from "./bountyUi";
-import { hasTag, rewardArt } from "./detailUi";
+import { active, bountyAssets as assets, boardLength, box, button, closeHighlight, costTooltip, details, goalTooltip, hover, image, keyed, label, panel, rerollPrice, rerollPrices, texture, view, BOUNTY_FAILED_TEXTURE } from "./bountyUi";
+import { hasTag } from "./detailUi";
 import type { LangPack } from "../schema/lang";
-import { textWidth as glyphs, TOOLTIP_MAX_WIDTH } from "./tooltipText";
+import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
 import type { UiControl } from "./jsonUi";
 import { NORMALIZED_HOVER } from "./statusBadge";
 import { subtractAll } from "./uiExpression";
@@ -168,10 +168,7 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
   }) });
   const right = (width: number) => ({ ...label("#hover_text", 0, 1, width), ...dark, text_alignment: "right" as const, localize: false });
   const prices = cost ? rerollPrices(board) : [];
-  const priceArt = cost && cost.type !== "scoreboard" ? rewardArt(cost.type === "item" ? { type: "item", itemId: cost.itemId, count: 1 } :
-    { type: "xp", amount: 1, unit: "points" }, releaseTextures) : undefined;
-  const priceText = (amount: number) => cost?.type === "scoreboard" ? glyphs(`${amount} ${cost.objective}`) < textWidth - 40 ? `${amount} ${cost.objective}` : String(amount) :
-    cost?.type === "xp" && cost.unit === "levels" ? `Lv.${amount}` : `${amount}x`;
+  const { art: priceArt, text: priceText } = rerollPrice(cost, textWidth - 40, releaseTextures);
   const data = [
     datum("reputation", "tzgq.ui.bounty_reputation", 7, [{ reputation: keyed(17, right(textWidth)) }]),
     datum("refresh", "tzgq.ui.bounty_next", 21, [{ refresh_time: keyed(18, right(textWidth)) }]),
