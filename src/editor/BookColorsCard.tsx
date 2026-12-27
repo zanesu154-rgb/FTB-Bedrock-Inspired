@@ -26,13 +26,31 @@ function ColorRow({ kind, name }: { kind: "edges" | "text"; name: EdgeColor | Te
   const value = own ?? defaultColor(kind, name, skin);
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
-  // The system picker reports every step. All steps until it closes or loses the focus are one step to undo.
-  const picking = useRef(false), picker = useRef<HTMLInputElement>(null);
+  // The system picker reports every step of a drag, and saving one redraws the whole book. The row follows at once;
+  // the book follows when the pointer rests. All of it until the picker closes or loses the focus is one step to undo.
+  const picker = useRef<HTMLInputElement>(null);
+  const pick = useRef<{ color?: string; timer?: number; follows: boolean }>({ follows: false });
+  const [draft, setDraft] = useState<string>();
+  const flush = (done: boolean) => {
+    const { color, timer, follows } = pick.current;
+    window.clearTimeout(timer);
+    pick.current = { follows: !done && (follows || !!color) };
+    setDraft(undefined);
+    if (color) save(kind, name, color, follows);
+  };
+  const latest = useRef(flush);
+  latest.current = flush;
+  const step = (color: string) => {
+    window.clearTimeout(pick.current.timer);
+    pick.current = { ...pick.current, color, timer: window.setTimeout(() => latest.current(false), 250) };
+    setDraft(color);
+    setText(color);
+  };
   useEffect(() => {
-    const input = picker.current!, done = () => { picking.current = false; };
+    const input = picker.current!, done = () => latest.current(true);
     // The browser's own change event: the picker has closed.
     input.addEventListener("change", done);
-    return () => input.removeEventListener("change", done);
+    return () => { input.removeEventListener("change", done); done(); };
   }, []);
   const label = uiText(`ui.colors.${name}`);
   const commit = () => {
@@ -43,8 +61,8 @@ function ColorRow({ kind, name }: { kind: "edges" | "text"; name: EdgeColor | Te
   const faint = kind === "text" && !!own && hardToRead(name as TextColor, own, skin);
   return <div className="book-color" data-color={`${kind}.${name}`}>
     <span>{label}{faint && <small role="status">{uiText("ui.colors.faint")}</small>}</span>
-    <input ref={picker} type="color" aria-label={label} value={value.toLowerCase()} onFocus={() => { picking.current = false; }} onBlur={() => { picking.current = false; }}
-      onChange={event => { save(kind, name, event.target.value.toUpperCase(), picking.current); picking.current = true; }} />
+    <input ref={picker} type="color" aria-label={label} value={(draft ?? value).toLowerCase()} onBlur={() => flush(true)}
+      onChange={event => step(event.target.value.toUpperCase())} />
     <input type="text" aria-label={`${label} #`} value={text} maxLength={9} spellCheck={false}
       onChange={event => setText(event.target.value)} onBlur={commit} onKeyDown={event => { if (event.key === "Enter") commit(); }} />
     <button type="button" aria-label={`${label}: ${uiText("ui.reset")}`} title={uiText("ui.reset")} disabled={!own} onClick={() => save(kind, name, undefined)}>↺</button>

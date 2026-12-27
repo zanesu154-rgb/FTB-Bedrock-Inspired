@@ -1,20 +1,19 @@
 import type { CSSProperties, ReactNode } from "react";
 
-/** Bedrock's §-code colours (the 0–9, a–f set plus the Bedrock-only material colours). */
-const COLORS: Record<string, string> = {
+/** Bedrock's §-code colours, as the game draws them since 26.50 (minecraft.wiki/w/Formatting_codes). */
+export const CODE_COLORS: Record<string, string> = {
   "0": "#000000", "1": "#0000aa", "2": "#00aa00", "3": "#00aaaa", "4": "#aa0000", "5": "#aa00aa",
-  "6": "#ffaa00", "7": "#aaaaaa", "8": "#555555", "9": "#5555ff", a: "#55ff55", b: "#55ffff",
-  c: "#ff5555", d: "#ff55ff", e: "#ffff55", f: "#ffffff", g: "#ddd605", h: "#e3d4d1", i: "#cecaca",
-  j: "#443a3b", m: "#971607", n: "#b4684d", p: "#deb12d", q: "#47a036", s: "#2cbaa8", t: "#21497b",
-  u: "#9a5cc6", v: "#eb7114",
+  "6": "#ffaa00", "7": "#c5c5c5", "8": "#545454", "9": "#447fff", a: "#54ff54", b: "#54ffff",
+  c: "#ff5454", d: "#ff54ff", e: "#ffff54", f: "#ffffff", g: "#efce16", h: "#d9ccb8", i: "#a9b4b7",
+  j: "#8f727d", m: "#ee222c", n: "#c87363", p: "#ffbf1e", q: "#13a045", s: "#5fecff", t: "#577bff",
+  u: "#b66cdd", v: "#ff6a00", w: "#8bb3ff",
 };
 
 /** Text without § formatting codes. */
 export const stripFormatting = (text: string) => text.replace(/§./g, "");
 
 /**
- * Splits Minecraft text into styled runs. A colour code starts a new colour, §l / §o add bold and
- * italic, and §r returns to the label's own colour and style, as in game.
+ * Splits Minecraft text into styled runs. A colour code starts a new colour and keeps bold and italic, §l / §o add them, and §r returns to the label's own colour and style, as in game.
  */
 export function formattedRuns(text: string): { text: string; style: CSSProperties }[] {
   const runs: { text: string; style: CSSProperties }[] = [];
@@ -25,7 +24,7 @@ export function formattedRuns(text: string): { text: string; style: CSSPropertie
       if (code === "r") style = {};
       else if (code === "l") style = { ...style, fontWeight: "bold" };
       else if (code === "o") style = { ...style, fontStyle: "italic" };
-      else if (COLORS[code]) style = { color: COLORS[code] };
+      else if (CODE_COLORS[code]) style = { ...style, color: CODE_COLORS[code] };
       continue;
     }
     if (part) runs.push({ text: part, style });

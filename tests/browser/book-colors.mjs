@@ -58,6 +58,31 @@ try {
     await shows("text.chapter", "#FFFFFF");
   await shows("text.campaign", "#FFD54F");
 
+  // Dragging in the picker moves the row at once. The book is redrawn when the pointer rests, not at every step.
+  const drag = await row("text.group").locator("input[type=color]").evaluate(async input => {
+    const longest = { task: 0 };
+    const observer = new PerformanceObserver(list => { for (const entry of list.getEntries()) longest.task = Math.max(longest.task, entry.duration); });
+    observer.observe({ entryTypes: ["longtask"] });
+    input.focus();
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    const field = input.parentElement.querySelector("input[type=text]"), reset = input.parentElement.querySelector("button");
+    for (let i = 0; i < 40; i++) {
+      set.call(input, "#" + (0x204060 + i * 0x010203).toString(16)); input.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 16));
+    }
+    const during = { text: field.value, saved: !reset.disabled };
+    await new Promise(resolve => setTimeout(resolve, 400));
+    observer.disconnect();
+    return { ...during, savedAfter: !reset.disabled, longest: longest.task, height: reset.getBoundingClientRect().height };
+  });
+  if (process.env.BOARD_SHOTS) console.log(drag);
+  assert.equal(drag.text, "#" + (0x204060 + 39 * 0x010203).toString(16).toUpperCase());
+  assert.equal(drag.saved, false);
+  assert.equal(drag.savedAfter, true);
+  assert.ok(drag.height >= 32);
+  await row("text.group").getByRole("button").click();
+  await shows("text.group", "#FFFFFF");
+
   // A text close to its background is pointed out.
   await type("text.quest", "#C0C0C0");
   await row("text.quest").getByRole("status").waitFor();
@@ -110,5 +135,23 @@ try {
   await card.getByRole("button", { name: "全部恢复默认" }).click();
   await shows("edges.locked", "#615C6E");
   await page.waitForFunction(() => document.querySelector(".book-colors-reset").disabled);
+
+  // The game's colour codes, one press to copy.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator(".main-menu > summary").click();
+  await page.locator(".main-menu").getByRole("button", { name: "颜色代码", exact: true }).click();
+  const codes = page.getByRole("dialog", { name: "颜色代码" });
+  assert.equal(await codes.locator("[data-code]").count(), 33);
+  await codes.locator('[data-code="c"]').click();
+  await codes.getByRole("status").filter({ hasText: "已复制 §c" }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "§c");
+  await codes.locator('[data-code="r"]').click();
+  await codes.getByRole("status").filter({ hasText: "已复制 §r" }).waitFor();
+  await shot("codes");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  await shot("codes-phone");
+  await codes.getByRole("button", { name: "关闭", exact: true }).last().click();
+  await codes.waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
 } finally { await browser.close(); await server.close(); }

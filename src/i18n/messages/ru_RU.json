@@ -2734,5 +2734,13 @@
   "ui.colors.goals": "Подзаголовок целей",
   "ui.colors.rewards": "Подзаголовок наград",
   "ui.colors.faint": "Близко к цвету фона, может плохо читаться",
-  "ui.colors.resetAll": "Сбросить все цвета"
+  "ui.colors.resetAll": "Сбросить все цвета",
+  "ui.codes.title": "Коды цвета",
+  "ui.codes.help": "Нажмите, чтобы скопировать, и вставьте в название или описание. Текст после кода станет этого цвета.",
+  "ui.codes.bold": "Жирный",
+  "ui.codes.italic": "Курсив",
+  "ui.codes.scrambled": "Случайные знаки",
+  "ui.codes.reset": "Сброс",
+  "ui.codes.copied": "Скопировано: {code}",
+  "ui.codes.failed": "Браузер запретил копирование. Введите {code} вручную."
 }
