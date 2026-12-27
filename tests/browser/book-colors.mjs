@@ -30,7 +30,9 @@ try {
     for (const value of values) { set.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); }
     input.dispatchEvent(new Event("change", { bubbles: true }));
   }, values);
-  const value = name => row(name).locator("input[type=text]").inputValue();
+  /** The field follows the project one frame later. */
+  const shows = (name, wanted) => page.waitForFunction(([name, wanted]) =>
+    document.querySelector(`[data-color="${name}"] input[type=text]`)?.value === wanted, [name, wanted]);
   const color = async (name, wanted) => {
     await page.waitForFunction(([name, wanted]) => [...document.querySelectorAll(`.package-viewport:not([inert]) [data-ui-control="${name}"]`)]
       .some(node => getComputedStyle(node).color === wanted), [name, wanted]);
@@ -38,25 +40,23 @@ try {
 
   // A pasted value without # counts; anything else goes back.
   await type("text.campaign", "ffd54f");
-  assert.equal(await value("text.campaign"), "#FFD54F");
+  await shows("text.campaign", "#FFD54F");
   await color("campaign", "rgb(255, 213, 79)");
   await type("text.campaign", "yellow");
-  assert.equal(await value("text.campaign"), "#FFD54F");
+  await shows("text.campaign", "#FFD54F");
 
   // All steps of one pick are one step to undo.
   await pick("text.chapter", "#111111", "#222222", "#4dd0e1");
-  assert.equal(await value("text.chapter"), "#4DD0E1");
+  await shows("text.chapter", "#4DD0E1");
   await pick("text.chapter", "#ff6e6e");
-  assert.equal(await value("text.chapter"), "#FF6E6E");
+  await shows("text.chapter", "#FF6E6E");
   await page.keyboard.press("Escape");
   await page.locator("body").click({ position: { x: 700, y: 60 } });
   await page.keyboard.press("Control+z");
-  await page.waitForTimeout(200);
-  assert.equal(await value("text.chapter"), "#4DD0E1");
+    await shows("text.chapter", "#4DD0E1");
   await page.keyboard.press("Control+z");
-  await page.waitForTimeout(200);
-  assert.equal(await value("text.chapter"), "#FFFFFF");
-  assert.equal(await value("text.campaign"), "#FFD54F");
+    await shows("text.chapter", "#FFFFFF");
+  await shows("text.campaign", "#FFD54F");
 
   // A text close to its background is pointed out.
   await type("text.quest", "#C0C0C0");
@@ -99,16 +99,16 @@ try {
   assert.equal(await row("text.page").count(), 1);
   await skin.selectOption("blueprint");
   await row("text.page").waitFor({ state: "detached" });
-  assert.equal(await value("text.campaign"), "#FFD54F");
+  await shows("text.campaign", "#FFD54F");
   await skin.selectOption("journal");
   await card.waitFor({ state: "detached" });
   await skin.selectOption("btb");
   await card.locator("summary").click();
-  assert.equal(await value("text.campaign"), "#FFD54F");
+  await shows("text.campaign", "#FFD54F");
   await row("text.campaign").getByRole("button").click();
-  assert.equal(await value("text.campaign"), "#FFFFFF");
+  await shows("text.campaign", "#FFFFFF");
   await card.getByRole("button", { name: "全部恢复默认" }).click();
-  assert.equal(await value("edges.locked"), "#615C6E");
-  assert.equal(await card.getByRole("button", { name: "全部恢复默认" }).isDisabled(), true);
+  await shows("edges.locked", "#615C6E");
+  await page.waitForFunction(() => document.querySelector(".book-colors-reset").disabled);
   assert.deepEqual(errors, []);
 } finally { await browser.close(); await server.close(); }
