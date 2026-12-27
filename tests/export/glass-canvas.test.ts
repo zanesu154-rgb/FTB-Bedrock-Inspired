@@ -84,7 +84,9 @@ it("leaves books without transparency, and the journal, as they were", async () 
 
 it("accepts whole percents and points out a picture that hides the game", () => {
   const config = loadSampleConfig();
-  for (const value of [0, 101, 2.5]) expect(questConfigSchema.safeParse({ ...config, canvasTransparency: value }).success).toBe(false);
+  for (const value of [-5, 101, 2.5]) expect(questConfigSchema.safeParse({ ...config, canvasTransparency: value }).success).toBe(false);
+  // Zero turns off the transparency that the Blueprint skin starts with.
+  expect(questConfigSchema.safeParse({ ...config, canvasTransparency: 0 }).success).toBe(true);
   config.canvasTransparency = 50;
   expect(questConfigSchema.safeParse(config).success).toBe(true);
   const backgrounds = new Map([["sky", encodePNG(new Uint8Array(16 * 16 * 4).fill(255), 16, 16)]]);

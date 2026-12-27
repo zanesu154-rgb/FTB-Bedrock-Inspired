@@ -26,10 +26,12 @@ try {
   await skin.selectOption("blueprint");
   await part("side_tools").waitFor();
   const columns = async () => {
-    const [frame, left, canvas, right] = [await shell.boundingBox(), await box("side_chapters"), await box("canvas_shade"), await box("side_tools")];
+    const [frame, left, canvas, right] = [await shell.boundingBox(), await box("side_chapters"), await box(await part("graph").count() ? "graph" : "inner"), await box("side_tools")];
+    const paper = await box("canvas_shade");
+    near(paper.width, frame.width, "One sheet of paper lies under the whole book");
     near(left.x, frame.x, "The chapters start at the edge");
     near(canvas.x, left.x + left.width, "The canvas follows the chapters");
-    near(right.x, canvas.x + canvas.width - right.width / 18, "The tools follow the canvas");
+    near(right.x, canvas.x + canvas.width, "The tools follow the canvas");
     near(right.x + right.width, frame.x + frame.width, "The tools end at the edge");
     for (const column of [left, canvas, right]) near(column.height, frame.height, "Every column is as high as the book");
   };
@@ -50,6 +52,10 @@ try {
   await tip.waitFor();
   const [tipBox, toolBox] = [await tip.boundingBox(), await tool("切换系列").boundingBox()];
   assert.ok(tipBox.x + tipBox.width <= toolBox.x + 1);
+  // The frame around the tool is centred on its icon.
+  const [frameBox, iconBox] = [await tool("切换系列").locator('[data-ui-control="surface"]').boundingBox(), await tool("切换系列").locator("xpath=..").locator('[data-ui-control="tool"]').boundingBox()];
+  near(frameBox.x + frameBox.width / 2, iconBox.x + iconBox.width / 2, "Centred across");
+  near(frameBox.y + frameBox.height / 2, iconBox.y + iconBox.height / 2, "Centred down");
   await shot("player");
   await tool("任务列表").click();
   await part("modal_body").waitFor();
@@ -62,13 +68,26 @@ try {
   await shot("detail");
   await part("body").getByRole("button", { name: "返回", exact: true }).click();
 
-  // Only the paper fades.
+  // Only the paper fades. This skin lets 15% through from the start, and an author can turn that off.
   const slider = page.locator("[data-glass]");
+  assert.equal(await slider.inputValue(), "15");
   await slider.fill("50"); await slider.press("Shift");
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.package-viewport:not([inert]) [data-ui-control="canvas_shade"]')).opacity === "0.5");
-  for (const name of ["side_chapters", "side_tools", "canvas_grid"]) assert.equal(await part(name).evaluate(node => getComputedStyle(node).opacity), "1", name);
+  for (const [name, opacity] of [["side_chapters", "0.6"], ["side_tools", "0.75"], ["canvas_grid", "1"]]) assert.equal(await part(name).evaluate(node => getComputedStyle(node).opacity), opacity, name);
   await shot("glass");
   await slider.fill("0"); await slider.press("Shift");
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.package-viewport:not([inert]) [data-ui-control="canvas_shade"]')).opacity === "1");
+  assert.equal(await slider.inputValue(), "0");
+  await slider.fill("15"); await slider.press("Shift");
+  // A book of a fixed size is wrapped in a line.
+  const target = page.locator('[data-tour="book-target"]');
+  await target.selectOption("desktop");
+  await part("outline_left").waitFor();
+  await page.waitForTimeout(800);
+  const [edge, chapters] = [await box("outline_left"), await box("side_chapters")];
+  near(edge.x + edge.width, chapters.x, "The line lies around the book");
+  await shot("outline");
+  await target.selectOption("full");
 
   // The board keeps the columns, with its own tools.
   await page.getByRole("button", { name: "编辑", exact: true }).click();
@@ -82,6 +101,6 @@ try {
   await reroll.hover();
   await page.waitForTimeout(300);
   await shot("board");
-  assert.ok((await box("reputation")).x + (await box("reputation")).width <= (await box("canvas_shade")).x);
+  assert.ok((await box("reputation")).x + (await box("reputation")).width <= (await box("inner")).x);
   assert.deepEqual(errors, []);
 } finally { await browser.close(); await server.close(); }

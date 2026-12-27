@@ -4,11 +4,19 @@ import type { TextureMetadata } from "../editor/nineSlice";
 
 /** The Blueprint skin (docs/spec/blueprint-skin.md): chapters on the left, a strip of tools on the right. */
 export const BLUEPRINT_SIDE = 96;
-export const BLUEPRINT_TOOLS = 18;
+/** One unit of it is the divider, so a tool is as wide as it is high. */
+export const BLUEPRINT_TOOLS = 19;
+export const BLUEPRINT_TOOL = 18;
 /** Below the campaign's name and the close button. */
 export const BLUEPRINT_HEAD = 18;
 
-export const BLUEPRINT_TOOL_NAMES = ["close", "back", "list", "claim_all", "reroll", "prev", "next"] as const;
+/** How much of the paper shows through the columns, in percent. */
+export const BLUEPRINT_SIDE_CLEAR = 40;
+export const BLUEPRINT_TOOLS_CLEAR = 25;
+/** The canvas transparency of a project that sets none. */
+export const BLUEPRINT_CLEAR = 15;
+
+export const BLUEPRINT_TOOL_NAMES = ["close", "back", "list", "claim_all", "prev", "next"] as const;
 export type BlueprintTool = typeof BLUEPRINT_TOOL_NAMES[number];
 type BlueprintPart = "side" | "canvas" | "line" | "grid" | `tool_${BlueprintTool}`;
 export const blueprintTexture = (part: BlueprintPart) => `textures/tzgq/blueprint_${part}`;
@@ -16,6 +24,11 @@ export const blueprintTexture = (part: BlueprintPart) => `textures/tzgq/blueprin
 /** BTB's panels and buttons are shared: the pack keeps their names and gets this skin's pictures. */
 const shared: readonly BtbPart[] = ["panel_bg", "btn_default", "btn_hover", "btn_pressed"];
 const own: readonly BlueprintPart[] = ["side", "canvas", "line", "grid", ...BLUEPRINT_TOOL_NAMES.map(name => `tool_${name}` as const)];
+
+/** How far the canvas lets the game through, in percent. The journal has no canvas. */
+export const defaultClear = (skin: SkinId) => skin === "blueprint" ? BLUEPRINT_CLEAR : 0;
+export const canvasClear = (config: { canvasTransparency?: number }, skin: SkinId) =>
+  skin === "journal" ? 0 : config.canvasTransparency ?? defaultClear(skin);
 
 export type SkinPart = { file: string; texture: string; pixels: readonly [number, number]; metadata: TextureMetadata };
 

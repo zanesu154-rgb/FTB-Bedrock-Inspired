@@ -43,6 +43,7 @@ import { StationManagerButton } from "./editor/StationManager";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
 import { darkSkin, type SkinId } from "./skin/frames";
+import { canvasClear } from "./skin/blueprint";
 import { StatusBarToggle } from "./editor/CanvasStatusBar";
 import { currentLayout, useLayout, useTouch } from "./ui/layout";
 import { PropertiesModeToggle, usePropertiesMode } from "./editor/propertiesMode";
@@ -2005,7 +2006,7 @@ function LangEditor() {
 }
 
 function CanvasGlass() {
-  const saved = useEditor(state => state.config.canvasTransparency ?? 0);
+  const saved = useEditor(state => canvasClear(state.config, state.skinId));
   const save = useEditor(state => state.setCanvasTransparency);
   const night = useEditor(state => state.previewNight);
   const setNight = useEditor(state => state.setPreviewNight);
