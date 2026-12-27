@@ -1,0 +1,54 @@
+{
+  "version": "1.16.2",
+  "date": "2026-12-27",
+  "items": {
+    "zh_CN": [
+      "任务画布可以调成透明了，在游戏里能看到后面的画面。在「外观」里拖动「画布透明度」。",
+      "默认和 BTB 极简皮肤都能用。节点、连线、边框和任务详情保持不变。",
+      "编辑器会用一张游戏截图代替后面的画面，可以切换白天和夜晚，方便检查任务看不看得清。",
+      "以前导出的任务书，设置好透明度后重新导出即可。"
+    ],
+    "en_US": [
+      "You can now make the quest canvas transparent and see the game behind it. Drag Canvas transparency under Appearance.",
+      "It works with the Default and BTB Minimal skins. Quests, lines, frames and quest details stay as they were.",
+      "The editor shows a game screenshot behind the canvas. Switch between day and night to check that your quests are easy to see.",
+      "For books you exported before, set the transparency and export again."
+    ],
+    "ja_JP": [
+      "クエストのキャンバスを透明にして、後ろのゲーム画面を見せられるようになりました。「外観」の「キャンバスの透明度」で調整します。",
+      "既定と BTB ミニマルのスキンで使えます。クエスト、線、枠、詳細画面は変わりません。",
+      "エディターではゲームのスクリーンショットが背景に表示されます。昼と夜を切り替えて、見やすさを確認できます。",
+      "以前エクスポートしたクエストブックは、透明度を設定してからもう一度エクスポートしてください。"
+    ],
+    "ko_KR": [
+      "퀘스트 캔버스를 투명하게 만들어 뒤의 게임 화면이 보이게 할 수 있습니다. 외형에서 '캔버스 투명도'를 조절하세요.",
+      "기본값 스킨과 BTB 미니멀 스킨에서 쓸 수 있습니다. 퀘스트, 선, 테두리, 상세 화면은 그대로입니다.",
+      "편집기에서는 게임 스크린샷이 뒤에 나옵니다. 낮과 밤을 바꿔 가며 퀘스트가 잘 보이는지 확인하세요.",
+      "예전에 내보낸 퀘스트 북은 투명도를 설정한 뒤 다시 내보내세요."
+    ],
+    "vi_VN": [
+      "Giờ bạn có thể làm khung nhiệm vụ trong suốt để thấy trò chơi phía sau. Kéo “Độ trong suốt của khung nhiệm vụ” trong mục “Diện mạo”.",
+      "Dùng được với giao diện Mặc định và BTB tối giản. Nhiệm vụ, đường nối, khung viền và phần chi tiết giữ nguyên.",
+      "Trình chỉnh sửa hiển thị một ảnh chụp trong trò chơi ở phía sau. Hãy đổi giữa ngày và đêm để kiểm tra xem nhiệm vụ có dễ nhìn không.",
+      "Với các sổ đã xuất trước đây, hãy đặt độ trong suốt rồi xuất lại."
+    ],
+    "ru_RU": [
+      "Холст заданий теперь можно сделать прозрачным, и сквозь него будет видно игру. Настройка «Прозрачность холста» находится в разделе «Внешний вид».",
+      "Работает с оформлением «По умолчанию» и «BTB Минимализм». Задания, линии, рамки и окно задания не меняются.",
+      "В редакторе за холстом показан снимок из игры. Переключайте день и ночь, чтобы проверить, хорошо ли видны задания.",
+      "Для книг, экспортированных раньше, задайте прозрачность и экспортируйте их заново."
+    ],
+    "fr_FR": [
+      "Le canevas des quêtes peut maintenant être transparent et laisser voir le jeu derrière. Réglez « Transparence du canevas » dans « Apparence ».",
+      "Cela fonctionne avec les thèmes Par défaut et BTB minimaliste. Les quêtes, les lignes, les cadres et les détails ne changent pas.",
+      "L’éditeur affiche une capture du jeu derrière le canevas. Passez du jour à la nuit pour vérifier que vos quêtes restent bien visibles.",
+      "Pour un livre déjà exporté, réglez la transparence puis exportez-le de nouveau."
+    ],
+    "pt_BR": [
+      "Agora dá para deixar o quadro de missões transparente e ver o jogo atrás dele. Ajuste “Transparência do quadro” em “Aparência”.",
+      "Funciona com os visuais Padrão e BTB minimalista. Missões, linhas, molduras e detalhes continuam iguais.",
+      "O editor mostra uma captura do jogo atrás do quadro. Alterne entre dia e noite para conferir se as missões estão fáceis de ver.",
+      "Para livros já exportados, defina a transparência e exporte de novo."
+    ]
+  }
+}

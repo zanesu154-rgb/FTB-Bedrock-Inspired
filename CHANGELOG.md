@@ -4,10 +4,6 @@
 
 ## [未发布]
 
-### 新增
-
-- 「外观」里可以设置画布透明度（[规范](docs/spec/glass-canvas.md)）：任务后面的底图变透明，在游戏里能看到后面的画面。用于默认和 BTB 极简皮肤，默认不透明。编辑器里用一张游戏截图代替后面的画面，可以切换白天和夜晚。重新导出后生效。
-
 ### 规划
 
 - **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
@@ -15,6 +11,12 @@
 - **以后**　投稿更新版本和评分；导出包可内嵌项目备份；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
+
+## [1.16.2] - 2026-12-27
+
+### 新增
+
+- 「外观」里可以设置画布透明度（[规范](docs/spec/glass-canvas.md)）：任务后面的底图变透明，在游戏里能看到后面的画面。用于默认和 BTB 极简皮肤，默认不透明。编辑器里用一张游戏截图代替后面的画面，可以切换白天和夜晚，关掉任务书后也留着。重新导出后生效。
 
 ## [1.16.1] - 2026-12-27
 
@@ -664,7 +666,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.16.1...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.16.2...HEAD
+[1.16.2]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.16.1...v1.16.2
 [1.16.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.16.0...v1.16.1
 [1.16.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.14.2...v1.15.0

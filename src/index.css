@@ -1308,6 +1308,8 @@ dialog.modal-root[open] {
   outline-offset: -0.5px;
 }
 
+.closed-scene { display: grid; place-items: center; }
+.shell .closed-scene > button { padding: 8px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); }
 .preview-message {
   max-width: 30rem;
   white-space: pre-wrap;

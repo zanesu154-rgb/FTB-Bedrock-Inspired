@@ -50,6 +50,17 @@ try {
   // The default book keeps the 8 units around it that the game leaves, and the landscape fills them.
   const [screen, book] = await Promise.all([page.locator(".package-viewport:not([inert]) .package-scaled").boundingBox(), shell.boundingBox()]);
   assert.ok(book.x - screen.x > 4 && book.y - screen.y > 4);
+  // The game stays in view once the book is closed.
+  await shell.getByRole("button", { name: "关闭", exact: true }).click();
+  const outside = page.locator(".closed-scene");
+  const reopen = outside.getByRole("button", { name: "重新打开任务书" });
+  await reopen.waitFor();
+  const left = await outside.boundingBox();
+  assert.ok(Math.abs(left.width - screen.width) < 1 && Math.abs(left.height - screen.height) < 1);
+  assert.match(await outside.evaluate(node => getComputedStyle(node).backgroundImage), /day/);
+  await shot("closed");
+  await reopen.click();
+  await shell.locator('[data-preview-quest="ready"]').waitFor();
   await page.getByRole("combobox", { name: "皮肤", exact: true }).selectOption("btb");
   await shell.locator('[data-ui-control="btb_drawer_toggle"]').waitFor();
   await opacity(0.5);
