@@ -114,6 +114,9 @@ async function loadPreviewInputs(): Promise<Map<string, Uint8Array>> {
 }
 let previewTemplate: ReturnType<typeof loadPreviewInputs> | undefined;
 
+/** The same view once the book is closed: nothing darkens it any more. */
+const openScene = (night: boolean): CSSProperties => ({ background: `url(${night ? nightScene : dayScene}) center / cover` });
+
 /** A photo taken in the game stands in for the game behind a transparent canvas, under the dark the game adds. */
 function glassScene(transparency: number, night: boolean, pane = "0 0 0", paneAlpha = 0): CSSProperties | undefined {
   if (!transparency) return undefined;
@@ -620,6 +623,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const memoryKey = (chapterId: string) => [projectId, state.campaignId, chapterId].join("/");
   let pageFallback: string | undefined;
   const glass = skinId === "journal" ? 0 : config.canvasTransparency ?? 0;
+  let screenSize: { width: number; height: number } | undefined;
   let skipped = "";
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
@@ -1525,6 +1529,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       const frameRect = crop ?? rect;
       const displayScale = crop ? space.width / crop.width / gui.scale
         : zoom === "fit" ? fitScale : Number(zoom) / 100;
+      screenSize = { width: surface.width * displayScale, height: surface.height * displayScale };
       const offset = pageInset(canvas, page);
       screenStatus = <output>GUI ×{gui.scale} · {Number(gui.screen.width.toFixed(2))} × {Number(gui.screen.height.toFixed(2))} {uiText("ui.guiUnits")}
         {!gui.fits && <strong role="alert"> · {uiText("ui.thisPageDoesNotFitAtTheCurrent")} ({gui.maxScale ? uiText("ui.maximumN").replace("{n}", String(gui.maxScale)) : uiText("ui.noScaleFits")})</strong>}
@@ -1864,7 +1869,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           <option key={chapter.id} value={chapter.id}>{resolveProjectText(lang, state.locale, chapter.titleKey).value || chapter.titleKey}</option>)}
       </select>
     </label>}
-    <div ref={viewport} data-fit-detail={widthFit || undefined} className="package-viewport" inert={pending} hidden={inspect}>{closed && !editing ? <div className="preview-message">
+    <div ref={viewport} data-fit-detail={widthFit || undefined} className="package-viewport" inert={pending} hidden={inspect}>{closed && !editing ? <div className={glass && screenSize ? "package-scaled closed-scene" : "preview-message"} style={glass && screenSize ? { ...screenSize, ...openScene(state.previewNight) } : undefined}>
       <button className="ghost" onClick={() => { setDrawerOpen(false); setClosed(false); }}>{uiText("ui.reopenQuestBook")}</button>
     </div> : pending ? previous.current?.content : content}</div>
     {inspect && <div className="texture-inspector">
