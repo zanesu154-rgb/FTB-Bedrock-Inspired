@@ -24,7 +24,8 @@ import { CANVAS_Y, frameSize } from "./geometry";
 import { glassAlpha, glassPage, GLASS_SCREEN_ALPHA } from "../export/glass";
 import dayScene from "./glass-scene/day.webp?url";
 import nightScene from "./glass-scene/night.webp?url";
-import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
+import { btbTexture } from "../skin/btb";
+import { skinParts } from "../skin/blueprint";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { carouselFrames, conditionIcon, editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
@@ -37,9 +38,9 @@ import { JournalFlowShell } from "./JournalCanvas";
 import { GraphCanvas } from "./GraphCanvas";
 import { ExportedLayerContext, type ExportedLayer } from "./exportedLayer";
 import { effectiveLayers, toPageBackground } from "../export/background";
-import { CHEST_ROOT_SIZE, FULL_SCREEN, btbPhoneFit, btbDrawer, btbFullscreen, pageUi, campaignTag, sidebarRowTag } from "../export/chestUi";
+import { CHEST_ROOT_SIZE, FULL_SCREEN, phoneFit, btbDrawer, btbFullscreen, pageUi, campaignTag, sidebarRowTag } from "../export/chestUi";
 import { pagePlacement } from "../export/layout";
-import { PANEL_TEXTURES, resolvePanelTexture } from "../skin/frames";
+import { PANEL_TEXTURES, darkSkin, resolvePanelTexture } from "../skin/frames";
 import shellMetadata from "../../public/template/Quests_RP/textures/tzgq/start_shell.json";
 import sidebarMetadata from "../../public/template/Quests_RP/textures/tzgq/start_sidebar.json";
 import hoverMetadata from "../../public/template/Quests_RP/textures/tzgq/start_hover.json";
@@ -632,9 +633,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
 
   if (page && campaign && chapter && (liveShell || artifact) && (!bountyOpen || board)) {
     const liveTextures = new Map(editTextures);
-    if (skinId === "btb") for (const part of BTB_PARTS) {
-      liveTextures.set(btbTexture(part), { url: publicUrl(`${btbFile(part)}.png`),
-        pixels: part === "drawer_opaque" ? [1, 1] : part.startsWith("drawer_toggle") ? [16, 32] : [32, 32], metadata: btbMetadata(part) });
+    for (const { file, texture, pixels, metadata } of skinParts(skinId)) {
+      liveTextures.set(texture, { url: publicUrl(`${file}.png`), pixels: [...pixels], metadata });
     }
     const liveForeground = (id: string) => {
       const url = editorArtwork(id, iconUrls, release, uploadedIconIds);
@@ -663,7 +663,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       questFrames: quest => carouselFrames(quest, iconUrls, release, uploadedIconIds),
     };
     const control = journal ? { size: FULL_SCREEN, controls: [] } : liveShell ? {
-      size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
+      size: darkSkin(skinId) ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
         { editor_book: glassPage(pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined), glass, false) },
       ],
@@ -1503,7 +1503,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     if (isControl(control)) {
       // Edit and player views share one surface so every control sits where the game puts it.
       const journalBook = paperBoard || journal && (!editing || !!activeDetail);
-      const fitFrame = journalBook ? { width: JOURNAL_BOOK[0] + 16, height: JOURNAL_BOOK[1] + 16 } : fullBook ? FULL_SCREENS.phone : skinId === "btb" && bookTarget.kind === "phone" ? btbPhoneFit(book) : undefined;
+      const fitFrame = journalBook ? { width: JOURNAL_BOOK[0] + 16, height: JOURNAL_BOOK[1] + 16 } : fullBook ? FULL_SCREENS.phone : darkSkin(skinId) && bookTarget.kind === "phone" ? phoneFit(book, skinId) : undefined;
       const { gui } = simulationMetrics(space, screen, scale, book, fitFrame);
       // Use the same GUI bounds that determine the phone canvas height.
       // Without proof tools the journal fills the canvas instead of simulating a whole game screen.
@@ -1628,7 +1628,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         const pageFrame = tools.frame ?? authored;
         const ratio = zoom === "fit" ? Math.min(space.width / pageFrame.width, space.height / pageFrame.height) : Number(zoom) / 100;
         content = <div className="package-scaled phone-graph" style={{ width: authored.width * ratio, height: authored.height * ratio, "--page-scale": ratio } as CSSProperties}>
-          <div className="package-shell json-ui-scene" style={{ width: authored.width, height: authored.height, transform: `scale(${ratio})`, ...glassScene(glass, state.previewNight, skinId === "btb" ? "30 33 40" : "0 0 0", skinId === "btb" ? 0.96 : 0.8) }}>
+          <div className="package-shell json-ui-scene" style={{ width: authored.width, height: authored.height, transform: `scale(${ratio})`, ...glassScene(glass, state.previewNight, skinId === "blueprint" ? "56 63 69" : skinId === "btb" ? "30 33 40" : "0 0 0", skinId === "blueprint" ? 1 : skinId === "btb" ? 0.96 : 0.8) }}>
             {editor}
           </div>
         </div>;
@@ -1796,8 +1796,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         }
       }}>
         {fullBook && fullPhones.map(({ id, width, height, scale }) => <option key={id} value={id}>{uiText("ui.phone")} {scale}（{width}×{height}）</option>)}
-        {SCREEN_PRESETS.map(({ width, height }) => <option key={width} value={`${width}x${height}`}>{width}×{height}{skinId === "btb" && width === 1920 ? " · 16:9" : skinId === "btb" && width / height === 19.5 / 9 ? " · 19.5:9" : ""}</option>)}
-        {skinId === "btb" && <>
+        {SCREEN_PRESETS.map(({ width, height }) => <option key={width} value={`${width}x${height}`}>{width}×{height}{darkSkin(skinId) && width === 1920 ? " · 16:9" : darkSkin(skinId) && width / height === 19.5 / 9 ? " · 19.5:9" : ""}</option>)}
+        {darkSkin(skinId) && <>
           <option value="2340x1080">2340×1080 · 19.5:9</option>
           <option value="1440x1080">1440×1080 · 4:3</option>
         </>}
@@ -2075,6 +2075,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     placed.x = Math.max(0, placed.x);
     placed.width = scene.pageSize.width;
   }
+  // The drafting grid scrolls with a page that is taller than its viewport.
+  if (name === "canvas_grid" && !scene.bounty && !scene.editor) placed.height = Math.max(placed.height, scene.pageSize.height);
   const shift = entryGroup ? editorEntryShift(Number(entryGroup[2]), scene.entryShift![entryGroup[1] as "condition" | "reward"]) : undefined;
   const rect = shift ? { ...placed, x: placed.x + shift.x, y: placed.y + shift.y } : placed;
   // These detail hover targets share the close button's exported layer. The browser paints later siblings on top.
@@ -2146,6 +2148,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     if (name.startsWith("idle_bundle_") && hoverPanel && tooltipKey) {
       return <ReelHover key={name} name={name} style={style} label={stripFormatting(scene.text(tooltipKey))}>{hoverPanel}</ReelHover>;
     }
+    // A tool of the Blueprint skin lights up besides showing its name.
+    const hoverSurface = hoverPanel && highlight?.controls?.find(group => group.surface)?.surface;
     const hoverChildren = !hover && !hoverPanel && (highlight?.type === "panel" || highlight?.type === "collection_panel") && highlight.controls?.length
       ? drawChildren({ ...highlight, controls: highlight.controls.filter(group => !isHoverEdge(group)) }, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
@@ -2160,7 +2164,9 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       {/* A picture that is neither a normal nor a hover state always shows, like the × of a board. */}
       {!normal && icon && drawControl("icon", icon, rect, scene, slot)}
       {(hover || hoverPanel || hoverChildren) && <span className="json-ui-button-hover">
-        {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : hoverPanel ?? hoverChildren}
+        {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : <>
+          {hoverSurface && drawChildren({ ...highlight, controls: [{ surface: hoverSurface }] }, controlRect(rect, highlight!), scene, slot)}{hoverPanel ?? hoverChildren}
+        </>}
       </span>}
       {pressed && <span className="json-ui-button-pressed"><UiTexture texture={pressed} width={rect.width} height={rect.height} /></span>}
     </button>;

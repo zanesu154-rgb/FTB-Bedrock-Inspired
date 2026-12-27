@@ -13,11 +13,13 @@ import { carouselKey, questCarousel } from "../schema/anyOf";
 import { clipLayer, fullFixedLayer } from "./clipLayer";
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
-import type { SkinId } from "../skin/frames";
+import { darkSkin, type SkinId } from "../skin/frames";
+import { BLUEPRINT_HEAD, BLUEPRINT_SIDE, BLUEPRINT_TOOLS, type BlueprintTool } from "../skin/blueprint";
+import { blueprintCanvas, blueprintColumns, blueprintGrid, toolHighlight, toolIcon, toolName, toolY } from "./blueprintUi";
 import { SIDEBAR_MARKER_WIDTH, SIDEBAR_NAME_SCALE, SIDEBAR_ROW, sidebarKey } from "./sidebarText";
 import { modalButtons, selectedSeriesKey, type BookModal } from "./bookModals";
 import { PANEL_TEXTURES } from "../skin/frames";
-import { BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, backgroundArea, bookSize, canvasViewport, pageInset, projectBook } from "../editor/canvasFit";
+import { BLUEPRINT_WIDTH, BOOK_EXTRA_HEIGHT, BOOK_SIDEBAR_WIDTH, backgroundArea, bookFitSize, bookSize, canvasViewport, pageInset, projectBook } from "../editor/canvasFit";
 import { factorChestDetails } from "./chestTemplates";
 import type { LangPack } from "../schema/lang";
 import { CANVAS_X, CANVAS_Y } from "../editor/geometry";
@@ -111,6 +113,8 @@ const isFull = (book: Book) => book.target.kind === "full";
 /** A length that grows with a full-screen frame; the other targets keep the number. */
 const grow = (book: Book, frame: number, value: number): number | string =>
   !isFull(book) ? value : value === frame ? "100%" : `100% - ${frame - value}px`;
+/** Every skin but Blueprint leaves this much of the screen around a full-screen book. */
+const screenMargin = (skin: SkinId) => skin === "blueprint" ? 0 : 8;
 /** The size of everything that covers the whole frame. The default skin's data root already leaves the margin of 8. */
 const frameSize = (book: Book, frame: Frame, skin: SkinId): NonNullable<UiControl["size"]> =>
   !isFull(book) ? [frame.width, frame.height] : skin === "btb" ? ["100% - 16px", "100% - 16px"] : FULL_SCREEN;
@@ -184,9 +188,35 @@ export function btbFrame(book: ReturnType<typeof projectBook>) {
     height: book.height + chrome.top + chrome.footer + chrome.bottom };
 }
 
+function blueprintFrame(book: Book): Frame {
+  return { width: book.width + BLUEPRINT_WIDTH, height: book.height };
+}
+const skinFrame = (book: Book, skin: SkinId): Frame =>
+  skin === "blueprint" ? blueprintFrame(book) : skin === "btb" ? btbFrame(book) : bookSize(book);
+/** What surrounds the canvas; `left` is where it starts. */
+function skinChrome(book: Book, skin: SkinId): { inset: number; top: number; footer: number; left: number } {
+  if (skin === "blueprint") return { inset: 0, top: 0, footer: 0, left: BLUEPRINT_SIDE };
+  if (skin === "btb") {
+    const chrome = btbChromeDimensions(book);
+    return { ...chrome, left: chrome.inset + DRAWER_RAIL_WIDTH };
+  }
+  return { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT, left: 7 + BOOK_SIDEBAR_WIDTH };
+}
+
+/** What the editor's phone canvas has to show of the book. */
+export function phoneFit(book: Book, skin: SkinId): Frame {
+  if (skin === "btb") return btbPhoneFit(book);
+  if (skin !== "blueprint") return bookFitSize(book);
+  const frame = blueprintFrame(book);
+  return isFull(book) ? frame : { ...frame, height: Math.max(frame.height, DETAIL_BODY_HEIGHT + 4) };
+}
+
 const CHAPTER_ROW = SIDEBAR_ROW;
 /** Rows start right below the one-line campaign caption. */
 const SIDEBAR_TOP = 12;
+/** Where the Blueprint chapter list starts, and what it leaves free with the margin below it. */
+const BLUEPRINT_SIDEBAR_TOP = 5;
+const sidebarHeight = (frame: Frame, skin: SkinId) => frame.height - (skin === "blueprint" ? BLUEPRINT_SIDEBAR_TOP + 3 : 31);
 export const campaignTag = (campaignId: string) => `|camp:${campaignId}|`;
 export const sidebarRowTag = (row: number) => `|y:${String(row).padStart(2, "0")}|`;
 /** Tags the script adds to sidebar slots; the progress label strips them. */
@@ -199,10 +229,13 @@ export const sidebarRowTag = (row: number) => `|y:${String(row).padStart(2, "0")
  * Entries occupy the same slots on every page of a campaign, so their rows are shared templates.
  */
 function sidebarContent(page: BuiltPage, foreground: (id: string, questKey?: string) => string, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations,
-  scroll?: { height: number; contents: Record<string, UiControl> }, addonHints = false): UiControl {
+  scroll?: { height: number; contents: Record<string, UiControl> }, addonHints = false, skin: SkinId = "adrift"): UiControl {
+  const blueprint = skin === "blueprint";
+  // Blueprint's rows start below the line under the campaign's name.
+  const first = blueprint ? BLUEPRINT_HEAD : SIDEBAR_TOP;
   const entries = page.placed.filter(({ kind }) => kind === "chapter" || kind === "group");
-  const overflow = scroll && SIDEBAR_TOP + entries.length * CHAPTER_ROW > scroll.height;
-  const top = overflow ? 0 : SIDEBAR_TOP;
+  const overflow = scroll && first + entries.length * CHAPTER_ROW > scroll.height;
+  const top = overflow ? 0 : first;
   // An entry lands at or below the number of always-shown entries above it, and at or above its own index;
   // copies cover just that range. Group members can fold away and chapters hidden until unlocked can vanish.
   const always = (action: typeof entries[number]) => action.kind === "group"
@@ -210,14 +243,14 @@ function sidebarContent(page: BuiltPage, foreground: (id: string, questKey?: str
     : !action.group && !action.mayHide;
   let fixed = 0;
   const rows = entries.flatMap((action, index) => {
-    const first = fixed;
+    const from = fixed;
     if (always(action)) fixed++;
     const row = action.kind === "group" ? groupRow(action, page)
       : actionUi(action, page, foreground, [0, 0], ["100%", CHAPTER_ROW], true, iconStrips, usedAnims, addonHints);
     const slot = row.collection_index;
     const template = `tzgq_tpl_sidebar_${page.campaignId}_${index}`;
     if (scroll) scroll.contents[template] ??= { ...row, collection_index: undefined, bindings: undefined };
-    return Array.from({ length: index - first + 1 }, (_, offset) => first + offset).map(at => ({ [scroll ? `entry_${index}_${at}@chest.${template}` : `entry_${index}_${at}`]: {
+    return Array.from({ length: index - from + 1 }, (_, offset) => from + offset).map(at => ({ [scroll ? `entry_${index}_${at}@chest.${template}` : `entry_${index}_${at}`]: {
       ...(scroll ? {} : row), offset: [0, top + at * CHAPTER_ROW], collection_index: slot,
       // hover_text starts with formatting codes (§f…), so look for the tag anywhere.
       bindings: [details, hover, bind(hasTag(sidebarRowTag(at)), "#visible")],
@@ -225,10 +258,11 @@ function sidebarContent(page: BuiltPage, foreground: (id: string, questKey?: str
   });
   const list: UiControl = { ...box([0, 0], FULL_SCREEN, 1), type: "collection_panel", collection_name: COLLECTION, controls: rows };
   return {
-    ...box([8, CANVAS_Y], [BOOK_SIDEBAR_WIDTH - 9, "100% - 31px"]), type: "panel", clips_children: true,
+    ...(blueprint ? box([4, BLUEPRINT_SIDEBAR_TOP], [BLUEPRINT_SIDE - 7, `100% - ${BLUEPRINT_SIDEBAR_TOP + 3}px`])
+      : box([8, CANVAS_Y], [BOOK_SIDEBAR_WIDTH - 9, "100% - 31px"])), type: "panel", clips_children: true,
     controls: [
       ...sidebarCaption(page.campaignTitleKey, 3, "100% - 6px"),
-      ...(overflow ? [{ chapter_port: chapterScroll(page, rows, scroll.contents, entries.length) }] : [{ chapter_list: list }]),
+      ...(overflow ? [{ chapter_port: chapterScroll(page, rows, scroll.contents, entries.length, blueprint ? BLUEPRINT_HEAD - 2 : CHAPTER_ROW) }] : [{ chapter_list: list }]),
     ],
   };
 }
@@ -254,7 +288,7 @@ function groupRow(action: BuiltPage["placed"][number], page: BuiltPage): UiContr
   };
 }
 
-function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], contents: Record<string, UiControl>, count = rows.length): UiControl {
+function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], contents: Record<string, UiControl>, count = rows.length, top: number = CHAPTER_ROW): UiControl {
   const name = `sidebar_scroll_content_${page.layoutId}`;
   const height = count * CHAPTER_ROW;
   contents[name] = {
@@ -264,7 +298,7 @@ function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], conte
     controls: [{ chapter_rows: { ...box([0, 0], ["100%", height]), type: "collection_panel", collection_name: COLLECTION, controls: rows } }],
   };
   return {
-    ...box([0, CHAPTER_ROW], ["100%", `100% - ${CHAPTER_ROW}px`], 1), type: "panel", clips_children: true,
+    ...box([0, top], ["100%", `100% - ${top}px`], 1), type: "panel", clips_children: true,
     controls: [{
       "scroll@common.scrolling_panel": {
         ...box([0, 0], FULL_SCREEN),
@@ -283,12 +317,12 @@ function chapterScroll(page: BuiltPage, rows: Record<string, UiControl>[], conte
 
 /** Every page of a campaign has the same sidebar slots, so one sidebar per campaign serves them all. */
 function sharedSidebars(pages: BuiltPage[], book: Book, frame: Frame, foreground: (id: string, questKey?: string) => string,
-  iconStrips: IconStripRegistry | undefined, usedAnims: UsedFlipAnimations, contents: Record<string, UiControl>, addonHints: boolean): Record<string, UiControl>[] {
+  iconStrips: IconStripRegistry | undefined, usedAnims: UsedFlipAnimations, contents: Record<string, UiControl>, addonHints: boolean, skin: SkinId): Record<string, UiControl>[] {
   return [...new Map(pages.map(page => [page.campaignId, page])).values()].map(page => ({ [`sidebar_campaign_${page.campaignId}`]: {
-    ...box([0, 0], frameSize(book, frame, "adrift"), 320), anchor_from: "center", anchor_to: "center",
+    ...box([0, 0], frameSize(book, frame, skin), 320), anchor_from: "center", anchor_to: "center",
     type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(hasTag(campaignTag(page.campaignId)), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
-    controls: [{ sidebar_content: { ...sidebarContent(page, foreground, iconStrips, usedAnims, { height: frame.height - 31, contents }, addonHints), layer: 3 } }],
+    controls: [{ sidebar_content: { ...sidebarContent(page, foreground, iconStrips, usedAnims, { height: sidebarHeight(frame, skin), contents }, addonHints, skin), layer: 3 } }],
   } }));
 }
 
@@ -396,7 +430,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   };
   const detailSlots = pages[0]?.detailSlots ?? DETAIL_SLOTS;
   const usedAnims: UsedFlipAnimations = new Map();
-  const frame = skin === "btb" ? btbFrame(book) : bookSize(book);
+  const frame = skinFrame(book, skin);
   const outerWidth = Math.max(623, frame.width);
   const outerHeight = Math.max(332, frame.height);
   const detailViewport = {
@@ -434,7 +468,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       bountyDetailUi(offer, modalStart - detailSlots, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims),
   }))));
   if (isFull(book)) for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) fitDetail(detail);
-  if (skin === "btb") for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) btbChrome(detail);
+  if (darkSkin(skin)) for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) btbChrome(detail);
   // Factoring shrinks the shipped file; the preview expands it again, so it skips this step.
   const templates = factor ? factorChestDetails([...details, ...bountyDetails,
     ...paperBoards.flatMap(board => board.rows.controls ?? []), ...paperBoards.map(board => board.definitions), ...(paper?.controls ?? []), ...(layout?.rows.controls ?? []), ...(paper ? [paper.definitions] : []),
@@ -454,22 +488,22 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollChrome: Record<string, UiControl>[] = [];
   const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
   const pageControls = layout ? [{ tzgq_journal: layout.book }, ...journalFlowPages(pages, scrollContents, foreground, iconStrips, usedAnims)] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: glassPage(pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints), transparency, skin === "btb") }));
-  const sidebars = skin === "btb" || journal ? [] : sharedSidebars(pages, book, frame, foreground, iconStrips, usedAnims, scrollContents, addonHints);
+  const sidebars = skin === "btb" || journal ? [] : sharedSidebars(pages, book, frame, foreground, iconStrips, usedAnims, scrollContents, addonHints, skin);
   const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents, addonHints) : undefined;
   if (boards.length && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
   // Its own dark sheet over the screen would hide the game behind a transparent canvas.
   const drawerControl = drawer ? [...(transparency ? [] : [btbFullscreen()]), drawer] : [];
-  const chrome = skin === "btb" ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
+  const chrome = skinChrome(book, skin);
   const fullFrame = isFull(book) ? frameSize(book, frame, skin) : undefined;
   const bountyControls = journal ? paperBoards.map((board, index) => ({ [boardControl("tzgq_journal_board", index)]: board.book }))
     : signBoard(skin) ? boards.map((board, index) => {
       const signs = bountySignsUi(board, bountyMetadataStart(modalStart - detailSlots, detailSlots),
-        { ...frame, full: fullFrame, innerX: chrome.inset + BOOK_SIDEBAR_WIDTH, innerWidth: book.width, top: chrome.top }, releaseTextures, language, index);
+        { ...frame, full: fullFrame, innerX: chrome.left, innerWidth: book.width, top: chrome.top }, releaseTextures, language, index);
       scrollContents[signsContent(index)] = signs.content;
       return { [boardControl("tzgq_bounty_board", index)]: signs.root };
     })
     : boards.map((board, index) => ({ [boardControl("tzgq_bounty_board", index)]: bountyBoardUi(board, skin, bountyMetadataStart(modalStart - detailSlots, detailSlots), {
-    ...frame, ...chrome, full: fullFrame, innerX: chrome.inset + (skin === "btb" ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH),
+    ...frame, ...chrome, full: fullFrame, innerX: chrome.left,
     innerWidth: book.width, footerY: chrome.top + book.height,
   }, language, index) }));
   const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims, isFull(book)) }));
@@ -481,7 +515,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   if (!journal) for (const campaign of new Set(pages.map(page => page.campaignId))) {
     modalControls.push({ [`tzgq_pins_${campaign}`]: pinHeader(campaign, pages, modalStart, foreground, skin, iconStrips, usedAnims, isFull(book)) });
   }
-  const scrollThumb: UiControl = skin === "btb"
+  const scrollThumb: UiControl = darkSkin(skin)
     ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
     : { ...image("textures/tzgq/start_hover", [0, 0], [8, "100%"]), alpha: 0.45 };
   const flipAnimations = Object.fromEntries(
@@ -509,13 +543,13 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     },
     tzgq_quest_book: {
       type: "screen", gamepad_cursor: true,
-      ...(skin === "btb" || journal ? { size: FULL_SCREEN } : {}),
+      ...(darkSkin(skin) || journal ? { size: FULL_SCREEN } : {}),
       button_mappings: [
         { from_button_id: "button.menu_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
         { from_button_id: "button.menu_inventory_cancel", to_button_id: "button.menu_exit", mapping_type: "global" },
       ],
       controls: [{ tzgq_data: {
-        type: "collection_panel", collection_name: COLLECTION, size: skin === "btb" || journal ? FULL_SCREEN : CHEST_ROOT_SIZE,
+        type: "collection_panel", collection_name: COLLECTION, size: darkSkin(skin) || journal ? FULL_SCREEN : CHEST_ROOT_SIZE,
         controls: [
           ...drawerControl,
           ...pageControls,
@@ -533,7 +567,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
 
 export function questButtonOutsideCanvas(action: BuiltPage["placed"][number], page: BuiltPage,
   book: ReturnType<typeof projectBook>) {
-  if (action.kind !== "quest" || page.height > book.height) return false;
+  // A full-screen canvas is as large as the screen, which the pack does not know.
+  if (action.kind !== "quest" || isFull(book) || page.height > book.height) return false;
   const { x, y } = pageInset(book, page);
   return !frameFitsCanvas(action.offset[0] - CANVAS_X + x, action.offset[1] - CANVAS_Y + y, action.size, book);
 }
@@ -548,16 +583,16 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const footer = page.placed.filter(({ kind }) => !["chapter", "group", "quest", "close"].includes(kind));
   const close = page.placed.find(({ kind }) => kind === "close")!;
   const buttonWidth = 100 / footer.length;
-  const minimal = skin === "btb";
-  const frame = minimal ? btbFrame(book) : bookSize(book);
+  const minimal = skin === "btb", blueprint = skin === "blueprint";
+  const frame = skinFrame(book, skin);
   const canvas = canvasViewport(book, skin);
   const inset = pageInset(canvas, page);
   const full = isFull(book);
   const compact = minimal && compactBook(book);
   const wide = (value: number) => grow(book, frame.width, value), tall = (value: number) => grow(book, frame.height, value);
-  const chrome = minimal ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
-  const canvasX = chrome.inset + (minimal ? DRAWER_RAIL_WIDTH : BOOK_SIDEBAR_WIDTH);
-  const footerControl: UiControl = {
+  const chrome = skinChrome(book, skin);
+  const canvasX = chrome.left;
+  const footerControl: UiControl = blueprint ? toolRail(page, close, footer, foreground) : {
     ...box([minimal ? chrome.inset : canvasX, tall(chrome.top + book.height)], [wide(book.width + (minimal ? DRAWER_RAIL_WIDTH : 0)), chrome.footer], 3), type: "panel",
     controls: [
       ...(skin === "adrift" ? [{ footer_contrast: {
@@ -573,9 +608,9 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     btbChrome(closeControl);
     closeControl.layer = 33;
   }
-  const chromeControls = [
+  const chromeControls: Record<string, UiControl>[] = [
     { footer: footerControl },
-    { [`action_${close.index}`]: { ...closeControl, anchor_from: "top_right", anchor_to: "top_right" } },
+    ...(blueprint ? [] : [{ [`action_${close.index}`]: { ...closeControl, anchor_from: "top_right", anchor_to: "top_right" } as UiControl }]),
   ];
   // The screen is unknown, so any page of a full-screen book may have to scroll. One that fits stays centred.
   const scrolling = full || page.height > canvas.height;
@@ -593,6 +628,8 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const under = layers.filter(({ bg }) => !bg.aboveGraph);
   // Keep every edge/action above fixed backgrounds even if the client
   // contributes no implicit layers inside its scroll view.
+  // Drafting lines move with the page, but a picture that stays put lies over them.
+  const fixedGrid = under.some(({ bg }) => bg.scroll === "fixed");
   const lift = Math.max(0, under.length - 1) + (under.some(({ bg }) => bg.scroll === "fixed") ? base : 0);
   const pictures = (fixed: boolean, above: boolean) => layers.filter(({ bg }) => !!bg.aboveGraph === above)
     .flatMap(({ bg, parts }, i) => {
@@ -650,17 +687,17 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     collection_index: 0,
     bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
     controls: [
-      ...(minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(grow(book, frame.height, book.height + BOOK_EXTRA_HEIGHT))),
-      { title: { ...label(page.pageTitleKey ? pageHeadingKey(page.layoutId) : page.chapterTitleKey, [canvasX, compact ? 2 : 5], [wide(book.width - 14), 14], true),
+      ...(blueprint ? blueprintColumns(full) : minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(grow(book, frame.height, book.height + BOOK_EXTRA_HEIGHT))),
+      ...(blueprint ? [] : [{ title: { ...label(page.pageTitleKey ? pageHeadingKey(page.layoutId) : page.chapterTitleKey, [canvasX, compact ? 2 : 5], [wide(book.width - 14), 14], true),
         ...(compact ? {
           "$btb_title_scale|default": 1,
           variables: [{ requires: "$pocket_edition", $btb_title_scale: 0.8 }],
           font_scale_factor: "$btb_title_scale",
         } : {}),
-        color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } },
+        color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } as UiControl }]),
       // The exported book shares one sidebar per campaign (sharedSidebars); only the live editing shell draws its own.
-      ...(minimal || scrollChrome ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: frame.height - 31, contents: scrollContents }, addonHints) }]),
-      { canvas_shade: {
+      ...(minimal || scrollChrome ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: sidebarHeight(frame, skin), contents: scrollContents }, addonHints, skin) }]),
+      { canvas_shade: blueprint ? blueprintCanvas(full, book.width, book.height) : {
         ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [wide(book.width), tall(book.height)], 1),
         ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
       } },
@@ -668,8 +705,9 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         ...box([canvasX + canvas.border, chrome.top + canvas.border], [wide(canvas.width), tall(canvas.height)], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
+          ...(blueprint && (fixedGrid || !scrolling) ? [{ canvas_grid: blueprintGrid() }] : []),
           ...pictures(true, false),
-          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : { page_layer: pageLayer },
+          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents, blueprint && !fixedGrid) } : { page_layer: pageLayer },
           ...pictures(true, true),
         ],
       } },
@@ -678,19 +716,52 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   };
 }
 
+/** Blueprint's strip of tools: closing, the footer's actions, and page turning at the bottom. */
+function toolRail(page: BuiltPage, close: BuiltPage["placed"][number], footer: BuiltPage["placed"], foreground: (id: string) => string): UiControl {
+  const captions: Partial<Record<string, string>> = { back: "switch_campaign", claim_all: "claim_all_short" };
+  const tool = (action: BuiltPage["placed"][number], y: number, bottom = false): Record<string, UiControl> => {
+    const control = actionUi(action, page, foreground, [0, y], [BLUEPRINT_TOOLS, BLUEPRINT_TOOLS]);
+    const press = control.controls!.find(group => group.press)!.press;
+    const hints = press.controls![0].highlight.controls?.filter(group => Object.keys(group).some(name => name.startsWith("page_hint_"))) ?? [];
+    for (const group of hints) for (const hint of Object.values(group)) {
+      Object.assign(hint, { anchor_from: "top_left", anchor_to: "top_right", offset: [0, 1] });
+    }
+    const kind = action.kind as BlueprintTool;
+    const highlight = toolHighlight(hints.length ? hints : toolName(`tzgq.ui.${captions[kind] ?? kind}`),
+      // The tools at the bottom keep their names on the screen.
+      bottom ? 4 : 0);
+    return { [`action_${action.index}`]: {
+      ...control, ...(bottom ? { anchor_from: "bottom_left", anchor_to: "bottom_left" } : {}),
+      controls: [
+        ...control.controls!.filter(group => group.disabled_shade), { tool: toolIcon(kind) },
+        { press: { ...press, controls: [{ highlight }] } },
+      ],
+    } as UiControl };
+  };
+  const turns = footer.filter(({ kind }) => kind === "prev" || kind === "next").reverse();
+  return {
+    ...box([0, 0], [BLUEPRINT_TOOLS, "100%"], 33), type: "panel", anchor_from: "top_right", anchor_to: "top_right",
+    controls: [
+      ...[close, ...footer.filter(action => !turns.includes(action))].map((action, index) => tool(action, toolY(index))),
+      ...turns.map((action, index) => tool(action, -BLUEPRINT_TOOLS * index, true)),
+    ],
+  };
+}
+
 /** The strips around the viewport lie in the same place on every page of a full-screen book, so all pages share them. */
 const FULL_SHIELD = "scroll_shield_all";
 function fullShield(frame: Frame, viewport: { x: number; y: number; width: number; height: number }, skin: SkinId): UiControl {
-  // The strips cover the whole screen; the frame starts 8 inside it.
-  const left = viewport.x + 8, top = viewport.y + 8;
-  const right = frame.width - viewport.x - viewport.width + 8, bottom = frame.height - viewport.y - viewport.height + 8;
+  // The strips cover the whole screen; the frame starts inside its margin.
+  const margin = screenMargin(skin);
+  const left = viewport.x + margin, top = viewport.y + margin;
+  const right = frame.width - viewport.x - viewport.width + margin, bottom = frame.height - viewport.y - viewport.height + margin;
   const middle = `100% - ${top + bottom}px`;
   return {
     ...fullScreenOverlay(skin), layer: 300, type: "collection_panel", collection_name: COLLECTION, collection_index: 0,
     bindings: [details, hover, bind(hasTag("page:"), "#visible")],
     controls: [
-      { scroll_shield_top: shieldStrip([0, 0], ["100%", top]) },
-      { scroll_shield_bottom: shieldStrip([0, `100% - ${bottom}px`], ["100%", bottom]) },
+      ...(top ? [{ scroll_shield_top: shieldStrip([0, 0], ["100%", top]) }] : []),
+      ...(bottom ? [{ scroll_shield_bottom: shieldStrip([0, `100% - ${bottom}px`], ["100%", bottom]) }] : []),
       { scroll_shield_left: shieldStrip([0, top], [left, middle]) },
       { scroll_shield_right: shieldStrip([`100% - ${right}px`, top], [right, middle]) },
     ],
@@ -729,17 +800,18 @@ function scrollInputChrome(id: string, book: Book, frame: Frame,
 }
 
 function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pageLayer: UiControl,
-  content?: Record<string, UiControl>): UiControl {
+  content?: Record<string, UiControl>, grid = false): UiControl {
   const full = isFull(book);
   const viewport = {
     ...box([0, 0], full ? FULL_SCREEN : [book.width, book.height], 1), type: "panel", clips_children: true,
   };
-  if (!content) return { ...viewport, controls: [{ page_layer: pageLayer }] };
+  if (!content) return { ...viewport, controls: [...(grid ? [{ canvas_grid: blueprintGrid() }] : []), { page_layer: pageLayer }] };
 
   const name = `graph_scroll_content_${page.layoutId}`;
   content[name] = {
-    ...box([0, 0], [full ? "100%" : book.width, "100%c"]), ...(full ? { min_size: FULL_SCREEN } : {}), type: "collection_panel", collection_name: COLLECTION,
-    controls: [{ page_layer: pageLayer }],
+    // The grid fills this panel, so with a grid its height cannot come from its children.
+    ...box([0, 0], [full ? "100%" : book.width, grid ? page.height : "100%c"]), ...(full ? { min_size: FULL_SCREEN } : {}), type: "collection_panel", collection_name: COLLECTION,
+    controls: [...(grid ? [{ canvas_grid: blueprintGrid() }] : []), { page_layer: pageLayer }],
   };
   return { ...viewport, controls: [{
     "scroll@common.scrolling_panel": {
@@ -952,7 +1024,7 @@ function pinHeader(campaign: string, pages: BuiltPage[], start: number, foregrou
       }),
     ],
   };
-  if (skin === "btb") btbChrome(header);
+  if (darkSkin(skin)) btbChrome(header);
   return header;
 }
 
@@ -1076,7 +1148,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
       } },
     ],
   };
-  if (skin === "btb") btbChrome(control);
+  if (darkSkin(skin)) btbChrome(control);
   if (skin === "journal") {
     control.size = FULL_SCREEN;
     const ink: [number, number, number] = [0.23, 0.17, 0.13];

@@ -134,8 +134,11 @@ function expandWith(document: Record<string, unknown>, value: unknown): unknown 
           continue;
         }
         const name = typeof target === "string" && /^chest\.((graph|sidebar)_scroll_content|journal_flow)_\w+$/.test(target) ? target.slice(6) : "";
-        const layer = name && (document[name] as UiControl | undefined)?.controls?.find(group => group.page_layer || group.chapter_rows);
+        const parts = name ? (document[name] as UiControl | undefined)?.controls : undefined;
+        const layer = parts?.find(group => group.page_layer || group.chapter_rows);
         if (!layer) throw Error(uiText("error.chestTemplates.72", { p0: String(target) }));
+        const grid = parts?.find(group => group.canvas_grid);
+        if (grid) Object.assign(output, expand(grid, variables, stack));
         Object.assign(output, expand(layer, variables, stack));
         continue;
       }

@@ -24,7 +24,7 @@ import { ClaimExclusion } from "./editor/forms/ClaimExclusion";
 import { createPortal } from "react-dom";
 import { usePhoneLayout, type Phone } from "./ui/phoneLayout";
 import { projectBook, bookFitSize } from "./editor/canvasFit";
-import { btbPhoneFit } from "./export/chestUi";
+import { phoneFit } from "./export/chestUi";
 import { TouchGraph, useTouchTools } from "./editor/TouchGraph";
 import { repairProject, type NumberChange } from "./store/repairProject";
 import { packRemovalReferences } from "./editor/packReferences";
@@ -42,7 +42,7 @@ import { withoutRecipes } from "./schema/recipe";
 import { StationManagerButton } from "./editor/StationManager";
 import { requiredMainPacks, usedImportedResources } from "./export/importedIcons";
 import { ThemeSettings } from "./ui/ThemeSettings";
-import type { SkinId } from "./skin/frames";
+import { darkSkin, type SkinId } from "./skin/frames";
 import { StatusBarToggle } from "./editor/CanvasStatusBar";
 import { currentLayout, useLayout, useTouch } from "./ui/layout";
 import { PropertiesModeToggle, usePropertiesMode } from "./editor/propertiesMode";
@@ -923,7 +923,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty, issue
   const bookFrame = useMemo(() => {
     if (!phone) return;
     const book = projectBook(state.config.campaigns, state.bookTarget, state.skinId);
-    return state.skinId === "btb" ? btbPhoneFit(book) : bookFitSize(book);
+    return phoneFit(book, state.skinId);
   }, [phone, state.config.campaigns, state.bookTarget, state.skinId]);
   const canvasFrame = pageView && !bookFit ? page : bookFrame;
   const frame = useMemo(() => {
@@ -933,7 +933,7 @@ function Center({ fullHeight, liveOnly, phone, host, bountyOpen, onBounty, issue
     const shell = bookFrame;
     const screen = overlay?.enabled ? overlay : simulation.resolution;
     const scale = overlay?.enabled ? overlay.scale : simulation.guiScale;
-    const fit = state.skinId === "btb" && (state.bookTarget.kind === "phone" || state.bookTarget.kind === "full") ? shell : bookFitSize(book);
+    const fit = darkSkin(state.skinId) && (state.bookTarget.kind === "phone" || state.bookTarget.kind === "full") ? shell : bookFitSize(book);
     const gui = computeGuiLayout(screen, scale, fit);
     return { width: Math.max(shell.width, gui.screen.width), height: Math.max(shell.height, gui.screen.height) };
   }, [bookFrame, page, taskFit, state.config.campaigns, state.bookTarget, state.skinId, proofOpen, overlay, simulation]);
@@ -2066,6 +2066,7 @@ export function SkinPanel() {
         <MiddleSelect data-tour="skin" aria-label={uiText("ui.skin")} className="mt-1 w-full px-2 py-1" value={skinId} onChange={(event) => setSkin(event.target.value as SkinId)}>
           <option value="adrift">{uiText("ui.default")}</option>
           <option value="btb">{uiText("ui.btbMinimal")}</option>
+          <option value="blueprint">{uiText("ui.blueprintSkin")}</option>
           <option value="journal">{uiText("ui.journal.title")}</option>
         </MiddleSelect>
       </label>
@@ -2213,6 +2214,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         <MiddleSelect aria-label={uiText("ui.skin")} value={state.skinId} onChange={event => state.setSkin(event.target.value as SkinId)}>
           <option value="adrift">{uiText("ui.default")}</option>
           <option value="btb">{uiText("ui.btbMinimal")}</option>
+          <option value="blueprint">{uiText("ui.blueprintSkin")}</option>
           <option value="journal">{uiText("ui.journal.title")}</option>
         </MiddleSelect>
       </label>

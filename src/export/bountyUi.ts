@@ -2,10 +2,12 @@ import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
 import { BOUNTY_SLOT_LIMIT, boardRarities, boardSlots, bountyDetailId, bountyPage, bountyQuest, bountyToastId, bountyUrgency, bountyWood } from "../schema/bounty";
 import { bountyWoods, type Bounty, type BountyBoard } from "../schema/quest";
 import { BTB_CLOSE, btbTexture } from "../skin/btb";
-import type { SkinId } from "../skin/frames";
+import { BLUEPRINT_SIDE, BLUEPRINT_TOOLS, type BlueprintTool } from "../skin/blueprint";
+import { darkSkin, type SkinId } from "../skin/frames";
+import { blueprintCanvas, blueprintColumns, blueprintGrid, toolHighlight, toolIcon, toolName, toolY } from "./blueprintUi";
 import { canonQuest } from "./configJs";
 import { MODAL_SLOTS, OVERLAY_MARKER } from "./contract";
-import { DETAIL_SLOTS, detailName, hasTag, tooltipContents, tooltipContentWidth } from "./detailUi";
+import { DETAIL_SLOTS, detailName, hasTag, tooltipContents, tooltipContentWidth, OVERLAY_TEXTURE } from "./detailUi";
 import type { ItemNames } from "../editor/mainPack";
 import type { LangPack } from "../schema/lang";
 import { rarityCode } from "./lottery";
@@ -75,9 +77,9 @@ function tooltip(slot: number, marker: string, x: number, y: number, anchor: str
   }), marker);
 }
 
-export function costTooltip(prices: number[], buttonWidth: number, index: number, language?: LangPack, slot = 30): UiControl {
+export function costTooltip(prices: number[], buttonWidth: number, index: number, language?: LangPack, slot = 30, beside = false): UiControl {
   return panel({ ...box(0, 0, 1, 1), allow_clipping: false, controls: rerollPriceModes.flatMap(mode => prices.map(amount => ({
-    [`${mode}_${amount}`]: tooltip(slot, `|${mode}:${amount}|`, 2, -2, "bottom_left", buttonWidth - 12, [rerollCostKey(mode, amount, index)], language),
+    [`${mode}_${amount}`]: tooltip(slot, `|${mode}:${amount}|`, beside ? -2 : 2, beside ? 0 : -2, beside ? "top_right" : "bottom_left", buttonWidth - 12, [...(beside ? ["tzgq.ui.bounty_reroll"] : []), rerollCostKey(mode, amount, index)], language),
   }))) });
 }
 
@@ -124,7 +126,7 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   const stepX = innerWidth / columns, stepY = innerHeight / rows;
   const scale = Math.max(1, Math.min(4, (stepX - 10) / 16, (stepY - 18) / 16));
   const size = 16 * scale;
-  const tiny = skin === "btb";
+  const tiny = darkSkin(skin);
   const face = tiny ? btbTexture("btn_default") : "textures/tzgq/start_hover";
   const hoverFace = tiny ? btbTexture("btn_hover") : face;
   const left = inset + 6, w = (width - left * 2) / 2;
@@ -161,19 +163,49 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
       ] : []),
     ] });
   };
+  // Blueprint has no title bar or footer: the board's standing is in the left column, its actions in the tools.
+  const tool = (slot: number, name: BlueprintTool, caption: string, index: number, tip?: UiControl, enabled?: string): UiControl =>
+    panel({ ...box(0, toolY(index), BLUEPRINT_TOOLS, BLUEPRINT_TOOLS), layer: 33, allow_clipping: false,
+      anchor_from: "top_right", anchor_to: "top_right", controls: [
+        { icon: toolIcon(name) },
+        { press: button(slot, 0, 0, BLUEPRINT_TOOLS, BLUEPRINT_TOOLS, [{ highlight: toolHighlight(tip ? [{ tooltip: tip }] : toolName(caption)) }], enabled) },
+        ...(enabled ? [
+          { inactive_shade: keyed(slot, { ...image(OVERLAY_TEXTURE, 1, 0, BLUEPRINT_TOOLS - 1, BLUEPRINT_TOOLS, 8), alpha: 0.5 }, "|disabled|") },
+          { inactive: keyed(slot, {
+            ...box(0, 0, BLUEPRINT_TOOLS, BLUEPRINT_TOOLS), type: "button", layer: 9, consume_hover_events: true, hover_control: "highlight",
+            controls: [{ highlight: tip! }],
+          }, "|disabled|") },
+        ] : []),
+      ] });
+  const small = (control: UiControl): UiControl => ({ ...control, font_scale_factor: 0.8 });
+  const column = BLUEPRINT_SIDE - 14;
+  const blueprint = (): Record<string, UiControl>[] => [
+    ...blueprintColumns(!!full),
+    { heading: small(label(board.titleKey, 7, 6, column)) },
+    { reputation_label: small(label("tzgq.ui.bounty_reputation", 7, 25, column)) },
+    { reputation: keyed(17, { ...label("#hover_text", 7, 36, column), localize: false }) },
+    { refresh_label: small(label("tzgq.ui.bounty_refresh", 7, 54, column)) },
+    { refresh_time: keyed(18, { ...label("#hover_text", 7, 65, column), localize: false }) },
+    { canvas_shade: blueprintCanvas(!!full, innerWidth, innerHeight) },
+    { canvas_grid: blueprintGrid(innerX, top, across(innerWidth), down(innerHeight)) },
+    { close: tool(29, "close", "tzgq.ui.close", 0) },
+    { campaigns: tool(20, "back", "tzgq.ui.switch_campaign", 1) },
+    ...(board.reroll ? [{ reroll: tool(19, "reroll", "tzgq.ui.bounty_reroll", 2, costTooltip(prices, 172, index, language, 30, true), "|enabled|") }] : []),
+  ];
+  const chrome = skin === "blueprint" ? blueprint() : undefined;
   return {
     ...keyed(0, panel({
       anchor_from: "center", anchor_to: "center", size: full ?? [width, height], layer: 2,
       controls: [
-        { frame: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/start_canvas", 0, 0, across(width), down(height), 0) },
+        ...(chrome ?? [{ frame: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/start_canvas", 0, 0, across(width), down(height), 0) },
         { heading: label(board.titleKey, headingX, 5, across(Math.max(0, headingEnd - headingX)), true) },
         { reputation_label: label("tzgq.ui.bounty_reputation", innerX + 5, 5, 56) },
         { reputation: keyed(17, { ...label("#hover_text", reputationX, 5, reputationWidth), localize: false }) },
         { refresh_label: label("tzgq.ui.bounty_refresh", across(refreshLabelX), 5, refreshLabelWidth) },
-        { refresh_time: keyed(18, { ...label("#hover_text", across(refreshTimeX), 5, 42), localize: false }) },
+        { refresh_time: keyed(18, { ...label("#hover_text", across(refreshTimeX), 5, 42), localize: false }) }]),
         { inner: panel({
           ...box(innerX, top, across(innerWidth), down(innerHeight)), allow_clipping: false, controls: [
-            { canvas_shade: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", 0, 0, full ? "100%" : innerWidth, full ? "100%" : innerHeight) },
+            ...(chrome ? [] : [{ canvas_shade: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", 0, 0, full ? "100%" : innerWidth, full ? "100%" : innerHeight) }]),
             ...centred(full, innerWidth, innerHeight, Array.from({ length: count }, (_, position) => {
               const slot = position + 1;
               const x = position % columns * stepX + (stepX - size) / 2;
@@ -215,12 +247,12 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
             })),
           ],
         }) },
-        { campaigns: footerButton(20, 0, "tzgq.ui.switch_campaign") },
+        ...(chrome ? [] : [{ campaigns: footerButton(20, 0, "tzgq.ui.switch_campaign") },
         ...(board.reroll ? [{ reroll: footerButton(19, 1, "tzgq.ui.bounty_reroll", true) }] : []),
         { close: button(29, across(closeX), 1, 16, 16, [
           { highlight: closeHighlight(tiny) },
           { icon: image(tiny ? BTB_CLOSE : "textures/tzgq/start_close", tiny ? 1 : 5, tiny ? 1 : 5, tiny ? 14 : 6, tiny ? 14 : 6, 2) },
-        ]) },
+        ]) }]),
       ],
     }), bountyPage(index)),
     bindings: [details, hover, view(hasTag(bountyPage(index)), "#visible"), view(active, "#enabled")],
