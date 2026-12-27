@@ -27,7 +27,8 @@ import type { JournalLines } from "./journalUi";
 import { JOURNAL_WRAP, JOURNAL_WRAP_KEY, journalLines } from "./journal";
 import { journalLang } from "../skin/journalLang";
 import { GLASS_PANE, GLASS_SHELL, glassShell } from "./glass";
-import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
+import { btbTexture } from "../skin/btb";
+import { scrollThumbPart, skinParts } from "../skin/blueprint";
 import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
 import { LEGACY_CANVAS_SLICE, canvasViewport, projectBook, type BookTarget } from "../editor/canvasFit";
@@ -493,13 +494,13 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       campaignId: page.campaignId, chapterId: page.chapterId, pageId: page.pageId, questId: action.id!,
     })));
   const scrollThumb = !journal && built.pages.some(page => page.height > canvas.height);
-  for (const part of input.skin.id === "btb" ? BTB_PARTS : scrollThumb ? ["btn_default"] as const : []) {
-    const path = `Quests_RP/${btbTexture(part)}`;
-    const png = await input.loadFrame?.(`${btbFile(part)}.png`);
-    if (!png || !isPng(png)) throw Error(uiText("error.mcaddon.82", { p0: btbFile(part) }));
+  const parts = skinParts(input.skin.id);
+  for (const { file, texture, metadata } of parts.length ? parts : scrollThumb ? [scrollThumbPart()] : []) {
+    const path = `Quests_RP/${texture}`;
+    const png = await input.loadFrame?.(`${file}.png`);
+    if (!png || !isPng(png)) throw Error(uiText("error.mcaddon.82", { p0: file }));
     put(`${path}.png`, png);
-    const metadata = btbMetadata(part);
-    const source = await input.loadFrame?.(`${btbFile(part)}.json`).catch(() => undefined);
+    const source = await input.loadFrame?.(`${file}.json`).catch(() => undefined);
     if (source) put(`${path}.json`, source);
     else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
   }

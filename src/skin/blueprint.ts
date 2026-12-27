@@ -1,0 +1,42 @@
+import { BTB_PARTS, btbFile, btbMetadata, btbTexture, type BtbPart } from "./btb";
+import type { SkinId } from "./frames";
+import type { TextureMetadata } from "../editor/nineSlice";
+
+/** The Blueprint skin (docs/spec/blueprint-skin.md): chapters on the left, a strip of tools on the right. */
+export const BLUEPRINT_SIDE = 96;
+export const BLUEPRINT_TOOLS = 18;
+/** Below the campaign's name and the close button. */
+export const BLUEPRINT_HEAD = 18;
+
+export const BLUEPRINT_TOOL_NAMES = ["close", "back", "list", "claim_all", "reroll", "prev", "next"] as const;
+export type BlueprintTool = typeof BLUEPRINT_TOOL_NAMES[number];
+type BlueprintPart = "side" | "canvas" | "line" | "grid" | `tool_${BlueprintTool}`;
+export const blueprintTexture = (part: BlueprintPart) => `textures/tzgq/blueprint_${part}`;
+
+/** BTB's panels and buttons are shared: the pack keeps their names and gets this skin's pictures. */
+const shared: readonly BtbPart[] = ["panel_bg", "btn_default", "btn_hover", "btn_pressed"];
+const own: readonly BlueprintPart[] = ["side", "canvas", "line", "grid", ...BLUEPRINT_TOOL_NAMES.map(name => `tool_${name}` as const)];
+
+export type SkinPart = { file: string; texture: string; pixels: readonly [number, number]; metadata: TextureMetadata };
+
+const btbPart = (part: BtbPart): SkinPart => ({
+  file: btbFile(part), texture: btbTexture(part), metadata: btbMetadata(part),
+  pixels: part === "drawer_opaque" ? [1, 1] : part.startsWith("drawer_toggle") ? [16, 32] : [32, 32],
+});
+const plain = (width: number, height = width): TextureMetadata => ({ base_size: [width, height], nineslice_size: 0 });
+
+/** The pictures a skin adds to the pack besides the shared template. */
+export function skinParts(skin: SkinId): SkinPart[] {
+  if (skin === "btb") return BTB_PARTS.map(btbPart);
+  if (skin !== "blueprint") return [];
+  return [
+    ...shared.map((part): SkinPart => ({ file: `skin/blueprint/${part}`, texture: btbTexture(part), pixels: [32, 32],
+      metadata: { base_size: [16, 16], nineslice_size: part === "btn_hover" || part === "btn_pressed" ? 2 : 1 } })),
+    ...own.map((part): SkinPart => {
+      const units = part === "grid" ? 64 : part.startsWith("tool_") ? 12 : 1;
+      const pixels = part === "grid" ? 64 : units * 2;
+      return { file: `skin/blueprint/${part}`, texture: blueprintTexture(part), pixels: [pixels, pixels], metadata: plain(units) };
+    }),
+  ];
+}
+export const scrollThumbPart = () => btbPart("btn_default");

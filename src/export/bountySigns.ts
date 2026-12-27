@@ -1,6 +1,6 @@
 import { BOUNTY_SLOT_LIMIT, boardSlots, bountyPage } from "../schema/bounty";
 import type { BountyBoard } from "../schema/quest";
-import type { SkinId } from "../skin/frames";
+import { darkSkin, type SkinId } from "../skin/frames";
 import { active, bountyAssets as assets, boardLength, box, button, closeHighlight, costTooltip, details, goalTooltip, hover, image, keyed, label, panel, rerollPrices, texture, view, BOUNTY_FAILED_TEXTURE } from "./bountyUi";
 import { hasTag, rewardArt } from "./detailUi";
 import type { LangPack } from "../schema/lang";
@@ -13,7 +13,7 @@ type Color = [number, number, number];
 type Group = Record<string, UiControl>;
 
 /** The default skin draws its bounty board as signs (docs/spec/bounty-signs.md). BTB and the journal have boards of their own. */
-export const signBoard = (skin: SkinId) => skin !== "btb" && skin !== "journal";
+export const signBoard = (skin: SkinId) => !darkSkin(skin) && skin !== "journal";
 export const signsContent = (index: number) => `bounty_signs_${index}`;
 
 /** Pale planks take dark ink, dark planks take white with a shadow. */

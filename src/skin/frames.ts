@@ -1,8 +1,10 @@
 import { FRAME_PREFIX, type QuestState } from "../export/contract";
 import { normalizeShape } from "../schema/quest";
 
-export const skinIds = ["prototype", "adrift", "btb", "journal"] as const;
+export const skinIds = ["prototype", "adrift", "btb", "journal", "blueprint"] as const;
 export type SkinId = typeof skinIds[number];
+/** Dark flat panels on a data root that covers the whole screen. */
+export const darkSkin = (skin: SkinId) => skin === "btb" || skin === "blueprint";
 
 export function visualFrameShape(_skin: SkinId, shape: string) {
   return normalizeShape(shape);

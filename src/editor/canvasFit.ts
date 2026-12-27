@@ -1,4 +1,5 @@
 import { BTB_TEXTURES } from "../skin/btb";
+import { BLUEPRINT_SIDE, BLUEPRINT_TOOLS } from "../skin/blueprint";
 import type { SkinId } from "../skin/frames";
 export const SCREEN_PRESETS = [
   { width: 1920, height: 1080 }, { width: 2400, height: 1080 }, { width: 1280, height: 720 },
@@ -20,9 +21,12 @@ export const FULL_TARGET: BookTarget = { kind: "full" };
 export const FULL_SCREENS = { phone: { width: 482, height: 216 }, desktop: { width: 640, height: 360 } } as const;
 /** What the frame, title and footer take besides the canvas. BTB uses its compact chrome at every size. */
 const FULL_CHROME = { default: { width: BOOK_EXTRA_WIDTH, height: BOOK_EXTRA_HEIGHT }, btb: { width: 20, height: 39 } };
+/** Blueprint reaches every edge of the screen: only its two columns take space. */
+export const BLUEPRINT_WIDTH = BLUEPRINT_SIDE + BLUEPRINT_TOOLS;
 
 /** The canvas of a full-screen book on one screen. The exported pack never contains these numbers. */
 export function fullCanvas(screen: { width: number; height: number }, skin?: SkinId) {
+  if (skin === "blueprint") return { width: Math.max(1, screen.width - BLUEPRINT_WIDTH), height: Math.max(1, screen.height) };
   const chrome = skin === "btb" ? FULL_CHROME.btb : FULL_CHROME.default;
   return { width: Math.max(1, screen.width - SCREEN_PADDING - chrome.width), height: Math.max(1, screen.height - SCREEN_PADDING - chrome.height) };
 }
@@ -116,7 +120,7 @@ export function canvasOverflows(page: { width: number; height: number }) {
 export const LEGACY_CANVAS_SLICE = { nineslice_size: 1, base_size: [3, 3] };
 
 export function canvasViewport<T extends { width: number; height: number }>(canvas: T, skin: SkinId) {
-  const border = skin === "btb" ? BTB_TEXTURES.panel_bg : LEGACY_CANVAS_SLICE.nineslice_size;
+  const border = skin === "blueprint" ? 0 : skin === "btb" ? BTB_TEXTURES.panel_bg : LEGACY_CANVAS_SLICE.nineslice_size;
   return { ...canvas, width: Math.max(1, canvas.width - 2 * border), height: Math.max(1, canvas.height - 2 * border), border };
 }
 

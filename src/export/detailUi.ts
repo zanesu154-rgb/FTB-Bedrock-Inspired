@@ -19,8 +19,9 @@ import { withWhen } from "./whenText";
 import type { ItemNames } from "../editor/mainPack";
 import { normalizeLootTable, type Condition, type LeafReward, type Quest, type Reward } from "../schema/quest";
 import type { LangPack } from "../schema/lang";
-import { type SkinId } from "../skin/frames";
+import { darkSkin, type SkinId } from "../skin/frames";
 import { BTB_TEXTURES } from "../skin/btb";
+import { blueprintTexture } from "../skin/blueprint";
 import type { UiControl } from "./jsonUi";
 import { textWidth, TOOLTIP_MAX_WIDTH, wrapTooltipText } from "./tooltipText";
 import { formatCooldown } from "../editor/preview";
@@ -88,7 +89,7 @@ export const OVERLAY_TEXTURE = "textures/ui/Black";
 
 export function fullScreenOverlay(skin: SkinId): UiControl {
   // Legacy books use an inset data root, so expand equally on both sides.
-  const dimension = skin === "btb" ? "100%" : "100% + 16px";
+  const dimension = darkSkin(skin) ? "100%" : "100% + 16px";
   return { anchor_from: "center", anchor_to: "center", size: [dimension, dimension] };
 }
 
@@ -130,7 +131,7 @@ export function overlayShield(skin: SkinId): UiControl {
   return {
     ...box(0, 0, "100%", "100%"), type: "input_panel", consume_hover_events: true,
     controls: [
-      { dim: { ...box(0, 0, "100%", "100%"), type: "image", texture: OVERLAY_TEXTURE, alpha: skin === "btb" ? 0.6 : 0.7 } },
+      { dim: { ...box(0, 0, "100%", "100%"), type: "image", texture: OVERLAY_TEXTURE, alpha: darkSkin(skin) ? 0.6 : 0.7 } },
       { shield_scroll: scrollBlocker(0) },
     ],
   };
@@ -640,7 +641,7 @@ function lotteryDialog(
   const center = dialogWidth / 2;
   const windowX = center - LOTTERY_WINDOW / 2;
   const middle = LOTTERY_WINDOW / 2;
-  const panelColor: [number, number, number] = skin === "btb" ? [0.118, 0.129, 0.157] : [0.776, 0.776, 0.776];
+  const panelColor: [number, number, number] = skin === "blueprint" ? [0.184, 0.196, 0.231] : skin === "btb" ? [0.118, 0.129, 0.157] : [0.776, 0.776, 0.776];
   const fade = (side: "left" | "right"): UiControl => skin === "journal"
     ? { ...image(`journal/journal_lot_fade_${side}`), ...box(side === "left" ? 0 : LOTTERY_WINDOW - LOTTERY_FADE, 0, LOTTERY_FADE, 34), layer: 8, keep_ratio: false }
     : { ...tinted(`lot_fade_${side}`, 1, panelColor), ...box(side === "left" ? 0 : LOTTERY_WINDOW - LOTTERY_FADE, 0, LOTTERY_FADE, 34), layer: 8, keep_ratio: false };
@@ -676,7 +677,7 @@ function lotteryDialog(
           // (BTB's panel texture is slightly translucent, so there the whole inside of the dialog gets it.)
           // Journal paper is the dialog itself, so the reel has no separate strip.
           ...(skin === "journal" ? [] : [{ reel_bg: { ...tinted("lot_solid", 1, panelColor),
-            ...(skin === "btb" ? box(3, 3, 204, 102) : box(windowX, centerY - 18, LOTTERY_WINDOW, 36)), layer: 1 } }]),
+            ...(skin === "blueprint" ? box(1, 1, 208, 106) : skin === "btb" ? box(3, 3, 204, 102) : box(windowX, centerY - 18, LOTTERY_WINDOW, 36)), layer: 1 } }]),
           { reel: {
             type: "collection_panel", collection_name: collection, ...box(windowX, centerY - 17, LOTTERY_WINDOW, 34), clips_children: true, layer: 3,
             controls: [
@@ -781,12 +782,12 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
 } {
   // Dividers stop at the frame's inner edge. The default frame (start_canvas, nine-slice 8/23/8/8) has an
   // 8-unit side border; its 3-unit outline alone let the lines run over the grey border.
-  const frameInsetLeft = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_SIDE;
-  const frameInsetRight = skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_SIDE;
+  const frameInsetLeft = skin === "blueprint" ? 1 : skin === "btb" ? BTB_TEXTURES.panel_bg : START_CANVAS_SIDE;
+  const frameInsetRight = frameInsetLeft;
   const dividerX = frameInsetLeft;
   const dividerWidth = 350 - frameInsetLeft - frameInsetRight;
-  const dividerTexture = skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE;
-  const dividerAlpha = skin === "btb" ? 0.25 : 0.28;
+  const dividerTexture = skin === "blueprint" ? blueprintTexture("line") : skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE;
+  const dividerAlpha = skin === "blueprint" ? 1 : skin === "btb" ? 0.25 : 0.28;
   const divider = (x: number, y: number, w: number, h: number): UiControl => ({
     ...box(x, y, w, h), type: "image", texture: dividerTexture, alpha: dividerAlpha, layer: 1, keep_ratio: false,
   });
@@ -794,6 +795,7 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
     shield: overlayShield(skin),
     underlay: [
       { frame: image("start_canvas") },
+      ...(skin === "blueprint" ? [{ paper_grid: { ...box(1, 1, 348, 222), type: "image", texture: blueprintTexture("grid"), tiled: true, keep_ratio: false } as UiControl }] : []),
       { divider_top: divider(dividerX, 39, dividerWidth, 1) },
       { divider_mid_v: divider(175, 40, 1, 61) },
       { divider_mid_h: divider(dividerX, 101, dividerWidth, 1) },
@@ -940,8 +942,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
     ] : []),
     // The line between goals and rewards goes on between the description and the recipes or related quests.
     ...(columns ? [{ recipe_divider: {
-      ...box(175, 102, 1, 93), type: "image", texture: skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE,
-      alpha: skin === "btb" ? 0.25 : 0.28, layer: 1, keep_ratio: false,
+      ...box(175, 102, 1, 93), type: "image", texture: skin === "blueprint" ? blueprintTexture("line") : skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE,
+      alpha: skin === "blueprint" ? 1 : skin === "btb" ? 0.25 : 0.28, layer: 1, keep_ratio: false,
     } }] : []),
     // Beside related quests the text keeps to the left; the scroll bar takes 7 units.
     { description_scroll: detailScroll(9, quest.recipes || !routes?.related ? 332 : DESCRIPTION_WIDTH + 7,

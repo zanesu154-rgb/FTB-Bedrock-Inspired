@@ -38,7 +38,7 @@ function templateBuildInfo(buildId: string): Plugin {
       const files: Record<string, Uint8Array> = {};
       const manifest: string[] = JSON.parse(fs.readFileSync("public/template/manifest.json", "utf8"));
       for (const file of manifest) files[file] = fs.readFileSync(path.join("public/template", file));
-      for (const dir of ["skin/btb", "skin/quests"]) {
+      for (const dir of ["skin/btb", "skin/blueprint", "skin/quests"]) {
         for (const name of fs.readdirSync(path.join("public", dir))) {
           if (dir === "skin/quests" && !/^background_.*\.png$/.test(name)) continue;
           const file = dir + "/" + name;
