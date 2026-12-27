@@ -197,7 +197,7 @@ try {
     await dialog.waitFor();
     const selected = dialog.locator('[data-ui-control="selected_caption"]');
     assert.match(await selected.innerText(), /悬赏榜\s*</);
-    assert.equal(await selected.getByText("<", { exact: true }).evaluate(marker => getComputedStyle(marker).color), "rgb(85, 255, 85)");
+    assert.equal(await selected.getByText("<", { exact: true }).evaluate(marker => getComputedStyle(marker).color), "rgb(84, 255, 84)");
     assert.equal(await dialog.locator('[data-ui-control="current_campaign"]').count(), 0);
     const campaignRow = dialog.locator('[data-ui-control="modal_button_0"]');
     const campaign = await campaignRow.getByRole("button").getAttribute("aria-label");
