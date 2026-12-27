@@ -2637,5 +2637,9 @@
   "ui.gas.nuclear_waste": "Resíduo nuclear",
   "ui.gas.natural_uranium_hexafluoride": "Hexafluoreto de urânio natural",
   "ui.gas.enriched_uranium_hexafluoride": "Hexafluoreto de urânio enriquecido",
-  "ui.gas.depleted_uranium_hexafluoride": "Hexafluoreto de urânio empobrecido"
+  "ui.gas.depleted_uranium_hexafluoride": "Hexafluoreto de urânio empobrecido",
+  "ui.glass.title": "Transparência do quadro",
+  "ui.glass.help": "Deixa transparente o fundo atrás das missões, para que o jogo apareça. O resto não muda.",
+  "ui.glass.scene": "Hora do dia na prévia",
+  "ui.glass.hidden": "Esta imagem opaca cobre todo o quadro e esconde o jogo atrás dela."
 }

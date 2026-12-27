@@ -21,6 +21,9 @@ import { questVisibility } from "./visibility";
 import { useAnimatedEntityIcon, useAnimatedIconSequence, useIconFrame } from "./entityArtMotion";
 import { LayeredPicture } from "./RecipePicture";
 import { CANVAS_Y, frameSize } from "./geometry";
+import { glassAlpha, glassPage, GLASS_SCREEN_ALPHA } from "../export/glass";
+import dayScene from "./glass-scene/day.png?url";
+import nightScene from "./glass-scene/night.png?url";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
@@ -110,6 +113,13 @@ async function loadPreviewInputs(): Promise<Map<string, Uint8Array>> {
   }
 }
 let previewTemplate: ReturnType<typeof loadPreviewInputs> | undefined;
+
+/** A landscape of our own stands in for the game behind a transparent canvas, under the dark the game adds. */
+function glassScene(transparency: number, night: boolean, pane = "0 0 0", paneAlpha = 0): CSSProperties | undefined {
+  if (!transparency) return undefined;
+  const tint = (color: string, alpha: number) => `linear-gradient(rgb(${color} / ${alpha}), rgb(${color} / ${alpha}))`;
+  return { background: `${tint(pane, glassAlpha(paneAlpha, transparency))}, ${tint("0 0 0", GLASS_SCREEN_ALPHA)}, url(${night ? nightScene : dayScene}) center / cover`, imageRendering: "pixelated" };
+}
 
 const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).map(part => {
   const metadata = ({ shell: shellMetadata, sidebar: sidebarMetadata, hover: hoverMetadata } as unknown as Record<string, TextureMetadata>)[part];
@@ -609,6 +619,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const remembered = useRef(new Map<string, string>());
   const memoryKey = (chapterId: string) => [projectId, state.campaignId, chapterId].join("/");
   let pageFallback: string | undefined;
+  const glass = skinId === "journal" ? 0 : config.canvasTransparency ?? 0;
   let skipped = "";
   let screenStatus: ReactNode;
   let detailToggle: ReactNode;
@@ -650,7 +661,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const control = journal ? { size: FULL_SCREEN, controls: [] } : liveShell ? {
       size: skinId === "btb" ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
         ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
-        { editor_book: pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined) },
+        { editor_book: glassPage(pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined), glass, false) },
       ],
     } : artifact?.pageControl(paperBoard ? boardControl("tzgq_journal_board", boardIndex) : bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : boardControl("tzgq_bounty_board", boardIndex) : `tzgq_page_${page.layoutId}`, boardIndex);
     /** The two pages of the journal's bounty editor: the board's settings, and what follows a bounty's rewards. */
@@ -1612,7 +1623,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         const pageFrame = tools.frame ?? authored;
         const ratio = zoom === "fit" ? Math.min(space.width / pageFrame.width, space.height / pageFrame.height) : Number(zoom) / 100;
         content = <div className="package-scaled phone-graph" style={{ width: authored.width * ratio, height: authored.height * ratio, "--page-scale": ratio } as CSSProperties}>
-          <div className="package-shell json-ui-scene" style={{ width: authored.width, height: authored.height, transform: `scale(${ratio})` }}>
+          <div className="package-shell json-ui-scene" style={{ width: authored.width, height: authored.height, transform: `scale(${ratio})`, ...glassScene(glass, state.previewNight, skinId === "btb" ? "30 33 40" : "0 0 0", skinId === "btb" ? 0.96 : 0.8) }}>
             {editor}
           </div>
         </div>;
@@ -1627,10 +1638,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           width: surface.width, height: surface.height, overflow: "hidden", transform: `scale(${displayScale})`,
           backgroundImage: reference ? `url("${reference}")` : undefined, backgroundSize: "cover", backgroundPosition: "center",
         }}>
-          <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}${paperBoard ? " paper-board" : ""}`} lang={previewLocale}
+          <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}${paperBoard ? " paper-board" : ""}${glass ? " glass-scene" : ""}`} lang={previewLocale}
             data-package-scale={gui.scale} style={{
               width: frameRect.width, height: frameRect.height, left: frameRect.x * gui.scale, top: frameRect.y * gui.scale,
-              transform: `scale(${gui.scale})`,
+              transform: `scale(${gui.scale})`, ...glassScene(glass, state.previewNight),
             }}>
             <div style={crop ? { position: "absolute", width: rect.width, height: rect.height,
               left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>

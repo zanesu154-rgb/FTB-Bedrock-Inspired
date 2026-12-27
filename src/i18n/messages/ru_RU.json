@@ -2637,5 +2637,9 @@
   "ui.gas.nuclear_waste": "Ядерные отходы",
   "ui.gas.natural_uranium_hexafluoride": "Природный гексафторид урана",
   "ui.gas.enriched_uranium_hexafluoride": "Обогащённый гексафторид урана",
-  "ui.gas.depleted_uranium_hexafluoride": "Обеднённый гексафторид урана"
+  "ui.gas.depleted_uranium_hexafluoride": "Обеднённый гексафторид урана",
+  "ui.glass.title": "Прозрачность холста",
+  "ui.glass.help": "Фон за заданиями становится прозрачным, и сквозь него видно игру. Всё остальное не меняется.",
+  "ui.glass.scene": "Время суток в просмотре",
+  "ui.glass.hidden": "Эта картинка непрозрачна и закрывает весь холст, поэтому игры за ней не видно."
 }

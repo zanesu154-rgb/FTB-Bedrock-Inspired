@@ -2637,5 +2637,9 @@
   "ui.gas.nuclear_waste": "核废料",
   "ui.gas.natural_uranium_hexafluoride": "天然六氟化铀",
   "ui.gas.enriched_uranium_hexafluoride": "浓缩六氟化铀",
-  "ui.gas.depleted_uranium_hexafluoride": "贫化六氟化铀"
+  "ui.gas.depleted_uranium_hexafluoride": "贫化六氟化铀",
+  "ui.glass.title": "画布透明度",
+  "ui.glass.help": "让任务后面的底图变透明，在游戏里能看到后面的画面。其他部分不变。",
+  "ui.glass.scene": "预览的时间",
+  "ui.glass.hidden": "这张背景图铺满画布而且不透明，会挡住后面的游戏画面。"
 }

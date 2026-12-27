@@ -1,3 +1,4 @@
+import { glassPage, GLASS_SCREEN_ALPHA, type ShellHole } from "./glass";
 import { recipeContentName, recipeDetailContent } from "./recipeUi";
 import { relatedControls, relatedStart } from "./relatedUi";
 import { RECIPE_WIDTH } from "./recipeText";
@@ -169,6 +170,12 @@ export function btbPhoneFit(book: ReturnType<typeof projectBook>) {
   const frame = btbFrame(book);
   const margin = isFull(book) ? 16 : 0;
   return { width: frame.width + margin, height: Math.max(frame.height + margin, DETAIL_BODY_HEIGHT + 4) };
+}
+
+/** Where the canvas lies in the BTB book, as distances from its edges. */
+export function btbCanvasHole(book: ReturnType<typeof projectBook>): ShellHole {
+  const { inset, top, bottom, footer } = btbChromeDimensions(book);
+  return { left: inset + DRAWER_RAIL_WIDTH, top, right: inset, bottom: footer + bottom };
 }
 
 export function btbFrame(book: ReturnType<typeof projectBook>) {
@@ -370,7 +377,7 @@ function viewportSurfaces(height: number | string): Record<string, UiControl>[] 
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }, journalLines?: JournalLines, stations?: Stations) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }, journalLines?: JournalLines, stations?: Stations, transparency = 0) {
   // A quest whose icon is one member of an any-of condition rotates through the same
   // carousel as that condition's detail target.
   const nodeCarousels = new Map<string, string>();
@@ -446,11 +453,12 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   }
   const scrollChrome: Record<string, UiControl>[] = [];
   const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
-  const pageControls = layout ? [{ tzgq_journal: layout.book }, ...journalFlowPages(pages, scrollContents, foreground, iconStrips, usedAnims)] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints) }));
+  const pageControls = layout ? [{ tzgq_journal: layout.book }, ...journalFlowPages(pages, scrollContents, foreground, iconStrips, usedAnims)] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: glassPage(pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints), transparency, skin === "btb") }));
   const sidebars = skin === "btb" || journal ? [] : sharedSidebars(pages, book, frame, foreground, iconStrips, usedAnims, scrollContents, addonHints);
   const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents, addonHints) : undefined;
   if (boards.length && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
-  const drawerControl = drawer ? [btbFullscreen(), drawer] : [];
+  // Its own dark sheet over the screen would hide the game behind a transparent canvas.
+  const drawerControl = drawer ? [...(transparency ? [] : [btbFullscreen()]), drawer] : [];
   const chrome = skin === "btb" ? btbChromeDimensions(book) : { inset: 7, top: CANVAS_Y, footer: FOOTER_HEIGHT };
   const fullFrame = isFull(book) ? frameSize(book, frame, skin) : undefined;
   const bountyControls = journal ? paperBoards.map((board, index) => ({ [boardControl("tzgq_journal_board", index)]: board.book }))
@@ -495,6 +503,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
         array_name: "variables", operation: "insert_back", value: [{
           requires: `($new_container_title = '${CHEST_TITLE}')`,
           $screen_content: "chest.tzgq_quest_book", $screen_bg_content: "common.screen_background",
+          ...(transparency && !journal ? { $screen_background_alpha: GLASS_SCREEN_ALPHA } : {}),
         }],
       }],
     },

@@ -2637,5 +2637,9 @@
   "ui.gas.nuclear_waste": "核廃棄物",
   "ui.gas.natural_uranium_hexafluoride": "天然六フッ化ウラン",
   "ui.gas.enriched_uranium_hexafluoride": "濃縮六フッ化ウラン",
-  "ui.gas.depleted_uranium_hexafluoride": "劣化六フッ化ウラン"
+  "ui.gas.depleted_uranium_hexafluoride": "劣化六フッ化ウラン",
+  "ui.glass.title": "キャンバスの透明度",
+  "ui.glass.help": "クエストの後ろの背景を透明にして、ゲーム画面が見えるようにします。ほかの部分は変わりません。",
+  "ui.glass.scene": "プレビューの時間帯",
+  "ui.glass.hidden": "この背景画像は不透明でキャンバス全体を覆うため、後ろのゲーム画面が見えません。"
 }
