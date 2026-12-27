@@ -14,6 +14,8 @@ import { clipLayer, fullFixedLayer } from "./clipLayer";
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import { darkSkin, type SkinId } from "../skin/frames";
+import { DARK_TITLE, HOVER_EDGE_INCOMING, HOVER_EDGE_OUTGOING, LIGHT_HEADING, type BookColors } from "../skin/colors";
+import { paintBook } from "./bookColors";
 import { BLUEPRINT_HEAD, BLUEPRINT_SIDE, BLUEPRINT_TOOL, BLUEPRINT_TOOLS, type BlueprintTool } from "../skin/blueprint";
 import { blueprintBook, blueprintDialogs, toolHighlight, toolIcon, toolIconY, toolName, toolY } from "./blueprintUi";
 import { SIDEBAR_MARKER_WIDTH, SIDEBAR_NAME_SCALE, SIDEBAR_ROW, sidebarKey } from "./sidebarText";
@@ -66,8 +68,6 @@ const clickMappings = ["button.menu_select", "button.menu_ok"].map((from_button_
 
 export const CHEST_ROOT_SIZE: NonNullable<UiControl["size"]> = ["100% - 16px", "100% - 16px"];
 export const FULL_SCREEN: NonNullable<UiControl["size"]> = ["100%", "100%"];
-export const HOVER_EDGE_INCOMING: [number, number, number] = [0.35, 0.65, 1.0];
-export const HOVER_EDGE_OUTGOING: [number, number, number] = [1.0, 0.85, 0.25];
 /**
  * The compact prerequisite / follow-up list sits beside the detail's arrows. The detail body is 350×224 and
  * centred; its arrows are 16 wide at x 8 and 326, y 43. Offsets are from the screen centre.
@@ -371,7 +371,7 @@ export function btbDrawer(pages: BuiltPage[], book: ReturnType<typeof projectBoo
 function btbChrome(root: UiControl) {
   for (const group of root.controls ?? []) for (const [name, control] of Object.entries(group)) {
     // Dark text meant for the light default canvas turns light on BTB's dark panels.
-    if (name === "heading" || name === "modal_title" || name === "prompt" || name.startsWith("lottery_text")) control.color = [0.92, 0.94, 0.97];
+    if (name === "heading" || name === "modal_title" || name === "prompt" || name.startsWith("lottery_text")) control.color = LIGHT_HEADING;
     if (name === "close_icon") {
       Object.assign(control, image(BTB_CLOSE, [0, 0], [15, 15], 3), { anchor_from: "center", anchor_to: "center" });
     }
@@ -412,7 +412,7 @@ function viewportSurfaces(height: number | string): Record<string, UiControl>[] 
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }, journalLines?: JournalLines, stations?: Stations, transparency = 0) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }, journalLines?: JournalLines, stations?: Stations, transparency = 0, colors?: BookColors) {
   // A quest whose icon is one member of an any-of condition rotates through the same
   // carousel as that condition's detail target.
   const nodeCarousels = new Map<string, string>();
@@ -471,6 +471,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   if (isFull(book)) for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) fitDetail(detail);
   if (skin === "blueprint") for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) blueprintDialogs(detail);
   if (darkSkin(skin)) for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) btbChrome(detail);
+  paintBook(detailControls, colors);
+  paintBook(bountyDetails, colors);
   // Factoring shrinks the shipped file; the preview expands it again, so it skips this step.
   const templates = factor ? factorChestDetails([...details, ...bountyDetails,
     ...paperBoards.flatMap(board => board.rows.controls ?? []), ...paperBoards.map(board => board.definitions), ...(paper?.controls ?? []), ...(layout?.rows.controls ?? []), ...(paper ? [paper.definitions] : []),
@@ -517,6 +519,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   if (!journal) for (const campaign of new Set(pages.map(page => page.campaignId))) {
     modalControls.push({ [`tzgq_pins_${campaign}`]: pinHeader(campaign, pages, modalStart, foreground, skin, iconStrips, usedAnims, isFull(book)) });
   }
+  paintBook([...pageControls, ...sidebars, ...(drawer ? [drawer] : []), scrollContents], colors);
   const scrollThumb: UiControl = darkSkin(skin)
     ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
     : { ...image("textures/tzgq/start_hover", [0, 0], [8, "100%"]), alpha: 0.45 };
@@ -530,7 +533,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     ...(layout ? { journal_rows: layout.rows, journal_scroll_thumb: layout.thumb, ...paper!.definitions } : {}),
     ...(details.length || bountyDetails.length || paper?.controls.length ? lotterySlideAnimations() : {}),
     ...(pages.some(page => page.edges.some(edge => edge.rect)) ? edgePulseAnimations() : {}),
-    ...(details.length || bountyDetails.length ? { [DETAIL_DESC_CONTENT]: detailDescContentTemplate() } : {}),
+    ...(details.length || bountyDetails.length ? { [DETAIL_DESC_CONTENT]: paintBook(detailDescContentTemplate(), colors) } : {}),
     ...(!journal && Object.keys(scrollContents).length || details.length || bountyDetails.length ? { graph_scroll_thumb: scrollThumb } : {}),
     namespace: "chest",
     small_chest_screen: {
@@ -694,7 +697,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
           variables: [{ requires: "$pocket_edition", $btb_title_scale: 0.8 }],
           font_scale_factor: "$btb_title_scale",
         } : {}),
-        color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } as UiControl }]),
+        color: minimal ? LIGHT_HEADING : DARK_TITLE } as UiControl }]),
       // The exported book shares one sidebar per campaign (sharedSidebars); only the live editing shell draws its own.
       ...(minimal || scrollChrome ? [] : [{ sidebar_content: { ...sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: sidebarHeight(frame, skin), contents: scrollContents }, addonHints, skin),
         // Above the see-through column, as in the exported book.

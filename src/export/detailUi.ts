@@ -22,6 +22,7 @@ import type { LangPack } from "../schema/lang";
 import { darkSkin, type SkinId } from "../skin/frames";
 import { BTB_TEXTURES } from "../skin/btb";
 import { blueprintTexture } from "../skin/blueprint";
+import { DARK_HEADING, GOALS_COLOR, REWARDS_COLOR } from "../skin/colors";
 import type { UiControl } from "./jsonUi";
 import { textWidth, TOOLTIP_MAX_WIDTH, wrapTooltipText } from "./tooltipText";
 import { formatCooldown } from "../editor/preview";
@@ -801,8 +802,8 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
       { divider_mid_h: divider(dividerX, 101, dividerWidth, 1) },
       { divider_bottom: divider(dividerX, 195, dividerWidth, 1) },
       ...states.map(state => ({ [`state_${state}`]: gate(`|${state}|`, d + 4, label(`tzgq.ui.${state}`, 16, 28, 318)) })),
-      { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: [0.05, 0.9, 0.9] } },
-      { rewards: { ...label("tzgq.ui.detail_rewards", 184, 44, 150), text_alignment: "center", color: [1, 0.65, 0.06] } },
+      { goals: { ...label("tzgq.ui.detail_goals", 16, 44, 150), text_alignment: "center", color: GOALS_COLOR } },
+      { rewards: { ...label("tzgq.ui.detail_rewards", 184, 44, 150), text_alignment: "center", color: REWARDS_COLOR } },
     ],
     overlay: [
       { close: titleClose(d) },
@@ -922,7 +923,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   const route = (text: string): UiControl => ({ ...label(text, 334 - ROUTE_WIDTH, 28, ROUTE_WIDTH), text_alignment: "right" });
   return detailLayer(detailMarker(id), skin, [
     ...(shared?.underlay ?? []),
-    { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: [0.16, 0.16, 0.16] } },
+    { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: DARK_HEADING } },
     ...headerTags,
     ...(routes?.rivals ? [{ route_pick: gate("|pick|", d + 4, { ...route(`${prefix}.route`), color: [1, 0.83, 0.35] }) }] : []),
     ...(routes?.closable ? [{ route_closed: gate("|closed|", d + 4, route("tzgq.ui.route_closed")) }] : []),
