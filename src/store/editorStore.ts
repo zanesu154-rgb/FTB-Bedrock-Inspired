@@ -124,6 +124,10 @@ type EditorState = {
   setPageTitle: (campaignId: string, chapterId: string, pageId: string, value: string) => void;
   setPinActionBar: (enabled: boolean) => void;
   setJournalFlowchart: (enabled: boolean) => void;
+  setCanvasTransparency: (percent: number) => void;
+  /** The time of day behind a transparent canvas in the preview. */
+  previewNight: boolean;
+  setPreviewNight: (night: boolean) => void;
   setCheckedLocale: (locale: SiteLocale, checked: boolean) => void;
   setPageSkipWhenEmpty: (enabled: boolean) => void;
   setPageVisibilityMode: (mode: "all" | "lookahead") => void;
@@ -478,6 +482,16 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const bounds = pageContentBounds(pageQuests(state), currentEdges(state), state.edgeWidth);
       if (bounds) state.resizePage(Math.max(1, Math.ceil(bounds.right + 8)), Math.max(1, Math.ceil(bounds.bottom + 8)));
+    },
+    previewNight: false,
+    setPreviewNight(previewNight) { set({ previewNight }); },
+    setCanvasTransparency(percent) {
+      const { config, lang } = get();
+      if ((config.canvasTransparency ?? 0) === percent) return;
+      const next = { ...config };
+      if (percent) next.canvasTransparency = percent;
+      else delete next.canvasTransparency;
+      commit(next, lang);
     },
     setJournalFlowchart(enabled) {
       const { config, lang } = get();

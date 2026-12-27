@@ -2637,5 +2637,9 @@
   "ui.gas.nuclear_waste": "Chất thải hạt nhân",
   "ui.gas.natural_uranium_hexafluoride": "Urani hexaflorua tự nhiên",
   "ui.gas.enriched_uranium_hexafluoride": "Urani hexaflorua làm giàu",
-  "ui.gas.depleted_uranium_hexafluoride": "Urani hexaflorua nghèo"
+  "ui.gas.depleted_uranium_hexafluoride": "Urani hexaflorua nghèo",
+  "ui.glass.title": "Độ trong suốt của khung nhiệm vụ",
+  "ui.glass.help": "Làm nền phía sau các nhiệm vụ trong suốt để thấy trò chơi phía sau. Các phần khác giữ nguyên.",
+  "ui.glass.scene": "Thời gian trong bản xem trước",
+  "ui.glass.hidden": "Ảnh nền này phủ kín và không trong suốt nên che mất trò chơi phía sau."
 }

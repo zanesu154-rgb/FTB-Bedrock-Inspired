@@ -2637,5 +2637,9 @@
   "ui.gas.nuclear_waste": "Déchets nucléaires",
   "ui.gas.natural_uranium_hexafluoride": "Hexafluorure d’uranium naturel",
   "ui.gas.enriched_uranium_hexafluoride": "Hexafluorure d’uranium enrichi",
-  "ui.gas.depleted_uranium_hexafluoride": "Hexafluorure d’uranium appauvri"
+  "ui.gas.depleted_uranium_hexafluoride": "Hexafluorure d’uranium appauvri",
+  "ui.glass.title": "Transparence du canevas",
+  "ui.glass.help": "Rend transparent le fond derrière les quêtes pour laisser voir le jeu. Le reste ne change pas.",
+  "ui.glass.scene": "Moment de la journée dans l’aperçu",
+  "ui.glass.hidden": "Cette image opaque couvre tout le canevas et cache le jeu derrière."
 }

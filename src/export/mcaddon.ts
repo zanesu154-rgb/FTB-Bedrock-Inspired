@@ -26,6 +26,7 @@ import { relatedCode } from "../schema/related";
 import type { JournalLines } from "./journalUi";
 import { JOURNAL_WRAP, JOURNAL_WRAP_KEY, journalLines } from "./journal";
 import { journalLang } from "../skin/journalLang";
+import { GLASS_SHELL, glassShell } from "./glass";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
@@ -42,7 +43,7 @@ import { exportGate, validate, type SkinView, type ValidateContext } from "../sc
 import { questShape, type QuestConfig, type Shape } from "../schema/quest";
 import { ACTIVE, CLAIMABLE, clampToastMaxVisible, COMPLETE, COMPLETION_TOAST_SETTING, FRAME_PREFIX, LOCKED, SETTINGS_SCRIPT, STARTER_BOOK_SETTING, TOAST_MAX_VISIBLE_SETTING, TOAST_STYLE_SETTING, type ToastStyle } from "./contract";
 import { configSource } from "./configJs";
-import { buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
+import { btbCanvasHole, buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
@@ -501,6 +502,12 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (source) put(`${path}.json`, source);
     else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
   }
+  const transparency = journal ? 0 : input.config.canvasTransparency ?? 0;
+  if (transparency && input.skin.id === "btb") {
+    const shell = glassShell(files.get(`Quests_RP/${btbTexture("panel_bg")}.png`)!, btbCanvasHole(book));
+    put(`Quests_RP/${GLASS_SHELL}.png`, shell.png);
+    putText(files, `Quests_RP/${GLASS_SHELL}.json`, `${JSON.stringify(shell.metadata)}\n`);
+  }
   const paths = new Map<string, string>();
   const digests = new Map<string, string>();
   const backgroundBytes = input.backgrounds ?? new Map<string, Uint8Array>();
@@ -643,7 +650,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     day: Boolean(input.releaseIcons?.has("minecraft:clock")),
     night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
   };
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations, transparency);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);

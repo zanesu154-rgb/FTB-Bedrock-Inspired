@@ -2637,5 +2637,9 @@
   "ui.gas.nuclear_waste": "Nuclear Waste",
   "ui.gas.natural_uranium_hexafluoride": "Natural Uranium Hexafluoride",
   "ui.gas.enriched_uranium_hexafluoride": "Enriched Uranium Hexafluoride",
-  "ui.gas.depleted_uranium_hexafluoride": "Depleted Uranium Hexafluoride"
+  "ui.gas.depleted_uranium_hexafluoride": "Depleted Uranium Hexafluoride",
+  "ui.glass.title": "Canvas transparency",
+  "ui.glass.help": "Makes the canvas behind the quests see-through, so the game shows behind it. Nothing else changes.",
+  "ui.glass.scene": "Time of day in the preview",
+  "ui.glass.hidden": "This picture covers the canvas and is fully opaque, so it hides the game behind it."
 }

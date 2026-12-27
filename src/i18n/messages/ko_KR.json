@@ -2637,5 +2637,9 @@
   "ui.gas.nuclear_waste": "핵폐기물",
   "ui.gas.natural_uranium_hexafluoride": "천연 육플루오린화 우라늄",
   "ui.gas.enriched_uranium_hexafluoride": "농축 육플루오린화 우라늄",
-  "ui.gas.depleted_uranium_hexafluoride": "감손 육플루오린화 우라늄"
+  "ui.gas.depleted_uranium_hexafluoride": "감손 육플루오린화 우라늄",
+  "ui.glass.title": "캔버스 투명도",
+  "ui.glass.help": "퀘스트 뒤의 배경을 투명하게 만들어 게임 화면이 보이게 합니다. 다른 부분은 그대로입니다.",
+  "ui.glass.scene": "미리보기 시간대",
+  "ui.glass.hidden": "이 배경 이미지는 불투명하고 캔버스를 모두 덮어 뒤의 게임 화면이 보이지 않습니다."
 }

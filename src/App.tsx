@@ -2004,6 +2004,27 @@ function LangEditor() {
   </div>;
 }
 
+function CanvasGlass() {
+  const saved = useEditor(state => state.config.canvasTransparency ?? 0);
+  const save = useEditor(state => state.setCanvasTransparency);
+  const night = useEditor(state => state.previewNight);
+  const setNight = useEditor(state => state.setPreviewNight);
+  // One undo step per drag, not one per notch.
+  const [value, setValue] = useState(saved);
+  useEffect(() => setValue(saved), [saved]);
+  const commit = () => save(value);
+  return <div className="canvas-glass">
+    <label className="field">{uiText("ui.glass.title")} {value}%
+      <input type="range" data-glass min={0} max={100} step={5} value={value} onChange={event => setValue(Number(event.target.value))}
+        onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+    </label>
+    <p className="text-xs text-[var(--muted)]">{uiText("ui.glass.help")}</p>
+    {saved > 0 && <div className="segments" role="group" aria-label={uiText("ui.glass.scene")}>
+      {[false, true].map(time => <button key={String(time)} type="button" data-glass-time={time ? "night" : "day"} aria-pressed={night === time} onClick={() => setNight(time)}>{uiText(time ? "ui.night" : "ui.day2")}</button>)}
+    </div>}
+  </div>;
+}
+
 export function SkinPanel() {
   const showFlowchart = useEditor(state => state.config.journalFlowchart !== false);
   const setJournalFlowchart = useEditor(state => state.setJournalFlowchart);
@@ -2051,7 +2072,7 @@ export function SkinPanel() {
       <p className="text-xs text-[var(--muted)]">{uiText("ui.windowsFramesAndItemIconsAreBuiltIn")}</p>
       {skinId === "journal"
         ? <Switch checked={showFlowchart} onChange={setJournalFlowchart}>{uiText("ui.journal.showFlowchart")}</Switch>
-        : <BookBackgroundCard />}
+        : <><CanvasGlass /><BookBackgroundCard /></>}
       <BookItemPanel />
       <section className="icon-assets">
         <h3>{uiText("ui.iconAssets")}</h3>
