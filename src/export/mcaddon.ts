@@ -26,7 +26,7 @@ import { relatedCode } from "../schema/related";
 import type { JournalLines } from "./journalUi";
 import { JOURNAL_WRAP, JOURNAL_WRAP_KEY, journalLines } from "./journal";
 import { journalLang } from "../skin/journalLang";
-import { GLASS_SHELL, glassShell } from "./glass";
+import { GLASS_PANE, GLASS_SHELL, glassShell } from "./glass";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
@@ -506,6 +506,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   if (transparency && input.skin.id === "btb") {
     const shell = glassShell(files.get(`Quests_RP/${btbTexture("panel_bg")}.png`)!, btbCanvasHole(book));
     put(`Quests_RP/${GLASS_SHELL}.png`, shell.png);
+    put(`Quests_RP/${GLASS_PANE}.png`, shell.pane);
     putText(files, `Quests_RP/${GLASS_SHELL}.json`, `${JSON.stringify(shell.metadata)}\n`);
   }
   const paths = new Map<string, string>();

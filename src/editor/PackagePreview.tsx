@@ -22,8 +22,8 @@ import { useAnimatedEntityIcon, useAnimatedIconSequence, useIconFrame } from "./
 import { LayeredPicture } from "./RecipePicture";
 import { CANVAS_Y, frameSize } from "./geometry";
 import { glassAlpha, glassPage, GLASS_SCREEN_ALPHA } from "../export/glass";
-import dayScene from "./glass-scene/day.png?url";
-import nightScene from "./glass-scene/night.png?url";
+import dayScene from "./glass-scene/day.webp?url";
+import nightScene from "./glass-scene/night.webp?url";
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture } from "../skin/btb";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
@@ -114,11 +114,11 @@ async function loadPreviewInputs(): Promise<Map<string, Uint8Array>> {
 }
 let previewTemplate: ReturnType<typeof loadPreviewInputs> | undefined;
 
-/** A landscape of our own stands in for the game behind a transparent canvas, under the dark the game adds. */
+/** A photo taken in the game stands in for the game behind a transparent canvas, under the dark the game adds. */
 function glassScene(transparency: number, night: boolean, pane = "0 0 0", paneAlpha = 0): CSSProperties | undefined {
   if (!transparency) return undefined;
   const tint = (color: string, alpha: number) => `linear-gradient(rgb(${color} / ${alpha}), rgb(${color} / ${alpha}))`;
-  return { background: `${tint(pane, glassAlpha(paneAlpha, transparency))}, ${tint("0 0 0", GLASS_SCREEN_ALPHA)}, url(${night ? nightScene : dayScene}) center / cover`, imageRendering: "pixelated" };
+  return { background: `${tint(pane, glassAlpha(paneAlpha, transparency))}, ${tint("0 0 0", GLASS_SCREEN_ALPHA)}, url(${night ? nightScene : dayScene}) center / cover` };
 }
 
 const editTextures = new Map<string, Texture>((Object.keys(PANEL_TEXTURES) as (keyof typeof PANEL_TEXTURES)[]).map(part => {
@@ -1630,6 +1630,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       } else if (displayScale > 0) content = <div className="package-scaled" data-journal-fit={journalFit ? "" : undefined}
         data-fit-width={zoom === "fit" && !crop ? surface.width * Math.min(space.height / surface.height, 1) : undefined}
         key={state.display} style={{
+        // The whole screen, not only the book: the default skin leaves a margin around its frame.
+        ...glassScene(glass, state.previewNight),
         width: (crop ? crop.width * gui.scale : surface.width) * displayScale,
         height: (crop ? crop.height * gui.scale : surface.height) * displayScale,
       }}>
@@ -1641,7 +1643,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           <div data-tour={editing || liveShell ? undefined : "player"} className={`package-shell json-ui-scene ${bounds ? "show-ui-bounds" : ""}${paperBoard ? " paper-board" : ""}${glass ? " glass-scene" : ""}`} lang={previewLocale}
             data-package-scale={gui.scale} style={{
               width: frameRect.width, height: frameRect.height, left: frameRect.x * gui.scale, top: frameRect.y * gui.scale,
-              transform: `scale(${gui.scale})`, ...glassScene(glass, state.previewNight),
+              transform: `scale(${gui.scale})`,
             }}>
             <div style={crop ? { position: "absolute", width: rect.width, height: rect.height,
               left: rect.x - crop.x, top: rect.y - crop.y } : { display: "contents" }}>
