@@ -257,8 +257,9 @@ try {
     if (signedIn) { assert.equal(await credit.inputValue(), "joe"); assert.equal(await credit.isEditable(), false); } else await credit.fill("Someone");
     await dialog.getByLabel(/我拥有这些内容/).check();
     await dialog.getByRole("button", { name: "下一步" }).click();
-    assert.equal(await page.locator("#robot").count(), 0 + !signedIn);
-    if (!signedIn) await page.locator("#robot").click();
+    await dialog.getByRole("button", { name: "投稿到社区" }).waitFor();
+    if (signedIn) assert.equal(await page.locator("#robot").count(), 0);
+    else await page.locator("#robot").click();
     await dialog.getByRole("button", { name: "投稿到社区" }).click();
     await dialog.getByText("已提交").waitFor();
   };
