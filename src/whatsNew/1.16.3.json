@@ -1,0 +1,54 @@
+{
+  "version": "1.16.3",
+  "date": "2026-12-27",
+  "items": {
+    "zh_CN": [
+      "新条件「附魔物品」：玩家拥有带指定附魔的武器、护甲、工具或指定物品就完成，例如锋利 III 的任意武器。",
+      "可以设最低等级，选几种附魔时可以要求全部都有或有一个就行，还能要求几件，例如 4 件保护 I 的护甲。",
+      "放在背包里、穿在身上、拿在副手都算，不会收走物品。附魔书要在「指定物品」里单独选。",
+      "修复了打开添加菜单时，画布上任务详情的编辑按钮消失的问题。编辑栏的条件图标也与画布一致了。"
+    ],
+    "en_US": [
+      "New condition: Enchanted item. Players complete it by having an enchanted weapon, armor, tool or specific item, for example any weapon with Sharpness III.",
+      "Set the lowest level, ask for all enchantments or any one of them, and ask for several items, for example 4 pieces of armor with Protection I.",
+      "Items in the inventory, worn armor and the offhand all count, and nothing is taken. To use enchanted books, choose them under Specific item.",
+      "The edit buttons of the quest detail on the canvas no longer disappear while an add menu is open. Condition icons in the side panel now match the canvas."
+    ],
+    "ja_JP": [
+      "新しい条件「エンチャントされたアイテム」：ダメージ増加 III の付いた武器など、指定したエンチャントの付いた武器、防具、道具、アイテムを持っていれば達成です。",
+      "最低レベルを決められます。エンチャントが複数あるときは「すべて必要」か「どれか 1 つ」を選べ、個数も指定できます。",
+      "持ち物、装備中の防具、オフハンドが対象で、アイテムは消費しません。エンチャントの本は「アイテムを指定」で選んでください。",
+      "追加メニューを開くと、キャンバス上のクエスト詳細の編集ボタンが消える問題を修正しました。サイドパネルの条件アイコンもキャンバスと同じになりました。"
+    ],
+    "ko_KR": [
+      "새 조건 '마법 부여된 아이템': 날카로움 III이 붙은 무기처럼, 지정한 마법이 부여된 무기, 갑옷, 도구 또는 특정 아이템을 가지고 있으면 완료됩니다.",
+      "최소 레벨을 정할 수 있고, 마법이 여러 개면 '모두 필요'나 '하나면 충분'을 고를 수 있습니다. 개수도 정할 수 있습니다.",
+      "인벤토리, 착용한 갑옷, 보조 손이 모두 포함되며 아이템은 사라지지 않습니다. 마법이 부여된 책은 '특정 아이템'에서 고르세요.",
+      "추가 메뉴를 열면 캔버스의 퀘스트 상세 편집 버튼이 사라지던 문제를 고쳤습니다. 옆 패널의 조건 아이콘도 캔버스와 같아졌습니다."
+    ],
+    "vi_VN": [
+      "Điều kiện mới “Vật phẩm phù phép”: hoàn thành khi người chơi có vũ khí, giáp, công cụ hoặc vật phẩm cụ thể mang phù phép đã chọn, ví dụ vũ khí có Sắc bén III.",
+      "Bạn có thể đặt cấp thấp nhất, yêu cầu tất cả phù phép hoặc chỉ một, và yêu cầu nhiều vật phẩm, ví dụ 4 món giáp có Bảo vệ I.",
+      "Tính cả túi đồ, giáp đang mặc và tay phụ, không lấy đi vật phẩm. Muốn dùng sách phù phép, hãy chọn nó trong “Vật phẩm cụ thể”.",
+      "Đã sửa lỗi các nút chỉnh sửa chi tiết nhiệm vụ trên khung biến mất khi mở trình đơn thêm. Biểu tượng điều kiện ở bảng bên cũng khớp với khung nhiệm vụ."
+    ],
+    "ru_RU": [
+      "Новое условие «Зачарованный предмет»: выполняется, когда у игрока есть оружие, броня, инструмент или определённый предмет с нужными чарами, например оружие с чарами «Острота III».",
+      "Можно задать минимальный уровень, потребовать все чары или любые одни из них, а также несколько предметов, например 4 части брони с чарами «Защита I».",
+      "Учитываются инвентарь, надетая броня и вторая рука, ничего не забирается. Зачарованные книги выбирайте через «Определённый предмет».",
+      "Кнопки редактирования задания на холсте больше не исчезают, когда открыто меню добавления. Значки условий на боковой панели теперь такие же, как на холсте."
+    ],
+    "fr_FR": [
+      "Nouvelle condition « Objet enchanté » : elle est remplie quand le joueur possède une arme, une armure, un outil ou un objet précis avec les enchantements choisis, par exemple une arme avec Tranchant III.",
+      "Fixez le niveau minimum, demandez tous les enchantements ou un seul, et plusieurs objets si besoin, par exemple 4 pièces d’armure avec Protection I.",
+      "L’inventaire, l’armure portée et la main secondaire comptent, et rien n’est retiré. Pour les livres enchantés, choisissez-les dans « Objet précis ».",
+      "Les boutons d’édition du détail de quête sur le canevas ne disparaissent plus quand un menu d’ajout est ouvert. Les icônes des conditions du panneau latéral correspondent maintenant au canevas."
+    ],
+    "pt_BR": [
+      "Nova condição “Item encantado”: é concluída quando o jogador tem uma arma, armadura, ferramenta ou item específico com os encantamentos escolhidos, por exemplo uma arma com Afiação III.",
+      "Defina o nível mínimo, exija todos os encantamentos ou só um deles, e peça vários itens, por exemplo 4 peças de armadura com Proteção I.",
+      "Contam o inventário, a armadura vestida e a mão secundária, e nada é retirado. Para usar livros encantados, escolha-os em “Item específico”.",
+      "Os botões de edição do detalhe da missão no quadro não somem mais quando um menu de adição está aberto. Os ícones das condições no painel lateral agora são iguais aos do quadro."
+    ]
+  }
+}
