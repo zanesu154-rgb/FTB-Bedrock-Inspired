@@ -107,9 +107,25 @@ try {
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   await page.locator("#tree-panel").getByRole("button", { name: "悬赏榜", exact: true }).click();
   await page.getByRole("button", { name: "启用悬赏榜" }).click();
+  // The editor's targets lie on the rows of the left column. A board without a price offers one there.
+  const inColumn = async name => {
+    const [target, column] = [await shell.locator(`.board-hotspot[aria-label="${name}"]`).first().boundingBox(), await box("side_chapters")];
+    assert.ok(target.x > column.x && target.x + target.width < column.x + column.width, `${name} stays in the column`);
+    return target;
+  };
+  await part("side_refresh").waitFor();
+  const targets = [];
+  for (const name of ["名称", "配置声望解锁", "刷新时间", "刷新悬赏花费"]) targets.push(await inColumn(name));
+  targets.forEach((target, index) => { if (index) assert.ok(target.y >= targets[index - 1].y + targets[index - 1].height); });
+  await shot("board-edit");
   await page.locator("label").filter({ hasText: "刷新悬赏花费" }).locator("select").selectOption("item");
+  await part("side_cost").waitFor();
+  await inColumn("刷新悬赏花费");
+  await shell.locator('.board-hotspot[aria-label="刷新悬赏花费"]').first().hover();
+  await shot("board-edit-cost");
   await page.getByRole("button", { name: "玩家视角", exact: true }).click();
   await part("reroll").waitFor();
+  await part("side_cost").waitFor();
   await columns();
   const reroll = part("reroll").getByRole("button").first();
   await reroll.hover();
@@ -118,6 +134,5 @@ try {
   const [around, sign] = [await part("reroll").locator('[data-ui-control="surface"]').boundingBox(), await part("reroll").locator('[data-ui-control="tool"]').boundingBox()];
   near(around.x + around.width / 2, sign.x + sign.width / 2, "The frame around the refresh tool is centred across");
   near(around.y + around.height / 2, sign.y + sign.height / 2, "The frame around the refresh tool is centred down");
-  assert.ok((await box("reputation")).x + (await box("reputation")).width <= (await box("inner")).x);
   assert.deepEqual(errors, []);
 } finally { await browser.close(); await server.close(); }

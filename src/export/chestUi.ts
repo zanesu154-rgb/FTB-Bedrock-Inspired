@@ -507,7 +507,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     : boards.map((board, index) => ({ [boardControl("tzgq_bounty_board", index)]: glassPage(bountyBoardUi(board, skin, bountyMetadataStart(modalStart - detailSlots, detailSlots), {
     ...frame, ...chrome, full: fullFrame, innerX: chrome.left,
     innerWidth: book.width, footerY: chrome.top + book.height,
-  }, language, index), skin === "blueprint" ? transparency : 0, false) }));
+  }, language, index, releaseTextures), skin === "blueprint" ? transparency : 0, false) }));
   const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims, isFull(book)) }));
   for (const [index, modal] of modals.entries()) {
     if (!modal.tag.startsWith("|modal:list:")) continue;

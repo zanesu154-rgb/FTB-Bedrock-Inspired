@@ -67,17 +67,18 @@ export const toolIcon = (name: BlueprintTool | "reroll"): UiControl => name === 
 
 /** Computers show a tool's name beside it while the pointer is over it. */
 export function toolHighlight(content: Record<string, UiControl>[], lift = 0, iconY = 3): UiControl {
+  const beside: UiControl = {
+    type: "collection_panel", collection_name: "container_items", anchor_from: "top_left", anchor_to: "top_left",
+    offset: [-2, -lift], size: [1, 1], layer: 25, allow_clipping: false, controls: content,
+  };
   return {
     type: "collection_panel", collection_name: "container_items", anchor_from: "top_left", anchor_to: "top_left",
-    offset: [-2, 0], size: [1, 1], allow_clipping: false, controls: [
-      { surface: image("textures/ui/aimassist_block_highlight", 4, iconY - 2, 16, 16, 0) },
-      // Above the icon and the quests beside the tools.
-      ...content.map(group => Object.fromEntries(Object.entries(group).map(([name, control]) => [name, {
-        ...control, layer: (control.layer ?? 0) + 25, offset: [control.offset?.[0] ?? 0, Number(control.offset?.[1] ?? 0) - lift] as [number, number],
-      }]))),
+    offset: [0, 0], size: [1, 1], allow_clipping: false, controls: [
+      { surface: image("textures/ui/aimassist_block_highlight", 2, iconY - 2, 16, 16, 0) },
+      // In a panel of its own: a tooltip's background grows to the highest control beside it.
+      { tool_name: beside },
     ],
   };
 }
-/** The height is given: beside a tool the game would measure the name in a column too narrow for it, as two lines. */
 export const toolName = (key: string) =>
-  tooltipContents([{ name: { type: "label", text: key, localize: true, allow_clipping: false, size: ["default", 10] } }], "top_right");
+  tooltipContents([{ name: { type: "label", text: key, localize: true, allow_clipping: false } }], "top_right");

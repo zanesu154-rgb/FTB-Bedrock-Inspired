@@ -1,13 +1,13 @@
-import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
+import { textWidth as glyphs, TOOLTIP_MAX_WIDTH } from "./tooltipText";
 import { BOUNTY_SLOT_LIMIT, boardRarities, boardSlots, bountyDetailId, bountyPage, bountyQuest, bountyToastId, bountyUrgency, bountyWood } from "../schema/bounty";
 import { bountyWoods, type Bounty, type BountyBoard } from "../schema/quest";
 import { BTB_CLOSE, btbTexture } from "../skin/btb";
-import { BLUEPRINT_HEAD, BLUEPRINT_SIDE, BLUEPRINT_TOOL, BLUEPRINT_TOOLS, type BlueprintTool } from "../skin/blueprint";
+import { blueprintRow, BLUEPRINT_HEAD, BLUEPRINT_SIDE, BLUEPRINT_TOOL, BLUEPRINT_TOOLS, type BlueprintTool } from "../skin/blueprint";
 import { darkSkin, type SkinId } from "../skin/frames";
 import { blueprintBook, toolHighlight, toolIcon, toolIconY, toolName, toolY } from "./blueprintUi";
 import { canonQuest } from "./configJs";
 import { MODAL_SLOTS, OVERLAY_MARKER } from "./contract";
-import { DETAIL_SLOTS, detailName, hasTag, tooltipContents, tooltipContentWidth, OVERLAY_TEXTURE } from "./detailUi";
+import { DETAIL_SLOTS, detailName, hasTag, tooltipContents, tooltipContentWidth, OVERLAY_TEXTURE, rewardArt } from "./detailUi";
 import type { ItemNames } from "../editor/mainPack";
 import type { LangPack } from "../schema/lang";
 import { rarityCode } from "./lottery";
@@ -53,6 +53,16 @@ export function button(slot: number, x: Length, y: Length, w: Length, h: Length,
 }
 
 const rerollPricesLabels = { price: "cost", need: "need" } as const;
+/** What another round of bounties costs, as a picture and a short text. A score has no picture; its name shows if it fits. */
+export function rerollPrice(cost: NonNullable<BountyBoard["reroll"]>["cost"] | undefined, room: number, releaseTextures?: ReadonlyMap<string, string>) {
+  return {
+    art: cost && cost.type !== "scoreboard" ? rewardArt(cost.type === "item" ? { type: "item", itemId: cost.itemId, count: 1 } :
+      { type: "xp", amount: 1, unit: "points" }, releaseTextures) : undefined,
+    text: (amount: number) => cost?.type === "scoreboard" ? glyphs(`${amount} ${cost.objective}`) < room ? `${amount} ${cost.objective}` : String(amount) :
+      cost?.type === "xp" && cost.unit === "levels" ? `Lv.${amount}` : `${amount}x`,
+  };
+}
+
 const rerollPriceModes = ["price", "need"] as const;
 // Boards can charge different items, so each has its own texts. The first keeps the keys it had as the only board.
 const rerollCostKey = (mode: typeof rerollPriceModes[number], amount: number, index: number) => `tzgq.bounty.reroll_${rerollPricesLabels[mode]}${index ? "_" + index : ""}.${amount}`;
@@ -79,7 +89,7 @@ function tooltip(slot: number, marker: string, x: number, y: number, anchor: str
 
 export function costTooltip(prices: number[], buttonWidth: number, index: number, language?: LangPack, slot = 30, beside = false): UiControl {
   return panel({ ...box(0, 0, 1, 1), allow_clipping: false, controls: rerollPriceModes.flatMap(mode => prices.map(amount => ({
-    [`${mode}_${amount}`]: tooltip(slot, `|${mode}:${amount}|`, beside ? -2 : 2, beside ? 0 : -2, beside ? "top_right" : "bottom_left", buttonWidth - 12, [...(beside ? ["tzgq.ui.bounty_reroll"] : []), rerollCostKey(mode, amount, index)], language),
+    [`${mode}_${amount}`]: tooltip(slot, `|${mode}:${amount}|`, beside ? 0 : 2, beside ? 0 : -2, beside ? "top_right" : "bottom_left", buttonWidth - 12, [...(beside ? ["tzgq.ui.bounty_reroll"] : []), rerollCostKey(mode, amount, index)], language),
   }))) });
 }
 
@@ -116,7 +126,7 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   { width, height, inset, innerX, innerWidth, top, footer, footerY, full }: {
     /** Size of the frame of a full-screen book; the numbers then describe the smallest screen. */
     full?: UiControl["size"]; width: number; height: number; inset: number; innerX: number; innerWidth: number; top: number; footer: number; footerY: number;
-  }, language?: LangPack, index = 0): UiControl {
+  }, language?: LangPack, index = 0, releaseTextures?: ReadonlyMap<string, string>): UiControl {
   // The game never opens more slots than this (scripts/bounty/board.js).
   const count = Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board));
   const offers = board.pools.flatMap(pool => pool.bounties);
@@ -178,14 +188,24 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
         ] : []),
       ] });
   const small = (control: UiControl): UiControl => ({ ...control, font_scale_factor: 0.8 });
-  const column = BLUEPRINT_SIDE - 14;
+  const column = BLUEPRINT_SIDE - 7;
+  const datum = (name: string, caption: string, row: number, value: Record<string, UiControl>[]): Record<string, UiControl> => ({ [`side_${name}`]: panel({
+    ...box(3, blueprintRow(row), column, 26), layer: 3, controls: [{ caption: small(label(caption, 4, 3, column - 8)) }, ...value],
+  }) });
+  const price = board.reroll && rerollPrice(board.reroll.cost, column - 8, releaseTextures);
   const blueprint = (): Record<string, UiControl>[] => [
     ...blueprintBook(!!full),
-    { heading: small(label(board.titleKey, 7, 8, column)) },
-    { reputation_label: small(label("tzgq.ui.bounty_reputation", 7, 29, column)) },
-    { reputation: keyed(17, { ...label("#hover_text", 7, 40, column), localize: false }) },
-    { refresh_label: small(label("tzgq.ui.bounty_refresh", 7, 58, column)) },
-    { refresh_time: keyed(18, { ...label("#hover_text", 7, 69, column), localize: false }) },
+    { side_title: panel({ ...box(3, 3, column, 16), layer: 3, controls: [{ heading: small(label(board.titleKey, 4, 4, column - 8)) }] }) },
+    datum("reputation", "tzgq.ui.bounty_reputation", 0, [{ reputation: keyed(17, { ...label("#hover_text", 4, 13, column - 8), localize: false }) }]),
+    datum("refresh", "tzgq.ui.bounty_refresh", 1, [{ refresh_time: keyed(18, { ...label("#hover_text", 4, 13, column - 8), localize: false }) }]),
+    ...(price ? [datum("cost", "tzgq.ui.bounty_price", 2, [
+      ...(price.art ? [{ price_icon: image(price.art, 4, 13, 10, 10, 5) }] : []),
+      // Red while the player has too little.
+      ...prices.flatMap(amount => (["price", "need"] as const).map(mode => ({ [`${mode}_${amount}`]: keyed(30, {
+        ...label(price.text(amount), price.art ? 17 : 4, 13, column - (price.art ? 21 : 8)), localize: false,
+        ...(mode === "need" ? { color: [1, 0.42, 0.38] as [number, number, number] } : {}),
+      }, `|${mode}:${amount}|`) }))),
+    ])] : []),
     { close: tool(29, "close", "tzgq.ui.close", 0, undefined, undefined, BLUEPRINT_HEAD) },
     { campaigns: tool(20, "back", "tzgq.ui.switch_campaign", 1) },
     ...(board.reroll ? [{ reroll: tool(19, "reroll", "tzgq.ui.bounty_reroll", 2, costTooltip(prices, 172, index, language, 30, true), "|enabled|") }] : []),
