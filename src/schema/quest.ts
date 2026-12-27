@@ -7,6 +7,7 @@ import { isProjectLocale } from "../i18n/registry";
 import { z } from "zod";
 import { isConfigId, isResourceId } from "./ids";
 import { bookItemSchema } from "./bookItem";
+import { COLOR, EDGE_COLORS, TEXT_COLORS } from "../skin/colors";
 export { isConfigId, isResourceId } from "./ids";
 
 export function isLangKey(value: string): boolean {
@@ -585,6 +586,11 @@ export type BountyPool = z.infer<typeof bountyPoolSchema>;
 export type BountyBoard = z.infer<typeof bountyBoardSchema>;
 export type BountyCost = z.infer<typeof bountyCostSchema>;
 
+const color = z.string().regex(COLOR).optional();
+const colorGroup = <K extends string>(names: readonly K[]) =>
+  z.object(Object.fromEntries(names.map(name => [name, color])) as Record<K, typeof color>).strict().optional();
+const bookColorsSchema = z.object({ edges: colorGroup(EDGE_COLORS), text: colorGroup(TEXT_COLORS) }).strict();
+
 export const questConfigSchema = questConfigV1Schema.extend({
   addonDependencyMode: z.enum(["required", "optional"]).optional(),
   missingChapterPolicy: z.enum(["satisfied", "blocked"]).optional(),
@@ -593,6 +599,8 @@ export const questConfigSchema = questConfigV1Schema.extend({
   journalFlowchart: z.boolean().optional(),
   /** How much of the game shows through the quest canvas, in percent. Missing means none. */
   canvasTransparency: z.number().int().min(0).max(100).optional(),
+  /** The author's colours for lines and texts (docs/spec/book-colors.md). */
+  colors: bookColorsSchema.optional(),
   /** Languages checked for missing texts besides the main one. Editor only. */
   checkedLocales: z.array(z.string().refine(isProjectLocale)).optional(),
   sounds: projectSounds.optional(),

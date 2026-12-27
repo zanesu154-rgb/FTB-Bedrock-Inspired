@@ -28,6 +28,7 @@ import { JOURNAL_WRAP, JOURNAL_WRAP_KEY, journalLines } from "./journal";
 import { journalLang } from "../skin/journalLang";
 import { GLASS_PANE, GLASS_SHELL, glassShell } from "./glass";
 import { btbTexture } from "../skin/btb";
+import { bookColors } from "../skin/colors";
 import { canvasClear, scrollThumbPart, skinParts } from "../skin/blueprint";
 import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
@@ -307,6 +308,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const built = await buildLayouts(input.config, input.lang, journal);
   const book = projectBook(input.config.campaigns, input.bookTarget, input.skin.id);
   const canvas = canvasViewport(book, input.skin.id);
+  const colors = bookColors(input.config, input.skin.id);
   const required: string[] = [];
   const put = (path: string, bytes: Uint8Array) => {
     files.set(path, bytes);
@@ -397,7 +399,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         return;
       }
       for (const state of EDGE_STATES) {
-        const texture = edgeTexture(page.width, page.height, points, state, true, stroke);
+        const texture = edgeTexture(page.width, page.height, points, state, true, stroke, state === "hover" ? undefined : colors?.edges?.[state]);
         const { x, y, width, height } = texture;
         edge.rect ??= { x, y, width, height };
         put(`Quests_RP/textures/tzgq/${edge.texture}_${state}.png`, texture.bytes);
@@ -653,7 +655,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     day: Boolean(input.releaseIcons?.has("minecraft:clock")),
     night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
   };
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations, transparency);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations, transparency, colors);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);

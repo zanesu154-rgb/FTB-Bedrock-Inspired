@@ -1,5 +1,6 @@
 import tiles from "./edgeTiles.json";
 import type { EdgeState } from "./contract";
+import { bytesOf } from "../skin/colors";
 import type { Point } from "../editor/geometry";
 import { encodePNG } from "./png";
 
@@ -21,6 +22,24 @@ const edgeTiles: Record<EdgeTextureState, { horizontal: number[][][]; vertical: 
   hover: { horizontal: hoverTile(tiles.active.horizontal), vertical: hoverTile(tiles.active.vertical) },
 };
 
+/**
+ * The tile of a state in an author's colour. The arrows keep how much darker they are than the line,
+ * but on a line that is nearly black they turn lighter, or they would vanish.
+ */
+const paintedTiles = new Map<string, typeof edgeTiles["locked"]>();
+function tilesFor(state: EdgeTextureState, color?: string) {
+  if (!color) return edgeTiles[state];
+  const key = state + color, hit = paintedTiles.get(key);
+  if (hit) return hit;
+  const main = bytesOf(color), source = edgeTiles[state];
+  const high = Math.max(...source.horizontal.flatMap(row => row.map(c => c[0]))), low = Math.min(...source.horizontal.flatMap(row => row.map(c => c[0])));
+  const arrow = Math.max(...main) < 48 ? main.map(value => value + 40) : main.map(value => Math.round(value * low / high));
+  const paint = (rows: number[][][]) => rows.map(row => row.map(c => c[0] === high ? main : arrow));
+  const tiles = { horizontal: paint(source.horizontal), vertical: paint(source.vertical) };
+  paintedTiles.set(key, tiles);
+  return tiles;
+}
+
 type Area = { x: number; y: number; width: number; height: number };
 
 export function edgePixelSize(width: number, height: number) {
@@ -34,15 +53,15 @@ export function edgePixelSize(width: number, height: number) {
 const EDGE_CACHE_LIMIT = 4096;
 const edgeCache = new Map<string, ReturnType<typeof renderEdgeTexture>>();
 
-export function edgeTexture(width: number, height: number, points: Point[], state: EdgeTextureState, crop = false, stroke: EdgeWidth = STROKE) {
-  const key = `${width},${height},${state},${crop ? 1 : 0},${stroke}|${points.map(point => `${point.x},${point.y}`).join(";")}`;
+export function edgeTexture(width: number, height: number, points: Point[], state: EdgeTextureState, crop = false, stroke: EdgeWidth = STROKE, color?: string) {
+  const key = `${width},${height},${state}${color ?? ""},${crop ? 1 : 0},${stroke}|${points.map(point => `${point.x},${point.y}`).join(";")}`;
   const hit = edgeCache.get(key);
   if (hit) {
     edgeCache.delete(key);
     edgeCache.set(key, hit);
     return hit;
   }
-  const result = renderEdgeTexture(width, height, points, state, crop, stroke);
+  const result = renderEdgeTexture(width, height, points, state, crop, stroke, color);
   edgeCache.set(key, result);
   if (edgeCache.size > EDGE_CACHE_LIMIT) edgeCache.delete(edgeCache.keys().next().value!);
   return result;
@@ -59,7 +78,7 @@ export function edgeTextureRect(width: number, height: number, points: Point[], 
   return { x: area.x / scaleX, y: area.y / scaleY, width: area.width / scaleX, height: area.height / scaleY };
 }
 
-function renderEdgeTexture(width: number, height: number, points: Point[], state: EdgeTextureState, crop: boolean, stroke: EdgeWidth) {
+function renderEdgeTexture(width: number, height: number, points: Point[], state: EdgeTextureState, crop: boolean, stroke: EdgeWidth, color?: string) {
   const pixels = edgePixelSize(width, height);
   const scaleX = pixels.width / width;
   const scaleY = pixels.height / height;
@@ -67,7 +86,7 @@ function renderEdgeTexture(width: number, height: number, points: Point[], state
   const clipped = !crop ? page : points.length > 1
     ? bounds(points, scaleX, scaleY, page, stroke / 2) : { x: 0, y: 0, width: 1, height: 1 };
   const area = clipped.width && clipped.height ? clipped : { ...clipped, width: 1, height: 1 };
-  const rgba = rasterize(points, state, scaleX, scaleY, area, stroke);
+  const rgba = rasterize(points, tilesFor(state, color), scaleX, scaleY, area, stroke);
   return {
     bytes: encodePNG(rgba, area.width, area.height, 3), pixelWidth: area.width, pixelHeight: area.height,
     x: area.x / scaleX, y: area.y / scaleY, width: area.width / scaleX, height: area.height / scaleY,
@@ -82,7 +101,7 @@ function bounds(points: readonly Point[], sx: number, sy: number, clip: Area, ha
   return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
 }
 
-function rasterize(points: readonly Point[], state: EdgeTextureState, sx: number, sy: number, area: Area, stroke: EdgeWidth) {
+function rasterize(points: readonly Point[], tiles: typeof edgeTiles["locked"], sx: number, sy: number, area: Area, stroke: EdgeWidth) {
   const half = stroke / 2;
   // Half a pixel diagonal in page units: a sub-sample can sit at most this far from the centre.
   const margin = Math.SQRT1_2 / Math.min(sx, sy);
@@ -126,7 +145,7 @@ function rasterize(points: readonly Point[], state: EdgeTextureState, sx: number
     const length = Math.hypot(dx, dy);
     if (!length) continue;
     const ux = dx / length, uy = dy / length;
-    const tile = edgeTiles[state][dx === 0 ? "vertical" : "horizontal"];
+    const tile = tiles[dx === 0 ? "vertical" : "horizontal"];
     paint(bounds([a, b], sx, sy, area, half), (x, y) => {
       const along = (x - a.x) * ux + (y - a.y) * uy;
       const across = -(x - a.x) * uy + (y - a.y) * ux + half;
@@ -154,7 +173,7 @@ function rasterize(points: readonly Point[], state: EdgeTextureState, sx: number
     distance += length;
   }
 
-  const joint = edgeTiles[state].vertical[0][5];
+  const joint = tiles.vertical[0][5];
   for (const vertex of points.slice(1, -1)) {
     paint(bounds([vertex], sx, sy, area, half),
       (x, y) => (x - vertex.x) ** 2 + (y - vertex.y) ** 2 <= half ** 2 ? joint : undefined);

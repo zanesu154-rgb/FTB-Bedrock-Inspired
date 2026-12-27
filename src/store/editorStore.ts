@@ -15,6 +15,7 @@ import { describeResource, entryTarget } from "../editor/resourceCatalog";
 import { conditionIconItem, spawnEggTextures } from "../schema/conditionArt";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
 import { canvasClear, defaultClear } from "../skin/blueprint";
+import { withColor, type EdgeColor, type TextColor } from "../skin/colors";
 import type { AppearancePreset } from "./db";
 import { questSlug, uniqueQuestSlug } from "../editor/questSlug";
 import { deadlockPath } from "../schema/dependencies";
@@ -126,6 +127,9 @@ type EditorState = {
   setPinActionBar: (enabled: boolean) => void;
   setJournalFlowchart: (enabled: boolean) => void;
   setCanvasTransparency: (percent: number) => void;
+  /** Without a value the skin's own colour is back. `follows` replaces the last step to undo. */
+  setBookColor: (kind: "edges" | "text", name: EdgeColor | TextColor, value: string | undefined, follows?: boolean) => void;
+  resetBookColors: () => void;
   /** The time of day behind a transparent canvas in the preview. */
   previewNight: boolean;
   setPreviewNight: (night: boolean) => void;
@@ -493,6 +497,17 @@ export const useEditor = create<EditorState>((set, get) => {
       if (percent !== defaultClear(skinId)) next.canvasTransparency = percent;
       else delete next.canvasTransparency;
       commit(next, lang);
+    },
+    setBookColor(kind, name, value, follows = false) {
+      const { config, lang } = get();
+      if (config.colors?.[kind]?.[name as never] === value) return;
+      const { colors: old, ...next } = config;
+      const colors = withColor(old, kind, name, value);
+      commit(colors ? { ...next, colors } : next, lang, {}, undefined, follows);
+    },
+    resetBookColors() {
+      const { config: { colors, ...next }, lang } = get();
+      if (colors) commit(next, lang);
     },
     setJournalFlowchart(enabled) {
       const { config, lang } = get();

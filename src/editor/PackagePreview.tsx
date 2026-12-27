@@ -25,6 +25,8 @@ import { glassAlpha, glassPage, GLASS_SCREEN_ALPHA } from "../export/glass";
 import dayScene from "./glass-scene/day.webp?url";
 import nightScene from "./glass-scene/night.webp?url";
 import { btbTexture } from "../skin/btb";
+import { bookColors } from "../skin/colors";
+import { paintBook } from "../export/bookColors";
 import { BLUEPRINT_COST_ROW, canvasClear, skinParts } from "../skin/blueprint";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
@@ -624,6 +626,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const memoryKey = (chapterId: string) => [projectId, state.campaignId, chapterId].join("/");
   let pageFallback: string | undefined;
   const glass = canvasClear(config, skinId);
+  const colors = bookColors(config, skinId);
   let screenSize: { width: number; height: number } | undefined;
   let skipped = "";
   let screenStatus: ReactNode;
@@ -664,8 +667,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     };
     const control = journal ? { size: FULL_SCREEN, controls: [] } : liveShell ? {
       size: darkSkin(skinId) ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
-        ...(skinId === "btb" ? [btbFullscreen(), btbDrawer([page], book, liveForeground)] : []),
-        { editor_book: glassPage(pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined), glass, false) },
+        ...(skinId === "btb" ? [btbFullscreen(), paintBook([btbDrawer([page], book, liveForeground)], colors)[0]] : []),
+        { editor_book: glassPage(paintBook(pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined), colors), glass, false) },
       ],
     } : artifact?.pageControl(paperBoard ? boardControl("tzgq_journal_board", boardIndex) : bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : boardControl("tzgq_bounty_board", boardIndex) : `tzgq_page_${page.layoutId}`, boardIndex);
     /** The two pages of the journal's bounty editor: the board's settings, and what follows a bounty's rewards. */

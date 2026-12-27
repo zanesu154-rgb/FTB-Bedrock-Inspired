@@ -30,7 +30,7 @@ import { CanvasStatusBar } from "./CanvasStatusBar";
 import { type Point, canvasContentBounds, pageContentBounds, frameSize, NODE_SIZE } from "./geometry";
 import { edgeVisual, nodeVisual } from "./preview";
 import { NODE_STEP, pointsInMarquee, resizePageBounds, snapToAxes, type ResizeDirection } from "./editGeometry";
-import { HOVER_EDGE_INCOMING, HOVER_EDGE_OUTGOING } from "../export/chestUi";
+import { bookColors, hoverColor } from "../skin/colors";
 import { edgeTexture, type EdgeTextureState, type EdgeWidth } from "../export/raster";
 import { NODE_RESIZE_GAP_MS, useEditor, selectedIds, currentEdges } from "../store/editorStore";
 import { JournalLines, JournalNodeArtwork } from "./JournalCanvas";
@@ -68,6 +68,7 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
   const edgeWidth = useEditor(state => state.edgeWidth);
   const skinId = useEditor((state) => state.skinId);
   const journal = skinId === "journal";
+  const colors = useEditor(state => bookColors(state.config, state.skinId));
   /** Editor marks need dark ink on the journal's paper. */
   const ink = journal ? JOURNAL_LINE_COLOR : "var(--game-text)";
   const setDisplay = useEditor(state => state.setDisplay);
@@ -920,9 +921,9 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
                   pointerEvents="none" fill="none" stroke={ink} strokeWidth={journal ? 1 : edgeWidth} strokeDasharray={journal ? "3 3" : "6 4"} opacity={journal ? 0.6 : 0.35} transform={journal ? "translate(.5 .5)" : undefined} />}
                 {marker && <path data-decorative-edge="" d="M0 -5 L5 0 0 5 -5 0Z" transform={`translate(${marker.x} ${marker.y})`}
                   pointerEvents="none" fill="#222" stroke="white" opacity={hidden ? 0.35 : 1} />}
-                {!journal && !hidden && !edgeFresh && <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} />}
+                {!journal && !hidden && !edgeFresh && <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state={visual} stroke={edgeWidth} own={colors?.edges?.[visual]} />}
                 {!journal && hoverKind && <EdgeArtwork width={Math.max(book.width, inset.x + page.width)} height={Math.max(book.height, inset.y + page.height)} origin={inset} points={points} state="hover" stroke={edgeWidth}
-                  color={hoverKind === "incoming" ? HOVER_EDGE_INCOMING : HOVER_EDGE_OUTGOING} hoverKind={hoverKind} />}
+                  color={hoverColor(hoverKind, colors)} hoverKind={hoverKind} />}
                 <polyline
                   data-edge={`${edge.from}:${edge.to}`} data-edge-index={index}
                   points={points.map((point) => `${point.x},${point.y}`).join(" ")}
@@ -1333,18 +1334,18 @@ function ScrollBackground({ background, url, x, y, width, height }: {
     preserveAspectRatio={background.fit === "cover" ? "xMidYMid slice" : "none"} />;
 }
 
-function EdgeArtwork({ width, height, origin, points, state, stroke, color, hoverKind }: { width: number; height: number; origin: Point; points: Point[]; state: EdgeTextureState; stroke: EdgeWidth; color?: [number, number, number]; hoverKind?: "incoming" | "outgoing" }) {
+function EdgeArtwork({ width, height, origin, points, state, stroke, own, color, hoverKind }: { own?: string; width: number; height: number; origin: Point; points: Point[]; state: EdgeTextureState; stroke: EdgeWidth; color?: [number, number, number]; hoverKind?: "incoming" | "outgoing" }) {
   const id = useId();
   const { x: dx, y: dy } = origin;
   const path = points.map(({ x, y }) => `${x + dx},${y + dy}`).join(" ");
   const sprite = useMemo(() => {
     if (!path.includes(" ")) return;
     const vertices = path.split(" ").map(point => { const [x, y] = point.split(",").map(Number); return { x, y }; });
-    const image = edgeTexture(width, height, vertices, state, true, stroke);
+    const image = edgeTexture(width, height, vertices, state, true, stroke, own);
     let binary = "";
     for (const byte of image.bytes) binary += String.fromCharCode(byte);
     return { ...image, href: `data:image/png;base64,${btoa(binary)}` };
-  }, [width, height, path, state, stroke]);
+  }, [width, height, path, state, stroke, own]);
   const tint = color ? `${id}-edge-tint` : undefined;
   return sprite && <>
     {tint && color && <defs><filter id={tint}><feColorMatrix type="matrix"
