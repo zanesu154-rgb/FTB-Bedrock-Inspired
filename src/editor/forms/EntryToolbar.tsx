@@ -3,7 +3,7 @@ import { EntryPlus, conditionProgressText } from "../EntryVisuals";
 import { DETAIL_LIMIT, rewardCountText } from "../../export/detailUi";
 import { catalogLocale } from "../../i18n/registry";
 import { EntryTypeIcon } from "./EntryTypeIcon";
-import { useReleaseArt } from "../releaseArt";
+import { conditionIcon, useReleaseArt } from "../releaseArt";
 import { useEffect, useState } from "react";
 import type { Condition, Quest, Reward } from "../../schema/quest";
 import { useEditor } from "../../store/editorStore";
@@ -55,8 +55,11 @@ export function EntryToolbar({ quest, onChange, onOpen }: {
       const count = group === "conditions" ? conditionProgressText(quest.conditions[index]) : rewardCountText(quest.rewards[index]);
       const art = target && describeResource(target.kind, target.id, context, iconUrls, release, uploadedIconIds);
       const source = group === "conditions" ? conditionChoices[(entry as Condition).type][0] : rewardChoices[(entry as Reward).type][0];
+      // Without a chosen resource, show what the detail on the canvas shows.
+      const picture = !art && group === "conditions" ? conditionIcon(quest.conditions[index], iconUrls, release, uploadedIconIds).icon : undefined;
       return <button data-entry-error={hasError || undefined} key={entry.id} type="button" aria-label={summary} {...handlers}>
         {art?.icon ? <ResourceArt icon={art.icon} entityId={art.id} label={art[catalogLocale(locale)]} fallback={<EntryTypeIcon source={source} />} />
+          : picture ? <ResourceArt icon={picture} label={summary} fallback={<EntryTypeIcon source={source} />} />
           : <EntryTypeIcon source={source} />}
         {count !== undefined && <small>{count}</small>}
         {hasError && <span className="entry-error-dot" aria-label={uiText("ui.validationError")} />}

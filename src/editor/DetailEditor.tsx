@@ -125,7 +125,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
           if (port && (screenY < port.top || screenY >= port.bottom)) return false;
           const hit = document.elementFromPoint(rect.left + x * rect.width / BODY.width, screenY);
           // Our own menus and tooltips float above the detail; they do not cover it.
-          return hit && !hit.closest(".package-shell, .detail-editor, .detail-popover, .editor-context-menu, .entry-tooltip");
+          return hit && !hit.closest(".package-shell, .detail-editor, .detail-popover, .editor-context-menu, .context-shield, .entry-tooltip");
         });
         element.hidden = !rect || rect.width === 0 || Boolean(covered);
         if (rect && rect.width) {

@@ -62,3 +62,18 @@ it("counts a book only when it is asked for, and skips what cannot be read", () 
   const tagged = [item("demo", ["Sword"], { smite: 1 }, { tags: ["demo:blades"] })];
   expect(run(tagged, [{ itemId: "demo:x", itemTag: "demo:blades" }, { itemId: "demo:x" }]).done).toEqual(["c0"]);
 });
+
+it("recognizes gear by name, tag or slot, whichever the game gives", () => {
+  const sharp = { sharpness: 1 }, guard = { protection: 1 };
+  const kinds = (entry: Item) => run([entry], [{ target: "weapon" }, { target: "armor" }, { target: "tool" }]).done;
+  // No usable slots, as seen in the game.
+  expect(kinds(item("iron_sword", [], sharp))).toEqual(["c0"]);
+  expect(kinds(item("diamond_chestplate", [], guard))).toEqual(["c1"]);
+  expect(kinds(item("iron_axe", [], sharp))).toEqual(["c0", "c2"]);
+  expect(kinds(item("iron_pickaxe", [], sharp))).toEqual(["c2"]);
+  expect(kinds(item("elytra", [], guard))).toEqual([]);
+  // Add-on items with other names.
+  expect(kinds(item("x", [], sharp, { typeId: "demo:katana", tags: ["minecraft:is_sword"] }))).toEqual(["c0"]);
+  expect(kinds(item("x", ["armor_torso"], guard, { typeId: "demo:robe" }))).toEqual(["c1"]);
+  expect(kinds(item("x", ["MeleeSpear"], sharp, { typeId: "demo:lance" }))).toEqual(["c0"]);
+});

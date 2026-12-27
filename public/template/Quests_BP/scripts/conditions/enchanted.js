@@ -13,14 +13,34 @@ const SLOTS = {
   armor: ["ArmorHead", "ArmorTorso", "ArmorLegs", "ArmorFeet"],
   tool: ["Pickaxe", "Shovel", "Axe", "Hoe", "Shears", "FishingRod"],
 };
-/** The game has no enchantment slot of its own for the mace. */
-const MACE = "minecraft:mace";
+// In game the enchantment slots did not identify swords and armor, so item tags and names count as well.
+const TAGS = {
+  weapon: ["sword", "axe", "spear", "trident"],
+  armor: ["armor"],
+  tool: ["pickaxe", "shovel", "axe", "hoe", "shears"],
+};
+const NAMES = {
+  weapon: /[:_](?:sword|axe|bow|crossbow|trident|spear|mace)$/,
+  armor: /[:_](?:helmet|chestplate|leggings|boots)$/,
+  tool: /[:_](?:pickaxe|shovel|axe|hoe|shears|fishing_rod)$/,
+};
 const BOOK = "minecraft:enchanted_book";
 
 function indexEnchanted(campaign) {
   return campaign.quests.flatMap(quest => quest.conditions
     .filter(condition => condition.type === "enchanted_item")
     .map(condition => ({ quest, condition })));
+}
+
+const plain = slot => String(slot).toLowerCase().replace(/[^a-z]/g, "");
+
+function isKind({ stack, slots }, kind) {
+  if (NAMES[kind].test(stack.typeId) || slots.some(slot => SLOTS[kind].some(known => plain(known) === plain(slot)))) return true;
+  try {
+    return TAGS[kind].some(name => stack.hasTag("minecraft:is_" + name));
+  } catch {
+    return false;
+  }
 }
 
 /** Enchantment names come with or without their namespace. */
@@ -33,7 +53,7 @@ function readItem(stack) {
     const levels = new Map(component?.getEnchantments().map(({ type, level }) => [full(typeof type === "string" ? type : type.id), level]));
     if (!levels.size) return [];
     let slots = [];
-    try { slots = component.slots ?? []; } catch { /* Only the chosen items can match then. */ }
+    try { slots = [...component.slots ?? []]; } catch { /* Tags and names are left. */ }
     return [{ stack, levels, slots }];
   } catch {
     return [];
@@ -51,12 +71,12 @@ function enchantedItems(player) {
   return found;
 }
 
-function rightKind({ stack, slots }, condition) {
+function rightKind(item, condition) {
+  const { stack } = item;
   if (condition.itemId) return itemMatches(condition, stack);
   // A book holds an enchantment; it is not enchanted gear.
   if (stack.typeId === BOOK) return false;
-  const wanted = SLOTS[condition.target];
-  return !wanted || slots.some(slot => wanted.includes(slot)) || condition.target === "weapon" && stack.typeId === MACE;
+  return !SLOTS[condition.target] || isKind(item, condition.target);
 }
 
 function rightEnchantments({ levels }, { enchantments, match }) {
