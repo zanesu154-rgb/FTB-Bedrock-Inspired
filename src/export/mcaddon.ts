@@ -28,7 +28,7 @@ import { JOURNAL_WRAP, JOURNAL_WRAP_KEY, journalLines } from "./journal";
 import { journalLang } from "../skin/journalLang";
 import { GLASS_PANE, GLASS_SHELL, glassShell } from "./glass";
 import { btbTexture } from "../skin/btb";
-import { scrollThumbPart, skinParts } from "../skin/blueprint";
+import { canvasClear, scrollThumbPart, skinParts } from "../skin/blueprint";
 import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
 import { LEGACY_CANVAS_SLICE, canvasViewport, projectBook, type BookTarget } from "../editor/canvasFit";
@@ -504,7 +504,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     if (source) put(`${path}.json`, source);
     else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
   }
-  const transparency = journal ? 0 : input.config.canvasTransparency ?? 0;
+  const transparency = canvasClear(input.config, input.skin.id);
   if (transparency && input.skin.id === "btb") {
     const shell = glassShell(files.get(`Quests_RP/${btbTexture("panel_bg")}.png`)!, btbCanvasHole(book));
     put(`Quests_RP/${GLASS_SHELL}.png`, shell.png);

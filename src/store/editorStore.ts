@@ -14,6 +14,7 @@ import { getReleaseArt, releaseIcon } from "../editor/releaseArt";
 import { describeResource, entryTarget } from "../editor/resourceCatalog";
 import { conditionIconItem, spawnEggTextures } from "../schema/conditionArt";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
+import { canvasClear, defaultClear } from "../skin/blueprint";
 import type { AppearancePreset } from "./db";
 import { questSlug, uniqueQuestSlug } from "../editor/questSlug";
 import { deadlockPath } from "../schema/dependencies";
@@ -486,10 +487,10 @@ export const useEditor = create<EditorState>((set, get) => {
     previewNight: false,
     setPreviewNight(previewNight) { set({ previewNight }); },
     setCanvasTransparency(percent) {
-      const { config, lang } = get();
-      if ((config.canvasTransparency ?? 0) === percent) return;
+      const { config, lang, skinId } = get();
+      if (canvasClear(config, skinId) === percent) return;
       const next = { ...config };
-      if (percent) next.canvasTransparency = percent;
+      if (percent !== defaultClear(skinId)) next.canvasTransparency = percent;
       else delete next.canvasTransparency;
       commit(next, lang);
     },

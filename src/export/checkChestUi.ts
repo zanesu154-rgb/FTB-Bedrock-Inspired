@@ -28,7 +28,7 @@ const vanillaSlices = new Map<string, TextureMetadata & { base_size: [number, nu
 const vanilla = new Set([
   ...vanillaSlices.keys(),
   OVERLAY_TEXTURE, VANILLA_TOOLTIP, BTB_CHECK, BTB_CLOSE, BTB_ERROR, BOUNTY_FAILED_TEXTURE,
-  "textures/ui/timer", "textures/ui/refresh", "textures/ui/refresh_hover",
+  "textures/ui/timer", "textures/ui/refresh", "textures/ui/refresh_hover", "textures/ui/aimassist_block_highlight",
   "textures/ui/creator_icon", "textures/ui/time", "textures/ui/trade_icon", "textures/ui/random_dice", "textures/ui/icon_blackfriday",
   ...potionTextures,
   ...Object.values(representativeTextures), ...Object.values(spawnEggTextures), ...Object.values(VANILLA_ICONS), ...Object.values(LOGICAL_VANILLA),

@@ -25,7 +25,7 @@ import { glassAlpha, glassPage, GLASS_SCREEN_ALPHA } from "../export/glass";
 import dayScene from "./glass-scene/day.webp?url";
 import nightScene from "./glass-scene/night.webp?url";
 import { btbTexture } from "../skin/btb";
-import { skinParts } from "../skin/blueprint";
+import { canvasClear, skinParts } from "../skin/blueprint";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { carouselFrames, conditionIcon, editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
@@ -623,7 +623,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const remembered = useRef(new Map<string, string>());
   const memoryKey = (chapterId: string) => [projectId, state.campaignId, chapterId].join("/");
   let pageFallback: string | undefined;
-  const glass = skinId === "journal" ? 0 : config.canvasTransparency ?? 0;
+  const glass = canvasClear(config, skinId);
   let screenSize: { width: number; height: number } | undefined;
   let skipped = "";
   let screenStatus: ReactNode;
@@ -2165,7 +2165,8 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       {!normal && icon && drawControl("icon", icon, rect, scene, slot)}
       {(hover || hoverPanel || hoverChildren) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : <>
-          {hoverSurface && drawChildren({ ...highlight, controls: [{ surface: hoverSurface }] }, controlRect(rect, highlight!), scene, slot)}{hoverPanel ?? hoverChildren}
+          {hoverSurface && drawChildren({ controls: [{ surface: { ...hoverSurface,
+            offset: [0, 1].map(axis => Number(hoverSurface.offset?.[axis] ?? 0) + Number(highlight?.offset?.[axis] ?? 0)) as [number, number] } }] }, rect, scene, slot)}{hoverPanel ?? hoverChildren}
         </>}
       </span>}
       {pressed && <span className="json-ui-button-pressed"><UiTexture texture={pressed} width={rect.width} height={rect.height} /></span>}

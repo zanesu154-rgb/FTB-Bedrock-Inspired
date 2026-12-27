@@ -592,7 +592,7 @@ export const questConfigSchema = questConfigV1Schema.extend({
   pinActionBar: z.boolean().optional(),
   journalFlowchart: z.boolean().optional(),
   /** How much of the game shows through the quest canvas, in percent. Missing means none. */
-  canvasTransparency: z.number().int().min(1).max(100).optional(),
+  canvasTransparency: z.number().int().min(0).max(100).optional(),
   /** Languages checked for missing texts besides the main one. Editor only. */
   checkedLocales: z.array(z.string().refine(isProjectLocale)).optional(),
   sounds: projectSounds.optional(),

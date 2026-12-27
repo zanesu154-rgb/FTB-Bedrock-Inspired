@@ -14,8 +14,8 @@ import { clipLayer, fullFixedLayer } from "./clipLayer";
 import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import { darkSkin, type SkinId } from "../skin/frames";
-import { BLUEPRINT_HEAD, BLUEPRINT_SIDE, BLUEPRINT_TOOLS, type BlueprintTool } from "../skin/blueprint";
-import { blueprintCanvas, blueprintColumns, blueprintGrid, toolHighlight, toolIcon, toolName, toolY } from "./blueprintUi";
+import { BLUEPRINT_HEAD, BLUEPRINT_SIDE, BLUEPRINT_TOOL, BLUEPRINT_TOOLS, type BlueprintTool } from "../skin/blueprint";
+import { blueprintBook, blueprintDialogs, blueprintGrid, toolHighlight, toolIcon, toolName, toolY } from "./blueprintUi";
 import { SIDEBAR_MARKER_WIDTH, SIDEBAR_NAME_SCALE, SIDEBAR_ROW, sidebarKey } from "./sidebarText";
 import { modalButtons, selectedSeriesKey, type BookModal } from "./bookModals";
 import { PANEL_TEXTURES } from "../skin/frames";
@@ -208,7 +208,8 @@ export function phoneFit(book: Book, skin: SkinId): Frame {
   if (skin === "btb") return btbPhoneFit(book);
   if (skin !== "blueprint") return bookFitSize(book);
   const frame = blueprintFrame(book);
-  return isFull(book) ? frame : { ...frame, height: Math.max(frame.height, DETAIL_BODY_HEIGHT + 4) };
+  // The line around a book of a fixed size lies outside its frame.
+  return isFull(book) ? frame : { width: frame.width + 2, height: Math.max(frame.height + 2, DETAIL_BODY_HEIGHT + 4) };
 }
 
 const CHAPTER_ROW = SIDEBAR_ROW;
@@ -468,6 +469,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       bountyDetailUi(offer, modalStart - detailSlots, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims),
   }))));
   if (isFull(book)) for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) fitDetail(detail);
+  if (skin === "blueprint") for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) blueprintDialogs(detail);
   if (darkSkin(skin)) for (const group of [...detailControls, ...bountyDetails]) for (const detail of Object.values(group)) btbChrome(detail);
   // Factoring shrinks the shipped file; the preview expands it again, so it skips this step.
   const templates = factor ? factorChestDetails([...details, ...bountyDetails,
@@ -502,10 +504,10 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       scrollContents[signsContent(index)] = signs.content;
       return { [boardControl("tzgq_bounty_board", index)]: signs.root };
     })
-    : boards.map((board, index) => ({ [boardControl("tzgq_bounty_board", index)]: bountyBoardUi(board, skin, bountyMetadataStart(modalStart - detailSlots, detailSlots), {
+    : boards.map((board, index) => ({ [boardControl("tzgq_bounty_board", index)]: glassPage(bountyBoardUi(board, skin, bountyMetadataStart(modalStart - detailSlots, detailSlots), {
     ...frame, ...chrome, full: fullFrame, innerX: chrome.left,
     innerWidth: book.width, footerY: chrome.top + book.height,
-  }, language, index) }));
+  }, language, index), skin === "blueprint" ? transparency : 0, false) }));
   const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims, isFull(book)) }));
   for (const [index, modal] of modals.entries()) {
     if (!modal.tag.startsWith("|modal:list:")) continue;
@@ -687,7 +689,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
     collection_index: 0,
     bindings: [details, hover, bind(hasTag(`page:${page.layoutId}`), "#visible"), bind(`(not ${hasTag(OVERLAY_MARKER)})`, "#enabled")],
     controls: [
-      ...(blueprint ? blueprintColumns(full) : minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(grow(book, frame.height, book.height + BOOK_EXTRA_HEIGHT))),
+      ...(blueprint ? blueprintBook(full) : minimal ? [{ shell: { ...image(btbTexture("panel_bg"), [0, 0], FULL_SCREEN, 1), keep_ratio: false } }] : viewportSurfaces(grow(book, frame.height, book.height + BOOK_EXTRA_HEIGHT))),
       ...(blueprint ? [] : [{ title: { ...label(page.pageTitleKey ? pageHeadingKey(page.layoutId) : page.chapterTitleKey, [canvasX, compact ? 2 : 5], [wide(book.width - 14), 14], true),
         ...(compact ? {
           "$btb_title_scale|default": 1,
@@ -697,10 +699,10 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } as UiControl }]),
       // The exported book shares one sidebar per campaign (sharedSidebars); only the live editing shell draws its own.
       ...(minimal || scrollChrome ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: sidebarHeight(frame, skin), contents: scrollContents }, addonHints, skin) }]),
-      { canvas_shade: blueprint ? blueprintCanvas(full, book.width, book.height) : {
+      ...(blueprint ? [] : [{ canvas_shade: {
         ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [wide(book.width), tall(book.height)], 1),
         ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
-      } },
+      } as UiControl }]),
       { graph: {
         ...box([canvasX + canvas.border, chrome.top + canvas.border], [wide(canvas.width), tall(canvas.height)], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
@@ -720,7 +722,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
 function toolRail(page: BuiltPage, close: BuiltPage["placed"][number], footer: BuiltPage["placed"], foreground: (id: string) => string): UiControl {
   const captions: Partial<Record<string, string>> = { back: "switch_campaign", claim_all: "claim_all_short" };
   const tool = (action: BuiltPage["placed"][number], y: number, bottom = false): Record<string, UiControl> => {
-    const control = actionUi(action, page, foreground, [0, y], [BLUEPRINT_TOOLS, BLUEPRINT_TOOLS]);
+    const control = actionUi(action, page, foreground, [0, y], [BLUEPRINT_TOOLS, BLUEPRINT_TOOL]);
     const press = control.controls!.find(group => group.press)!.press;
     const hints = press.controls![0].highlight.controls?.filter(group => Object.keys(group).some(name => name.startsWith("page_hint_"))) ?? [];
     for (const group of hints) for (const hint of Object.values(group)) {
@@ -743,7 +745,7 @@ function toolRail(page: BuiltPage, close: BuiltPage["placed"][number], footer: B
     ...box([0, 0], [BLUEPRINT_TOOLS, "100%"], 33), type: "panel", anchor_from: "top_right", anchor_to: "top_right",
     controls: [
       ...[close, ...footer.filter(action => !turns.includes(action))].map((action, index) => tool(action, toolY(index))),
-      ...turns.map((action, index) => tool(action, -BLUEPRINT_TOOLS * index, true)),
+      ...turns.map((action, index) => tool(action, -BLUEPRINT_TOOL * index, true)),
     ],
   };
 }
@@ -1148,6 +1150,7 @@ function modalUi(modal: BookModal, start: number, foreground: (id: string, quest
       } },
     ],
   };
+  if (skin === "blueprint") blueprintDialogs(control);
   if (darkSkin(skin)) btbChrome(control);
   if (skin === "journal") {
     control.size = FULL_SCREEN;

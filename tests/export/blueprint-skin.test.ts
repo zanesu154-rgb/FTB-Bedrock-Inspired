@@ -39,21 +39,22 @@ describe("Blueprint skin", () => {
         expect(frame).toEqual({ x: 0, y: 0, width, height });
         const at = (key: string) => controlRect(frame, parts[key]);
         expect(at("side_chapters")).toEqual({ x: 0, y: 0, width: 96, height });
-        expect(at("graph")).toEqual({ x: 96, y: 0, width: width - 114, height });
-        expect(at("canvas_shade")).toEqual({ ...at("graph"), width: width - 113 });
-        expect(at("side_tools")).toEqual({ x: width - 18, y: 0, width: 18, height });
+        expect(at("graph")).toEqual({ x: 96, y: 0, width: width - 115, height });
+        expect(at("canvas_shade")).toEqual(frame);
+        expect([parts.canvas_shade.alpha, parts.side_chapters.alpha, parts.side_tools.alpha]).toEqual([0.85, 0.6, 0.75]);
+        expect(at("side_tools")).toEqual({ x: width - 19, y: 0, width: 19, height });
         expect(at("side_chapters_line")).toEqual({ x: 95, y: 0, width: 1, height });
-        expect(at("side_tools_line")).toEqual({ x: width - 18, y: 0, width: 1, height });
-        expect(fullCanvas({ width, height }, "blueprint")).toEqual({ width: width - 114, height });
+        expect(at("side_tools_line")).toEqual({ x: width - 19, y: 0, width: 1, height });
+        expect(fullCanvas({ width, height }, "blueprint")).toEqual({ width: width - 115, height });
         for (const key of ["title", "shell", "outline_top"]) expect(parts[key], key).toBeUndefined();
         const chrome = all[name.replace("tzgq_page", "scroll_chrome")], rail = kids(chrome).footer;
         const area = controlRect(controlRect(base, chrome), rail);
-        expect(area).toEqual({ x: width - 18, y: 0, width: 18, height });
+        expect(area).toEqual({ x: width - 19, y: 0, width: 19, height });
         const tools = Object.values(kids(rail)).map(control => controlRect(area, control)).sort((a, b) => a.y - b.y);
         expect(tools.length).toBeGreaterThanOrEqual(4);
         expect(tools[0].y).toBe(0);
         tools.forEach((tool, index) => {
-          expect([tool.x, tool.width, tool.height]).toEqual([area.x, 18, 18]);
+          expect([tool.x, tool.width, tool.height]).toEqual([area.x, 19, 18]);
           if (index) expect(tool.y).toBeGreaterThanOrEqual(tools[index - 1].y + 18);
           expect(tool.y + 18).toBeLessThanOrEqual(height);
         });
@@ -61,9 +62,9 @@ describe("Blueprint skin", () => {
       const shield = all.scroll_shield_all, area = controlRect(base, shield), strips = kids(shield);
       expect(Object.keys(strips)).toEqual(["scroll_shield_left", "scroll_shield_right"]);
       expect(controlRect(area, strips.scroll_shield_left)).toEqual({ x: 0, y: 0, width: 96, height });
-      expect(controlRect(area, strips.scroll_shield_right)).toEqual({ x: width - 18, y: 0, width: 18, height });
+      expect(controlRect(area, strips.scroll_shield_right)).toEqual({ x: width - 19, y: 0, width: 19, height });
     }
-    expect(fullGuides("blueprint")).toMatchObject({ phone: { width: 368 }, desktop: { width: 526 } });
+    expect(fullGuides("blueprint")).toMatchObject({ phone: { width: 367 }, desktop: { width: 525 } });
   });
 
   it("keeps the canvas of a fixed size and outlines the book", async () => {
@@ -71,9 +72,14 @@ describe("Blueprint skin", () => {
       const { all } = await pack(target);
       const page = Object.entries(all).find(([name]) => name.startsWith("tzgq_page_"))![1], parts = kids(page);
       const book = projectBook(loadSampleConfig().campaigns, target, "blueprint");
-      expect(page.size).toEqual([book.width + 114, book.height]);
+      expect(page.size).toEqual([book.width + 115, book.height]);
       expect(parts.graph).toMatchObject({ offset: [96, 0], size: [book.width, book.height] });
-      expect(parts.outline_right).toBeDefined();
+      const frame = { x: 10, y: 10, width: book.width + 115, height: book.height };
+      const edge = (side: string) => controlRect(frame, parts[`outline_${side}`]);
+      expect(edge("top")).toEqual({ x: 9, y: 9, width: frame.width + 2, height: 1 });
+      expect(edge("bottom")).toEqual({ x: 9, y: 10 + frame.height, width: frame.width + 2, height: 1 });
+      expect(edge("left")).toEqual({ x: 9, y: 10, width: 1, height: frame.height });
+      expect(edge("right")).toEqual({ x: 10 + frame.width, y: 10, width: 1, height: frame.height });
       expect(all.btb_fullscreen).toBeUndefined();
     }
   });
@@ -128,11 +134,37 @@ describe("Blueprint skin", () => {
     }
   });
 
+  it("lets a little of the game through unless the author says otherwise", async () => {
+    const shade = async (value: number | undefined, id: SkinId = "blueprint") => {
+      const { text, all } = await pack(FULL_TARGET, config => { config.canvasTransparency = value; }, id);
+      const shades = [Object.entries(all).find(([name]) => name.startsWith("tzgq_page_"))![1], ...(id === "blueprint" ? [all.tzgq_bounty_board] : [])].map(page => kids(page).canvas_shade.alpha);
+      return [...new Set(shades), text.includes("$screen_background_alpha")];
+    };
+    expect(await shade(undefined)).toEqual([0.85, true]);
+    expect(await shade(0)).toEqual([undefined, false]);
+    expect(await shade(30)).toEqual([0.7, true]);
+    expect(await shade(undefined, "adrift")).toEqual([0.8, false]);
+  });
+
+  it("draws the paper's lines in every dialog", async () => {
+    const { text, all } = await pack(FULL_TARGET, config => {
+      const reward = (id: string) => ({ id, type: "item", itemId: "minecraft:apple", count: 1 });
+      config.campaigns[0].quests[0].rewards = [{ id: "lot", type: "random", pool: [1, 2, 3].map(n => ({ weight: 1, reward: reward(`r${n}`) })) }] as never;
+    });
+    expect(text).toContain("paper_grid_reel");
+    const modals = Object.entries(all).filter(([name]) => name.startsWith("tzgq_modal_"));
+    expect(modals.length).toBeGreaterThan(0);
+    for (const [name, modal] of modals) expect(kids(kids(modal).modal_body).paper_grid, name).toMatchObject({ tiled: true, offset: [1, 1] });
+    // One line of text, given because the game would measure the name too narrow.
+    expect(text).toContain('"size":["default",10]');
+  });
+
   it("fades only the paper of a transparent canvas", async () => {
     const { files, all } = await pack(FULL_TARGET, config => { config.canvasTransparency = 50; });
     const parts = kids(Object.entries(all).find(([name]) => name.startsWith("tzgq_page_"))![1]);
     expect(parts.canvas_shade.alpha).toBe(0.5);
-    for (const key of ["side_chapters", "side_tools", "side_tools_line"]) expect(parts[key].alpha, key).toBeUndefined();
+    expect(parts.side_chapters.alpha).toBe(0.6);
+    expect(parts.side_tools_line.alpha).toBeUndefined();
     expect([...files.keys()].some(name => name.includes("glass"))).toBe(false);
   });
 
@@ -142,9 +174,9 @@ describe("Blueprint skin", () => {
     for (const [width, height] of screens) {
       const frame = controlRect(controlRect({ x: 0, y: 0, width, height }, root), board);
       const at = (key: string) => controlRect(frame, parts[key]);
-      expect(at("inner")).toEqual({ x: 96, y: 0, width: width - 114, height });
+      expect(at("inner")).toEqual({ x: 96, y: 0, width: width - 115, height });
       for (const key of ["heading", "reputation", "refresh_time"]) expect(at(key).x + at(key).width).toBeLessThanOrEqual(95);
-      expect(["close", "campaigns", "reroll"].map(key => at(key))).toEqual([0, 19, 37].map(y => ({ x: width - 18, y, width: 18, height: 18 })));
+      expect(["close", "campaigns", "reroll"].map(key => at(key))).toEqual([0, 19, 37].map(y => ({ x: width - 19, y, width: 19, height: 18 })));
     }
     expect(["close", "campaigns", "reroll"].map(key => kids(parts[key]).press.collection_index)).toEqual([29, 20, 19]);
   });
