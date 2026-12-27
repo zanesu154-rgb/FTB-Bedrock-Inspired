@@ -37,6 +37,20 @@ try {
   };
   await columns();
   await shot("edit");
+  // Another chapter first shows a stand-in for the book. Its chapter list lies above the see-through column too.
+  await page.evaluate(() => {
+    window.listLayers = new Set();
+    const look = () => {
+      for (const list of document.querySelectorAll('.package-viewport:not([inert]) [data-ui-control="sidebar_content"]')) window.listLayers.add(getComputedStyle(list).zIndex);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await shell.getByRole("button", { name: "穿过传送门", exact: true }).click();
+  await page.waitForTimeout(1500);
+  assert.deepEqual(await page.evaluate(() => [...window.listLayers]), ["3"]);
+  await shell.getByRole("button", { name: "主世界的准备", exact: true }).click();
+  await page.waitForTimeout(800);
 
   await page.getByRole("button", { name: "玩家视角", exact: true }).click();
   await shell.locator('[data-preview-quest="ready"]').waitFor();
@@ -101,6 +115,9 @@ try {
   await reroll.hover();
   await page.waitForTimeout(300);
   await shot("board");
+  const [around, sign] = [await part("reroll").locator('[data-ui-control="surface"]').boundingBox(), await part("reroll").locator('[data-ui-control="tool"]').boundingBox()];
+  near(around.x + around.width / 2, sign.x + sign.width / 2, "The frame around the refresh tool is centred across");
+  near(around.y + around.height / 2, sign.y + sign.height / 2, "The frame around the refresh tool is centred down");
   assert.ok((await box("reputation")).x + (await box("reputation")).width <= (await box("inner")).x);
   assert.deepEqual(errors, []);
 } finally { await browser.close(); await server.close(); }

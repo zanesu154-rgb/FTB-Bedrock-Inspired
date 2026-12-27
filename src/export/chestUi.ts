@@ -15,7 +15,7 @@ import { nodeReleaseKey } from "./releaseIcons";
 import { BTB_CHECK, BTB_CLOSE, BTB_ERROR, btbTexture } from "../skin/btb";
 import { darkSkin, type SkinId } from "../skin/frames";
 import { BLUEPRINT_HEAD, BLUEPRINT_SIDE, BLUEPRINT_TOOL, BLUEPRINT_TOOLS, type BlueprintTool } from "../skin/blueprint";
-import { blueprintBook, blueprintDialogs, blueprintGrid, toolHighlight, toolIcon, toolName, toolY } from "./blueprintUi";
+import { blueprintBook, blueprintDialogs, toolHighlight, toolIcon, toolIconY, toolName, toolY } from "./blueprintUi";
 import { SIDEBAR_MARKER_WIDTH, SIDEBAR_NAME_SCALE, SIDEBAR_ROW, sidebarKey } from "./sidebarText";
 import { modalButtons, selectedSeriesKey, type BookModal } from "./bookModals";
 import { PANEL_TEXTURES } from "../skin/frames";
@@ -216,7 +216,7 @@ const CHAPTER_ROW = SIDEBAR_ROW;
 /** Rows start right below the one-line campaign caption. */
 const SIDEBAR_TOP = 12;
 /** Where the Blueprint chapter list starts, and what it leaves free with the margin below it. */
-const BLUEPRINT_SIDEBAR_TOP = 5;
+const BLUEPRINT_SIDEBAR_TOP = 7;
 const sidebarHeight = (frame: Frame, skin: SkinId) => frame.height - (skin === "blueprint" ? BLUEPRINT_SIDEBAR_TOP + 3 : 31);
 export const campaignTag = (campaignId: string) => `|camp:${campaignId}|`;
 export const sidebarRowTag = (row: number) => `|y:${String(row).padStart(2, "0")}|`;
@@ -233,7 +233,7 @@ function sidebarContent(page: BuiltPage, foreground: (id: string, questKey?: str
   scroll?: { height: number; contents: Record<string, UiControl> }, addonHints = false, skin: SkinId = "adrift"): UiControl {
   const blueprint = skin === "blueprint";
   // Blueprint's rows start below the line under the campaign's name.
-  const first = blueprint ? BLUEPRINT_HEAD : SIDEBAR_TOP;
+  const first = blueprint ? BLUEPRINT_HEAD + 5 - BLUEPRINT_SIDEBAR_TOP : SIDEBAR_TOP;
   const entries = page.placed.filter(({ kind }) => kind === "chapter" || kind === "group");
   const overflow = scroll && first + entries.length * CHAPTER_ROW > scroll.height;
   const top = overflow ? 0 : first;
@@ -263,7 +263,7 @@ function sidebarContent(page: BuiltPage, foreground: (id: string, questKey?: str
       : box([8, CANVAS_Y], [BOOK_SIDEBAR_WIDTH - 9, "100% - 31px"])), type: "panel", clips_children: true,
     controls: [
       ...sidebarCaption(page.campaignTitleKey, 3, "100% - 6px"),
-      ...(overflow ? [{ chapter_port: chapterScroll(page, rows, scroll.contents, entries.length, blueprint ? BLUEPRINT_HEAD - 2 : CHAPTER_ROW) }] : [{ chapter_list: list }]),
+      ...(overflow ? [{ chapter_port: chapterScroll(page, rows, scroll.contents, entries.length, blueprint ? BLUEPRINT_HEAD + 3 - BLUEPRINT_SIDEBAR_TOP : CHAPTER_ROW) }] : [{ chapter_list: list }]),
     ],
   };
 }
@@ -630,8 +630,6 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
   const under = layers.filter(({ bg }) => !bg.aboveGraph);
   // Keep every edge/action above fixed backgrounds even if the client
   // contributes no implicit layers inside its scroll view.
-  // Drafting lines move with the page, but a picture that stays put lies over them.
-  const fixedGrid = under.some(({ bg }) => bg.scroll === "fixed");
   const lift = Math.max(0, under.length - 1) + (under.some(({ bg }) => bg.scroll === "fixed") ? base : 0);
   const pictures = (fixed: boolean, above: boolean) => layers.filter(({ bg }) => !!bg.aboveGraph === above)
     .flatMap(({ bg, parts }, i) => {
@@ -698,7 +696,9 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         } : {}),
         color: minimal ? [0.92, 0.94, 0.97] : [0.137, 0.137, 0.137] } as UiControl }]),
       // The exported book shares one sidebar per campaign (sharedSidebars); only the live editing shell draws its own.
-      ...(minimal || scrollChrome ? [] : [{ sidebar_content: sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: sidebarHeight(frame, skin), contents: scrollContents }, addonHints, skin) }]),
+      ...(minimal || scrollChrome ? [] : [{ sidebar_content: { ...sidebarContent(page, foreground, iconStrips, usedAnims, scrollContents && { height: sidebarHeight(frame, skin), contents: scrollContents }, addonHints, skin),
+        // Above the see-through column, as in the exported book.
+        ...(blueprint ? { layer: 3 } : {}) } }]),
       ...(blueprint ? [] : [{ canvas_shade: {
         ...image(minimal ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", [canvasX, chrome.top], [wide(book.width), tall(book.height)], 1),
         ...(minimal ? {} : { alpha: 0.8 }), keep_ratio: false,
@@ -707,9 +707,8 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
         ...box([canvasX + canvas.border, chrome.top + canvas.border], [wide(canvas.width), tall(canvas.height)], 2),
         type: "collection_panel", collection_name: COLLECTION, clips_children: true,
         controls: [
-          ...(blueprint && (fixedGrid || !scrolling) ? [{ canvas_grid: blueprintGrid() }] : []),
           ...pictures(true, false),
-          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents, blueprint && !fixedGrid) } : { page_layer: pageLayer },
+          scrolling ? { graph_port: canvasScroll(page, canvas, pageLayer, scrollContents) } : { page_layer: pageLayer },
           ...pictures(true, true),
         ],
       } },
@@ -722,7 +721,7 @@ export function pageUi(page: BuiltPage, uploadedIcons: ReadonlySet<string>, book
 function toolRail(page: BuiltPage, close: BuiltPage["placed"][number], footer: BuiltPage["placed"], foreground: (id: string) => string): UiControl {
   const captions: Partial<Record<string, string>> = { back: "switch_campaign", claim_all: "claim_all_short" };
   const tool = (action: BuiltPage["placed"][number], y: number, bottom = false): Record<string, UiControl> => {
-    const control = actionUi(action, page, foreground, [0, y], [BLUEPRINT_TOOLS, BLUEPRINT_TOOL]);
+    const control = actionUi(action, page, foreground, [0, y], [BLUEPRINT_TOOLS, action.kind === "close" ? BLUEPRINT_HEAD : BLUEPRINT_TOOL]);
     const press = control.controls!.find(group => group.press)!.press;
     const hints = press.controls![0].highlight.controls?.filter(group => Object.keys(group).some(name => name.startsWith("page_hint_"))) ?? [];
     for (const group of hints) for (const hint of Object.values(group)) {
@@ -731,7 +730,7 @@ function toolRail(page: BuiltPage, close: BuiltPage["placed"][number], footer: B
     const kind = action.kind as BlueprintTool;
     const highlight = toolHighlight(hints.length ? hints : toolName(`tzgq.ui.${captions[kind] ?? kind}`),
       // The tools at the bottom keep their names on the screen.
-      bottom ? 4 : 0);
+      bottom ? 4 : 0, toolIconY(kind));
     return { [`action_${action.index}`]: {
       ...control, ...(bottom ? { anchor_from: "bottom_left", anchor_to: "bottom_left" } : {}),
       controls: [
@@ -802,18 +801,17 @@ function scrollInputChrome(id: string, book: Book, frame: Frame,
 }
 
 function canvasScroll(page: BuiltPage, book: ReturnType<typeof projectBook>, pageLayer: UiControl,
-  content?: Record<string, UiControl>, grid = false): UiControl {
+  content?: Record<string, UiControl>): UiControl {
   const full = isFull(book);
   const viewport = {
     ...box([0, 0], full ? FULL_SCREEN : [book.width, book.height], 1), type: "panel", clips_children: true,
   };
-  if (!content) return { ...viewport, controls: [...(grid ? [{ canvas_grid: blueprintGrid() }] : []), { page_layer: pageLayer }] };
+  if (!content) return { ...viewport, controls: [{ page_layer: pageLayer }] };
 
   const name = `graph_scroll_content_${page.layoutId}`;
   content[name] = {
-    // The grid fills this panel, so with a grid its height cannot come from its children.
-    ...box([0, 0], [full ? "100%" : book.width, grid ? page.height : "100%c"]), ...(full ? { min_size: FULL_SCREEN } : {}), type: "collection_panel", collection_name: COLLECTION,
-    controls: [...(grid ? [{ canvas_grid: blueprintGrid() }] : []), { page_layer: pageLayer }],
+    ...box([0, 0], [full ? "100%" : book.width, "100%c"]), ...(full ? { min_size: FULL_SCREEN } : {}), type: "collection_panel", collection_name: COLLECTION,
+    controls: [{ page_layer: pageLayer }],
   };
   return { ...viewport, controls: [{
     "scroll@common.scrolling_panel": {

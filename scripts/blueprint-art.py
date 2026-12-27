@@ -106,12 +106,13 @@ ICONS = {
 
 
 def icon(name, color, rows):
-    image = Image.new("RGBA", (24, 24))
+    # Eight texels a unit: the editor shrinks these smoothly, so odd zoom levels keep their proportions.
+    image = Image.new("RGBA", (96, 96))
     for y, row in enumerate(rows):
         for x, cell in enumerate(row):
             if cell == "#":
-                image.paste(color, (x * 2, y * 2, x * 2 + 2, y * 2 + 2))
-    save(f"tool_{name}", image)
+                image.paste(color, (x * 8, y * 8, x * 8 + 8, y * 8 + 8))
+    save(f"tool_{name}", image, units=[12, 12])
 
 
 def main():

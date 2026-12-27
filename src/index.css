@@ -1303,6 +1303,9 @@ dialog.modal-root[open] {
   image-rendering: pixelated;
 }
 
+/* The tools of the Blueprint skin have eight texels a unit. Shrunk smoothly, they keep their proportions at every zoom. */
+:is(.json-ui-control.tool, .json-ui-control.surface) :is(image, img) { image-rendering: auto; }
+
 .show-ui-bounds .json-ui-control {
   outline: 0.5px solid var(--game-outline);
   outline-offset: -0.5px;

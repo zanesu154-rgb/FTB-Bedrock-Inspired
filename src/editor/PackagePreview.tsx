@@ -2075,8 +2075,6 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
     placed.x = Math.max(0, placed.x);
     placed.width = scene.pageSize.width;
   }
-  // The drafting grid scrolls with a page that is taller than its viewport.
-  if (name === "canvas_grid" && !scene.bounty && !scene.editor) placed.height = Math.max(placed.height, scene.pageSize.height);
   const shift = entryGroup ? editorEntryShift(Number(entryGroup[2]), scene.entryShift![entryGroup[1] as "condition" | "reward"]) : undefined;
   const rect = shift ? { ...placed, x: placed.x + shift.x, y: placed.y + shift.y } : placed;
   // These detail hover targets share the close button's exported layer. The browser paints later siblings on top.
@@ -2149,9 +2147,12 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       return <ReelHover key={name} name={name} style={style} label={stripFormatting(scene.text(tooltipKey))}>{hoverPanel}</ReelHover>;
     }
     // A tool of the Blueprint skin lights up besides showing its name.
-    const hoverSurface = hoverPanel && highlight?.controls?.find(group => group.surface)?.surface;
+    const hoverSurface = highlight?.controls?.find(group => group.surface)?.surface;
+    // Its highlight starts beside the button, and the children below are placed from the button.
+    const moved = (group: Record<string, UiControl>) => !hoverSurface ? group : Object.fromEntries(Object.entries(group).map(([key, child]) => [key, {
+      ...child, offset: [0, 1].map(axis => Number(child.offset?.[axis] ?? 0) + Number(highlight?.offset?.[axis] ?? 0)) as [number, number] }]));
     const hoverChildren = !hover && !hoverPanel && (highlight?.type === "panel" || highlight?.type === "collection_panel") && highlight.controls?.length
-      ? drawChildren({ ...highlight, controls: highlight.controls.filter(group => !isHoverEdge(group)) }, rect, scene, slot) : null;
+      ? drawChildren({ ...highlight, controls: highlight.controls.filter(group => !isHoverEdge(group)).map(moved) }, rect, scene, slot) : null;
     const buttonStyle = { ...style, "--ui-hover-opacity": highlight?.alpha ?? 1 } as CSSProperties;
     return <button key={name} type="button" className={`${className} json-ui-button`} data-ui-control={name}
       style={buttonStyle} data-tour={slot?.tour ?? (slot?.questId ? "preview-node" : undefined)} data-preview-quest={slot?.questId} aria-disabled={scene.bounty && name === "inactive" ? true : undefined}
@@ -2165,8 +2166,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       {!normal && icon && drawControl("icon", icon, rect, scene, slot)}
       {(hover || hoverPanel || hoverChildren) && <span className="json-ui-button-hover">
         {hover ? <UiTexture texture={hover} width={rect.width} height={rect.height} /> : <>
-          {hoverSurface && drawChildren({ controls: [{ surface: { ...hoverSurface,
-            offset: [0, 1].map(axis => Number(hoverSurface.offset?.[axis] ?? 0) + Number(highlight?.offset?.[axis] ?? 0)) as [number, number] } }] }, rect, scene, slot)}{hoverPanel ?? hoverChildren}
+          {hoverSurface && hoverPanel && drawChildren({ controls: [moved({ surface: hoverSurface })] }, rect, scene, slot)}{hoverPanel ?? hoverChildren}
         </>}
       </span>}
       {pressed && <span className="json-ui-button-pressed"><UiTexture texture={pressed} width={rect.width} height={rect.height} /></span>}

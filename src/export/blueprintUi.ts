@@ -19,9 +19,8 @@ export function blueprintBook(full: boolean): Record<string, UiControl>[] {
   const edge = (x: number, y: number, w: Length, h: Length, anchor: string) => line(x, y, w, h, anchor);
   return [
     { canvas_shade: image(blueprintTexture("canvas"), 0, 0, "100%", "100%", 0) },
-    // The canvas has its own lines, which scroll.
-    { side_chapters_grid: blueprintGrid(0, 0, BLUEPRINT_SIDE, "100%") },
-    { side_tools_grid: { ...blueprintGrid(0, 0, BLUEPRINT_TOOLS, "100%"), anchor_from: "top_right", anchor_to: "top_right" } },
+    // The lines stay put, so they also show where a phone drags the page past its end and beside the scroll bar.
+    { canvas_grid: blueprintGrid() },
     { side_chapters: { ...image(blueprintTexture("side"), 0, 0, BLUEPRINT_SIDE, "100%", 1), alpha: clear(BLUEPRINT_SIDE_CLEAR) } },
     { side_chapters_line: line(BLUEPRINT_SIDE - 1, 0, 1, "100%") },
     { side_head_line: line(0, BLUEPRINT_HEAD, BLUEPRINT_SIDE, 1) },
@@ -61,16 +60,17 @@ export function blueprintDialogs(root: UiControl) {
 
 /** The n-th tool from the top; the first one is above the divider. */
 export const toolY = (index: number) => index ? BLUEPRINT_HEAD + 1 + (index - 1) * BLUEPRINT_TOOL : 0;
-/** Everything in a tool is centred beside the divider. */
+/** Everything in a tool is centred beside the divider. The close button hangs a little lower in its taller cell. */
+export const toolIconY = (name: BlueprintTool | "reroll") => name === "close" ? 7 : 3;
 export const toolIcon = (name: BlueprintTool | "reroll"): UiControl => name === "reroll"
-  ? image("textures/ui/refresh_hover", 4, 4, 12, 9, 7) : image(blueprintTexture(`tool_${name}`), 4, 3, 12, 12, 7);
+  ? image("textures/ui/refresh_hover", 4, 4.5, 12, 9, 7) : image(blueprintTexture(`tool_${name}`), 4, toolIconY(name), 12, 12, 7);
 
 /** Computers show a tool's name beside it while the pointer is over it. */
-export function toolHighlight(content: Record<string, UiControl>[], lift = 0): UiControl {
+export function toolHighlight(content: Record<string, UiControl>[], lift = 0, iconY = 3): UiControl {
   return {
     type: "collection_panel", collection_name: "container_items", anchor_from: "top_left", anchor_to: "top_left",
     offset: [-2, 0], size: [1, 1], allow_clipping: false, controls: [
-      { surface: image("textures/ui/aimassist_block_highlight", 4, 1, 16, 16, 0) },
+      { surface: image("textures/ui/aimassist_block_highlight", 4, iconY - 2, 16, 16, 0) },
       // Above the icon and the quests beside the tools.
       ...content.map(group => Object.fromEntries(Object.entries(group).map(([name, control]) => [name, {
         ...control, layer: (control.layer ?? 0) + 25, offset: [control.offset?.[0] ?? 0, Number(control.offset?.[1] ?? 0) - lift] as [number, number],
