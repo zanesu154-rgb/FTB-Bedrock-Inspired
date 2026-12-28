@@ -1,0 +1,54 @@
+{
+  "version": "1.17.6",
+  "date": "2026-12-28",
+  "items": {
+    "zh_CN": [
+      "导出的附加包现在默认带一份项目备份。项目丢了，在「导入备份」里选这个 .mcaddon 就能还原。以前导出的包里没有备份。",
+      "拿到附加包的人都可以打开并修改项目。不想公开时，在导出窗口里取消勾选「附带项目备份」，项目会记住这个选择。",
+      "还原时可以选「继续更新这个包」，玩家进度会保留；也可以选「作为新项目」，导出另一个包。",
+      "修复：导出过附加包的项目，它的 JSON 备份和云备份不能还原。以前的备份没有损坏，现在可以正常还原。"
+    ],
+    "en_US": [
+      "Exported add-ons now include a project backup by default. If you lose a project, choose the .mcaddon under Import backup to get it back. Add-ons exported before this version have no backup.",
+      "Anyone who has the add-on can open and change the project. To keep it private, turn off Include a project backup in the export window; the project remembers your choice.",
+      "When restoring, keep updating the same add-on so players keep their progress, or open it as a new project that exports a separate add-on.",
+      "Fixed: JSON and cloud backups of projects that had been exported could not be restored. Your older backups are not damaged and work again."
+    ],
+    "ja_JP": [
+      "エクスポートしたアドオンに、プロジェクトのバックアップが標準で入るようになりました。プロジェクトをなくしても、バックアップの読み込みでその .mcaddon を選べば復元できます。以前のアドオンには入っていません。",
+      "アドオンを手に入れた人は誰でもプロジェクトを開いて変更できます。公開したくないときは、エクスポート画面で「プロジェクトのバックアップを含める」をオフにしてください。選択はプロジェクトに保存されます。",
+      "復元するときは、「このアドオンの更新を続ける」でプレイヤーの進み具合を残すか、「新しいプロジェクトとして開く」で別のアドオンにできます。",
+      "修正：一度エクスポートしたプロジェクトの JSON とクラウドのバックアップを復元できませんでした。以前のバックアップは壊れておらず、復元できます。"
+    ],
+    "ko_KR": [
+      "내보낸 애드온에 이제 프로젝트 백업이 기본으로 들어갑니다. 프로젝트를 잃어버려도 백업 가져오기에서 그 .mcaddon을 고르면 복원됩니다. 이전 버전에서 내보낸 애드온에는 백업이 없습니다.",
+      "애드온을 받은 사람은 누구나 프로젝트를 열고 수정할 수 있습니다. 공개하고 싶지 않으면 내보내기 창에서 '프로젝트 백업 포함'을 끄세요. 선택은 프로젝트에 저장됩니다.",
+      "복원할 때 '이 애드온을 계속 업데이트'를 고르면 플레이어 진행 상황이 유지되고, '새 프로젝트로 열기'를 고르면 별도의 애드온이 됩니다.",
+      "수정: 한 번 내보낸 프로젝트의 JSON 백업과 클라우드 백업을 복원할 수 없던 문제. 이전 백업은 손상되지 않았으며 이제 복원됩니다."
+    ],
+    "vi_VN": [
+      "Gói xuất ra nay kèm sẵn bản sao lưu dự án. Nếu mất dự án, hãy chọn tệp .mcaddon đó trong mục nhập bản sao lưu để khôi phục. Các gói xuất trước phiên bản này không có bản sao lưu.",
+      "Bất kỳ ai có gói đều có thể mở và sửa dự án. Nếu không muốn công khai, hãy tắt “Kèm bản sao lưu dự án” trong cửa sổ xuất; dự án sẽ nhớ lựa chọn này.",
+      "Khi khôi phục, chọn “Tiếp tục cập nhật gói này” để giữ tiến độ của người chơi, hoặc “Mở thành dự án mới” để xuất thành một gói riêng.",
+      "Sửa lỗi: không khôi phục được bản sao lưu JSON và đám mây của dự án đã từng xuất. Các bản sao lưu cũ không hỏng và nay dùng được."
+    ],
+    "ru_RU": [
+      "Экспортированные пакеты теперь по умолчанию содержат резервную копию проекта. Если проект потерян, выберите этот .mcaddon при импорте резервной копии. В пакетах, созданных раньше, копии нет.",
+      "Любой, у кого есть пакет, может открыть и изменить проект. Если вы этого не хотите, отключите «Добавить резервную копию проекта» в окне экспорта; проект запомнит выбор.",
+      "При восстановлении можно продолжить обновлять тот же пакет, и прогресс игроков сохранится, или открыть его как новый проект и получить отдельный пакет.",
+      "Исправлено: JSON- и облачные копии проектов, которые уже экспортировались, не восстанавливались. Старые копии не повреждены и снова работают."
+    ],
+    "fr_FR": [
+      "Les add-ons exportés contiennent désormais une sauvegarde du projet par défaut. Si vous perdez un projet, choisissez ce .mcaddon dans l’import de sauvegarde pour le retrouver. Les add-ons exportés avant cette version n’en ont pas.",
+      "Toute personne qui possède l’add-on peut ouvrir et modifier le projet. Pour le garder privé, désactivez Inclure une sauvegarde du projet dans la fenêtre d’export ; le projet retient votre choix.",
+      "À la restauration, continuez à mettre à jour le même add-on pour garder la progression des joueurs, ou ouvrez-le comme nouveau projet pour exporter un add-on distinct.",
+      "Corrigé : les sauvegardes JSON et en ligne des projets déjà exportés ne pouvaient pas être restaurées. Vos anciennes sauvegardes sont intactes et fonctionnent à nouveau."
+    ],
+    "pt_BR": [
+      "Os add-ons exportados agora incluem um backup do projeto por padrão. Se perder um projeto, escolha esse .mcaddon ao importar um backup para recuperá-lo. Add-ons exportados antes desta versão não têm backup.",
+      "Quem tiver o add-on pode abrir e alterar o projeto. Para mantê-lo privado, desligue Incluir um backup do projeto na janela de exportação; o projeto lembra a sua escolha.",
+      "Ao restaurar, continue atualizando o mesmo add-on para manter o progresso dos jogadores, ou abra como projeto novo para exportar um add-on separado.",
+      "Corrigido: backups JSON e na nuvem de projetos já exportados não podiam ser restaurados. Seus backups antigos não estão danificados e voltaram a funcionar."
+    ]
+  }
+}

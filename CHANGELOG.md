@@ -12,6 +12,8 @@
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
 
+## [1.17.6] - 2026-12-28
+
 ### 新增
 
 - **附加包里的项目备份**：导出的附加包默认带一份项目备份，「导入备份」可以直接选 `.mcaddon` 还原（[规范](docs/spec/pack-backup.md)）。拿到包的人都能打开项目，不想公开时在导出窗口里取消勾选「附带项目备份」，项目会记住这个选择。社区投稿的成品包不带备份。
@@ -753,7 +755,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.5...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.6...HEAD
+[1.17.6]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.5...v1.17.6
 [1.17.5]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.4...v1.17.5
 [1.17.4]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.3...v1.17.4
 [1.17.3]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.2...v1.17.3
