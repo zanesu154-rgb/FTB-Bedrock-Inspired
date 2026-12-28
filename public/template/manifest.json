@@ -19,6 +19,8 @@
   "Quests_BP/scripts/conditions/structures.js",
   "Quests_BP/scripts/config/index.js",
   "Quests_BP/scripts/config/quests_config.js",
+  "Quests_BP/scripts/edit/index.js",
+  "Quests_BP/scripts/edit/store.js",
   "Quests_BP/scripts/generated/build.js",
   "Quests_BP/scripts/generated/layout.js",
   "Quests_BP/scripts/generated/lottery.js",

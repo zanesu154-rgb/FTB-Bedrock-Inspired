@@ -68,10 +68,37 @@ export function scopeFor(player, campaign) {
 
 export function recordFor(scope, quest) {
   if (scope.bountyRecord) return scope.bountyRecord(quest.id);
-  return read(scope.owner, key(...scope.parts, quest.id), {
+  return /*@edit*/adaptRecord(quest, /*@end*/read(scope.owner, key(...scope.parts, quest.id), {
     version: 1, revision: 0, complete: false, conditions: {}, rewards: {}
-  }, recordValid);
+  }, recordValid)/*@edit*/)/*@end*/;
 }
+// @edit-begin
+
+const COUNTED = ["collect", "kill", "break_block", "place_block", "interact_entity"];
+
+/** Reads progress made before a quest was changed in the game. docs/spec/ingame-editor.md section 6 */
+function adaptRecord(quest, record) {
+  if (!quest.edited) return record;
+  if (record.complete) {
+    // Finished stays finished, and somebody who has taken everything gets nothing more.
+    for (const { id, count = 1 } of quest.conditions) {
+      if (!Object.hasOwn(record.conditions, id) || !record.conditions[id].done) record.conditions[id] = { count, done: true };
+    }
+    const claimed = id => Object.hasOwn(record.rewards, id) && record.rewards[id].state === "claimed";
+    if (record.claimedAt !== undefined || quest.edited.rewards.length && quest.edited.rewards.every(claimed)) {
+      for (const { id } of quest.rewards) if (!Object.hasOwn(record.rewards, id)) record.rewards[id] = { state: "claimed" };
+    }
+    return record;
+  }
+  for (const { id, type, count = 1, consume } of quest.conditions) {
+    const state = Object.hasOwn(record.conditions, id) ? record.conditions[id] : undefined;
+    // Items that were handed over are not asked for again.
+    if (!state || state.intent || !COUNTED.includes(type) || consume && state.done) continue;
+    state.done = state.count >= count;
+  }
+  return record;
+}
+// @edit-end
 
 const FORCED = "$chapters";
 const noneForced = Object.freeze({});
@@ -172,6 +199,11 @@ function notifyProgressWrite(scope) {
   table.set(scope.parts.join(":"), progressRevision(scope) + 1);
 }
 
+// @edit-begin
+/** Makes everything that remembers this progress read it again. */
+export const touchProgress = scope => notifyProgressWrite(scope);
+
+// @edit-end
 // @addons-begin
 function unavailable(campaign, chapterId) {
   return Boolean(chapterId && campaign?.missingAddons?.(chapterId)?.length);

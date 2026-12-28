@@ -295,6 +295,26 @@ export function settleAdmin(player, campaign, scope, snapshot, completed, quiet)
   announceBatch(player, campaign, scope, batch, snapshot);
 }
 
+// @edit-begin
+/** Completes quests whose goals were already met when an administrator changed them, or what comes before them. */
+export function settleEdited(player, campaign, scope, snapshot = createProgressSnapshot(scope, campaign)) {
+  runSettled(player, campaign, scope, snapshot, () => {
+    for (const quest of campaign.quests) {
+      if (!quest.conditions.length || snapshot.record(quest.id).complete) continue;
+      const completed = transact(scope, campaign, quest, (record, save) => {
+        if (record.complete || !quest.conditions.every(entry => conditionState(record, entry.id).done)) return false;
+        if (progressGate(scope, campaign, quest, snapshot) !== "finish") return false;
+        record.complete = true;
+        delete record.awaitingUnlock;
+        if (!quest.rewards.length) record.claimedAt = Date.now();
+        save();
+        return true;
+      }, snapshot);
+      if (completed) afterCompletion(player, campaign, scope, quest, snapshot);
+    }
+  });
+}
+// @edit-end
 // Called only after a successful incomplete -> complete transaction. A ready
 // item-submission toast is informational and does not count as completion.
 function afterCompletion(player, campaign, scope, quest, snapshot, notifiedReady = false) {

@@ -1,7 +1,7 @@
 import { addonScript } from "../../src/export/addonRuntime";
 import ts from "typescript";
 import { expect, it } from "vitest";
-import { buildPackFiles, tameScript, toolScript, exclusiveScript } from "../../src/export/mcaddon";
+import { editScript, buildPackFiles, tameScript, toolScript, exclusiveScript } from "../../src/export/mcaddon";
 import { resolveScriptImport } from "../../src/export/selfCheck";
 import { newIdentity } from "../../src/store/progressMode";
 import { context, loadPublicFrame, loadSampleConfig, loadTemplate } from "../helpers";
@@ -57,7 +57,7 @@ it.each([
   expect(files.has(nearby)).toBe(blocks);
   expect(files.has(structures)).toBe(ruins);
   const entry = new TextDecoder().decode(files.get(root + "main.js"));
-  expect(entry).toBe(toolScript(tameScript(new TextDecoder().decode(template.get(root + "main.js")), false), false));
+  expect(entry).toBe(editScript(toolScript(tameScript(new TextDecoder().decode(template.get(root + "main.js")), false), false), false));
   expect(entry).not.toContain("playerInteractWithBlock");
   const source = new TextDecoder().decode(template.get(extended ? poll : core));
   expect(new TextDecoder().decode(files.get(poll))).toBe(exclusiveScript(addonScript(source, ruins), false));

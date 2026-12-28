@@ -13,6 +13,9 @@ import { describeBook, forgetBookUse, openSearch, tellBookUse, useWhileSneaking 
 import { ui } from "./ui/session.js";
 import { clearToastQueue, handleCustomHudBusy, initToastAdapter } from "./ui/toast.js";
 import { activeBountyCampaign, bountyBoards, bountyDeath, bountyEnabled, bountyTimerSettings, validBountyMinutes } from "./bounty/index.js";
+// @edit-begin
+import { settlePlayer } from "./edit/index.js";
+// @edit-end
 
 console.log(`BTB build ${buildId}`);
 const report = error => console.warn(`[TZGQ] ${error}`);
@@ -414,6 +417,7 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   } catch (error) {
     report(error);
   }
+  if (typeof settlePlayer === "function") settlePlayer(player); // @edit
   forPlayer(player, (campaign, scope) => inspect(player, campaign, scope, true));
 });
 

@@ -605,6 +605,8 @@ export const questConfigSchema = questConfigV1Schema.extend({
   pinActionBar: z.boolean().optional(),
   /** Exported add-ons carry a backup of the project unless this is false (docs/spec/pack-backup.md). */
   embedBackup: z.literal(false).optional(),
+  /** Administrators can change quests in the game; needs a newer Bedrock (docs/spec/ingame-editor.md). */
+  ingameEditing: z.literal(true).optional(),
   journalFlowchart: z.boolean().optional(),
   /** How much of the game shows through the quest canvas, in percent. Missing means none. */
   canvasTransparency: z.number().int().min(0).max(100).optional(),

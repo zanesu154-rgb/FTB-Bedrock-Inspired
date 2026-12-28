@@ -3,7 +3,7 @@ import { applyBookArt } from "./bookArt";
 import { isAnyOf } from "../schema/anyOf";
 import { addonScript, installAddonRuntime } from "./addonRuntime";
 import { chapterRequirements, requiresAllAddons } from "./chapterRequirements";
-import { packVersions } from "./packVersions";
+import { EDIT_SCRIPTS, packVersions } from "./packVersions";
 import { pollerPlan } from "./pollers";
 import { writeSounds, checkSounds, preserveLegacyCompletion } from "./sounds";
 import { projectKeys, resolveProjectText } from "../schema/projectText";
@@ -232,6 +232,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       .some(leaf => leaf.type === "scoreboard"))));
   const exclusive = input.config.campaigns.some(c => exclusiveGroups(c).size > 0);
   const links = hasLinks(input.config);
+  const editing = input.config.ingameEditing === true;
   const tools = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
     "when" in entry && (entry.when?.held || entry.when?.onBlock))));
   const tame = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "tame")));
@@ -253,6 +254,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     const path = pollers.outputPath(source);
     if (!path) continue;
     if (path.startsWith("Quests_BP/") || path.startsWith("Quests_RP/")) {
+      if (!editing && path.startsWith(EDIT_SCRIPTS)) continue;
       if (replaced(path) || (path === journalLicense && !journal)) continue;
       if (path.startsWith("Quests_BP/scripts/") && path.endsWith(".js")) {
         const script = decode(bytes);
@@ -290,6 +292,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         if (output.includes("@related")) output = relatedScript(output, related.length > 0);
         if (output.includes("@tame") || output.includes("@breed")) output = tameScript(output, tame, breed);
         if (output.includes("@tools")) output = toolScript(output, tools);
+        if (output.includes("@edit")) output = editScript(output, editing);
         // Keep the legacy chest slot loop byte-identical for books without decorative edges.
         if (path === "Quests_BP/scripts/ui/chestSlots.js") {
           output = output.replace(/\/\*decor\*\/(.*?)\/\*end\*\//g, decorative ? "$1" : "");
@@ -767,8 +770,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", derive, input.config.bookItem?.name);
   if (!forPreview) putText(files, SEARCH_SCRIPT, searchSource(input.config, details, stillIcons,
     gameLocales.map(locale => parseLang(decode(files.get(`Quests_RP/texts/${locale}.lang`))))));
-  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, mandatory ? packDependencies : [], hasStructures), null, 2)}\n`);
-  putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity, hasStructures), null, 2)}\n`);
+  putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, mandatory ? packDependencies : [], hasStructures, editing), null, 2)}\n`);
+  putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity, hasStructures, editing), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);
 
   const shapes = new Set<Shape>();
@@ -942,41 +945,41 @@ function decode(bytes: Uint8Array | undefined): string {
   return new TextDecoder().decode(bytes ?? new Uint8Array());
 }
 
-function versioned(identity: ExportIdentity, hasStructures: boolean) {
+function versioned(identity: ExportIdentity, hasStructures: boolean, editing: boolean) {
   return {
     name: identity.name,
     description: "Configurable quest campaigns for Minecraft Bedrock",
     version: identity.version,
-    min_engine_version: packVersions(hasStructures).engine,
+    min_engine_version: packVersions(hasStructures, editing).engine,
   };
 }
 
-function bpManifest(identity: ExportIdentity, external: PackReference[], hasStructures: boolean) {
+function bpManifest(identity: ExportIdentity, external: PackReference[], hasStructures: boolean, editing: boolean) {
   return {
     format_version: 2,
     metadata: { product_type: "addon" },
-    header: { ...versioned(identity, hasStructures), uuid: identity.bpHeader },
+    header: { ...versioned(identity, hasStructures, editing), uuid: identity.bpHeader },
     modules: [
       { type: "data", uuid: identity.bpData, version: identity.version },
       { type: "script", language: "javascript", entry: "scripts/main.js", uuid: identity.bpScript, version: identity.version },
     ],
     dependencies: [
       { uuid: identity.rpHeader, version: identity.version },
-      { module_name: "@minecraft/server", version: packVersions(hasStructures).server },
+      { module_name: "@minecraft/server", version: packVersions(hasStructures, editing).server },
       // The administrator menu (docs/spec/admin-commands.md).
-      { module_name: "@minecraft/server-ui", version: "2.0.0" },
+      { module_name: "@minecraft/server-ui", version: packVersions(hasStructures, editing).serverUi },
       ...external.flatMap(({ uuid, version }) => uuid && version && uuid !== identity.bpHeader && uuid !== identity.rpHeader
         ? [{ uuid, version }] : []),
     ],
   };
 }
 
-function rpManifest(identity: ExportIdentity, hasStructures: boolean) {
+function rpManifest(identity: ExportIdentity, hasStructures: boolean, editing: boolean) {
   return {
     format_version: 2,
     metadata: { product_type: "addon" },
     capabilities: ["pbr"],
-    header: { ...versioned(identity, hasStructures), uuid: identity.rpHeader },
+    header: { ...versioned(identity, hasStructures, editing), uuid: identity.rpHeader },
     modules: [{ type: "resources", uuid: identity.rpModule, version: identity.version }],
   };
 }
@@ -1098,6 +1101,13 @@ export function exclusiveScript(source: string, exclusive: boolean) {
   return source.replace(/^\/\/ @exclusive-begin\n([\s\S]*?)^\/\/ @exclusive-end\n/gm, exclusive ? "$1" : "")
     .replace(/\/\*@exclusive\*\/(.*?)\/\*@end\*\//g, exclusive ? "$1" : "")
     .replace(/^(.*) \/\/ @exclusive\n/gm, exclusive ? "$1\n" : "");
+}
+
+// Quests that can be changed in the game (docs/spec/ingame-editor.md).
+export function editScript(source: string, editing: boolean) {
+  return source.replace(/^\/\/ @edit-begin\n([\s\S]*?)^\/\/ @edit-end\n/gm, editing ? "$1" : "")
+    .replace(/\/\*@edit\*\/(.*?)\/\*@end\*\//g, editing ? "$1" : "")
+    .replace(/^(.*) \/\/ @edit\n/gm, editing ? "$1\n" : "");
 }
 
 // Quests shown on several pages. Books without them keep their scripts byte-identical.
