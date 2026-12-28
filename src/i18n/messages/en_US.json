@@ -2778,5 +2778,18 @@
   "ui.toast.whenFailed": "When failed",
   "ui.toast.bounty": "For this bounty only. Leave empty for the default text.",
   "ui.toast.bountyAuto": "In worlds with WUPO, its toasts are used instead and these colors have no effect.",
-  "ui.toast.bountyBa": "BedrockAdvancements shows quests only. Bounties keep the built-in BTB toast."
+  "ui.toast.bountyBa": "BedrockAdvancements shows quests only. Bounties keep the built-in BTB toast.",
+  "ui.embed.title": "Include a project backup",
+  "ui.embed.help": "Anyone who has the add-on can open and change this project in the editor.",
+  "ui.embed.size": "About {size}.",
+  "ui.embed.failed": "The project backup could not be made: {reason}. Turn off Include a project backup to export without it.",
+  "ui.embed.missing": "This add-on has no project backup.",
+  "ui.embed.large": "The project backup in this add-on is larger than 100 MB and cannot be opened.",
+  "ui.embed.found": "This add-on has a project backup",
+  "ui.embed.continue": "Keep updating this add-on",
+  "ui.embed.continueHelp": "The next export replaces the version players have and keeps their progress.",
+  "ui.embed.fresh": "Open as a new project",
+  "ui.embed.freshHelp": "The next export is a separate add-on that can be installed next to the original.",
+  "ui.embed.restored": "Project restored",
+  "ui.embed.addons": "The project uses these add-ons. Import them again to see their pictures and the rest of their items:"
 }

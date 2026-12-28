@@ -1009,6 +1009,13 @@ export async function withPackVersion(pack: PackResult, version: ExportIdentity[
   return { ...pack, files, bytes: await zipBytes(files) };
 }
 
+/** Adds one file to a finished pack. It is not part of the content that decides about a new version. */
+export async function withPackFile(pack: PackResult, path: string, text: string): Promise<PackResult> {
+  const files = new Map(pack.files);
+  putText(files, path, text);
+  return { ...pack, files, bytes: await zipBytes(files) };
+}
+
 async function zipBytes(files: Map<string, Uint8Array>): Promise<Uint8Array> {
   const zip = new JSZip();
   for (const path of [...files.keys()].sort()) {

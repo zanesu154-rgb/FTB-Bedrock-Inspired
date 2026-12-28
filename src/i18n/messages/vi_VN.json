@@ -2778,5 +2778,18 @@
   "ui.toast.whenFailed": "Khi thất bại",
   "ui.toast.bounty": "Chỉ dùng cho nhiệm vụ thưởng này. Để trống để dùng chữ mặc định.",
   "ui.toast.bountyAuto": "Nếu thế giới có WUPO thì thông báo của gói đó được dùng và màu không có tác dụng.",
-  "ui.toast.bountyBa": "BedrockAdvancements chỉ dùng cho nhiệm vụ. Nhiệm vụ thưởng vẫn dùng thông báo có sẵn của BTB."
+  "ui.toast.bountyBa": "BedrockAdvancements chỉ dùng cho nhiệm vụ. Nhiệm vụ thưởng vẫn dùng thông báo có sẵn của BTB.",
+  "ui.embed.title": "Kèm bản sao lưu dự án",
+  "ui.embed.help": "Bất kỳ ai có gói này đều có thể mở và sửa dự án trong trình chỉnh sửa.",
+  "ui.embed.size": "Khoảng {size}.",
+  "ui.embed.failed": "Không tạo được bản sao lưu dự án: {reason}. Tắt “Kèm bản sao lưu dự án” để xuất tiếp.",
+  "ui.embed.missing": "Gói này không có bản sao lưu dự án.",
+  "ui.embed.large": "Bản sao lưu dự án trong gói này lớn hơn 100 MB nên không mở được.",
+  "ui.embed.found": "Gói này có bản sao lưu dự án",
+  "ui.embed.continue": "Tiếp tục cập nhật gói này",
+  "ui.embed.continueHelp": "Lần xuất tiếp theo sẽ thay bản cũ của người chơi và giữ tiến độ.",
+  "ui.embed.fresh": "Mở thành dự án mới",
+  "ui.embed.freshHelp": "Lần xuất tiếp theo là một gói riêng, có thể cài cùng gói gốc.",
+  "ui.embed.restored": "Đã khôi phục dự án",
+  "ui.embed.addons": "Dự án dùng các gói sau. Hãy nhập lại để thấy hình ảnh và các vật phẩm khác của chúng:"
 }

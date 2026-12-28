@@ -2778,5 +2778,18 @@
   "ui.toast.whenFailed": "Ao falhar",
   "ui.toast.bounty": "Só para este contrato. Deixe vazio para usar o texto padrão.",
   "ui.toast.bountyAuto": "Em mundos com WUPO, as notificações dele são usadas e as cores não têm efeito.",
-  "ui.toast.bountyBa": "O BedrockAdvancements mostra só missões. Os contratos continuam com a notificação integrada do BTB."
+  "ui.toast.bountyBa": "O BedrockAdvancements mostra só missões. Os contratos continuam com a notificação integrada do BTB.",
+  "ui.embed.title": "Incluir um backup do projeto",
+  "ui.embed.help": "Quem tiver o add-on pode abrir e alterar este projeto no editor.",
+  "ui.embed.size": "Cerca de {size}.",
+  "ui.embed.failed": "Não foi possível criar o backup do projeto: {reason}. Desligue Incluir um backup do projeto para exportar sem ele.",
+  "ui.embed.missing": "Este add-on não tem backup do projeto.",
+  "ui.embed.large": "O backup do projeto neste add-on passa de 100 MB e não pode ser aberto.",
+  "ui.embed.found": "Este add-on tem um backup do projeto",
+  "ui.embed.continue": "Continuar atualizando este add-on",
+  "ui.embed.continueHelp": "A próxima exportação substitui a versão dos jogadores e mantém o progresso.",
+  "ui.embed.fresh": "Abrir como projeto novo",
+  "ui.embed.freshHelp": "A próxima exportação é um add-on separado, que pode ser instalado junto com o original.",
+  "ui.embed.restored": "Projeto restaurado",
+  "ui.embed.addons": "O projeto usa estes add-ons. Importe-os de novo para ver as imagens e os outros itens deles:"
 }

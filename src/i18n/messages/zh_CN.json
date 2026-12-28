@@ -2778,5 +2778,18 @@
   "ui.toast.whenFailed": "悬赏失败时",
   "ui.toast.bounty": "只改这个悬赏。留空就用默认文字。",
   "ui.toast.bountyAuto": "玩家的世界里有 WUPO 时，会改用它的弹窗，颜色不生效。",
-  "ui.toast.bountyBa": "BedrockAdvancements 只用来显示任务，悬赏仍然用 BTB 自带的弹窗。"
+  "ui.toast.bountyBa": "BedrockAdvancements 只用来显示任务，悬赏仍然用 BTB 自带的弹窗。",
+  "ui.embed.title": "附带项目备份",
+  "ui.embed.help": "拿到这个包的人，都可以用编辑器打开并修改这个项目。",
+  "ui.embed.size": "约 {size}。",
+  "ui.embed.failed": "项目备份没有生成：{reason}。取消勾选「附带项目备份」后可以继续导出。",
+  "ui.embed.missing": "这个附加包里没有项目备份。",
+  "ui.embed.large": "这个附加包里的项目备份超过 100 MB，不能打开。",
+  "ui.embed.found": "这个包里有项目备份",
+  "ui.embed.continue": "继续更新这个包",
+  "ui.embed.continueHelp": "再次导出时会替换玩家手里的旧版，进度保留。",
+  "ui.embed.fresh": "作为新项目",
+  "ui.embed.freshHelp": "再次导出时是另一个包，可以和原来的包一起安装。",
+  "ui.embed.restored": "项目已还原",
+  "ui.embed.addons": "项目用到了这些附属包。重新导入后，它们的贴图和其他物品才会显示："
 }

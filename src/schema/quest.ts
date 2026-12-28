@@ -603,6 +603,8 @@ export const questConfigSchema = questConfigV1Schema.extend({
   missingChapterPolicy: z.enum(["satisfied", "blocked"]).optional(),
   bookItem: bookItemSchema.optional(),
   pinActionBar: z.boolean().optional(),
+  /** Exported add-ons carry a backup of the project unless this is false (docs/spec/pack-backup.md). */
+  embedBackup: z.literal(false).optional(),
   journalFlowchart: z.boolean().optional(),
   /** How much of the game shows through the quest canvas, in percent. Missing means none. */
   canvasTransparency: z.number().int().min(0).max(100).optional(),
