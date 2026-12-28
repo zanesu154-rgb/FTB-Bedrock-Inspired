@@ -246,6 +246,8 @@ export type IconSequence = {
    - **BTB 自带适配器**：使用标题通道 + `CUSTOMHUD:` 共享约定（前缀 `CUSTOMHUD:tzgq_toast:`）。一条展示标题为 `"CUSTOMHUD:tzgq_toast:[s]"` 加最多 5 个槽位，每槽 71 字符：标记字母 `A`～`E` + 状态字母 `i`/`h`/`o`/`u` + 编号 `q0001` + 图标路径（64，`$` 补齐）。语言键为 `tzgq.toast.q0001`。同时显示数可配置 1～5（默认 5），超出进入每玩家队列。空槽不显示。`i` 滑入、`h` 停留、`o` 滑出、`u` 上移（各 0.5 秒）。锁存使用全局 `binding_name_override` + `visibility_changed`。发送标题前后遵守 `customhud:busy`，避免其他包的 `/title` 冲掉当前弹窗，也不冲掉别人的标题。
 
 ### 3.3 数据和编辑器入口
+> v1.17.4 起，样式和同时显示数跟项目一起保存，文字和颜色可以修改，见 [toast-editing.md](toast-editing.md)。
+
 - **导出设置（书本开关）**：
   - `completionToastEnabled`（默认 `true`）与 `toastStyle`（「完成通知样式」：`auto` 自动（默认）/ `btb` BTB 自带 / `wupo` 主包 / `ba` BedrockAdvancements）、`toastMaxVisible`（1～5，默认 5），写入 `Quests_BP/scripts/generated/settings.js`。
 - **章节属性**：
