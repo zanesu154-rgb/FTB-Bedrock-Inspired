@@ -1,0 +1,46 @@
+{
+  "version": "1.17.1",
+  "date": "2026-12-28",
+  "items": {
+    "zh_CN": [
+      "「外观」里新增「配色」：可以改连线的 5 种颜色和 8 处文字的颜色，整本任务书通用。日志皮肤不支持。",
+      "主菜单里新增「颜色代码」：列出游戏里的 § 颜色，点一下就能复制，再粘贴到标题或描述里。",
+      "编辑器预览里的 § 颜色更新为游戏 26.50 以后的颜色，换颜色后保留加粗和斜体，与游戏一致。"
+    ],
+    "en_US": [
+      "New under Appearance: Colors. Choose five colors for lines and eight for texts, for the whole book. The Journal skin does not support it.",
+      "New in the main menu: Color codes. It lists the game's § colors; press one to copy it, then paste it into a title or description.",
+      "The preview now draws § colors as the game does since 26.50, and keeps bold and italic when the color changes."
+    ],
+    "ja_JP": [
+      "「外観」に「配色」を追加しました。線の色を 5 種類、文字の色を 8 か所、クエストブック全体で変更できます。「日誌」スキンは対象外です。",
+      "メインメニューに「カラーコード」を追加しました。ゲームの § カラーが一覧表示され、押すとコピーできます。タイトルや説明に貼り付けて使います。",
+      "プレビューの § カラーをゲーム 26.50 以降の色に更新しました。色を変えても太字と斜体が残り、ゲームと同じ表示になります。"
+    ],
+    "ko_KR": [
+      "'외형'에 '색상'을 추가했습니다. 선 색 5가지와 글자 색 8곳을 퀘스트 북 전체에 맞게 바꿀 수 있습니다. ‘일지’ 스킨은 지원하지 않습니다.",
+      "메인 메뉴에 '색상 코드'를 추가했습니다. 게임의 § 색상을 보여 주며, 누르면 복사되어 제목이나 설명에 붙여 넣을 수 있습니다.",
+      "미리보기의 § 색상을 게임 26.50 이후의 색으로 바꿨습니다. 색이 바뀌어도 굵게와 기울임이 유지되어 게임과 같습니다."
+    ],
+    "vi_VN": [
+      "Thêm mục Màu sắc trong Diện mạo: chọn 5 màu cho đường nối và 8 màu cho văn bản, dùng cho cả cuốn sách. Diện mạo Nhật ký không hỗ trợ.",
+      "Thêm mục Mã màu trong menu chính: liệt kê các màu § của trò chơi. Nhấn để sao chép, rồi dán vào tiêu đề hoặc mô tả.",
+      "Bản xem trước nay hiển thị màu § như trò chơi từ bản 26.50, và giữ chữ đậm, chữ nghiêng khi đổi màu."
+    ],
+    "ru_RU": [
+      "В разделе «Внешний вид» появились «Цвета»: пять цветов для линий и восемь для текстов, сразу для всей книги. Скин «Журнал» их не поддерживает.",
+      "В главном меню появились «Коды цвета»: список цветов § из игры. Нажмите на цвет, чтобы скопировать код, и вставьте его в название или описание.",
+      "Предпросмотр показывает цвета § так, как игра начиная с версии 26.50, и сохраняет жирный шрифт и курсив при смене цвета."
+    ],
+    "fr_FR": [
+      "Nouveau dans Apparence : Couleurs. Choisissez cinq couleurs pour les liens et huit pour les textes, pour tout le livre. L’apparence Journal n’est pas concernée.",
+      "Nouveau dans le menu principal : Codes couleur. La liste des couleurs § du jeu ; appuyez pour copier un code, puis collez-le dans un titre ou une description.",
+      "L’aperçu affiche les couleurs § comme le jeu depuis la version 26.50, et garde le gras et l’italique quand la couleur change."
+    ],
+    "pt_BR": [
+      "Novo em Aparência: Cores. Escolha cinco cores para as linhas e oito para os textos, para o livro inteiro. O visual Diário não é compatível.",
+      "Novo no menu principal: Códigos de cor. Mostra as cores § do jogo; toque para copiar e cole em um título ou descrição.",
+      "A prévia agora mostra as cores § como o jogo desde a versão 26.50 e mantém negrito e itálico quando a cor muda."
+    ]
+  }
+}
