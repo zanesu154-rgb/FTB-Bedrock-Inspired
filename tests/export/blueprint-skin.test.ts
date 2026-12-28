@@ -230,6 +230,13 @@ describe("Blueprint skin", () => {
     expect(shown(card.frame_ready)).toContain("|bty:ready|");
     for (const name of ["common", "uncommon", "rare", "epic", "legend"]) expect(shown(card[`rarity_${name}`])).toContain(`|rar:${name}|`);
     expect(text).not.toContain("hanging_sign");
+    // The game shows nothing for an expression whose result begins with a digit, so times and counts are bound as they are.
+    const find = (control: UiControl, name: string): UiControl | undefined => kids(control)[name] ?? Object.values(kids(control)).map(child => find(child, name)).find(Boolean);
+    const signs = kids(find((await pack(FULL_TARGET, undefined, "adrift")).ui.bounty_signs_0, "bounty_slot_1")!);
+    for (const [refill, plain] of [[card.refill, kids(card.status_active).status_plain], [signs.refill, kids(signs.ink_dark).status_plain]]) {
+      expect(kids(refill).refill_timer.text).toBe("#hover_text");
+      expect(kids(plain).status.text).toBe("#hover_text");
+    }
     // Labels lie above the paper of their order.
     for (const [name, part] of Object.entries(kids(card.order))) if (part.type === "label") expect(part.layer, name).toBeGreaterThan(kids(card.order).paper.layer!);
   });

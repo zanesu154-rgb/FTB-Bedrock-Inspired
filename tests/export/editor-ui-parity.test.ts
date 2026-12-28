@@ -101,7 +101,7 @@ it("matches the current quest book export byte for byte", async () => {
   // Linked quests: only chest.js changes, where visibilityOn wraps questVisibility and showQuest checks the page first.
   // Only hud_screen.json changes: tzgq_toast_latch is gone and tzgq_toast_stack reads #hud_title_text_string itself.
   // Only bounty/index.js changes: its clock keeps going without the daylight cycle.
-  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"eca59bf83a95f8f9b3a4752243901c62e6c9e571ef707e740a094a6a74b2f4c6"`);
+  expect(createHash("sha256").update(bytes).digest("hex")).toMatchInlineSnapshot(`"0b9e4283501773dcbf0ad2e866e6fc117eda929a4f96aafbc2bfde6eb328602e"`);
 });
 
 it("matches the export with Release art and packs only referenced icons", async () => {
@@ -141,7 +141,7 @@ it("matches the export with Release art and packs only referenced icons", async 
   // Linked quests: only chest.js changes, where visibilityOn wraps questVisibility and showQuest checks the page first.
   // Only hud_screen.json changes: tzgq_toast_latch is gone and tzgq_toast_stack reads #hud_title_text_string itself.
   // Only bounty/index.js changes: its clock keeps going without the daylight cycle.
-  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"ec94f95e28642f1e86704ad9c437e4a68d7e3a138d722d01c426d4eb3c1ccf3c"`);
+  expect(createHash("sha256").update(result.bytes).digest("hex")).toMatchInlineSnapshot(`"1ed1f20f0768f7cf980d38246ebf4c494479ac0a1bdf36d72e79388386d6a5f1"`);
   expect(result.iconStats).toEqual({ count: 4, bytes: icon.byteLength * 4 });
   const { files, chestUi } = await buildPackFiles(input, true);
   const read = (name: string) => new TextDecoder().decode(files.get("Quests_RP/texts/" + name));

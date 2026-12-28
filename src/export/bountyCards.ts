@@ -4,10 +4,9 @@ import { blueprintTexture } from "../skin/blueprint";
 import { btbTexture } from "../skin/btb";
 import type { SkinId } from "../skin/frames";
 import { BOUNTY_FAILED_TEXTURE, bountyAssets, box, button, goalTooltip, image, keyed, label, panel, texture } from "./bountyUi";
-import { bound, offerKey, scrollBar, signsPort, slotThresholds, timeWidths, unlockKey } from "./bountySigns";
+import { bound, figures, offerKey, scrollBar, signsPort, slotThresholds, timeWidths, unlockKey, words } from "./bountySigns";
 import type { UiControl } from "./jsonUi";
 import type { LangPack } from "../schema/lang";
-import { NORMALIZED_HOVER } from "./statusBadge";
 import { TOOLTIP_MAX_WIDTH } from "./tooltipText";
 
 type Color = [number, number, number];
@@ -60,7 +59,7 @@ function card(board: BountyBoard, position: number, metadataStart: number, toolt
   const statusLine = (tone: string, state: string, color: Color): Group => ({ [`status_${tone}`]: keyed(slot, panel({
     ...box(0, 0, "100%", "100%"), layer: 5, controls: ([["plain", 5], ["badged", 5 + BADGE + 3]] as const).map(([kind, space]) => ({ [`status_${kind}`]: keyed(slot, corner(panel({
       ...box(-space, -3, "55%", 8), controls: [
-        { status: bound(status, NORMALIZED_HOVER, { ...box(0, 0, "100%", 8), color, text_alignment: "right", font_scale_factor: SMALL }) },
+        { status: (kind === "plain" ? figures : words)(status, { ...box(0, 0, "100%", 8), color, text_alignment: "right", font_scale_factor: SMALL }) },
       ],
     }), "bottom_right"), `|${kind}|`) })),
   }), `|bty:${state}|`) });
@@ -102,7 +101,7 @@ function card(board: BountyBoard, position: number, metadataStart: number, toolt
     ] }), "|barrier|") },
     { refill: keyed(slot, waiting("tzgq.ui.bounty_refilling", [
       { clock: image("textures/ui/timer", 0, 12, BADGE, BADGE, 5) },
-      { refill_timer: bound(status, NORMALIZED_HOVER, { ...box(BADGE + 3, 12, `100% - ${BADGE + 3}px`, 8), color: grey, text_alignment: "left", font_scale_factor: SMALL }) },
+      { refill_timer: figures(status, { ...box(BADGE + 3, 12, `100% - ${BADGE + 3}px`, 8), color: grey, text_alignment: "left", font_scale_factor: SMALL }) },
     ]), "|slot_empty|") },
     ...(threshold === undefined ? [] : [{ reputation_locked: keyed(slot, waiting("tzgq.ui.locked", [
       { need: small({ ...label(unlockKey(threshold), 0, 12, "100%"), size: ["100%", 8] }) },

@@ -1013,7 +1013,7 @@ function pinHeader(campaign: string, pages: BuiltPage[], start: number, foregrou
                   { icon: resolveIconControl(foreground(quest.icon, campaign + "/" + quest.id), box([3, 1], [13, 13], 3), strips, animations) },
                   { caption: label(quest.titleKey, [21, 2], [146, 12]) },
                   { progress: { ...label("#text", [168, 2], [65, 12], true), localize: false, collection_index: slot,
-                    bindings: [hover, bind(subtractAll(normalized, `'${tag}'`), "#text")] } },
+                    bindings: [hover, bind(subtractAll("#hover_text", `'${tag}'`), "#text")] } },
                 ],
               };
               return { [`pin_target_${index}`]: content };
