@@ -54,6 +54,18 @@ world.afterEvents.worldLoad.subscribe(() => {
   log(`${count} edited quests loaded`);
 });
 
+/** Item names take 255 bytes, and a Chinese character or a font picture takes three of them. */
+function fit(value) {
+  let used = 0, out = "";
+  for (const char of value) {
+    const code = char.codePointAt(0);
+    used += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+    if (used > 255) return out;
+    out += char;
+  }
+  return out;
+}
+
 /** Puts the new texts into free slots of the quest details. */
 export function decorateDetail(view) {
   const { detail, campaign, player } = view;
@@ -75,13 +87,14 @@ export function decorateDetail(view) {
   const words = { collect: "收集", break_block: "破坏", kill: "击杀" };
   slots[32] = { text: `§r1. ${words[type]} ${count} x §e%${nameKey(type, target)}§r` };
   slots[34] = { text: "§r2.", lore: [{ translate: "tzgq.edit." + type, with: { rawtext: [{ text: String(count) }, tr(nameKey(type, target))] } }] };
-  slots[35] = { text: "§r" + picture(16, 5, 0xe200) };
-  slots[12] = { text: "§r" + picture(16, 5, 0xed00) };
+  slots[35] = { text: "§r" + picture(16, 4, 0xe200) };
+  slots[12] = { text: "§r" + picture(16, 4, 0xed00) };
   slots[33] = { text: iconOf("collect", patch.reward.target) };
   slots[36] = { text: "§r" + patch.reward.count };
   slots[31] = { ...slots[31], text: "§r" + slots[31].text };
   // Tags of their own: the exported pictures and buttons wait for the plain ones.
   for (const index of [5, 11]) if (slots[index]) slots[index].text = slots[index].text.replace("|", "|e_");
+  for (const index of [10, 12, 16, 22, 28, 32, 33, 34, 35, 36]) if (slots[index]) slots[index].text = fit(slots[index].text);
   for (const index of [17, 23]) slots[index] = slots[index]?.action ? { ...slots[index], text: "|e_press|" } : { text: "|e_hover|" };
 }
 

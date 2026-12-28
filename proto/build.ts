@@ -58,14 +58,15 @@ for (const path of ["Quests_BP/manifest.json", "Quests_RP/manifest.json"]) {
 for (const path of built.keys()) if (/^Quests_RP\/texts\/\w+\.lang$/.test(path)) built.set(path, encode(`${text(path).trimEnd()}\ntzgq.ui.edit=编辑\ntzgq.edit.collect=收集 %1 x §e%2§r\ntzgq.edit.break_block=破坏 %1 x §e%2§r\ntzgq.edit.kill=击杀 %1 x §e%2§r\ntzgq.edit.reward=奖励 %1 x §e%2§r\n`));
 /** Two font pages: every byte as eight dots, and the markers at both ends of a row. */
 const page = (draw: (code: number, x: number, y: number) => number[] | undefined) => {
-  const rgba = new Uint8Array(256 * 256 * 4);
-  for (let code = 0; code < 256; code++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+  // Eight pixels are as tall as the letters. Sixteen would run into the next line.
+  const rgba = new Uint8Array(128 * 128 * 4);
+  for (let code = 0; code < 256; code++) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
     const color = draw(code, x, y);
-    if (color) rgba.set([...color, 255], (((code >> 4) * 16 + y) * 256 + (code & 15) * 16 + x) * 4);
+    if (color) rgba.set([...color, 255], (((code >> 4) * 8 + y) * 128 + (code & 15) * 8 + x) * 4);
   }
-  return new Uint8Array(encodePNG(rgba, 256, 256));
+  return new Uint8Array(encodePNG(rgba, 128, 128));
 };
-for (const name of ["ED", "E2"]) built.set(`Quests_RP/font/glyph_${name}.png`, page((code, x, y) => code >> ((y >> 2) * 2 + (x >> 3)) & 1 ? [255, 255, 255] : [0, 0, 0]));
+for (const name of ["ED", "E2"]) built.set(`Quests_RP/font/glyph_${name}.png`, page((code, x, y) => code >> ((y >> 1) * 2 + (x >> 2)) & 1 ? [255, 255, 255] : [0, 0, 0]));
 for (const name of ["EE", "E3"]) built.set(`Quests_RP/font/glyph_${name}.png`, page(code => code === 0 ? [255, 0, 0] : code === 1 ? [0, 0, 255] : undefined));
 
 const zip = new JSZip();
