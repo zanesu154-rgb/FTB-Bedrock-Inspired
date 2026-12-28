@@ -24,6 +24,9 @@ const identity = z.object({
   bpScript: uuid,
   rpHeader: uuid,
   rpModule: uuid,
+  // Written since a project remembers its last export.
+  rpTarget: z.enum(["full", "desktop", "phone", "custom"]).optional(),
+  contentHash: z.string().optional(),
 }).strict().refine((value) => new Set([value.bpHeader, value.bpData, value.bpScript, value.rpHeader, value.rpModule]).size === 5, () => ({ message: uiText("error.backup.117") }));
 
 const selection = z.discriminatedUnion("kind", [

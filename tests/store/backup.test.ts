@@ -12,7 +12,9 @@ it("round-trips the complete backup and leaves the database intact when import f
   await useEditor.getState().createProject();
   const editor = useEditor.getState();
   const originalId = editor.projectId!;
-  const identity = { ...newIdentity("任务包"), version: [2, 3, 4] as [number, number, number] };
+  const identity = { ...newIdentity("任务包"), version: [2, 3, 4] as [number, number, number],
+    // Every exported project has these two as well.
+    rpTarget: "full" as const, contentHash: "1a2b3c4d" };
   const png = new Uint8Array(encodePNG(new Uint8Array([20, 40, 60, 255]), 1, 1));
   useEditor.setState({ skinOverrides: { custom_icon: "assets/test.png" } });
   await editor.importBlobs([{ logicalId: "assets/test.png", blob: new Blob([png], { type: "image/png" }) }]);
