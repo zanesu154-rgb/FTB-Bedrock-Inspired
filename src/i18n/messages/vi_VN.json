@@ -2770,5 +2770,13 @@
   "ui.toast.other": "Gói kia quyết định giao diện của thông báo này. Ở đây chỉ đổi được chữ.",
   "ui.toast.ba": "BedrockAdvancements chỉ có một dòng thứ nhất cho cả cuốn sách nên không thể đổi theo từng nhiệm vụ.",
   "ui.toast.off": "Chương này đã tắt thông báo hoàn thành nên nhiệm vụ này không hiện thông báo.",
-  "ui.toast.faint": "Gần với màu chữ, có thể khó đọc"
+  "ui.toast.faint": "Gần với màu chữ, có thể khó đọc",
+  "ui.shape.only": "Chỉ đổi hình dạng, giữ nguyên kích thước.",
+  "ui.preset.both": "Đổi cả hình dạng và kích thước.",
+  "ui.toast.bountyTitle": "Thông báo nhanh",
+  "ui.toast.whenComplete": "Khi hoàn thành",
+  "ui.toast.whenFailed": "Khi thất bại",
+  "ui.toast.bounty": "Chỉ dùng cho nhiệm vụ thưởng này. Để trống để dùng chữ mặc định.",
+  "ui.toast.bountyAuto": "Nếu thế giới có WUPO thì thông báo của gói đó được dùng và màu không có tác dụng.",
+  "ui.toast.bountyBa": "BedrockAdvancements chỉ dùng cho nhiệm vụ. Nhiệm vụ thưởng vẫn dùng thông báo có sẵn của BTB."
 }

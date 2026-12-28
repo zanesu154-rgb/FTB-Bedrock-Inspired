@@ -168,7 +168,7 @@ function use(open: (player: Any, campaigns: unknown, choose: (...args: any[]) =>
   const setActionBar = vi.fn();
   const player: Any = { id: "p", isValid: true, isSneaking: false, selectedSlotIndex: 2, sendMessage: vi.fn(), onScreenDisplay: { setActionBar },
     getDynamicProperty: (key: string) => properties.get(key), setDynamicProperty: (key: string, value: unknown) => properties.set(key, value) };
-  const said = () => player.sendMessage.mock.calls.map(([message]: Any[]) => message.translate.replace("tzgq.ui.", ""));
+  const said = () => player.sendMessage.mock.calls.map(([message]: Any[]) => (message.rawtext?.[1] ?? message).translate.replace("tzgq.ui.", ""));
   const bar = () => setActionBar.mock.calls.map(([message]) => message.translate.replace("tzgq.ui.", ""));
   return { api, system, pass, openSearchForm, pin, player, bag, said, bar };
 }
@@ -181,7 +181,8 @@ it("explains the book once, in three lines, after the player has loaded", () => 
   expect(said()).toEqual([]);
   pass(60);
   expect(said()).toEqual(["book_given_bag", "book_how_open", "book_how_search"]);
-  expect(player.sendMessage.mock.calls[0][0].with).toEqual({ rawtext: [{ translate: "tzgq.ui.book" }] });
+  expect(player.sendMessage.mock.calls.map(([message]: Any[]) => message.rawtext[0].text)).toEqual(["[BTB] ", "[BTB] ", "[BTB] "]);
+  expect(player.sendMessage.mock.calls[0][0].rawtext[1].with).toEqual({ rawtext: [{ translate: "tzgq.ui.book" }] });
   api.bookHeld(player, bag, false);
   api.tellBookUse(player);
   pass(60);

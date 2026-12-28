@@ -469,7 +469,8 @@ function sendBtbToast(player, entry) {
   return true;
 }
 
-export function notify(player, { icon, titleKey, toastId, headingKey, muteSound = false }) {
+/** `bounty`: BedrockAdvancements has one first line for the whole book, which says a quest was completed, so bounties keep the toast of BTB there. */
+export function notify(player, { icon, titleKey, toastId, headingKey, muteSound = false, bounty = false }) {
   if (!player?.isValid || !titleKey) return false;
   const entry = {
     icon: icon || TOAST_DEFAULT_ICON,
@@ -482,7 +483,7 @@ export function notify(player, { icon, titleKey, toastId, headingKey, muteSound 
     if (sendWupoToast(player, entry)) return true;
     return sendBtbToast(player, entry);
   }
-  if (adapter === "ba" && !headingKey) {
+  if (adapter === "ba" && !bounty) {
     if (sendBaToast(player, entry)) return true;
     return sendBtbToast(player, entry);
   }

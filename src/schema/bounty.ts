@@ -29,6 +29,7 @@ export function bountyQuest(bounty: Bounty): Quest {
     titleKey: bounty.titleKey, descriptionKey: bounty.descriptionKey, icon: bounty.icon,
     shape: "square", deps: [], conditions: bounty.conditions, rewards: bounty.rewards,
     ...(bounty.recipes ? { recipes: bounty.recipes } : {}),
+    ...(bounty.toast ? { toast: bounty.toast } : {}),
   };
 }
 

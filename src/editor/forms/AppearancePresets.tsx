@@ -28,6 +28,7 @@ export function AppearancePresets({ quest }: { quest?: Quest }) {
       <MiddleSelect value={chosen} onChange={event => { setChosen(event.target.value); setRenaming(null); }}>
         {presets.map((preset, i) => <option key={i} value={i}>{i < builtIn.length ? uiText(preset.name) : preset.name} · {preset.frameSize}</option>)}
       </MiddleSelect>
+      <small className="field-hint">{uiText("ui.preset.both")}</small>
     </label>
     <div className="quest-actions">
       <button type="button" className="ghost" onClick={() => apply(selected)}>{uiText("ui.applyPreset")}</button>

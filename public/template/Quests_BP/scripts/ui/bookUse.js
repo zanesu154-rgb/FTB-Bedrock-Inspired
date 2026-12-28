@@ -72,9 +72,10 @@ export function tellBookUse(player, where) {
   system.runTimeout(() => {
     state.telling = false;
     if (!player.isValid) return;
-    player.sendMessage(naming(where ? "book_given_" + where : "book_how", BOOK_NAME));
-    player.sendMessage(ui("book_how_open"));
-    player.sendMessage(ui("book_how_search"));
+    // The prefix says which add-on is speaking.
+    for (const line of [naming(where ? "book_given_" + where : "book_how", BOOK_NAME), ui("book_how_open"), ui("book_how_search")]) {
+      player.sendMessage({ rawtext: [{ text: "[BTB] " }, line] });
+    }
     player.setDynamicProperty(TOLD, true);
     state.told = true;
   }, TELL_TICKS);

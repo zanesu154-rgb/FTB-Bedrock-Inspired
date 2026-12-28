@@ -2770,5 +2770,13 @@
   "ui.toast.other": "この通知の見た目は相手のパックが決めます。ここで変えられるのは文字だけです。",
   "ui.toast.ba": "BedrockAdvancements の1行目はブック全体で1つだけなので、クエストごとには変えられません。",
   "ui.toast.off": "この章では完了通知がオフなので、このクエストの通知は表示されません。",
-  "ui.toast.faint": "文字に近い色で、読みにくいかもしれません"
+  "ui.toast.faint": "文字に近い色で、読みにくいかもしれません",
+  "ui.shape.only": "形だけを変え、大きさはそのままです。",
+  "ui.preset.both": "形と大きさを一緒に変えます。",
+  "ui.toast.bountyTitle": "通知",
+  "ui.toast.whenComplete": "完了したとき",
+  "ui.toast.whenFailed": "失敗したとき",
+  "ui.toast.bounty": "この懸賞だけに使われます。空にすると既定の文字になります。",
+  "ui.toast.bountyAuto": "ワールドに WUPO があるときはその通知が使われ、色は反映されません。",
+  "ui.toast.bountyBa": "BedrockAdvancements はクエストだけに使われ、懸賞には BTB 内蔵の通知が使われます。"
 }

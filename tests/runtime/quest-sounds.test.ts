@@ -198,3 +198,16 @@ it.each([[undefined, "tzgq.ui.toast_complete", "one"], [{ headingKey: "own.h" },
     const { rawtext } = h.player.sendMessage.mock.calls.at(-1)![0];
     expect(rawtext.flatMap((part: { translate?: string }) => part.translate ?? [])).toEqual([heading, name]);
   });
+
+it("keeps the BedrockAdvancements toast for a quest with its own first line, and the one of BTB for bounties", () => {
+  const quest = setup(sounds, "ba"), plain = setup(sounds, "ba"), bounty = setup(sounds, "ba");
+  quest.first.toast = { headingKey: "own.h", nameKey: "own.n" };
+  quest.submit();
+  plain.submit();
+  const titles = (h: ReturnType<typeof setup>) => h.player.onScreenDisplay.setTitle.mock.calls.map(([title]) => String(title));
+  expect(titles(quest)[0]).toContain("own.n");
+  expect(titles(quest)[0].slice(0, 20)).toBe(titles(plain)[0].slice(0, 20));
+  expect(titles(quest)[0]).not.toContain("tzgq_toast");
+  bounty.toast.notify(bounty.player, { titleKey: "t", headingKey: "tzgq.ui.bounty_complete", toastId: "b0001", bounty: true });
+  expect(titles(bounty)[0]).toContain("CUSTOMHUD:tzgq_toast:");
+});

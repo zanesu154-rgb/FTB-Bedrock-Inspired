@@ -6,9 +6,9 @@ import { encodePNG } from "../export/png";
 import { TOAST_ICON, TOAST_LINES, TOAST_SIZE } from "../export/toastUi";
 import type { LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
-import type { Quest } from "../schema/quest";
-import { TOAST_DEFAULTS, hardToReadToast, toastFrame, type ToastColor, type ToastStyle } from "../skin/toast";
-import { useEditor } from "../store/editorStore";
+import type { Bounty, Quest } from "../schema/quest";
+import { TOAST_DEFAULTS, hardToReadToast, toastFrame, type QuestToast, type ToastColor, type ToastStyle } from "../skin/toast";
+import { useEditor, type ToastOwner } from "../store/editorStore";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { uiText } from "../ui/siteLanguage";
 import { ColorField } from "./BookColorsCard";
@@ -19,35 +19,77 @@ import { editorArtwork, useReleaseArt } from "./releaseArt";
 type Line = "heading" | "name";
 type Part = Line | "frame";
 
+/** A quest, or one of the two toasts of a bounty. */
+type Subject = { id: string; icon: string; titleKey: string; of: ToastOwner; toast?: QuestToast };
+const questSubject = (quest: Quest): Subject => ({ ...quest, of: "quest" });
+const bountySubject = (offer: Bounty, of: "toast" | "failToast"): Subject => ({ id: offer.id, icon: offer.icon, titleKey: offer.titleKey, of, toast: offer[of] });
+
 const keyOf = { heading: "headingKey", name: "nameKey" } as const;
-const defaultText = (line: Line, quest: Quest, lang: LangPack, locale: SiteLocale) =>
-  line === "heading" ? message(locale, "tzgq.ui.toast_complete") : resolveProjectText(lang, locale, quest.titleKey).value || quest.id;
-const lineText = (line: Line, quest: Quest, lang: LangPack, locale: SiteLocale) => {
-  const key = quest.toast?.[keyOf[line]];
-  return key && resolveProjectText(lang, locale, key).value || defaultText(line, quest, lang, locale);
+const headings: Record<ToastOwner, string> = { quest: "tzgq.ui.toast_complete", toast: "tzgq.ui.bounty_complete", failToast: "tzgq.ui.bounty_failed" };
+const defaultText = (line: Line, subject: Subject, lang: LangPack, locale: SiteLocale) =>
+  line === "heading" ? message(locale, headings[subject.of]) : resolveProjectText(lang, locale, subject.titleKey).value || subject.id;
+const lineText = (line: Line, subject: Subject, lang: LangPack, locale: SiteLocale) => {
+  const key = subject.toast?.[keyOf[line]];
+  return key && resolveProjectText(lang, locale, key).value || defaultText(line, subject, lang, locale);
 };
 
+const summary = (subjects: Subject[], lang: LangPack, locale: SiteLocale) => {
+  const own = subjects.flatMap(subject => (["heading", "name"] as const).filter(line => subject.toast?.[keyOf[line]])
+    .map(line => lineText(line, subject, lang, locale)));
+  return own.length ? own.join(" · ") : uiText("ui.toast.default");
+};
 /** What the closed section says: the quest's own words, if it has any. */
-export function toastSummary(quest: Quest, lang: LangPack, locale: SiteLocale) {
-  const own = (["heading", "name"] as const).filter(line => quest.toast?.[keyOf[line]]);
-  return own.length ? own.map(line => lineText(line, quest, lang, locale)).join(" · ") : uiText("ui.toast.default");
-}
+export const toastSummary = (quest: Quest, lang: LangPack, locale: SiteLocale) => summary([questSubject(quest)], lang, locale);
+export const bountyToastSummary = (offer: Bounty, lang: LangPack, locale: SiteLocale) =>
+  summary([bountySubject(offer, "toast"), bountySubject(offer, "failToast")], lang, locale);
 
 /** The completion toast of a quest, drawn as in the game and edited by clicking on it (docs/spec/toast-editing.md §4). */
 export function ToastCard({ quest }: { quest: Quest }) {
-  const book = useEditor(state => state.config.toast);
-  const setToast = useEditor(state => state.setToast);
   const silent = useEditor(state => state.config.campaigns.find(entry => entry.id === state.campaignId)
     ?.chapters.find(chapter => chapter.id === quest.chapterId)?.completionToast === "off");
-  const style: ToastStyle = book?.style ?? "auto";
   return <div className="toast-card">
     {silent && <p className="field-hint" role="status">{uiText("ui.toast.off")}</p>}
-    {style === "auto" || style === "btb" ? <ToastEditor key={quest.id} quest={quest} /> : <>
-      <p className="field-hint">{uiText("ui.toast.other")}</p>
-      {style === "wupo" && <LineField line="heading" quest={quest} />}
-      <LineField line="name" quest={quest} />
-      {style === "ba" && <p className="field-hint">{uiText("ui.toast.ba")}</p>}
-    </>}
+    <ToastTexts subject={questSubject(quest)} />
+    <BookToasts />
+  </div>;
+}
+
+/** The two toasts of a bounty (docs/spec/bounty-toast.md §4). */
+export function BountyToastCard({ offer }: { offer: Bounty }) {
+  const [of, setOf] = useState<"toast" | "failToast">("toast");
+  return <div className="toast-card">
+    <div className="segments" role="group" aria-label={uiText("ui.toast.bountyTitle")}>
+      {(["toast", "failToast"] as const).map(value => <button type="button" key={value} aria-pressed={of === value} onClick={() => setOf(value)}>
+        {uiText(value === "toast" ? "ui.toast.whenComplete" : "ui.toast.whenFailed")}</button>)}
+    </div>
+    <ToastTexts subject={bountySubject(offer, of)} />
+    <BookToasts bounty />
+  </div>;
+}
+
+function ToastTexts({ subject }: { subject: Subject }) {
+  const style = useEditor(state => state.config.toast?.style) ?? "auto";
+  // Bounties keep the toast of BTB next to BedrockAdvancements.
+  const drawn = style === "auto" || style === "btb" || style === "ba" && subject.of !== "quest";
+  const key = `${subject.of}/${subject.id}`;
+  if (drawn) return <>
+    <ToastEditor key={key} subject={subject} />
+    {style === "ba" && <p className="field-hint">{uiText("ui.toast.bountyBa")}</p>}
+  </>;
+  return <>
+    <p className="field-hint">{uiText("ui.toast.other")}</p>
+    {style === "wupo" && <LineField key={`${key}/heading`} line="heading" subject={subject} />}
+    <LineField key={`${key}/name`} line="name" subject={subject} />
+    {style === "ba" && <p className="field-hint">{uiText("ui.toast.ba")}</p>}
+  </>;
+}
+
+/** What all toasts of the book share. */
+function BookToasts({ bounty }: { bounty?: boolean }) {
+  const book = useEditor(state => state.config.toast);
+  const setToast = useEditor(state => state.setToast);
+  const style: ToastStyle = book?.style ?? "auto";
+  return <>
     <h3 className="quest-options-title">{uiText("ui.toast.book")}</h3>
     <label className="field">{uiText("ui.completionToastStyle")}
       <MiddleSelect aria-label={uiText("ui.completionToastStyle")} value={style} onChange={event => setToast({ style: event.target.value as ToastStyle })}>
@@ -56,7 +98,7 @@ export function ToastCard({ quest }: { quest: Quest }) {
         <option value="wupo">{uiText("ui.mainPackWUPO")}</option>
         <option value="ba">BedrockAdvancements</option>
       </MiddleSelect>
-      {style === "auto" && <small className="field-hint">{uiText("ui.toast.auto")}</small>}
+      {style === "auto" && <small className="field-hint">{uiText(bounty ? "ui.toast.bountyAuto" : "ui.toast.auto")}</small>}
     </label>
     <label className="field">{uiText("ui.maxVisibleToasts")}
       <MiddleSelect aria-label={uiText("ui.maxVisibleToasts")} value={book?.maxVisible ?? TOAST_MAX_VISIBLE_DEFAULT}
@@ -66,10 +108,10 @@ export function ToastCard({ quest }: { quest: Quest }) {
       </MiddleSelect>
       <small className="field-hint">{uiText("ui.upTo5ExtraToastsWaitInQueue")}</small>
     </label>
-  </div>;
+  </>;
 }
 
-function ToastEditor({ quest }: { quest: Quest }) {
+function ToastEditor({ subject }: { subject: Subject }) {
   const saved = useEditor(state => state.config.toast?.colors);
   const save = useEditor(state => state.setToastColor);
   const locale = useEditor(state => state.locale);
@@ -92,7 +134,7 @@ function ToastEditor({ quest }: { quest: Quest }) {
   }, [open]);
   const color = (name: ToastColor) => draft[name] ?? saved?.[name] ?? TOAST_DEFAULTS[name];
   const toggle = (part: Part) => setOpen(current => current === part ? undefined : part);
-  const icon = editorArtwork(quest.icon, icons, release, uploaded);
+  const icon = editorArtwork(subject.icon, icons, release, uploaded);
   // The same picture as in the pack, stretched the same way.
   const border = color("border"), background = color("background");
   const frame = useMemo(() => "data:image/png;base64," + btoa(String.fromCharCode(...encodePNG(toastFrame(border, background), 16, 16))), [border, background]);
@@ -111,7 +153,7 @@ function ToastEditor({ quest }: { quest: Quest }) {
           return <button key={line} type="button" className="toast-line" data-part={line} aria-expanded={open === line}
             aria-label={uiText(`ui.toast.${line}`)} title={uiText(`ui.toast.${line}`)} onClick={() => toggle(line)}
             style={{ ...place(at.x, at.y, at.width, at.height), color: color(line), "--scale": at.scale } as CSSProperties}>
-            <span><span><McText text={lineText(line, quest, lang, locale)} /></span></span>
+            <span><span><McText text={lineText(line, subject, lang, locale)} /></span></span>
           </button>;
         })}
         <button type="button" className="toast-back" data-part="frame" aria-expanded={open === "frame"}
@@ -119,20 +161,20 @@ function ToastEditor({ quest }: { quest: Quest }) {
       </div>
     </div>
     {!open ? <p className="field-hint">{uiText("ui.toast.pick")}</p> : <div className="toast-options" data-open={open}>
-      {open === "frame" ? <>{row("border")}{row("background")}</> : <><LineField key={open} line={open} quest={quest} />{row(open)}</>}
+      {open === "frame" ? <>{row("border")}{row("background")}</> : <><LineField key={open} line={open} subject={subject} />{row(open)}</>}
       <small className="field-hint">{uiText("ui.toast.shared")}</small>
     </div>}
   </div>;
 }
 
-/** Text of one line. It belongs to this quest only; an empty one shows the default. */
-function LineField({ line, quest }: { line: Line; quest: Quest }) {
+/** Text of one line. It belongs to this quest or bounty only; an empty one shows the default. */
+function LineField({ line, subject }: { line: Line; subject: Subject }) {
   const locale = useEditor(state => state.locale);
   const lang = useEditor(state => state.lang);
   const save = useEditor(state => state.setToastText);
-  return <Field key={`${quest.id}/${locale}`} label={uiText(`ui.toast.${line}`)} hint={uiText("ui.toast.quest")} debounce={500}
-    {...projectField(lang, locale, quest.toast?.[keyOf[line]], defaultText(line, quest, lang, locale))}
-    onCommit={value => save(quest.id, keyOf[line], value)} />;
+  return <Field key={`${subject.id}/${locale}`} label={uiText(`ui.toast.${line}`)} hint={uiText(subject.of === "quest" ? "ui.toast.quest" : "ui.toast.bounty")} debounce={500}
+    {...projectField(lang, locale, subject.toast?.[keyOf[line]], defaultText(line, subject, lang, locale))}
+    onCommit={value => save(subject.id, keyOf[line], value, subject.of)} />;
 }
 
 const unit = (value: number) => `calc(${value} * var(--unit))`;

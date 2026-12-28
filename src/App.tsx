@@ -66,7 +66,7 @@ import { conditionSummary, listSummary, resourceName, rewardSummary } from "./ed
 import { Dependencies } from "./editor/forms/Dependencies";
 import { exclusivePeers } from "./schema/exclusive";
 import { ExclusiveGroup } from "./editor/forms/ExclusiveGroup";
-import { Appearance, IconField, IconGrid, IconUpload, missingIconWarning, shapeLabels } from "./editor/forms/Appearance";
+import { Appearance, IconField, IconGrid, IconUpload, ShapePicker, missingIconWarning, shapeLabels } from "./editor/forms/Appearance";
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { RecipeList, useQuestRecipes } from "./editor/RecipeDialog";
@@ -1616,6 +1616,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
         </label>)}
       </fieldset>)}
     </>}
+    <MultiShape ids={selection.ids} />
     <AppearancePresets />
     {([["y", false, "ui.alignHorizontally"], ["x", false, "ui.alignVertically"], ["x", true, "ui.distributeHorizontally"], ["y", true, "ui.distributeVertically"]] as const)
       .map(([axis, distribute, label]) => <button key={label} className="ghost" onClick={() => {
@@ -1911,6 +1912,18 @@ function LockedProgressHint({ campaign }: { campaign: Campaign }) {
     if (key) localStorage.setItem(key, "1");
     setOpen(false);
   }}>{uiText("ui.close")}</button></p>;
+}
+
+/** Changes the shape of the selected quests on this page and keeps their sizes. */
+function MultiShape({ ids }: { ids: string[] }) {
+  const state = useEditor();
+  const campaign = state.config.campaigns.find(entry => entry.id === state.campaignId);
+  const used = new Set(campaign ? pageNodes(campaign, state.chapterId, state.pageId).filter(node => ids.includes(node.id)).map(questShape) : []);
+  return <div className="multi-shape">
+    <h3 className="quest-options-title">{uiText("ui.shape")}</h3>
+    <ShapePicker value={used.size === 1 ? [...used][0] : undefined} choose={shape => state.applyAppearancePreset({ shape })} />
+    <small className="field-hint">{uiText("ui.shape.only")}</small>
+  </div>;
 }
 
 function SectionSummary({ label, value }: { label: string; value: string }) {

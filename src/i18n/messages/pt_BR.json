@@ -2770,5 +2770,13 @@
   "ui.toast.other": "O outro pacote decide a aparência desta notificação. Aqui só dá para mudar o texto.",
   "ui.toast.ba": "O BedrockAdvancements tem uma única primeira linha para o livro inteiro, por isso ela não muda por missão.",
   "ui.toast.off": "Os avisos de conclusão estão desligados neste capítulo, então esta missão não mostra notificação.",
-  "ui.toast.faint": "Próxima da cor do texto; pode ficar difícil de ler"
+  "ui.toast.faint": "Próxima da cor do texto; pode ficar difícil de ler",
+  "ui.shape.only": "Muda a forma e mantém o tamanho.",
+  "ui.preset.both": "Muda a forma e o tamanho juntos.",
+  "ui.toast.bountyTitle": "Notificações",
+  "ui.toast.whenComplete": "Ao concluir",
+  "ui.toast.whenFailed": "Ao falhar",
+  "ui.toast.bounty": "Só para este contrato. Deixe vazio para usar o texto padrão.",
+  "ui.toast.bountyAuto": "Em mundos com WUPO, as notificações dele são usadas e as cores não têm efeito.",
+  "ui.toast.bountyBa": "O BedrockAdvancements mostra só missões. Os contratos continuam com a notificação integrada do BTB."
 }
