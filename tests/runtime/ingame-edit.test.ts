@@ -5,7 +5,7 @@ type Any = Record<string, any>;
 const kill = (count = 3, entityId = "minecraft:zombie") => ({ id: "c", type: "kill", entityId, count });
 const bread = { id: "r", type: "item", itemId: "minecraft:bread", count: 1 };
 
-function setup(quests: Any[], { chapters = [{ id: "ch", order: 1 }], shared = new Map<string, unknown>(), build = "b1", mode = "solo", campaign: extra = {} }: Any = {}): Any {
+function setup(quests: Any[], { chapters = [{ id: "ch", order: 1 }], shared = new Map<string, unknown>(), build = "b1", mode = "solo", campaign: extra = {} }: Any = {}): Any & { edit(admin: any, id: string, change: (draft: Any) => void): string[] } {
   const players: any[] = [];
   const property = (map: Map<string, unknown>) => ({
     getDynamicProperty: (key: string) => map.get(key),
