@@ -6,7 +6,7 @@ BTB is a browser-based quest editor for Minecraft Bedrock Edition, inspired by F
 
 **[Open the editor](https://beatthebedrock.com/)** · [Changelog](CHANGELOG.md)
 
-Current version: **v1.17.3**. In-game editing is planned for v2.0.0.
+Current version: **v1.17.4**. In-game editing is planned for v2.0.0.
 
 ## Features
 

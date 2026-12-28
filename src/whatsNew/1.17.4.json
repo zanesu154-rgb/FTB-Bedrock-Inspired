@@ -1,0 +1,46 @@
+{
+  "version": "1.17.4",
+  "date": "2026-12-28",
+  "items": {
+    "zh_CN": [
+      "新增「完成弹窗」编辑：选中任务，在「属性」里的预览图上点文字、边框或底色就能修改。文字按任务写，留空用默认的；颜色整本书一起变。",
+      "「弹窗样式」和「同时显示的通知数」从导出窗口挪到这里，并跟项目一起保存。WUPO 和 BedrockAdvancements 的弹窗只能改文字。",
+      "弹窗的两行文字更大，上下留白一致。重新导出后生效。"
+    ],
+    "en_US": [
+      "New: edit the completion toast. Select a quest and click a text, the border or the background in the preview under Properties. Texts belong to the quest, and empty ones use the default; colors change for the whole book.",
+      "Completion toast style and Max visible toasts moved here from the export window and are saved with the project. For WUPO and BedrockAdvancements toasts, only the text can be changed.",
+      "Both lines of the toast are larger and evenly spaced. Export again to get this."
+    ],
+    "ja_JP": [
+      "新機能「完了通知」の編集：クエストを選び、「プロパティ」のプレビューで文字、枠、背景をクリックすると変更できます。文字はクエストごとで、空にすると既定の文字になります。色はクエストブック全体で変わります。",
+      "「完了通知のスタイル」と「同時表示する通知の上限」はエクスポート画面からここに移り、プロジェクトと一緒に保存されます。WUPO と BedrockAdvancements の通知は文字だけ変更できます。",
+      "通知の2行の文字が大きくなり、上下の余白もそろいました。もう一度エクスポートすると反映されます。"
+    ],
+    "ko_KR": [
+      "새 기능 '완료 팝업 알림' 편집: 퀘스트를 선택하고 '속성'의 미리보기에서 글자, 테두리, 배경을 누르면 바꿀 수 있습니다. 글자는 퀘스트마다 따로 쓰고 비워 두면 기본 글자를 씁니다. 색은 퀘스트 북 전체에서 바뀝니다.",
+      "'완료 팝업 알림 스타일'과 '동시에 표시할 최대 알림 수'가 내보내기 창에서 이곳으로 옮겨졌고 프로젝트와 함께 저장됩니다. WUPO와 BedrockAdvancements 알림은 글자만 바꿀 수 있습니다.",
+      "알림의 두 줄 글자가 커지고 위아래 여백이 같아졌습니다. 다시 내보내면 적용됩니다."
+    ],
+    "vi_VN": [
+      "Mới: chỉnh sửa thông báo khi hoàn thành. Chọn một nhiệm vụ rồi nhấp vào chữ, viền hoặc nền trong hình xem trước ở mục Thuộc tính. Chữ viết riêng cho từng nhiệm vụ, để trống thì dùng chữ mặc định; màu thay đổi cho cả cuốn sách.",
+      "Kiểu thông báo và số thông báo hiển thị tối đa được chuyển từ cửa sổ xuất sang đây và lưu cùng dự án. Với thông báo của WUPO và BedrockAdvancements, chỉ đổi được chữ.",
+      "Hai dòng chữ của thông báo lớn hơn và cách đều trên dưới. Hãy xuất lại để áp dụng."
+    ],
+    "ru_RU": [
+      "Новое: редактирование уведомления о выполнении. Выберите задание и в разделе «Свойства» нажмите в предпросмотре на текст, рамку или фон. Текст у каждого задания свой, пустое поле вернёт обычный; цвета меняются для всей книги.",
+      "Стиль уведомлений и их максимальное число перенесены сюда из окна экспорта и сохраняются вместе с проектом. У уведомлений WUPO и BedrockAdvancements меняется только текст.",
+      "Обе строки уведомления стали крупнее, отступы сверху и снизу одинаковые. Экспортируйте книгу заново."
+    ],
+    "fr_FR": [
+      "Nouveau : modifiez la notification de fin de quête. Sélectionnez une quête, puis cliquez sur un texte, la bordure ou le fond dans l’aperçu des Propriétés. Le texte est propre à la quête, un champ vide garde celui par défaut ; les couleurs changent pour tout le livre.",
+      "Le style des notifications et leur nombre maximal quittent la fenêtre d’export pour cet endroit et sont enregistrés avec le projet. Pour WUPO et BedrockAdvancements, seul le texte est modifiable.",
+      "Les deux lignes de la notification sont plus grandes et bien centrées. Exportez à nouveau pour en profiter."
+    ],
+    "pt_BR": [
+      "Novo: edite a notificação de conclusão. Selecione uma missão e clique em um texto, na borda ou no fundo na prévia em Propriedades. O texto é de cada missão, e vazio usa o padrão; as cores mudam no livro inteiro.",
+      "O estilo da notificação e o máximo de notificações visíveis saíram da janela de exportação para cá e são salvos com o projeto. Nas notificações do WUPO e do BedrockAdvancements, só o texto pode ser alterado.",
+      "As duas linhas da notificação ficaram maiores e com espaço igual em cima e embaixo. Exporte de novo para aplicar."
+    ]
+  }
+}
