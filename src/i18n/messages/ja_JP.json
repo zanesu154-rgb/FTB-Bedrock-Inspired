@@ -2734,5 +2734,13 @@
   "ui.colors.goals": "「目標」の見出し",
   "ui.colors.rewards": "「報酬」の見出し",
   "ui.colors.faint": "背景に近い色で、読みにくいかもしれません",
-  "ui.colors.resetAll": "すべて初期設定に戻す"
+  "ui.colors.resetAll": "すべて初期設定に戻す",
+  "ui.codes.title": "カラーコード",
+  "ui.codes.help": "押すとコピーされます。タイトルや説明に貼り付けると、その後の文字の色が変わります。",
+  "ui.codes.bold": "太字",
+  "ui.codes.italic": "斜体",
+  "ui.codes.scrambled": "ランダム文字",
+  "ui.codes.reset": "元に戻す",
+  "ui.codes.copied": "{code} をコピーしました",
+  "ui.codes.failed": "ブラウザがコピーを許可していません。{code} を入力してください。"
 }

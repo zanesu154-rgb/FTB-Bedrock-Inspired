@@ -1127,12 +1127,21 @@ dialog.modal-root[open] {
 .book-colors { margin: 10px 0; }
 .book-colors > summary { font-weight: 600; cursor: pointer; }
 .book-colors h4 { margin: 10px 0 2px; color: var(--muted); font-size: 12px; font-weight: 600; }
-.book-color { display: grid; grid-template-columns: minmax(0, 1fr) 30px 78px 30px; align-items: center; gap: 6px; min-height: 32px; }
+.book-color { display: grid; grid-template-columns: minmax(0, 1fr) 30px 78px 34px; align-items: center; gap: 6px; min-height: 32px; }
 .book-color > span { overflow-wrap: anywhere; line-height: 1.3; }
 .book-color small { display: block; color: var(--warning, var(--muted)); font-size: 11px; }
 .shell .book-color input[type="color"] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 5px; background: none; cursor: pointer; }
 .shell .book-color input[type="text"] { width: 100%; min-width: 0; padding: 2px 5px; font: 12px ui-monospace, monospace; }
-.shell .book-color button { min-height: 26px; padding: 0; }
+.shell .book-color button { min-height: 32px; padding: 0; font-size: 20px; line-height: 1; }
+.color-codes-help { margin: 0 0 10px; color: var(--muted); }
+.color-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.color-codes button { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: 15px ui-monospace, monospace; cursor: pointer; }
+.color-codes button:is(:hover, :focus-visible), .color-codes button[data-copied] { border-color: var(--accent); }
+.color-codes i { flex: none; width: 20px; height: 20px; border: 1px solid var(--border); border-radius: 5px; }
+.color-code-formats { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 10px; }
+.color-code-formats button { font-family: inherit; }
+.color-code-formats b { font-family: ui-monospace, monospace; }
+.color-codes-status { margin: 10px 0 0; }
 .shell .book-colors-reset { width: 100%; margin-top: 8px; }
 .shell[data-phone] .book-color { grid-template-columns: minmax(0, 1fr) 44px 86px 44px; min-height: 48px; }
 .shell[data-phone] .book-color :is(input, button) { min-height: 44px; }

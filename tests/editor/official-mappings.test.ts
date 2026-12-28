@@ -28,7 +28,11 @@ describe("official mappings", () => {
 
   it("splits § colours and resets", () => {
     expect(formattedRuns("收集 3 个§e火把§r！")).toEqual([
-      { text: "收集 3 个", style: {} }, { text: "火把", style: { color: "#ffff55" } }, { text: "！", style: {} },
+      { text: "收集 3 个", style: {} }, { text: "火把", style: { color: "#ffff54" } }, { text: "！", style: {} },
+    ]);
+    // Bedrock keeps bold and italic when the colour changes.
+    expect(formattedRuns("§l§eA§wB")).toEqual([
+      { text: "A", style: { fontWeight: "bold", color: "#ffff54" } }, { text: "B", style: { fontWeight: "bold", color: "#8bb3ff" } },
     ]);
     expect(stripFormatting("§l§eA§rB")).toBe("AB");
   });

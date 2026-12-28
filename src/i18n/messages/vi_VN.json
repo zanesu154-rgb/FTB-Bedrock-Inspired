@@ -2734,5 +2734,13 @@
   "ui.colors.goals": "Đề mục Mục tiêu",
   "ui.colors.rewards": "Đề mục Phần thưởng",
   "ui.colors.faint": "Gần với màu nền, có thể khó đọc",
-  "ui.colors.resetAll": "Đặt lại tất cả"
+  "ui.colors.resetAll": "Đặt lại tất cả",
+  "ui.codes.title": "Mã màu",
+  "ui.codes.help": "Nhấn để sao chép, rồi dán vào tiêu đề hoặc mô tả. Chữ phía sau sẽ đổi sang màu đó.",
+  "ui.codes.bold": "Đậm",
+  "ui.codes.italic": "Nghiêng",
+  "ui.codes.scrambled": "Ký tự nhảy",
+  "ui.codes.reset": "Về mặc định",
+  "ui.codes.copied": "Đã sao chép {code}",
+  "ui.codes.failed": "Trình duyệt chặn sao chép. Hãy tự nhập {code}."
 }

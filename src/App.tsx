@@ -45,6 +45,7 @@ import { ThemeSettings } from "./ui/ThemeSettings";
 import { darkSkin, type SkinId } from "./skin/frames";
 import { canvasClear } from "./skin/blueprint";
 import { BookColorsCard } from "./editor/BookColorsCard";
+import { ColorCodes } from "./editor/ColorCodes";
 import { StatusBarToggle } from "./editor/CanvasStatusBar";
 import { currentLayout, useLayout, useTouch } from "./ui/layout";
 import { PropertiesModeToggle, usePropertiesMode } from "./editor/propertiesMode";
@@ -678,6 +679,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const [creating, setCreating] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
+  const [codes, setCodes] = useState(false);
   const [extra, setExtra] = useState<"sponsor" | "feedback" | null>(null);
   const sponsors = useSponsorMenu();
   const [newName, setNewName] = useState("");
@@ -730,6 +732,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
               setHistoryOpen(true);
             }}>{dictionaryText("news.menu")}</button>}
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setShortcuts(true); }}>{uiText("ui.keyboardShortcuts")}</button>
+            <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setCodes(true); }}>{uiText("ui.codes.title")}</button>
           </div>
           {!wide && <div className="menu-group">{linkButtons}</div>}
         </div>
@@ -821,6 +824,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
         {template === "sample" && <a className="ghost" href={publicUrl("downloads/tzgq-tree-preview.mcaddon")} download>{uiText("ui.downloadOriginalTestPack")}</a>}
       </>}
     </Modal>}
+    {codes && <ColorCodes onClose={() => setCodes(false)} />}
     {shortcuts && <Modal title={uiText("ui.keyboardShortcuts")} onClose={() => setShortcuts(false)} onSubmit={() => setShortcuts(false)} footer={<button className="modal-action">{uiText("ui.close")}</button>}>
       <dl className="shortcut-list">
         {([["ui.undo", shortcut("Z")], ["ui.redo", shortcut("Shift Z")], ["ui.exportJSONBackup", shortcut("S")], ["ui.restoreBackup", shortcut("O")], ["ui.copyNode", shortcut("C")],

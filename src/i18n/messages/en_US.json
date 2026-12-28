@@ -2734,5 +2734,13 @@
   "ui.colors.goals": "Goals heading",
   "ui.colors.rewards": "Rewards heading",
   "ui.colors.faint": "Close to the background; it may be hard to read",
-  "ui.colors.resetAll": "Reset all colors"
+  "ui.colors.resetAll": "Reset all colors",
+  "ui.codes.title": "Color codes",
+  "ui.codes.help": "Press one to copy it, then paste it into a title or description. The text after it takes the color.",
+  "ui.codes.bold": "Bold",
+  "ui.codes.italic": "Italic",
+  "ui.codes.scrambled": "Scrambled",
+  "ui.codes.reset": "Back to normal",
+  "ui.codes.copied": "Copied {code}",
+  "ui.codes.failed": "The browser blocked copying. Type {code} by hand."
 }

@@ -2734,5 +2734,13 @@
   "ui.colors.goals": "Intertitre des objectifs",
   "ui.colors.rewards": "Intertitre des récompenses",
   "ui.colors.faint": "Proche du fond : peut être difficile à lire",
-  "ui.colors.resetAll": "Tout réinitialiser"
+  "ui.colors.resetAll": "Tout réinitialiser",
+  "ui.codes.title": "Codes couleur",
+  "ui.codes.help": "Appuyez pour copier, puis collez dans un titre ou une description. Le texte qui suit prend cette couleur.",
+  "ui.codes.bold": "Gras",
+  "ui.codes.italic": "Italique",
+  "ui.codes.scrambled": "Texte brouillé",
+  "ui.codes.reset": "Retour à la normale",
+  "ui.codes.copied": "{code} copié",
+  "ui.codes.failed": "Le navigateur bloque la copie. Saisissez {code} à la main."
 }

@@ -2734,5 +2734,13 @@
   "ui.colors.goals": "“任务目标”小标题",
   "ui.colors.rewards": "“任务奖励”小标题",
   "ui.colors.faint": "和底色太接近，可能看不清",
-  "ui.colors.resetAll": "全部恢复默认"
+  "ui.colors.resetAll": "全部恢复默认",
+  "ui.codes.title": "颜色代码",
+  "ui.codes.help": "点一下就能复制，再粘贴到标题或描述里，后面的文字会变成这个颜色。",
+  "ui.codes.bold": "加粗",
+  "ui.codes.italic": "斜体",
+  "ui.codes.scrambled": "乱码跳动",
+  "ui.codes.reset": "恢复默认",
+  "ui.codes.copied": "已复制 {code}",
+  "ui.codes.failed": "浏览器不允许复制，请手动输入 {code}"
 }

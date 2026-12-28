@@ -2734,5 +2734,13 @@
   "ui.colors.goals": "Subtítulo dos objetivos",
   "ui.colors.rewards": "Subtítulo das recompensas",
   "ui.colors.faint": "Próxima do fundo; pode ficar difícil de ler",
-  "ui.colors.resetAll": "Redefinir todas as cores"
+  "ui.colors.resetAll": "Redefinir todas as cores",
+  "ui.codes.title": "Códigos de cor",
+  "ui.codes.help": "Toque para copiar e cole em um título ou descrição. O texto depois dele fica com essa cor.",
+  "ui.codes.bold": "Negrito",
+  "ui.codes.italic": "Itálico",
+  "ui.codes.scrambled": "Embaralhado",
+  "ui.codes.reset": "Voltar ao normal",
+  "ui.codes.copied": "{code} copiado",
+  "ui.codes.failed": "O navegador bloqueou a cópia. Digite {code} manualmente."
 }
