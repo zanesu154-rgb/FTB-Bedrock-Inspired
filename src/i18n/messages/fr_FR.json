@@ -2778,5 +2778,18 @@
   "ui.toast.whenFailed": "En cas d’échec",
   "ui.toast.bounty": "Pour cette prime seulement. Laissez vide pour garder le texte par défaut.",
   "ui.toast.bountyAuto": "Si le monde contient WUPO, ses notifications sont utilisées et les couleurs n’ont pas d’effet.",
-  "ui.toast.bountyBa": "BedrockAdvancements ne sert qu’aux quêtes. Les primes gardent la notification intégrée à BTB."
+  "ui.toast.bountyBa": "BedrockAdvancements ne sert qu’aux quêtes. Les primes gardent la notification intégrée à BTB.",
+  "ui.embed.title": "Inclure une sauvegarde du projet",
+  "ui.embed.help": "Toute personne qui possède l’add-on peut ouvrir et modifier ce projet dans l’éditeur.",
+  "ui.embed.size": "Environ {size}.",
+  "ui.embed.failed": "La sauvegarde du projet n’a pas pu être créée : {reason}. Désactivez Inclure une sauvegarde du projet pour exporter sans elle.",
+  "ui.embed.missing": "Cet add-on ne contient pas de sauvegarde du projet.",
+  "ui.embed.large": "La sauvegarde du projet de cet add-on dépasse 100 Mo et ne peut pas être ouverte.",
+  "ui.embed.found": "Cet add-on contient une sauvegarde du projet",
+  "ui.embed.continue": "Continuer à mettre à jour cet add-on",
+  "ui.embed.continueHelp": "Le prochain export remplace la version des joueurs et garde leur progression.",
+  "ui.embed.fresh": "Ouvrir comme nouveau projet",
+  "ui.embed.freshHelp": "Le prochain export est un add-on distinct, installable à côté de l’original.",
+  "ui.embed.restored": "Projet restauré",
+  "ui.embed.addons": "Le projet utilise ces add-ons. Importez-les à nouveau pour voir leurs images et leurs autres objets :"
 }

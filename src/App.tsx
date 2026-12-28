@@ -3,7 +3,8 @@ import { AccountDialog, AccountMenu } from "./account/AccountDialog";
 import { returnedView, type AccountView } from "./account/parts";
 import { carried, carry } from "./account/session";
 import { ACCOUNTS } from "./account/api";
-import { strFromU8, unzipSync } from "fflate";
+import { deflateSync, strFromU8, strToU8, unzipSync } from "fflate";
+import { backupAddons, readPackBackup } from "./store/packBackup";
 import { useMissingJournalAssets } from "./editor/useJournalAssets";
 import { journalColor, JOURNAL_FRAME } from "./export/journal";
 import { UpdateBanner } from "./whatsNew/UpdateBanner";
@@ -2214,7 +2215,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal tour="export" title={uiText("ui.exportMcaddon")} onClose={onClose} busy={busy}
       onSubmit={() => {
-        if (!disabled) void transfer(runExport(job, version, previous, bothTargets, () => activeJob.current === job,
+        if (!disabled) void transfer(runExport(job, version, previous, bothTargets, copyImportedTextures, () => activeJob.current === job,
           setNotice, setBusy, replaceDownloads));
       }}
       footer={<button className="modal-action" disabled={disabled}>{busy ? uiText("ui.building") : previewing && !demoFrame ? uiText("ui.calculating") + "…" : uiText("ui.download")}</button>}
@@ -2241,6 +2242,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       <label className="modal-check"><input type="checkbox" checked={animateIconSequences}
         onChange={event => setAnimateIconSequences(event.target.checked)} />{uiText("ui.animateMultiVariantEntityIcons")}</label>
       <Caption text="ui.animateIconsHelp" />
+      <EmbedBackup pictures={copyImportedTextures} />
       <fieldset className="mb-3">
         <legend>{uiText("ui.addons.mode")}</legend>
         {(["required", "optional"] as const).map(mode => <label key={mode} className="modal-check">
@@ -2452,6 +2454,29 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
   </div>;
 }
 
+/** Whether the add-on carries a backup of the project, and how much that adds (docs/spec/pack-backup.md §4). */
+function EmbedBackup({ pictures }: { pictures: boolean }) {
+  const config = useEditor(state => state.config);
+  const lang = useEditor(state => state.lang);
+  const icons = useEditor(state => state.iconUrls);
+  const enabled = config.embedBackup !== false;
+  const [size, setSize] = useState<number>();
+  useEffect(() => {
+    setSize(undefined);
+    if (!enabled) return;
+    let current = true;
+    const timer = setTimeout(() => void useEditor.getState().packBackup(null, pictures)
+      .then(text => { if (current) setSize(deflateSync(strToU8(text)).length); }, () => { /* The export reports it. */ }), 300);
+    return () => { current = false; clearTimeout(timer); };
+  }, [enabled, config, lang, icons, pictures]);
+  return <>
+    <label className="modal-check"><input type="checkbox" checked={enabled}
+      onChange={event => useEditor.getState().setEmbedBackup(event.target.checked)} />{uiText("ui.embed.title")}</label>
+    <small className="field-hint">{uiText("ui.embed.help")}{enabled && size !== undefined &&
+      <> {dictionaryText("ui.embed.size", { size: size < 1024 * 1024 ? `${Math.ceil(size / 1024)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB` })}</>}</small>
+  </>;
+}
+
 /** One backup, or all projects downloaded from the old address (docs/spec/site-domain.md §5). */
 async function restoreFile(file: File) {
   const { restoreProject } = useEditor.getState();
@@ -2471,8 +2496,29 @@ function Backup({ epoch }: { epoch?: number }) {
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  /** The backup found in a chosen add-on; undefined for every other kind of file. */
+  const [pack, setPack] = useState<string>();
+  const [fresh, setFresh] = useState(false);
+  const [addons, setAddons] = useState<string[]>([]);
+  const chosen = useRef<File | null>(null);
+  const choose = async (next: File | null) => {
+    chosen.current = next;
+    setFile(next);
+    setPack(undefined);
+    setFresh(false);
+    setMessage("");
+    if (!next) return;
+    try {
+      const found = readPackBackup(new Uint8Array(await next.arrayBuffer()));
+      if (chosen.current !== next || !found) return;
+      if (found.text !== undefined) return setPack(found.text);
+      setFile(null);
+      setMessage(uiText(found.error === "large" ? "ui.embed.large" : "ui.embed.missing"));
+    } catch { /* Importing the file reports what is wrong with it. */ }
+  };
 
   return (
+
     <>
       <button data-tour="backup-export" className="ghost backup-start" disabled={busy} onClick={async event => {
         event.currentTarget.closest("details")?.removeAttribute("open");
@@ -2488,8 +2534,7 @@ function Backup({ epoch }: { epoch?: number }) {
       }}>{uiText("ui.exportJSONBackup")} <kbd>{shortcut("S")}</kbd></button>
       <button data-tour="backup-import" className="ghost backup-import" disabled={busy} onClick={event => {
         event.currentTarget.closest("details")?.removeAttribute("open");
-        setMessage("");
-        setFile(null);
+        void choose(null);
         setImporting(true);
       }} aria-label={uiText("ui.restoreBackup")}>{uiText("ui.restoreBackup")} <kbd>{shortcut("O")}</kbd></button>
       {importing && <Modal title={uiText("ui.restoreBackup")} onClose={() => { setImporting(false); setMessage(""); }} busy={busy}
@@ -2498,8 +2543,9 @@ function Backup({ epoch }: { epoch?: number }) {
           setBusy(true);
           setMessage("");
           try {
-            await transfer(restoreFile(file));
+            await transfer(pack === undefined ? restoreFile(file) : useEditor.getState().restoreProject(pack, fresh));
             setImporting(false);
+            if (pack !== undefined) setAddons(backupAddons(pack));
           } catch (error) {
             setMessage(uiText("ui.importFailedTheOriginalBackupWasPreserved") + " · " + errorMessage(error));
           } finally {
@@ -2510,9 +2556,22 @@ function Backup({ epoch }: { epoch?: number }) {
       >
         <label data-tour="backup-file" className="field">{uiText("ui.backupFile")}
           <span className="ghost">{uiText("ui.chooseFile")} · {file?.name || uiText("ui.noFileSelected")}</span>
-          <input className="sr-only" type="file" accept=".json,.zip,application/json,application/zip" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <input className="sr-only" type="file" accept=".json,.zip,.mcaddon,application/json,application/zip,application/octet-stream" disabled={busy} onChange={(event) => void choose(event.target.files?.[0] ?? null)} />
         </label>
+        {pack !== undefined && <fieldset className="mb-3" data-pack-backup="">
+          <legend>{uiText("ui.embed.found")}</legend>
+          {[false, true].map(value => <div key={String(value)}>
+            <label className="modal-check"><input type="radio" name="packBackup" checked={fresh === value} onChange={() => setFresh(value)} />
+              {uiText(value ? "ui.embed.fresh" : "ui.embed.continue")}</label>
+            <small className="field-hint">{uiText(value ? "ui.embed.freshHelp" : "ui.embed.continueHelp")}</small>
+          </div>)}
+        </fieldset>}
         {message && <p role="alert">{message}</p>}
+      </Modal>}
+      {addons.length > 0 && <Modal title={uiText("ui.embed.restored")} hideCancel onClose={() => setAddons([])} onSubmit={() => setAddons([])}
+        footer={<button className="modal-action">{uiText("ui.confirm")}</button>}>
+        <p>{uiText("ui.embed.addons")}</p>
+        <ul className="list-disc pl-4">{addons.map(name => <li key={name}>{name}</li>)}</ul>
       </Modal>}
       {!importing && message && <span role="alert" title={message}>{message}</span>}
     </>
@@ -2602,13 +2661,16 @@ function exportSummary(result: ExportSummary, locale: SiteLocale) {
 }
 
 async function runExport(job: ReturnType<typeof createExportJob>, version: string,
-  previous: Parameters<typeof exportVersion>[1], bothTargets: boolean, current: () => boolean,
+  previous: Parameters<typeof exportVersion>[1], bothTargets: boolean, pictures: boolean, current: () => boolean,
   setMessage: (value: ExportNotice) => void, setBusy: (value: boolean) => void,
   setDownloads: (files: { name: string; url: string }[]) => void) {
   const state = useEditor.getState();
   setBusy(true);
   try {
-    const { packs, stored } = await job.download(version, previous, bothTargets);
+    const { packs, stored } = await job.download(version, previous, bothTargets, state.config.embedBackup === false ? undefined : async identity => {
+      try { return await state.packBackup(identity, pictures); }
+      catch (error) { throw Error(dictionaryText("ui.embed.failed", { reason: errorMessage(error) })); }
+    });
     if (!current() || useEditor.getState().projectId !== state.projectId) return;
     state.noteIdentity(stored);
     state.noteExported();

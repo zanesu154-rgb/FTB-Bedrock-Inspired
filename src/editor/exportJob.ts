@@ -1,4 +1,5 @@
-import { buildPack, withPackVersion, type PackInput, type PackResult } from "../export/mcaddon";
+import { PACK_BACKUP } from "../store/packBackup";
+import { buildPack, withPackFile, withPackVersion, type PackInput, type PackResult } from "../export/mcaddon";
 import { exportContentHash, identityForTarget, type PackKind } from "../export/packIdentity";
 import type { ExportIdentity } from "../store/progressMode";
 
@@ -50,7 +51,9 @@ export function createExportJob(identity: ExportIdentity, primary: PackKind,
       return pack;
     },
     get contentHash() { return contentHash; },
-    async download(text: string, published: ExportIdentity | undefined, both: boolean) {
+    async download(text: string, published: ExportIdentity | undefined, both: boolean,
+      /** The project as it is after this export, to go into the packs. */
+      backup?: (stored: ExportIdentity) => Promise<string>) {
       const checked = exportVersion(text, published, contentHash);
       if (!checked.version) throw Error(checked.error);
       const version = checked.version;
@@ -65,7 +68,12 @@ export function createExportJob(identity: ExportIdentity, primary: PackKind,
         packs.push({ target, result: (await prepare(target, version)).result });
       }
       contentHash = first.contentHash;
-      return { packs, stored: { ...identity, version, contentHash } };
+      const stored = { ...identity, version, contentHash };
+      if (backup) {
+        const text = await backup(stored);
+        for (const pack of packs) pack.result = await withPackFile(pack.result, PACK_BACKUP, text);
+      }
+      return { packs, stored };
     },
   };
 }

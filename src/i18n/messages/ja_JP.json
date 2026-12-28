@@ -2778,5 +2778,18 @@
   "ui.toast.whenFailed": "失敗したとき",
   "ui.toast.bounty": "この懸賞だけに使われます。空にすると既定の文字になります。",
   "ui.toast.bountyAuto": "ワールドに WUPO があるときはその通知が使われ、色は反映されません。",
-  "ui.toast.bountyBa": "BedrockAdvancements はクエストだけに使われ、懸賞には BTB 内蔵の通知が使われます。"
+  "ui.toast.bountyBa": "BedrockAdvancements はクエストだけに使われ、懸賞には BTB 内蔵の通知が使われます。",
+  "ui.embed.title": "プロジェクトのバックアップを含める",
+  "ui.embed.help": "アドオンを手に入れた人は誰でも、エディターでこのプロジェクトを開いて変更できます。",
+  "ui.embed.size": "約 {size}。",
+  "ui.embed.failed": "プロジェクトのバックアップを作れませんでした：{reason}。「プロジェクトのバックアップを含める」をオフにするとエクスポートできます。",
+  "ui.embed.missing": "このアドオンにはプロジェクトのバックアップがありません。",
+  "ui.embed.large": "このアドオンのバックアップは 100 MB を超えているため開けません。",
+  "ui.embed.found": "このアドオンにはプロジェクトのバックアップがあります",
+  "ui.embed.continue": "このアドオンの更新を続ける",
+  "ui.embed.continueHelp": "次のエクスポートはプレイヤーの古い版を置き換え、進み具合は残ります。",
+  "ui.embed.fresh": "新しいプロジェクトとして開く",
+  "ui.embed.freshHelp": "次のエクスポートは別のアドオンになり、元のものと一緒に入れられます。",
+  "ui.embed.restored": "プロジェクトを復元しました",
+  "ui.embed.addons": "このプロジェクトは次のアドオンを使っています。もう一度取り込むと、画像とほかのアイテムが表示されます："
 }

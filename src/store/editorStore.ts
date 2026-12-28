@@ -49,7 +49,8 @@ import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
 import { backgroundFileError, backgroundTotalBytes, backgroundTotalError, usedBackgroundIds } from "../export/background";
 import { pngSize } from "../editor/nineSlice";
 import { decodeBackup, encodeBackup } from "./backup";
-import { isPng, resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
+import { usedCatalog } from "./packBackup";
+import { isPng, isUploadIconId, resolveIconBlobs, type SkinOverrides } from "../skin/uploads";
 import type { SkinId } from "../skin/frames";
 import { shouldShowImportGuide } from "./guide";
 import {
@@ -265,7 +266,11 @@ type EditorState = {
   noteExported: () => void;
   importBlobs: (files: { logicalId: string; blob: Blob }[]) => Promise<void>;
   backupProject: (catalogOrId?: PackCatalog | string) => Promise<string>;
-  restoreProject: (text: string) => Promise<void>;
+  /** `fresh`: a pack of its own, with new UUIDs, instead of the next version of the old one. */
+  restoreProject: (text: string, fresh?: boolean) => Promise<void>;
+  setEmbedBackup: (enabled: boolean) => void;
+  /** The backup that goes into an exported add-on (docs/spec/pack-backup.md §2). */
+  packBackup: (identity: ExportIdentity | null, pictures: boolean) => Promise<string>;
   readUploads: () => Promise<Map<string, Uint8Array>>;
   downloadCorrupt: () => void;
 };
@@ -2030,9 +2035,32 @@ export const useEditor = create<EditorState>((set, get) => {
       const { project, view, blobs } = await projectSource(id, typeof catalogOrId === "object" ? catalogOrId : undefined);
       return encodeBackup(project, view, blobs);
     },
-    async restoreProject(text) {
+    setEmbedBackup(enabled) {
+      const { config, lang } = get();
+      const next = { ...config };
+      if (enabled) delete next.embedBackup;
+      else next.embedBackup = false;
+      commit(next, lang);
+    },
+    async packBackup(identity, pictures): Promise<string> {
+      const state = get();
+      if (!state.projectId) throw Error(message(state.siteLocale, "ui.noProjectIsOpen"));
+      const { project, blobs } = await projectSource(state.projectId,
+        usedCatalog(state.config, state.packCatalog, state.importedResources, state.uploadedIconIds, pictures));
+      const own = new Set(Object.values(state.skinOverrides));
+      const config = JSON.stringify(state.config);
+      const kept = await Promise.all(blobs.filter(({ logicalId }) => own.has(logicalId) || isUploadIconId(logicalId) ||
+        /^(?:sound|bg):/.test(logicalId) || logicalId === MAIN_PACK_CATALOG || logicalId === ITEM_CATALOG)
+        .map(async row => row.logicalId !== ITEM_CATALOG ? row : { ...row, blob: new Blob([JSON.stringify(Object.fromEntries(
+          Object.entries(await readStoredItemNames(row.blob)).filter(([id]) => config.includes(JSON.stringify(id)))))], { type: "application/json" }) }));
+      // As it is once exported. Where the author was looking is nobody else's business.
+      return encodeBackup({ ...project, ...(identity ? { identity } : {}), progressModeLocked: true, lockedModes: lockAfterExport(modeOf(state)).lockedModes },
+        { ...firstLocation(state.config), zoom: 1, panX: 0, panY: 0, preview: "derived", display: "graph", selection: null }, kept);
+    },
+    async restoreProject(text, fresh = false) {
       const restored = await decodeBackup(text, get().siteLocale, get().locale);
       const { view, blobs, ...project } = restored;
+      if (fresh) Object.assign(project, { identity: null, progressModeLocked: false, lockedModes: {} });
       const id = crypto.randomUUID();
       await db.transaction("rw", db.projects, db.sessions, db.blobs, async () => {
         await db.projects.add({ ...rowFrom(id, project.name, project.config, project.lang), ...project, edgeWidth: project.edgeWidth ?? STROKE });

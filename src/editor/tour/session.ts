@@ -53,7 +53,8 @@ export function initWorkspace(text: string, signal: AbortSignal, blobs: () => Pa
     (event) => {
       const input = event.target;
       if (!(input instanceof HTMLInputElement) || input.type !== "file") return;
-      if (!demonstrating && input.accept.includes("mcaddon")) return;
+      // The backup window takes add-ons as well, but always gets the sample.
+      if (!demonstrating && input.accept.includes("mcaddon") && !input.accept.includes("json")) return;
       event.preventDefault();
       void supplyFile(input);
     },
