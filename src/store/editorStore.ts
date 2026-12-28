@@ -14,6 +14,8 @@ import { getReleaseArt, releaseIcon } from "../editor/releaseArt";
 import { describeResource, entryTarget } from "../editor/resourceCatalog";
 import { conditionIconItem, spawnEggTextures } from "../schema/conditionArt";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
+import { TOAST_MAX_VISIBLE_DEFAULT } from "../export/contract";
+import { tidyToast, type QuestToast, type ToastColor, type ToastStyle } from "../skin/toast";
 import { DEFAULT_BRIGHTNESS, type CanvasBlock } from "../skin/backdrop";
 import { canvasClear, defaultClear } from "../skin/blueprint";
 import { withColor, type EdgeColor, type TextColor } from "../skin/colors";
@@ -132,6 +134,11 @@ type EditorState = {
   setBookColor: (kind: "edges" | "text", name: EdgeColor | TextColor, value: string | undefined, follows?: boolean) => void;
   resetBookColors: () => void;
   /** The time of day behind a transparent canvas in the preview. */
+  /** Changes the completion toasts of the whole book. */
+  setToast: (patch: { style?: ToastStyle; maxVisible?: number }) => void;
+  setToastColor: (name: ToastColor, value: string | undefined, follows?: boolean) => void;
+  /** Writes one line of a quest's toast in the current language. A line without any text goes back to the default. */
+  setToastText: (questId: string, field: keyof QuestToast, value: string) => void;
   /** Leaves out the brightness when it is the default. */
   setCanvasBlock: (block: CanvasBlock | undefined) => void;
   /** While the brightness slider moves; not saved. */
@@ -496,6 +503,37 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     previewNight: false,
     setPreviewNight(previewNight) { set({ previewNight }); },
+    setToast(patch) {
+      const { config: { toast: old, ...next }, lang } = get();
+      const toast = tidyToast({ ...old, ...patch }, TOAST_MAX_VISIBLE_DEFAULT);
+      if (toast?.style === old?.style && toast?.maxVisible === old?.maxVisible) return;
+      commit(toast ? { ...next, toast } : next, lang);
+    },
+    setToastColor(name, value, follows = false) {
+      const { config: { toast: old, ...next }, lang } = get();
+      const toast = tidyToast({ ...old, colors: { ...old?.colors, [name]: value } }, TOAST_MAX_VISIBLE_DEFAULT);
+      if (toast?.colors?.[name] === old?.colors?.[name]) return;
+      commit(toast ? { ...next, toast } : next, lang, {}, undefined, follows);
+    },
+    setToastText(questId, field, value) {
+      const { config, campaignId, locale, lang: old } = get();
+      const quest = currentQuests(config, campaignId).find(entry => entry.id === questId);
+      if (!quest) return;
+      const key = quest.toast?.[field] ?? `tzgq.campaign.${campaignId}.${questId}${toastSuffix[field]}`;
+      const text = value.trim();
+      if ((old[locale]?.[key] ?? "") === text) return;
+      const lang = cloneLang(old);
+      if (text) (lang[locale] ??= {})[key] = text;
+      else delete lang[locale]?.[key];
+      const used = Object.values(lang).some(strings => strings?.[key]?.trim());
+      if (!used) for (const strings of Object.values(lang)) delete strings?.[key];
+      commit(mapCampaign(config, campaignId, campaign => ({ ...campaign, quests: campaign.quests.map(entry => {
+        if (entry.id !== questId) return entry;
+        const { toast, ...rest } = entry;
+        const next = { ...toast, [field]: used ? key : undefined };
+        return next.headingKey || next.nameKey ? { ...rest, toast: { ...(next.headingKey ? { headingKey: next.headingKey } : {}), ...(next.nameKey ? { nameKey: next.nameKey } : {}) } } : rest;
+      }) })), lang);
+    },
     setPreviewBrightness(previewBrightness) { if (get().previewBrightness !== previewBrightness) set({ previewBrightness }); },
     setCanvasBlock(block) {
       const { config: { canvasBlock: old, ...next }, lang } = get();
@@ -690,6 +728,8 @@ export const useEditor = create<EditorState>((set, get) => {
         return {
           ...remapGroups(node, dep => withDependencies ? ids.get(dep) : undefined), id, chapterId: state.chapterId, pageId: state.pageId,
           titleKey: copyKey(node.titleKey, ""), descriptionKey: copyLinks(copyKey(node.descriptionKey, "_desc")),
+          ...(node.toast ? { toast: { ...(node.toast.headingKey ? { headingKey: copyKey(node.toast.headingKey, toastSuffix.headingKey) } : {}),
+            ...(node.toast.nameKey ? { nameKey: copyKey(node.toast.nameKey, toastSuffix.nameKey) } : {}) } } : {}),
           conditions: node.conditions.map((entry, index) => {
             if (!entry.textKey) return entry;
             if (!isConditionTextKey(entry.textKey)) return { ...entry, textKey: copyKey(entry.textKey, `_c${index}`) };
@@ -2547,6 +2587,10 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
   const titleKey = quest.titleKey === oldPrefix ? moveLangKey(lang, quest.titleKey, newPrefix) : quest.titleKey;
   const descriptionKey = quest.descriptionKey === `${oldPrefix}_desc`
     ? moveLangKey(lang, quest.descriptionKey, `${newPrefix}_desc`) : quest.descriptionKey;
+  const toast = quest.toast && Object.fromEntries((["headingKey", "nameKey"] as const).flatMap(field => {
+    const key = quest.toast![field];
+    return key ? [[field, key === oldPrefix + toastSuffix[field] ? moveLangKey(lang, key, newPrefix + toastSuffix[field]) : key]] : [];
+  }));
   const descriptions = new Set(currentQuests(state.config, state.campaignId).map(entry => entry.id === id ? descriptionKey : entry.descriptionKey));
   for (const strings of Object.values(lang)) for (const key of descriptions) {
     if (strings?.[key]) strings[key] = remapLinks(strings[key], target => target === id ? next : undefined);
@@ -2555,7 +2599,7 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
     ...campaign,
     quests: campaign.quests.map((quest) => ({
       ...remapGroups(quest, dep => dep === id ? next : dep),
-      ...(quest.id === id ? { id: next, titleKey, descriptionKey, conditions: quest.conditions.map(entry =>
+      ...(quest.id === id ? { id: next, titleKey, descriptionKey, ...(toast ? { toast } : {}), conditions: quest.conditions.map(entry =>
         rekeyCondition(entry, state.campaignId, id, next, entry.id, lang)) } : {}),
     })),
     chapters: campaign.chapters.map((chapter) => ({
@@ -2589,6 +2633,9 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
     automaticQuestIds, questNaming, ...(selected ? { selection: { kind: "quest", id: next } as Selection } : {}),
   } };
 }
+
+/** Where the texts of a quest's toast live, after the key of its title. */
+const toastSuffix = { headingKey: "_toast_heading", nameKey: "_toast_name" } as const;
 
 function moveLangKey(lang: LangPack, from: string, to: string) {
   for (const locale of Object.keys(lang)) {

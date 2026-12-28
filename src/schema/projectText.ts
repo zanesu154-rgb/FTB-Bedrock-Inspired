@@ -23,7 +23,7 @@ function references(config: QuestConfig) {
       if (typeof child === "object") visit(child);
       else if (typeof child === "string") {
         if (field === "descriptionKey") descriptions.add(child);
-        if (field === "titleKey" || field === "textKey") single.add(child);
+        if (field === "titleKey" || field === "textKey" || field === "headingKey" || field === "nameKey") single.add(child);
       }
     }
   }

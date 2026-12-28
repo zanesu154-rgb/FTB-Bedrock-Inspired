@@ -249,7 +249,7 @@ export type IconSequence = {
 > v1.17.4 起，样式和同时显示数跟项目一起保存，文字和颜色可以修改，见 [toast-editing.md](toast-editing.md)。
 
 - **导出设置（书本开关）**：
-  - `completionToastEnabled`（默认 `true`）与 `toastStyle`（「完成通知样式」：`auto` 自动（默认）/ `btb` BTB 自带 / `wupo` 主包 / `ba` BedrockAdvancements）、`toastMaxVisible`（1～5，默认 5），写入 `Quests_BP/scripts/generated/settings.js`。
+  - `completionToastEnabled`（默认 `true`）与 `toastStyle`（「弹窗样式」，v1.17.4 起在任务属性里设置：`auto` 自动（默认）/ `btb` BTB 自带 / `wupo` 主包 / `ba` BedrockAdvancements）、`toastMaxVisible`（1～5，默认 5），写入 `Quests_BP/scripts/generated/settings.js`。
 - **章节属性**：
   - `completionToast?: "on" | "off"`。缺省为跟随书本。编辑器选项为「跟随书本 / 开启 / 关闭」。导出到 `quests_config.js` 的章节对象；跟随书本时省略该字段。
   - 运行时先看章节：`off` 不通知，`on` 通知，缺省再看书本开关 `completionToastEnabled`。

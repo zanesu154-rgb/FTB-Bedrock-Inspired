@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from "react";
 
 export type ExportPreviewOptions = {
   skin: string;
-  toastStyle: string;
-  toastMaxVisible: number;
   grantStarterBook: boolean;
   animateIconSequences: boolean;
   copyImportedTextures: boolean;

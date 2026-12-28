@@ -6,7 +6,7 @@ import { recipeTextKeys } from "../schema/recipe";
 export type CaptionParts = {
   type: "ui.packName" | "ui.campaign" | "ui.group" | "ui.chapter" | "ui.page" | "ui.quest" | "ui.bounty" | "ui.recipe.station";
   name: string;
-  field: "ui.packName" | "ui.title" | "ui.description" | "ui.conditions" | "ui.rewards" | "ui.recipes";
+  field: "ui.packName" | "ui.title" | "ui.description" | "ui.conditions" | "ui.rewards" | "ui.recipes" | "ui.toast.title";
 };
 
 function titled(lang: LangPack, locale: string, titleKey: string, id: string) {
@@ -36,6 +36,7 @@ export function languageCaption(config: QuestConfig, lang: LangPack, locale: str
     for (const quest of campaign.quests) {
       const name = titled(lang, locale, quest.titleKey, quest.id);
       if (quest.titleKey === key) return { type: "ui.quest", name, field: "ui.title" };
+      if (quest.toast?.headingKey === key || quest.toast?.nameKey === key) return { type: "ui.quest", name, field: "ui.toast.title" };
       if (quest.descriptionKey === key) return { type: "ui.quest", name, field: "ui.description" };
       if (quest.conditions.some(condition => condition.textKey === key)) return { type: "ui.quest", name, field: "ui.conditions" };
       if (recipeTextKeys(quest).includes(key)) return { type: "ui.quest", name, field: "ui.recipes" };

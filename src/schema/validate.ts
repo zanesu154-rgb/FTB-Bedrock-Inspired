@@ -1208,6 +1208,7 @@ function referencedKeys(config: QuestConfig, lang: LangPack): string[] {
     for (const group of campaign.chapterGroups ?? []) keys.push(group.titleKey);
     for (const quest of campaign.quests) {
       keys.push(quest.titleKey, quest.descriptionKey);
+      for (const key of [quest.toast?.headingKey, quest.toast?.nameKey]) if (key) keys.push(key);
       for (const condition of quest.conditions) if (condition.textKey) keys.push(condition.textKey);
       keys.push(...recipeTextKeys(quest));
       for (const reward of quest.rewards) {

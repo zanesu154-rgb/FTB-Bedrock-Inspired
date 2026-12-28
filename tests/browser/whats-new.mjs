@@ -69,6 +69,11 @@ try {
   const titles = await news.locator("h3").allTextContents();
   assert.ok(titles[0].startsWith("v" + version + " "));
   assert.ok(titles.length >= 2 && titles.length <= 5);
+  // The link in the text is not selected from the start, but Tab still reaches it.
+  assert.notEqual(await page.evaluate(() => document.activeElement.tagName), "A");
+  assert.ok(await page.evaluate(() => !!document.activeElement.closest("dialog")));
+  await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => document.activeElement.tagName), "A");
   assert.match(await news.getByRole("link").getAttribute("href"), /\/blob\/main\/CHANGELOG.md$/);
   await page.getByRole("button", { name: "知道了" }).click();
   assert.equal(await seen(), version);
@@ -86,6 +91,7 @@ try {
   await page.locator(".main-menu > summary").click();
   await page.getByRole("button", { name: "更新日志" }).click();
   await news.waitFor();
+  assert.notEqual(await page.evaluate(() => document.activeElement.tagName), "A");
   assert.equal(await news.evaluate(el => el.closest("form").offsetWidth), 390);
 } finally {
   await browser.close();

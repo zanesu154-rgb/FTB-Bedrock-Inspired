@@ -1,3 +1,4 @@
+import { TOAST_COLORS } from "../skin/toast";
 import { isBackdrop } from "../skin/backdrop";
 import { enchantIds, enchantTargets, MAX_ENCHANTED_ITEMS, MAX_ENCHANT_LEVEL, MAX_ENCHANTS } from "./enchant";
 import { CONTENT, energyKinds, ENERGY_RADIUS, MAX_ENERGY, storedResources } from "./energy";
@@ -509,6 +510,8 @@ const questV2 = quest.extend({
     hidden: z.enum(["secret", "hint"]).optional() }).strict().optional(),
   hideIncomingEdges: z.literal(true).optional(),
   completionSound: soundRef.optional(),
+  /** The lines of its completion toast; missing ones say what they always did (docs/spec/toast-editing.md). */
+  toast: z.object({ headingKey: langKey.optional(), nameKey: langKey.optional() }).strict().optional(),
   iconIds: z.array(z.string().min(1)).min(1).max(15).optional(),
   conditions: z.array(conditionV2),
   rewards: z.array(rewardV2),
@@ -604,6 +607,9 @@ export const questConfigSchema = questConfigV1Schema.extend({
   canvasBlock: z.object({ texture: z.string().refine(isBackdrop), brightness: z.number().int().min(10).max(100).optional() }).strict().optional(),
   /** The author's colours for lines and texts (docs/spec/book-colors.md). */
   colors: bookColorsSchema.optional(),
+  /** The completion toasts of the whole book (docs/spec/toast-editing.md). */
+  toast: z.object({ style: z.enum(["btb", "wupo", "ba"]).optional(), maxVisible: z.number().int().min(1).max(5).optional(),
+    colors: colorGroup(TOAST_COLORS) }).strict().optional(),
   /** Languages checked for missing texts besides the main one. Editor only. */
   checkedLocales: z.array(z.string().refine(isProjectLocale)).optional(),
   sounds: projectSounds.optional(),

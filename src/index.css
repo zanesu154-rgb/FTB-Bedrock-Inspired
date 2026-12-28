@@ -598,6 +598,9 @@ dialog.modal-root {
   color: var(--text);
 }
 
+/* The window takes the focus itself when it has nothing better to focus. */
+dialog.modal-root:focus, .modal-body:focus { outline: none; }
+
 dialog.modal-root[open] {
   display: grid;
   place-items: center;
@@ -1142,6 +1145,21 @@ dialog.modal-root[open] {
 .color-code-formats button { font-family: inherit; }
 .color-code-formats b { font-family: ui-monospace, monospace; }
 .color-codes-status { margin: 10px 0 0; }
+/* The completion toast in the properties: 160 x 32 units, two pixels each where there is room. */
+.toast-card > * + * { margin-top: 8px; }
+.toast-card .field > .field-hint { display: block; margin-top: 4px; }
+.toast-frame-box { max-width: 320px; container-type: inline-size; }
+.toast-picture { --unit: calc(100cqw / 160); position: relative; height: calc(32 * var(--unit)); border-image: none 4 fill / calc(4 * var(--unit)); border-style: solid; border-width: 0; image-rendering: pixelated; }
+.toast-picture > img { position: absolute; object-fit: contain; image-rendering: pixelated; pointer-events: none; }
+.shell .toast-picture > button { position: absolute; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
+.shell .toast-picture > .toast-back { inset: 0; z-index: 1; }
+.shell .toast-picture > .toast-line { z-index: 2; display: block; overflow: visible; text-align: start; font: calc(8 * var(--scale) * var(--unit)) / calc(10 * var(--scale) * var(--unit)) var(--game-font); text-shadow: var(--unit) var(--unit) 0 rgb(0 0 0 / 75%); }
+.toast-line > span { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+.toast-line > span > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.toast-line:is(:hover, [aria-expanded="true"]) > span::after { content: ""; position: absolute; inset: auto 0 calc(-1 * var(--unit)); height: 2px; background: currentColor; }
+.toast-line:hover:not([aria-expanded="true"]) > span::after { opacity: .45; }
+.toast-options { margin-top: 8px; }
+.toast-editor > .field-hint { margin-top: 6px; }
 .shell .book-colors-reset { width: 100%; margin-top: 8px; }
 .shell[data-phone] .book-color { grid-template-columns: minmax(0, 1fr) 44px 86px 44px; min-height: 48px; }
 .shell[data-phone] .book-color :is(input, button) { min-height: 44px; }
