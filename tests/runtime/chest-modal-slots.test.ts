@@ -75,8 +75,8 @@ it("binds personal pins in order above the chapter list and clears their slots o
   runtime.pollModal(view);
   expect(container.getItem(0)?.nameTag).toBe("|modal:pinlist:series:chapter||pinned:series||overlay|");
   const first = modalStart + PIN_START;
-  expect(container.getItem(first)).toMatchObject({ nameTag: "|pin:b|2/3", amount: 2 });
-  expect(container.getItem(first + 1)).toMatchObject({ nameTag: "|pin:a|4/7", amount: 2 });
+  expect(container.getItem(first)).toMatchObject({ nameTag: "|pin:b|§r2/3", amount: 2 });
+  expect(container.getItem(first + 1)).toMatchObject({ nameTag: "|pin:a|§r4/7", amount: 2 });
   expect(container.getItem(first + 2)).toMatchObject({ nameTag: "|hidden|", amount: 1 });
   runtime.closeModal(view);
   for (let i = 0; i < 3; i++) expect(container.getItem(first + i)).toBeUndefined();

@@ -39,7 +39,7 @@ it.each([
   const { tag } = setup({ instance: 1, bountyId: "hunt", ...slot }, conditions, held, offer);
   expect(tag(1)).toContain(marker);
   expect(tag(1)).toContain("|ink:dark|");
-  expect(tag(400)).toBe(text);
+  expect(tag(400)).toBe(text && !text.startsWith("tzgq.") ? "§r" + text : text);
 });
 
 it("counts the inventory once until it changes, and keeps the price beside the refresh button", () => {
@@ -62,6 +62,6 @@ it("leaves the board for the page behind it with the back button", () => {
 it("tells the orders of the Blueprint skin their rarity and how many bounties are taken", () => {
   const { tag } = setup({ instance: 1, bountyId: "hunt", state: "active", record: { conditions: {} } }, [kill], 0, { rarity: "epic" }, { cards: true, maxActive: 2 });
   expect(tag(1)).toContain("|rar:epic|");
-  expect(tag(30)).toBe("1/2");
+  expect(tag(30)).toBe("§r1/2");
   expect(tag(21)).toBeFalsy();
 });

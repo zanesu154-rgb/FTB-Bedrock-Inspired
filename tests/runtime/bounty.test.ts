@@ -361,7 +361,7 @@ it("writes independent texture slots, timers, and the refresh state without dedu
   expect(container.getItem(28)?.nameTag).toBe("textures/tzgq/bounty/empty_no_chains");
   const blank = (index + 1) % 3;
   expect(container.getItem(1 + blank)?.nameTag).toBe("|barrier||slot_empty|");
-  expect(container.getItem(85 + blank)?.nameTag).toBe(String(offered.nextRefresh * 50));
+  expect(container.getItem(85 + blank)?.nameTag).toBe("§r" + String(offered.nextRefresh * 50));
   expect(container.getItem(93 + index)?.nameTag).toBe("|offer:first|");
   expect(container.getItem(4)?.nameTag).toBe("|barrier||rep_locked|");
   expect(container.getItem(88)).toBeUndefined();

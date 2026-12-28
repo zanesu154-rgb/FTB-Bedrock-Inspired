@@ -73,6 +73,11 @@ export const bound = (slot: number, expression: string, control: UiControl, mark
   bindings: [details, hover, view(expression, "#text"), ...(marker ? [view(hasTag(marker), "#visible")] : [])],
 });
 
+/** A status whose text is a language key. */
+export const words = (slot: number, control: UiControl) => bound(slot, NORMALIZED_HOVER, control);
+/** A time or a count from the script. The game reads the result of an expression that begins with a digit as a number and shows nothing, so the text is taken as it is. */
+export const figures = (slot: number, control: UiControl): UiControl => keyed(slot, { ...control, type: "label", text: "#hover_text", localize: false });
+
 function card(board: BountyBoard, position: number, metadataStart: number, layout: ReturnType<typeof signLayout>, language?: LangPack): UiControl {
   const { s, text, icon, plate, font } = layout;
   const slot = position + 1, sign = 20 + slot, status = metadataStart + position, offer = status + BOUNTY_SLOT_LIMIT;
@@ -92,7 +97,7 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
       { sign_about: bound(offer, offerKey("about"), { ...box(text.x, text.aboutY, text.width, text.aboutHeight), ...inks[tone], text_alignment: "left", font_scale_factor: small }) },
       ...[["plain", text.width], ["badged", text.width - badgeSize - 3]].map(([kind, width]) => ({ [`status_${kind}`]: keyed(slot, panel({
         ...box(text.x, text.statusY, Number(width), 10 * font), controls: [
-          { status: bound(status, NORMALIZED_HOVER, { ...box(0, 0, Number(width), 10 * font), ...inks[tone], text_alignment: "right", font_scale_factor: small }) },
+          { status: (kind === "plain" ? figures : words)(status, { ...box(0, 0, Number(width), 10 * font), ...inks[tone], text_alignment: "right", font_scale_factor: small }) },
         ],
       }), `|${kind}|`) })),
     ],
@@ -121,7 +126,7 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
     { refill: keyed(slot, panel({ ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
       { sign_state: plateText("tzgq.ui.bounty_refilling") },
       { clock: image("textures/ui/timer", text.x, text.aboutY + font, badgeSize, badgeSize, 5) },
-      { refill_timer: bound(status, NORMALIZED_HOVER, { ...box(text.x + badgeSize + 3, text.aboutY, text.width - badgeSize - 3, 10 * font), ...inks.dark, text_alignment: "left", font_scale_factor: font }) },
+      { refill_timer: figures(status, { ...box(text.x + badgeSize + 3, text.aboutY, text.width - badgeSize - 3, 10 * font), ...inks.dark, text_alignment: "left", font_scale_factor: font }) },
     ] }), "|slot_empty|") },
     ...(threshold === undefined ? [] : [{ reputation_locked: keyed(slot, panel({ ...box(0, 0, layout.width, layout.height), layer: 4, controls: [
       { sign_state: plateText("tzgq.ui.locked") },
