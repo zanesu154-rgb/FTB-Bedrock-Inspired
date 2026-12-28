@@ -14,6 +14,7 @@ import { getReleaseArt, releaseIcon } from "../editor/releaseArt";
 import { describeResource, entryTarget } from "../editor/resourceCatalog";
 import { conditionIconItem, spawnEggTextures } from "../schema/conditionArt";
 import { VANILLA_ICONS } from "../skin/vanilla-icons";
+import { DEFAULT_BRIGHTNESS, type CanvasBlock } from "../skin/backdrop";
 import { canvasClear, defaultClear } from "../skin/blueprint";
 import { withColor, type EdgeColor, type TextColor } from "../skin/colors";
 import type { AppearancePreset } from "./db";
@@ -131,6 +132,11 @@ type EditorState = {
   setBookColor: (kind: "edges" | "text", name: EdgeColor | TextColor, value: string | undefined, follows?: boolean) => void;
   resetBookColors: () => void;
   /** The time of day behind a transparent canvas in the preview. */
+  /** Leaves out the brightness when it is the default. */
+  setCanvasBlock: (block: CanvasBlock | undefined) => void;
+  /** While the brightness slider moves; not saved. */
+  previewBrightness?: number;
+  setPreviewBrightness: (percent: number | undefined) => void;
   previewNight: boolean;
   setPreviewNight: (night: boolean) => void;
   setCheckedLocale: (locale: SiteLocale, checked: boolean) => void;
@@ -490,11 +496,18 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     previewNight: false,
     setPreviewNight(previewNight) { set({ previewNight }); },
+    setPreviewBrightness(previewBrightness) { if (get().previewBrightness !== previewBrightness) set({ previewBrightness }); },
+    setCanvasBlock(block) {
+      const { config: { canvasBlock: old, ...next }, lang } = get();
+      const { texture, brightness = DEFAULT_BRIGHTNESS } = block ?? {};
+      if (texture === old?.texture && (!texture || brightness === (old?.brightness ?? DEFAULT_BRIGHTNESS))) return;
+      commit(texture ? { ...next, canvasBlock: { texture, ...(brightness === DEFAULT_BRIGHTNESS ? {} : { brightness }) } } : next, lang);
+    },
     setCanvasTransparency(percent) {
       const { config, lang, skinId } = get();
       if (canvasClear(config, skinId) === percent) return;
       const next = { ...config };
-      if (percent !== defaultClear(skinId)) next.canvasTransparency = percent;
+      if (percent !== defaultClear(config, skinId)) next.canvasTransparency = percent;
       else delete next.canvasTransparency;
       commit(next, lang);
     },

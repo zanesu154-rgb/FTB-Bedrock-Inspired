@@ -2743,5 +2743,14 @@
   "ui.codes.reset": "Back to normal",
   "ui.codes.copied": "Copied {code}",
   "ui.codes.failed": "The browser blocked copying. Type {code} by hand.",
-  "tzgq.ui.bounty_accepted": "Accepted"
+  "tzgq.ui.bounty_accepted": "Accepted",
+  "ui.backdrop.title": "Block backdrop",
+  "ui.backdrop.help": "Tiles a vanilla block behind the quests. The game's own texture is used, so a player's texture pack changes it too.",
+  "ui.backdrop.none": "None",
+  "ui.backdrop.brightness": "Backdrop brightness",
+  "ui.backdrop.top": "top",
+  "ui.backdrop.bottom": "bottom",
+  "ui.backdrop.side": "side",
+  "ui.backdrop.front": "front",
+  "ui.backdrop.hidden": "This picture covers the canvas and is fully opaque, so it hides the block backdrop."
 }

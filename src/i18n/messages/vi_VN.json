@@ -2743,5 +2743,14 @@
   "ui.codes.reset": "Về mặc định",
   "ui.codes.copied": "Đã sao chép {code}",
   "ui.codes.failed": "Trình duyệt chặn sao chép. Hãy tự nhập {code}.",
-  "tzgq.ui.bounty_accepted": "Đã nhận"
+  "tzgq.ui.bounty_accepted": "Đã nhận",
+  "ui.backdrop.title": "Nền khối",
+  "ui.backdrop.help": "Lát một khối gốc phía sau các nhiệm vụ. Dùng kết cấu có sẵn trong trò chơi, nên gói kết cấu của người chơi cũng có tác dụng.",
+  "ui.backdrop.none": "Không có",
+  "ui.backdrop.brightness": "Độ sáng của nền",
+  "ui.backdrop.top": "mặt trên",
+  "ui.backdrop.bottom": "mặt dưới",
+  "ui.backdrop.side": "mặt bên",
+  "ui.backdrop.front": "mặt trước",
+  "ui.backdrop.hidden": "Ảnh nền này phủ kín và không trong suốt nên che mất nền khối."
 }

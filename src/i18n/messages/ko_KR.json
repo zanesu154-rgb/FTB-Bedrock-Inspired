@@ -2743,5 +2743,14 @@
   "ui.codes.reset": "기본으로",
   "ui.codes.copied": "{code} 복사됨",
   "ui.codes.failed": "브라우저가 복사를 막았습니다. {code}를 직접 입력하세요.",
-  "tzgq.ui.bounty_accepted": "수락함"
+  "tzgq.ui.bounty_accepted": "수락함",
+  "ui.backdrop.title": "블록 배경",
+  "ui.backdrop.help": "퀘스트 뒤에 바닐라 블록을 깝니다. 게임에 있는 텍스처를 쓰므로 플레이어의 텍스처 팩도 적용됩니다.",
+  "ui.backdrop.none": "없음",
+  "ui.backdrop.brightness": "배경 밝기",
+  "ui.backdrop.top": "윗면",
+  "ui.backdrop.bottom": "아랫면",
+  "ui.backdrop.side": "옆면",
+  "ui.backdrop.front": "앞면",
+  "ui.backdrop.hidden": "이 배경 이미지는 불투명하고 캔버스를 모두 덮어 블록 배경이 보이지 않습니다."
 }

@@ -1,4 +1,5 @@
 import { BTB_PARTS, btbFile, btbMetadata, btbTexture, type BtbPart } from "./btb";
+import { canvasBlock, type CanvasBlock } from "./backdrop";
 import type { SkinId } from "./frames";
 import type { TextureMetadata } from "../editor/nineSlice";
 
@@ -29,10 +30,11 @@ export const blueprintTexture = (part: BlueprintPart) => `textures/tzgq/blueprin
 const shared: readonly BtbPart[] = ["panel_bg", "btn_default", "btn_hover", "btn_pressed"];
 const own: readonly BlueprintPart[] = ["side", "canvas", "line", "grid", "shade", "rarity_common", "rarity_uncommon", "rarity_rare", "rarity_epic", "rarity_legend", ...BLUEPRINT_TOOL_NAMES.map(name => `tool_${name}` as const)];
 
-/** How far the canvas lets the game through, in percent. The journal has no canvas. */
-export const defaultClear = (skin: SkinId) => skin === "blueprint" ? BLUEPRINT_CLEAR : 0;
-export const canvasClear = (config: { canvasTransparency?: number }, skin: SkinId) =>
-  skin === "journal" ? 0 : config.canvasTransparency ?? defaultClear(skin);
+type Canvas = { canvasTransparency?: number; canvasBlock?: CanvasBlock };
+/** How far the canvas lets the game through, in percent. The journal has no canvas. A block is solid until the author says otherwise. */
+export const defaultClear = (config: Canvas, skin: SkinId) => skin === "blueprint" && !canvasBlock(config, skin) ? BLUEPRINT_CLEAR : 0;
+export const canvasClear = (config: Canvas, skin: SkinId) =>
+  skin === "journal" ? 0 : config.canvasTransparency ?? defaultClear(config, skin);
 
 export type SkinPart = { file: string; texture: string; pixels: readonly [number, number]; metadata: TextureMetadata };
 

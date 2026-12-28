@@ -380,7 +380,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
           if (interactive && buttonSlots.has(slot)) fail(uiText("error.checkChestUi.37", { p0: name, p1: slot }));
           if (interactive) buttonSlots.add(slot);
         }
-        if (control.texture && !files.has(`Quests_RP/${control.texture}.png`) && !vanilla.has(control.texture)) {
+        if (control.texture && !files.has(`Quests_RP/${control.texture}.png`) && !vanilla.has(control.texture) && !externalTextures.has(control.texture)) {
           fail(uiText("error.checkChestUi.38", { p0: name, p1: control.texture }));
         }
         visitBoard(control);

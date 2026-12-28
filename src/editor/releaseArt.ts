@@ -11,7 +11,7 @@ import { carouselMembers, questCarousel } from "../schema/anyOf";
 import { shownCells } from "../schema/recipe";
 import { conditionIconItem } from "../schema/conditionArt";
 import { bundleIcons, carouselReleaseIds, isReleasePng, nodeReleaseKey, usedVanillaIcons } from "../export/releaseIcons";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { publicUrl } from "../publicUrl";
 import { isPng } from "../skin/uploads";
 
@@ -105,6 +105,24 @@ export async function loadReleaseArt() {
   }
   try { await task; } catch { /* A failed index stays retryable; bundled art still works. */ }
   return art;
+}
+
+/** Copied from the official textures when the site is published (scripts/official-editor-art.mjs). */
+export const backdropUrl = (texture: string) => publicUrl(`editor-art/backdrop/${texture}.png`);
+
+/** The address of a block's picture once it has loaded. Until then the canvas keeps its own look. */
+export function useBackdrop(texture: string | undefined) {
+  const epoch = useReleaseArtEpoch();
+  const [ready, setReady] = useState<string>();
+  useEffect(() => {
+    if (!texture) return;
+    const url = backdropUrl(texture), image = new Image();
+    image.onload = () => setReady(url);
+    image.onerror = () => { iconDownloadFailed = true; notify(); };
+    image.src = url;
+    return () => { image.onload = image.onerror = null; };
+  }, [texture, epoch]);
+  return texture && ready === backdropUrl(texture) ? ready : undefined;
 }
 
 export function retryReleaseArt() {

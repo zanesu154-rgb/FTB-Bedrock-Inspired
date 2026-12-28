@@ -1,3 +1,5 @@
+import { backdropPage } from "./backdropUi";
+import type { CanvasBlock } from "../skin/backdrop";
 import { glassPage, GLASS_SCREEN_ALPHA, type ShellHole } from "./glass";
 import { recipeContentName, recipeDetailContent } from "./recipeUi";
 import { relatedControls, relatedStart } from "./relatedUi";
@@ -412,7 +414,7 @@ function viewportSurfaces(height: number | string): Record<string, UiControl>[] 
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }, journalLines?: JournalLines, stations?: Stations, transparency = 0, colors?: BookColors) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }, journalLines?: JournalLines, stations?: Stations, transparency = 0, colors?: BookColors, block?: CanvasBlock) {
   // A quest whose icon is one member of an any-of condition rotates through the same
   // carousel as that condition's detail target.
   const nodeCarousels = new Map<string, string>();
@@ -491,7 +493,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   }
   const scrollChrome: Record<string, UiControl>[] = [];
   const addonHints = Boolean(language?.en_US["tzgq.ui.missing_addons"]);
-  const pageControls = layout ? [{ tzgq_journal: layout.book }, ...journalFlowPages(pages, scrollContents, foreground, iconStrips, usedAnims)] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: glassPage(pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints), transparency, skin === "btb") }));
+  const pageControls = layout ? [{ tzgq_journal: layout.book }, ...journalFlowPages(pages, scrollContents, foreground, iconStrips, usedAnims)] : pages.map(page => ({ [`tzgq_page_${page.layoutId}`]: glassPage(backdropPage(pageUi(page, uploadedIcons, book, foreground, skin, scrollContents, scrollChrome, iconStrips, usedAnims, page.background, addonHints), block), transparency, skin === "btb") }));
   const sidebars = skin === "btb" || journal ? [] : sharedSidebars(pages, book, frame, foreground, iconStrips, usedAnims, scrollContents, addonHints, skin);
   const drawer = skin === "btb" ? btbDrawer(pages, book, foreground, iconStrips, usedAnims, scrollContents, addonHints) : undefined;
   if (boards.length && drawer) drawer.btb_drawer_chrome.bindings!.push(bind(`(not ${hasTag(BOUNTY_PAGE)})`, "#visible"));
@@ -506,10 +508,10 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       scrollContents[signsContent(index)] = signs.content;
       return { [boardControl("tzgq_bounty_board", index)]: signs.root };
     })
-    : boards.map((board, index) => ({ [boardControl("tzgq_bounty_board", index)]: glassPage(bountyBoardUi(board, skin, bountyMetadataStart(modalStart - detailSlots, detailSlots), {
+    : boards.map((board, index) => ({ [boardControl("tzgq_bounty_board", index)]: glassPage(backdropPage(bountyBoardUi(board, skin, bountyMetadataStart(modalStart - detailSlots, detailSlots), {
     ...frame, ...chrome, full: fullFrame, innerX: chrome.left,
     innerWidth: book.width, footerY: chrome.top + book.height,
-  }, language, index, releaseTextures, scrollContents), skin === "blueprint" ? transparency : 0, false) }));
+  }, language, index, releaseTextures, scrollContents), skin === "blueprint" ? block : undefined), skin === "blueprint" ? transparency : 0, false) }));
   const modalControls = modals.map((modal, index) => ({ [`tzgq_modal_${index}`]: modalUi(modal, modalStart, foreground, skin, iconStrips, usedAnims, isFull(book)) }));
   for (const [index, modal] of modals.entries()) {
     if (!modal.tag.startsWith("|modal:list:")) continue;

@@ -2743,5 +2743,14 @@
   "ui.codes.reset": "Сброс",
   "ui.codes.copied": "Скопировано: {code}",
   "ui.codes.failed": "Браузер запретил копирование. Введите {code} вручную.",
-  "tzgq.ui.bounty_accepted": "Принято"
+  "tzgq.ui.bounty_accepted": "Принято",
+  "ui.backdrop.title": "Фон из блоков",
+  "ui.backdrop.help": "Заполняет фон за заданиями обычным блоком. Текстура берётся из самой игры, поэтому наборы текстур игрока тоже её меняют.",
+  "ui.backdrop.none": "Нет",
+  "ui.backdrop.brightness": "Яркость фона",
+  "ui.backdrop.top": "верх",
+  "ui.backdrop.bottom": "низ",
+  "ui.backdrop.side": "бок",
+  "ui.backdrop.front": "перед",
+  "ui.backdrop.hidden": "Эта картинка непрозрачна и закрывает весь холст, поэтому фона из блоков не видно."
 }
