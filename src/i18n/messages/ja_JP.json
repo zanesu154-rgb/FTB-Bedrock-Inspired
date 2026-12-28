@@ -2157,7 +2157,7 @@
   "tzgq.ui.bounty_lost": "失敗",
   "ui.addBounty": "懸賞を追加",
   "ui.bounty.moveTo": "「{name}」へ移動",
-  "validation.bountyNameWidth": "この懸賞名は看板の1行に収まらず、ゲーム内では末尾が省略されます。",
+  "validation.bountyNameWidth": "この懸賞名は掲示板の1行に収まらず、ゲーム内では末尾が省略されます。",
   "tzgq.ui.bounty_next": "次回更新",
   "ui.recipes": "レシピ",
   "ui.recipe.station.crafting": "作業台",
@@ -2742,5 +2742,6 @@
   "ui.codes.scrambled": "ランダム文字",
   "ui.codes.reset": "元に戻す",
   "ui.codes.copied": "{code} をコピーしました",
-  "ui.codes.failed": "ブラウザがコピーを許可していません。{code} を入力してください。"
+  "ui.codes.failed": "ブラウザがコピーを許可していません。{code} を入力してください。",
+  "tzgq.ui.bounty_accepted": "受注中"
 }

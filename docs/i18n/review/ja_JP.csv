@@ -2157,7 +2157,7 @@
 "tzgq.ui.bounty_lost","tzgq","Failed","失敗","pending","","","","","已失败","sha256:e9c4dcaf13a2af49a6a12867eb3994dc5d240b51a78389fb5af1d3196fff92df"
 "ui.addBounty","ui","Add bounty","懸賞を追加","pending","","","","","添加悬赏","sha256:59a466a74a6edc51d2050935e657634272395f7713353f4242e083df01899efe"
 "ui.bounty.moveTo","ui","Move to “{name}”","「{name}」へ移動","pending","","","","","移到「{name}」","sha256:648ec4532e1eea65f89056bfe55bbd4bc278097d5a98a7e0ae71b148ad6b23e5"
-"validation.bountyNameWidth","validation","This bounty name does not fit on one line of its sign. The game shows it with an ellipsis.","この懸賞名は看板の1行に収まらず、ゲーム内では末尾が省略されます。","pending","","","","","这个悬赏的名称在告示牌上放不下一行，游戏里会显示省略号。","sha256:253aa82ac0a88b4fcd06e69f8f1a98c31bba5def4d43390b0bc0507353b464dd"
+"validation.bountyNameWidth","validation","This bounty name does not fit on one line on the board. The game shows it with an ellipsis.","この懸賞名は掲示板の1行に収まらず、ゲーム内では末尾が省略されます。","pending","","","","","这个悬赏的名称在榜上放不下一行，游戏里会显示省略号。","sha256:8b2d249b0778e4d92082547eb14013eebc3c0ed1e0a6c33c3f3fc51e404ed12c"
 "tzgq.ui.bounty_next","tzgq","Refresh","次回更新","pending","","","","","下次刷新","sha256:5b8488c906920c4a0d36f52989021f4d53ad7d29e37eb23f1525040a78e1095e"
 "ui.recipes","ui","Recipes","レシピ","pending","","","","","配方","sha256:ebb686dcca9cda36f94c22bfcc4fcdcdd6463c5711d32ad6aa420d36557f1a1d"
 "ui.recipe.station.crafting","ui","Crafting Table","作業台","pending","","","","","工作台","sha256:31a3a0e817ca5bd80d09baa1a4d31c9b7aa6fee612b9a2738437bc1712475c02"
@@ -2743,3 +2743,4 @@
 "ui.codes.reset","ui","Back to normal","元に戻す","pending","","","","","恢复默认","sha256:bbc4be73263fc81aad71fa517ed3386880d500cd6ef5fcce887ba6420e1956fc"
 "ui.codes.copied","ui","Copied {code}","{code} をコピーしました","pending","","","","","已复制 {code}","sha256:56cc0f96e410420b5c2e147a50f934b948f1cd8ac72c812887f6defec9cd95ca"
 "ui.codes.failed","ui","The browser blocked copying. Type {code} by hand.","ブラウザがコピーを許可していません。{code} を入力してください。","pending","","","","","浏览器不允许复制，请手动输入 {code}","sha256:3374dd8d0217af2afb92138bf15af9d25205f6c2be2b0580a18630ce3af1866a"
+"tzgq.ui.bounty_accepted","tzgq","Accepted","受注中","pending","","","","","已接取","sha256:b141fcc7c99e5239e29b343e25df72d77f64d4beb6d1c90877a5d277a308f3db"

@@ -4,9 +4,9 @@ import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 const collect = { id: "a", type: "collect", itemId: "minecraft:iron_ingot", count: 8, consume: true };
 const kill = { id: "b", type: "kill", count: 10 };
 
-function setup(slot: Record<string, unknown>, conditions: object[], held = 0, offer: object = {}) {
+function setup(slot: Record<string, unknown>, conditions: object[], held = 0, offer: object = {}, more: object = {}) {
   const board = { state: { slots: [slot], nextRefresh: 6000 }, benefits: { slots: 1 }, tick: 0, reputation: 3 };
-  const def = { id: "bounty", page: "", signs: true, slots: 1, maxActive: 1, metadataStart: 400, detailStart: 100, reroll: {} };
+  const def = { id: "bounty", page: "", signs: true, slots: 1, maxActive: 1, metadataStart: 400, detailStart: 100, reroll: {}, ...more };
   const countInventory = vi.fn(() => new Map([["minecraft:iron_ingot", held]]));
   const { readyToSubmit, collectCount } = loadRuntime<{ readyToSubmit: unknown; collectCount: unknown }>("conditions/index.js", ["readyToSubmit", "collectCount"], {
     conditionState: (record: { conditions: Record<string, object> }, id: string) => record.conditions[id] ?? { count: 0, done: false },
@@ -57,4 +57,11 @@ it("leaves the board for the page behind it with the back button", () => {
   // The harness has no campaign to draw afterwards.
   expect(() => chest.pollBounty(view)).toThrow();
   expect(view.bounty).toBeUndefined();
+});
+
+it("tells the orders of the Blueprint skin their rarity and how many bounties are taken", () => {
+  const { tag } = setup({ instance: 1, bountyId: "hunt", state: "active", record: { conditions: {} } }, [kill], 0, { rarity: "epic" }, { cards: true, maxActive: 2 });
+  expect(tag(1)).toContain("|rar:epic|");
+  expect(tag(30)).toBe("1/2");
+  expect(tag(21)).toBeFalsy();
 });

@@ -140,6 +140,7 @@ tzgq.ui.route_more=외 %1개
 tzgq.ui.route_closed=다른 경로를 선택함
 tzgq.ui.route_chosen="%1"을(를) 선택했습니다. 다른 경로는 닫혔습니다.
 tzgq.ui.bounty_price=비용
+tzgq.ui.bounty_accepted=수락함
 tzgq.ui.bounty_next=다음 갱신
 tzgq.ui.bounty_refilling=보충 중
 tzgq.ui.bounty_unlock=평판 %1 필요

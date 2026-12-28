@@ -2157,7 +2157,7 @@
   "tzgq.ui.bounty_lost": "Thất bại",
   "ui.addBounty": "Thêm nhiệm vụ thưởng",
   "ui.bounty.moveTo": "Chuyển sang “{name}”",
-  "validation.bountyNameWidth": "Tên nhiệm vụ thưởng này không vừa một dòng trên biển. Trong game sẽ hiện dấu ba chấm.",
+  "validation.bountyNameWidth": "Tên nhiệm vụ thưởng này không vừa một dòng trên bảng. Trong game sẽ hiện dấu ba chấm.",
   "tzgq.ui.bounty_next": "Làm mới",
   "ui.recipes": "Công thức",
   "ui.recipe.station.crafting": "Bàn chế tạo",
@@ -2742,5 +2742,6 @@
   "ui.codes.scrambled": "Ký tự nhảy",
   "ui.codes.reset": "Về mặc định",
   "ui.codes.copied": "Đã sao chép {code}",
-  "ui.codes.failed": "Trình duyệt chặn sao chép. Hãy tự nhập {code}."
+  "ui.codes.failed": "Trình duyệt chặn sao chép. Hãy tự nhập {code}.",
+  "tzgq.ui.bounty_accepted": "Đã nhận"
 }

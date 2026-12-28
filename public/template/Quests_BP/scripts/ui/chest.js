@@ -1344,7 +1344,7 @@ function renderBountyBoard(view, board) {
     if (def.signs) {
       const { status, text, clock } = signStatus(view, board, slot, bounty);
       syncSlot(view.container, def.metadataStart + index, text ? { text } : undefined);
-      slots[index + 1] = { text: `|bty:${slot.state}||urg:${slot.state === "failed" ? "none" : bounty.urgency}||ink:${bounty.ink}|` +
+      slots[index + 1] = { text: `|bty:${slot.state}||urg:${slot.state === "failed" ? "none" : bounty.urgency}||ink:${bounty.ink}|` + /*@cards*/`|rar:${bounty.rarity}|` + /*@end*/
         (clock ?? (status ? `|badged||st:${status}|` : "")) + (clock || !status ? "|plain|" : ""), action: { kind: "detail", index, instance: slot.instance } };
       slots[21 + index] = { text: `textures/tzgq/bounty/hanging_sign_${bounty.wood}_no_chains` };
       slots[9 + index] = { text: bounty.iconTexture };
@@ -1374,6 +1374,13 @@ function renderBountyBoard(view, board) {
   slots[29] = { action: { kind: "close" } };
 // @signs-begin
   if (def.signs) slots[30] = { action: { kind: "return" } };
+// @cards-begin
+  if (def.cards) {
+    // The orders have no planks, and their column shows how many bounties are taken.
+    slots.fill(undefined, 21, 29);
+    slots[30] = { text: board.state.slots.filter(slot => bountyOffer(slot, def) && ["active", "ready"].includes(slot.state)).length + "/" + def.maxActive };
+  }
+// @cards-end
 // @signs-end
   view.bounty.slots = slots;
   writeBountySlots(view.container, slots);

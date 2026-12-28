@@ -2157,7 +2157,7 @@
   "tzgq.ui.bounty_lost": "Провалено",
   "ui.addBounty": "Добавить контракт",
   "ui.bounty.moveTo": "Переместить в «{name}»",
-  "validation.bountyNameWidth": "Название контракта не помещается в одну строку на табличке. В игре оно будет сокращено многоточием.",
+  "validation.bountyNameWidth": "Название контракта не помещается в одну строку на доске. В игре оно будет сокращено многоточием.",
   "tzgq.ui.bounty_next": "Смена",
   "ui.recipes": "Рецепты",
   "ui.recipe.station.crafting": "Верстак",
@@ -2742,5 +2742,6 @@
   "ui.codes.scrambled": "Случайные знаки",
   "ui.codes.reset": "Сброс",
   "ui.codes.copied": "Скопировано: {code}",
-  "ui.codes.failed": "Браузер запретил копирование. Введите {code} вручную."
+  "ui.codes.failed": "Браузер запретил копирование. Введите {code} вручную.",
+  "tzgq.ui.bounty_accepted": "Принято"
 }

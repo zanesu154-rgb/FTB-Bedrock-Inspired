@@ -140,6 +140,7 @@ tzgq.ui.route_more=%1 de plus
 tzgq.ui.route_closed=Une autre voie a été choisie
 tzgq.ui.route_chosen=Vous avez choisi « %1 ». Les autres voies sont fermées.
 tzgq.ui.bounty_price=Coût
+tzgq.ui.bounty_accepted=Acceptées
 tzgq.ui.bounty_next=Suivant
 tzgq.ui.bounty_refilling=En attente
 tzgq.ui.bounty_unlock=Réputation requise : %1

@@ -10,7 +10,7 @@ import { openContextMenu, useMenuLongPress } from "./ContextMenu";
 import { Popover } from "./DetailEditor";
 import { localized } from "./preview";
 
-export type BoardPart = "title" | "reputation" | "refresh" | "cost";
+export type BoardPart = "title" | "reputation" | "refresh" | "cost" | "accepted";
 type Size = { width: number; height: number };
 
 /** The pool shown on the board: the selected one, or the one the selected bounty is in. */
@@ -21,11 +21,13 @@ export const openPool = (board: BountyBoard, selected?: string) =>
  * The list of a board in the edit view (docs/spec/bounty-signs.md §4): every bounty of one pool on the signs the
  * game draws, and a "+". Fills the same area as the signs in game.
  */
-export function BoardList({ board, pool, selected, width, height, card, columns, at, contentHeight, caption, draw, open, add }: {
+export function BoardList({ board, pool, selected, width, height, card, columns, at, contentHeight, caption, plain, draw, open, add }: {
   board: BountyBoard; pool: BountyPool; selected?: string; width: number; height: number;
   card: Size; columns: number; at: (index: number) => { x: number; y: number }; contentHeight: (count: number) => number;
   /** Where the name goes below a sign that has none on it. */
   caption?: number;
+  /** Orders on paper instead of wooden signs; the "+" fills the whole place of one. */
+  plain?: boolean;
   draw: (offer: Bounty, activate: () => void) => ReactNode; open: (id: string) => void; add: () => void;
 }) {
   const { config, lang, locale } = useEditor();
@@ -55,7 +57,7 @@ export function BoardList({ board, pool, selected, width, height, card, columns,
   };
   const count = pool.bounties.length;
   const plus = at(count);
-  return <div className="board-list" data-board-list={pool.id} style={{ width, height }}>
+  return <div className={plain ? "board-list board-plain" : "board-list"} data-board-list={pool.id} style={{ width, height }}>
     {tabs > 0 && <div className="board-pools" role="tablist" aria-label={uiText("ui.bountyPools")} style={{ height: tabs }}>
       {board.pools.map(entry => <button type="button" role="tab" key={entry.id} aria-selected={entry === pool}
         onClick={() => selectBounty({ kind: "pool", id: entry.id })}>{poolName(board, entry)} · {entry.bounties.length}</button>)}
@@ -73,7 +75,7 @@ export function BoardList({ board, pool, selected, width, height, card, columns,
           </div>;
         })}
         {!full && <button type="button" className="board-add" aria-label={uiText("ui.addBounty")} title={uiText("ui.addBounty")}
-          style={{ left: plus.x + card.width * 0.04, top: plus.y + card.height * 0.38, width: card.width * 0.92, height: card.height * 0.6 }}
+          style={plain ? { left: plus.x, top: plus.y, width: card.width, height: card.height } : { left: plus.x + card.width * 0.04, top: plus.y + card.height * 0.38, width: card.width * 0.92, height: card.height * 0.6 }}
           onClick={add}>+</button>}
       </div>
     </div>
@@ -97,7 +99,7 @@ export function BoardPopover({ board, part, anchor, phone, close }: { board: Bou
     window.addEventListener("keydown", key, true);
     return () => { document.removeEventListener("pointerdown", outside); window.removeEventListener("keydown", key, true); };
   }, [close]);
-  const ids = { title: ["name"], refresh: ["refreshMinutes", "cooldownMinutes", "failedCooldownMinutes", "abandonCooldownMinutes"], cost: ["reroll"], reputation: [] as string[] }[part];
+  const ids = { title: ["name"], refresh: ["refreshMinutes", "cooldownMinutes", "failedCooldownMinutes", "abandonCooldownMinutes"], cost: ["reroll"], accepted: ["maxActive"], reputation: [] as string[] }[part];
   const fields = part === "reputation" ? reputationFields(board) : boardFields(board).filter(field => ids.includes(field.id));
   return <Popover refObject={ref} anchor={anchor} phone={phone} close={close} label={uiText(boardPartLabel[part])}>
     <div className="bounty-fields" data-board-part={part}>
@@ -110,7 +112,7 @@ export function BoardPopover({ board, part, anchor, phone, close }: { board: Bou
 }
 
 export const boardPartLabel: Record<BoardPart, string> = {
-  title: "ui.name", reputation: "ui.configureReputationUnlocks", refresh: "ui.bounty.refresh", cost: "ui.bountyRefreshCost",
+  title: "ui.name", reputation: "ui.configureReputationUnlocks", refresh: "ui.bounty.refresh", cost: "ui.bountyRefreshCost", accepted: "ui.maximumActiveBounties",
 };
 
 /** Which board setting is open. */

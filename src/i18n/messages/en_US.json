@@ -2157,7 +2157,7 @@
   "tzgq.ui.bounty_lost": "Failed",
   "ui.addBounty": "Add bounty",
   "ui.bounty.moveTo": "Move to “{name}”",
-  "validation.bountyNameWidth": "This bounty name does not fit on one line of its sign. The game shows it with an ellipsis.",
+  "validation.bountyNameWidth": "This bounty name does not fit on one line on the board. The game shows it with an ellipsis.",
   "tzgq.ui.bounty_next": "Refresh",
   "ui.recipes": "Recipes",
   "ui.recipe.station.crafting": "Crafting Table",
@@ -2742,5 +2742,6 @@
   "ui.codes.scrambled": "Scrambled",
   "ui.codes.reset": "Back to normal",
   "ui.codes.copied": "Copied {code}",
-  "ui.codes.failed": "The browser blocked copying. Type {code} by hand."
+  "ui.codes.failed": "The browser blocked copying. Type {code} by hand.",
+  "tzgq.ui.bounty_accepted": "Accepted"
 }

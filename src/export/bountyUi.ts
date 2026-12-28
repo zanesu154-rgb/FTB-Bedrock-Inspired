@@ -14,7 +14,8 @@ import { rarityCode } from "./lottery";
 import { TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import type { UiControl } from "./jsonUi";
 import { NORMALIZED_HOVER } from "./statusBadge";
-import { signInk, signKey, slotThresholds, unlockKey } from "./bountySigns";
+import { bountyCards } from "./bountyCards";
+import { signInk, signKey, signsContent, slotThresholds, unlockKey } from "./bountySigns";
 
 export const bountyAssets = "textures/tzgq/bounty/";
 const assets = bountyAssets;
@@ -101,8 +102,8 @@ export const bountyBoardAssets = [
 export const BOUNTY_FAILED_TEXTURE = "textures/ui/redX1";
 export const bountyMetadataStart = (detailStart: number, detailSlots: number = DETAIL_SLOTS) => detailStart + detailSlots + MODAL_SLOTS;
 
-export function goalTooltip(offers: Bounty[], slot: number, side: number, y: number, opensUp: boolean, maxWidth: number, language?: LangPack): UiControl {
-  const anchor = `${opensUp ? "bottom" : "top"}_${side < 0 ? "right" : "left"}`;
+export function goalTooltip(offers: Bounty[], slot: number, side: Length, y: Length, opensUp: boolean, maxWidth: number, language?: LangPack, toLeft = Number(side) < 0): UiControl {
+  const anchor = `${opensUp ? "bottom" : "top"}_${toLeft ? "right" : "left"}`;
   return panel({ ...box(side, y, 1, 1), layer: 90, allow_clipping: false, controls: offers.map(offer => {
     const key = offerTooltipKey(offer);
     const rows = [`${key}.heading`, `${key}.details`];
@@ -126,7 +127,7 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   { width, height, inset, innerX, innerWidth, top, footer, footerY, full }: {
     /** Size of the frame of a full-screen book; the numbers then describe the smallest screen. */
     full?: UiControl["size"]; width: number; height: number; inset: number; innerX: number; innerWidth: number; top: number; footer: number; footerY: number;
-  }, language?: LangPack, index = 0, releaseTextures?: ReadonlyMap<string, string>): UiControl {
+  }, language?: LangPack, index = 0, releaseTextures?: ReadonlyMap<string, string>, scrollContents: Record<string, UiControl> = {}): UiControl {
   // The game never opens more slots than this (scripts/bounty/board.js).
   const count = Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board));
   const offers = board.pools.flatMap(pool => pool.bounties);
@@ -200,7 +201,7 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
     datum("refresh", "tzgq.ui.bounty_refresh", 1, [{ refresh_time: keyed(18, { ...label("#hover_text", 4, 13, column - 8), localize: false }) }]),
     ...(price ? [datum("cost", "tzgq.ui.bounty_price", 2, [
       // The amount, then its picture. Red while the player has too little.
-      ...prices.flatMap(amount => (["price", "need"] as const).map(mode => ({ [`${mode}_${amount}`]: keyed(30, panel({
+      ...prices.flatMap(amount => (["price", "need"] as const).map(mode => ({ [`${mode}_${amount}`]: keyed(19, panel({
         ...box(4, 13, column - 8, 12), layer: 1, controls: [
           { amount: { ...label(price.text(amount), 0, 0, column - (price.art ? 20 : 8)), localize: false,
             ...(mode === "need" ? { color: [1, 0.42, 0.38] as [number, number, number] } : {}) } },
@@ -208,11 +209,14 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
         ],
       }), `|${mode}:${amount}|`) }))),
     ])] : []),
+    datum("accepted", "tzgq.ui.bounty_accepted", price ? 3 : 2, [{ accepted: keyed(30, { ...label("#hover_text", 4, 13, column - 8), localize: false }) }]),
     { close: tool(29, "close", "tzgq.ui.close", 0, undefined, undefined, BLUEPRINT_HEAD) },
     { campaigns: tool(20, "back", "tzgq.ui.switch_campaign", 1) },
-    ...(board.reroll ? [{ reroll: tool(19, "reroll", "tzgq.ui.bounty_reroll", 2, costTooltip(prices, 172, index, language, 30, true), "|enabled|") }] : []),
+    ...(board.reroll ? [{ reroll: tool(19, "reroll", "tzgq.ui.bounty_reroll", 2, costTooltip(prices, 172, index, language, 19, true), "|enabled|") }] : []),
   ];
   const chrome = skin === "blueprint" ? blueprint() : undefined;
+  const cards = chrome && bountyCards(board, metadataStart, innerWidth, index, language);
+  if (cards) scrollContents[signsContent(index)] = cards.content;
   return {
     ...keyed(0, panel({
       anchor_from: "center", anchor_to: "center", size: full ?? [width, height], layer: 2,
@@ -225,8 +229,8 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
         { refresh_time: keyed(18, { ...label("#hover_text", across(refreshTimeX), 5, 42), localize: false }) }]),
         { inner: panel({
           ...box(innerX, top, across(innerWidth), down(innerHeight)), allow_clipping: false, controls: [
-            ...(chrome ? [] : [{ canvas_shade: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", 0, 0, full ? "100%" : innerWidth, full ? "100%" : innerHeight) }]),
-            ...centred(full, innerWidth, innerHeight, Array.from({ length: count }, (_, position) => {
+            ...(cards ? [cards.port] : [{ canvas_shade: image(tiny ? btbTexture("panel_bg") : "textures/tzgq/chest_panel_shade", 0, 0, full ? "100%" : innerWidth, full ? "100%" : innerHeight) }]),
+            ...(cards ? [] : centred(full, innerWidth, innerHeight, Array.from({ length: count }, (_, position) => {
               const slot = position + 1;
               const x = position % columns * stepX + (stepX - size) / 2;
               const y = Math.floor(position / columns) * stepY + (stepY - size - 12) / 2;
@@ -264,7 +268,7 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
                   ] }) },
                 ], "|bty:") },
               ] }) };
-            })),
+            }))),
           ],
         }) },
         ...(chrome ? [] : [{ campaigns: footerButton(20, 0, "tzgq.ui.switch_campaign") },
@@ -279,7 +283,10 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
   };
 }
 
-export function addBountyLanguage(boards: readonly BountyBoard[], lang: LangPack, itemNames?: ItemNames, signs = false) {
+/** Boards that show texts without a tooltip: signs, or the orders of the Blueprint skin. */
+type BoardText = boolean | "cards";
+
+export function addBountyLanguage(boards: readonly BountyBoard[], lang: LangPack, itemNames?: ItemNames, signs: BoardText = false) {
   let offset = 0;
   boards.forEach((board, index) => {
     addBoardLanguage(board, index, offset, lang, itemNames, signs);
@@ -287,7 +294,7 @@ export function addBountyLanguage(boards: readonly BountyBoard[], lang: LangPack
   });
 }
 
-function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number, lang: LangPack, itemNames?: ItemNames, signs = false) {
+function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number, lang: LangPack, itemNames?: ItemNames, signs: BoardText = false) {
   const cost = board.reroll?.cost;
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
     if (cost) {
@@ -320,6 +327,7 @@ function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number
         lang[locale][signKey(bounty.id, "name")] = plain(title);
         lang[locale][signKey(bounty.id, "about")] = plain(description);
         lang[locale][signKey(bounty.id, "rarity")] = `${rarityCode(quality) ?? "§f"}${rarity}`;
+        if (signs === "cards") lang[locale][signKey(bounty.id, "foot")] = cardFoot(quality, rarity, lang[locale]["tzgq.ui.bounty_reputation"], bounty.reputation);
       }
       if (bounty.timeLimitMinutes || bounty.noDeath) {
         const kind = bounty.timeLimitMinutes && bounty.noDeath ? "both" : bounty.timeLimitMinutes ? "timed" : "no_death";
@@ -332,16 +340,20 @@ function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number
   }
 }
 
-export function bountySource(boards: readonly BountyBoard[], d: number, icon: (id: string) => string, journal = false, detailSlots?: number, signs = false) {
+/** The left end of an order's last line: its rarity, then the reputation it gives. */
+export const cardFoot = (quality: string, rarity: string, reputation: string, gain: number) =>
+  `${rarityCode(quality) ?? "§f"}${rarity}§r${gain ? `   §7${reputation} +${gain}` : ""}`;
+
+export function bountySource(boards: readonly BountyBoard[], d: number, icon: (id: string) => string, journal = false, detailSlots?: number, signs: BoardText = false) {
   // Toast IDs run through all boards.
   let sequence = 0;
   return `export default ${JSON.stringify(boards.map((board, index) => ({
-    ...board, page: bountyPage(index), ...(journal ? { journal: true, rarities: boardRarities(board) } : {}), ...(signs ? { signs: true } : {}), detailStart: d, metadataStart: bountyMetadataStart(d, detailSlots),
+    ...board, page: bountyPage(index), ...(journal ? { journal: true, rarities: boardRarities(board) } : {}), ...(signs ? { signs: true } : {}), ...(signs === "cards" ? { cards: true } : {}), detailStart: d, metadataStart: bountyMetadataStart(d, detailSlots),
     pools: board.pools.map(({ name: _name, ...pool }) => ({ ...pool, bounties: pool.bounties.map(bounty => ({
       id: bounty.id, ...(journal ? { titleKey: bounty.titleKey, rarity: bounty.rarity ?? "common" } : {}), weight: bounty.weight, reputation: bounty.reputation,
       requires: bounty.requires, failReputation: bounty.failReputation, abandonReputation: bounty.abandonReputation,
       timeLimitMinutes: bounty.timeLimitMinutes, noDeath: bounty.noDeath,
-      wood: bountyWood(bounty), urgency: bountyUrgency(bounty), ...(signs ? { ink: signInk(bountyWood(bounty)) } : {}), detailId: bountyDetailId(bounty.id),
+      wood: bountyWood(bounty), urgency: bountyUrgency(bounty), ...(signs === "cards" ? { rarity: bounty.rarity ?? "common" } : {}), ...(signs ? { ink: signInk(bountyWood(bounty)) } : {}), detailId: bountyDetailId(bounty.id),
       iconTexture: icon(bounty.icon), toastId: bountyToastId(++sequence), quest: canonQuest(bountyQuest(bounty)),
     })) })),
   })))};\n`;
