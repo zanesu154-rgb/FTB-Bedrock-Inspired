@@ -2,7 +2,7 @@
 import { BlockTypes, CommandPermissionLevel, CustomCommandStatus, EntityTypes, ItemTypes, PlayerPermissionLevel, system, world } from "@minecraft/server";
 import { CustomForm, ObservableBoolean, ObservableNumber, ObservableString, ObservableUIRawMessage } from "@minecraft/server-ui";
 import { campaigns, indexCampaignEvents } from "../config/index.js";
-import { ICONS, PACK } from "./data.js";
+import { ICONS } from "./data.js";
 
 const PREFIX = "tzgq:e1:";
 const TYPES = ["collect", "break_block", "kill"];
@@ -60,7 +60,8 @@ export function decorateDetail(view) {
   const { slots, quest } = detail;
   if (!slots[29] && mayEdit(player)) slots[29] = { text: "|enabled|edit|", action: { kind: "edit" } };
   const patch = patches.get(keyOf(campaign, quest));
-  if (!patch || !slots[4]) return;
+  if (!patch) return void (slots[4] &&= { ...slots[4], text: slots[4].text + "|plain|" });
+  if (!slots[4]) return;
   slots[4].text += "|edited|";
   if (patch.title) {
     slots[4].text += "|retitled|";
@@ -69,7 +70,25 @@ export function decorateDetail(view) {
   slots[22] = { text: iconOf(patch.condition.type, patch.condition.target) };
   slots[28] = { text: nameKey(patch.condition.type, patch.condition.target) };
   slots[16] = { text: nameKey("collect", patch.reward.target) };
-  slots[36] = { text: "§r×" + patch.reward.count };
+  slots[33] = { text: iconOf("collect", patch.reward.target) };
+  slots[36] = { text: "§r" + patch.reward.count };
+  slots[31] = { ...slots[31], text: "§r" + slots[31].text };
+  // Tags of their own: the exported pictures and buttons wait for the plain ones.
+  for (const index of [5, 11]) if (slots[index]) slots[index].text = slots[index].text.replace("|", "|e_");
+  for (const index of [17, 23]) slots[index] = slots[index]?.action ? { ...slots[index], text: "|e_press|" } : { text: "|e_hover|" };
+}
+
+const GLYPHS = 0xed00;
+/** Rows of bytes between two markers. The last byte of a row is the sum of the others. */
+export function picture(width, rows) {
+  const lines = [];
+  for (let row = 0, next = 0; row < rows; row++) {
+    const bytes = [row];
+    while (bytes.length < width - 1) bytes.push(next = (next * 73 + 41 + row) & 255);
+    bytes.push(bytes.reduce((sum, value) => (sum + value) & 255, 0));
+    lines.push("\uee00" + String.fromCharCode(...bytes.map(value => GLYPHS + value)) + "\uee01");
+  }
+  return lines.join("\n");
 }
 
 /* ---- the window ---- */
@@ -77,7 +96,12 @@ const wait = ticks => new Promise(resolve => system.runTimeout(resolve, ticks));
 const str = value => new ObservableString(value, { clientWritable: true });
 const num = value => new ObservableNumber(value, { clientWritable: true });
 
-export async function openEditor(player, campaign, quest, draft = newDraft(campaign, quest)) {
+export function openEditor(player, campaign, quest) {
+  // One window per player, whatever asked for it.
+  if (editing.has(player.id)) return log("already editing");
+  return edit(player, campaign, quest, newDraft(campaign, quest));
+}
+async function edit(player, campaign, quest, draft) {
   last.set(player.id, { campaign, quest });
   editing.set(player.id, { state: "form" });
   let next;
@@ -112,7 +136,6 @@ async function showForm(player, campaign, quest, draft) {
   const type = num(TYPES.indexOf(draft.condition.type));
   const count = num(draft.condition.count), countText = str(String(draft.condition.count));
   const rewardCount = num(draft.reward.count);
-  const icon = str(iconOf(draft.condition.type, draft.condition.target) + ".png");
   const isItem = new ObservableBoolean(draft.condition.type === "collect");
   const isBlock = new ObservableBoolean(draft.condition.type === "break_block");
   const isKill = new ObservableBoolean(draft.condition.type === "kill");
@@ -122,14 +145,13 @@ async function showForm(player, campaign, quest, draft) {
       text("§l"), draft.title ? text(draft.title) : tr(quest.titleKey), text(`§r\n§7目标：§f${TYPE_NAMES[TYPES.indexOf(condition.type)]} `),
       tr(nameKey(condition.type, condition.target)), text(` ×${condition.count}\n§7奖励：§f`), tr(nameKey("collect", reward.target)), text(` ×${reward.count}`),
     ] });
-    icon.setData(iconOf(condition.type, condition.target) + ".png");
     isItem.setData(condition.type === "collect");
     isBlock.setData(condition.type === "break_block");
     isKill.setData(condition.type === "kill");
   };
   const setTarget = (part, id) => { draft[part].target = id; refresh(); };
 
-  form.label(preview).image(icon, PACK, { width: 0.12 }).label(status).divider();
+  form.label(preview).label(status).divider();
 
   form.textField("任务名称", title, { description: "可以打中文。上面的预览应该跟着变。" });
   title.subscribe(value => { draft.title = value; refresh(); });
@@ -168,7 +190,7 @@ async function showForm(player, campaign, quest, draft) {
       const item = container.getItem(i);
       if (!item || item.typeId.startsWith("tzgq:") || seen.has(item.typeId)) continue;
       seen.add(item.typeId);
-      form.button({ rawtext: [text("  "), tr(item.localizationKey), text(` §8${item.typeId}`)] }, () => {
+      form.button({ rawtext: [text("  "), tr(item.localizationKey), text(` (${item.typeId})`)] }, () => {
         setTarget(part, item.typeId);
         bagOpen[part].setData(false);
       }, { visible: bagOpen[part] });
@@ -190,7 +212,7 @@ async function showForm(player, campaign, quest, draft) {
     const found = wanted ? all.filter(id => id.includes(wanted)).slice(0, rows.length) : [];
     rows.forEach((row, index) => {
       row.id = found[index];
-      if (row.id) row.label.setData({ rawtext: [text("  "), tr(nameKey("collect", row.id)), text(` §8${row.id}`)] });
+      if (row.id) row.label.setData({ rawtext: [text("  "), tr(nameKey("collect", row.id)), text(` (${row.id})`)] });
       row.shown.setData(!!row.id);
     });
   });
@@ -203,7 +225,7 @@ async function showForm(player, campaign, quest, draft) {
 
   const code = str("");
   form.divider();
-  form.button("§l保存", () => {
+  form.button("保存", () => {
     const patch = structuredClonePatch(draft);
     const raw = JSON.stringify(patch);
     world.setDynamicProperty(PREFIX + keyOf(campaign, quest), raw);
@@ -213,29 +235,9 @@ async function showForm(player, campaign, quest, draft) {
     log(`saved ${keyOf(campaign, quest)} ${raw}`);
   });
 
-  // How much text can be copied out of a field, mostly on phones.
-  form.divider().header("测试：复制代码");
-  form.label("按一个长度，全选下面的文字并复制，粘贴到聊天软件里，看看最后是不是 END。");
-  for (const size of [200, 500, 1000, 2000, 4000]) form.button(`${size} 字`, () => {
-    let value = "BTB";
-    for (let n = 1; value.length < size - 7; n++) value += `-${String(n).padStart(3, "0")}`;
-    code.setData(value + "-END");
-  });
-  form.textField("代码", code);
-  const typed = new ObservableString("§7粘贴测试：0 字"), paste = str("");
-  form.textField("粘贴到这里", paste).label(typed);
-  paste.subscribe(value => typed.setData(`§7粘贴测试：${value.length} 字，结尾是 ${value.slice(-8)}`));
-
-  // Which way of naming a picture works is not documented.
-  form.divider().header("测试：图片").label("每行写着编号。告诉我哪几个编号下面有图。");
-  const tries = [
-    ["1", "textures/items/diamond.png", PACK], ["2", "textures/items/diamond", PACK],
-    ["3", "textures/items/diamond.png", "0575c61f-a5da-4b7f-9961-ffda2908861e"], ["4", "textures/items/diamond.png", "minecraft"], ["5", "textures/items/diamond.png", ""],
-    ["6", "textures/tzgq/proto_mark.png", PACK], ["7", "textures/tzgq/proto_mark", PACK],
-  ];
-  for (const [label, path, pack] of tries) {
-    try { form.label(label).image(path, pack, { width: 0.1 }); } catch (error) { form.label(`${label} 出错：${error}`); }
-  }
+  // Phones cannot copy out of a field, so the changes become a picture: one byte per character of a font page of our own.
+  form.divider().header("测试：截图代码").label("把下面两块完整截图发给我（可以分两张）。");
+  form.label("A").label(picture(16, 6)).label("B").label(picture(24, 10));
   form.closeButton();
   refresh();
 
@@ -251,7 +253,8 @@ async function showForm(player, campaign, quest, draft) {
 /* ---- choosing something in the world ---- */
 async function pickInWorld(player, campaign, quest, draft, kind) {
   await wait(4);
-  const session = { state: "pick", kind };
+  // The press that closed the window can still reach the world.
+  const session = { state: "pick", kind, from: system.currentTick + 6 };
   editing.set(player.id, session);
   const picked = await new Promise(resolve => {
     session.done = resolve;
@@ -268,12 +271,12 @@ async function pickInWorld(player, campaign, quest, draft, kind) {
   player.onScreenDisplay.setActionBar(" ");
   editing.set(player.id, { state: "form" });
   await wait(4);
-  return openEditor(player, campaign, quest, draft);
+  return edit(player, campaign, quest, draft);
 }
 function choose(player, kind, id) {
   const session = editing.get(player?.id);
   if (session?.state !== "pick") return false;
-  if (session.kind === kind && id && id !== "minecraft:player" && !id.startsWith("tzgq:")) system.run(() => session.done(id));
+  if (system.currentTick >= session.from && session.kind === kind && id && id !== "minecraft:player" && !id.startsWith("tzgq:")) system.run(() => session.done(id));
   return true;
 }
 world.beforeEvents.playerInteractWithBlock.subscribe(event => { if (choose(event.player, "break_block", event.block.typeId)) event.cancel = true; });

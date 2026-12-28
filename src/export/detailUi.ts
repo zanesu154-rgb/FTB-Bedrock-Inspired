@@ -296,7 +296,7 @@ export function tooltipButton(
     controls: [
       { hover_only: {
         ...box(0, 0, size, size), type: "collection_panel", collection_name: collection,
-        collection_index: actionSlot, bindings: [details, hover, view(hintTag ? hasTag(hintTag) : `(not ${hasTag(enabled)})`)],
+        collection_index: actionSlot, bindings: [details, hover, view(hintTag ? hasTag(hintTag) : `((not ${hasTag(enabled)}) and (not ${hasTag("|e_")}))`)],
         controls: [{ hint_target: passive }],
       } },
       { usable: gate(enabled, actionSlot, {
@@ -817,22 +817,48 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
       { back: button("back", d, 254, DETAIL_FOOTER_Y, 80, "|enabled|") },
       // Prototype: what an edited quest shows, from free slots.
       { edit: button("edit", d + 29, 284, 21, 50, "|edit|") },
-      { edited: gate("|edited|", d + 4, {
-        ...box(0, 0, 350, 224), type: "collection_panel", collection_name: collection, layer: 8,
-        controls: [
-          { edited_title: { ...label("#hover_text", 28, 6, 294), localize: false, text_alignment: "center", color: DARK_HEADING, layer: 3, collection_index: d + 10, bindings: [details, hover] } },
-          { goal_back: { ...box(9, 55, 165, 45), type: "image", texture: "textures/tzgq/proto_white", color: [0.776, 0.776, 0.776], layer: 1, keep_ratio: false } },
-          { goal_icon: { ...box(20, 66, 20, 20), type: "image", layer: 3, collection_index: d + 22, bindings: [details, hover, view(NORMALIZED_HOVER, "#texture")] } },
-          { goal_name: { ...label("#edited_text", 46, 64, 124), layer: 3, color: [0.2, 0.2, 0.2], collection_index: d + 28, bindings: [details, hover, view(NORMALIZED_HOVER, "#edited_text")] } },
-          { goal_count: { ...label("#hover_text", 46, 78, 124), localize: false, layer: 3, color: [0.2, 0.2, 0.2], collection_index: d + 31, bindings: [details, hover] } },
-          { reward_back: { ...box(176, 55, 165, 45), type: "image", texture: "textures/tzgq/proto_white", color: [0.776, 0.776, 0.776], layer: 1, keep_ratio: false } },
-          { reward_name: { ...label("#edited_text", 192, 64, 144), layer: 3, color: [0.2, 0.2, 0.2], collection_index: d + 16, bindings: [details, hover, view(NORMALIZED_HOVER, "#edited_text")] } },
-          { reward_count: { ...label("#hover_text", 192, 78, 144), localize: false, layer: 3, color: [0.2, 0.2, 0.2], collection_index: d + 36, bindings: [details, hover] } },
-        ],
+      { edited_title: gate("|retitled|", d + 4, {
+        ...box(0, 0, 350, 24), type: "collection_panel", collection_name: collection, layer: 3,
+        controls: [{ text: { ...label("#hover_text", 28, 6, 294), localize: false, text_alignment: "center", color: DARK_HEADING, collection_index: d + 10, bindings: [details, hover] } }],
       }) },
+      ...editedEntry(d, "goal", entryPosition(91, 0, 1), { icon: 22, name: 28, count: 31, status: 5, press: 17 }, viewport),
+      ...editedEntry(d, "gift", entryPosition(259, 0, 1), { icon: 33, name: 16, count: 36, status: 11, press: 23 }, viewport),
       { confirmation: detailConfirmation(d, skin) },
     ],
   };
+}
+
+/** Prototype: an entry whose picture, name and count come from slots, placed and drawn like the exported ones. */
+function editedEntry(d: number, id: string, { x, y }: { x: number; y: number }, slots: Record<"icon" | "name" | "count" | "status" | "press", number>, viewport: TooltipViewport): Record<string, UiControl>[] {
+  const icon = (alpha: number): UiControl => ({ ...box(0, 0, 20, 20), type: "image", layer: 2, alpha, keep_ratio: true, collection_index: d + slots.icon, bindings: [details, hover, view(NORMALIZED_HOVER, "#texture")] });
+  const at = (control: UiControl): UiControl => ({ ...box(x, y, 20, 20), type: "collection_panel", collection_name: collection, layer: 2, controls: [{ icon: control }] });
+  const bounds = tooltipBounds(x, y, ["A".repeat(20)], viewport, 20, 20, 1);
+  const line = (control: Partial<UiControl>): UiControl => ({ type: "label", max_size: [TOOLTIP_MAX_WIDTH, 180], allow_clipping: false, ...control });
+  const tip = (hint?: string): UiControl => ({ ...box(bounds.offsetX, bounds.offsetY, 1, 1), type: "panel", layer: 90, allow_clipping: false, controls: tooltipContents([
+    { name: line({ text: "#edited_name", localize: true, collection_index: d + slots.name, bindings: [details, hover, view(NORMALIZED_HOVER, "#edited_name")] }) },
+    { count: line({ text: "#edited_count", localize: false, collection_index: d + slots.count, bindings: [details, { ...hover, binding_name_override: "#edited_count" }] }) },
+    ...(hint ? [{ hint: line({ text: hint, localize: true, color: [1, 0.75, 0.2] }) }] : []),
+  ], bounds.anchor) });
+  const press = button("claim", d + slots.press, 0, 0, 20, enabled).controls![2].press;
+  press.size = [20, 20];
+  const passive: UiControl = { ...press, controls: [{ highlight: tip() }] };
+  delete passive.button_mappings;
+  delete passive.sound_name;
+  const statuses: [string, number, string?][] = id === "goal" ? [["|e_incomplete|", 0.6], ["|e_pending|", 0.6], ["|e_ready|", 1, "detail_check_ready"], ["|e_done|", 1, "start_badge_complete"]]
+    : [["|e_available|", 1, "start_badge_claimable"], ["|e_claimed|", 1, "start_badge_complete"], ["|e_reward|", 1], ["|e_locked|", 1]];
+  return [
+    ...statuses.flatMap(([tag, alpha, badge], i) => [
+      { [`edited_${id}_${i}`]: gate(tag, d + slots.status, at(icon(alpha))) },
+      ...(badge ? [{ [`edited_${id}_badge_${i}`]: gate(tag, d + slots.status, { ...box(x + 12, y - 2, 9, 9), type: "image", layer: 4, texture: `textures/tzgq/${badge}` }) }] : []),
+    ]),
+    { [`edited_${id}_count`]: gate("|edited|", d + 4, { ...box(x - 6, y + 13, 26, 8), type: "collection_panel", collection_name: collection, layer: 5, controls: [{
+      text: { ...box(0, 0, "100%", "100%"), type: "label", text: "#hover_text", localize: false, color: [1, 1, 1], shadow: true, text_alignment: "right", font_scale_factor: 0.5, allow_clipping: false,
+        collection_index: d + slots.count, bindings: [details, hover] },
+    }] }) },
+    ...[["|e_hover|", passive], ["|e_press|", { ...press, controls: [{ highlight: tip(id === "goal" ? "tzgq.ui.detail_click_submit" : "tzgq.ui.detail_click_claim") }] }]].map(([tag, control]) => ({
+      [`edited_${id}_${tag === "|e_hover|" ? "hover" : "press"}`]: gate(tag as string, d + slots.press, { ...box(x, y, 20, 20), type: "collection_panel", collection_name: collection, layer: 6, controls: [{ target: control as UiControl }] }),
+    })),
+  ];
 }
 
 export function detailConfirmation(d: number, skin: SkinId): UiControl {
@@ -993,7 +1019,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           collection_index: slot,
           bindings: [details, hover, view("((#hover_text - '|done|') = #hover_text)")],
         } }] : []),
-        ...(countable ? [{ [`condition_count_${i}`]: {
+        ...(countable ? [{ [`condition_count_${i}`]: gate("|plain|", d + 4, {
           ...box(x - 6, y + 13, 26, 8),
           type: "collection_panel",
           collection_name: collection,
@@ -1018,7 +1044,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
               }],
             },
           }],
-        } }] : []),
+        }) }] : []),
         { [`condition_target_${i}`]: tooltipButton(d + entrySlot("submit", i), x, y, `${prefix}.condition.${i}`, "tzgq.ui.detail_click_submit", language, d + entrySlot("progress", i), viewport) },
       ];
     }),
@@ -1028,13 +1054,13 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
       const texture = rewardArt(reward, releaseTextures);
       const countText = rewardCountText(reward);
       return [
-        { [`reward_icon_${i}`]: resolveIconControl(texture, box(x, y, 20, 20), iconStrips, usedAnims, { layer: 3 }) },
+        { [`reward_icon_${i}`]: gate("|plain|", d + 4, resolveIconControl(texture, box(x, y, 20, 20), iconStrips, usedAnims, { layer: 3 })) },
         ...["available", "claimed"].map(status => ({ [`reward_badge_${i}_${status}`]: gate(`|${status}|`, slot, {
           ...(status === "available" ? box(x + 12, y - 2, 10, 10) : box(x + 12, y - 2, 9, 9)),
           type: "image", layer: 4,
           texture: `textures/tzgq/start_badge_${status === "available" ? "claimable" : "complete"}`,
         }) })),
-        ...(countText !== undefined ? [{ [`reward_count_${i}`]: { ...countBadgeBase(x, y), text: countText } }] : []),
+        ...(countText !== undefined ? [{ [`reward_count_${i}`]: gate("|plain|", d + 4, { ...countBadgeBase(x, y), text: countText }) }] : []),
         { [`reward_target_${i}`]: tooltipButton(d + entrySlot("claim", i), x, y, `${prefix}.reward.${i}`,
           reward.type === "choice" ? "tzgq.ui.detail_click_choose" : lotteryAnimated(reward) ? "tzgq.ui.detail_click_lottery" : "tzgq.ui.detail_click_claim",
           language, undefined, viewport, rewardTooltipExtra(reward, `${prefix}.reward.${i}`)) },

@@ -1087,10 +1087,9 @@ function pollDetail(view) {
     if (action.kind === "edit") {
       const { player } = view, { quest } = detail;
       clearButtons(player);
-      system.run(() => {
-        invalidateQuestBook(player.id);
-        openEditor(player, campaign, quest);
-      });
+      // At once: a second look at the slots before the book is gone would open a second window.
+      invalidateQuestBook(player.id);
+      openEditor(player, campaign, quest);
       return;
     }
     if (action.kind === "back") {

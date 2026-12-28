@@ -55,10 +55,17 @@ for (const path of ["Quests_BP/manifest.json", "Quests_RP/manifest.json"]) {
   built.set(path, encode(JSON.stringify(manifest, null, 2)));
 }
 for (const path of built.keys()) if (/^Quests_RP\/texts\/\w+\.lang$/.test(path)) built.set(path, encode(`${text(path).trimEnd()}\ntzgq.ui.edit=编辑\n`));
-const mark = new Uint8Array(16 * 16 * 4);
-for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) mark.set((x + y) % 4 < 2 ? [255, 120, 40, 255] : [40, 120, 255, 255], (y * 16 + x) * 4);
-built.set("Quests_RP/textures/tzgq/proto_white.png", new Uint8Array(encodePNG(new Uint8Array(4 * 4 * 4).fill(255), 4, 4)));
-built.set("Quests_RP/textures/tzgq/proto_mark.png", new Uint8Array(encodePNG(mark, 16, 16)));
+/** Two font pages: every byte as eight dots, and the markers at both ends of a row. */
+const page = (draw: (code: number, x: number, y: number) => number[] | undefined) => {
+  const rgba = new Uint8Array(256 * 256 * 4);
+  for (let code = 0; code < 256; code++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const color = draw(code, x, y);
+    if (color) rgba.set([...color, 255], (((code >> 4) * 16 + y) * 256 + (code & 15) * 16 + x) * 4);
+  }
+  return new Uint8Array(encodePNG(rgba, 256, 256));
+};
+built.set("Quests_RP/font/glyph_ED.png", page((code, x, y) => code >> ((y >> 2) * 2 + (x >> 3)) & 1 ? [255, 255, 255] : [0, 0, 0]));
+built.set("Quests_RP/font/glyph_EE.png", page(code => code === 0 ? [255, 0, 0] : code === 1 ? [0, 0, 255] : undefined));
 
 const zip = new JSZip();
 for (const [path, bytes] of built) zip.file(path, bytes);
