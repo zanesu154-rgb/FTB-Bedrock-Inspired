@@ -1,6 +1,6 @@
 # 方块底图
 
-状态：站长已确认（2026-12-28，合并 #429）。已实现，待游戏内验收。计划 v1.17.3。相关：[画布透明度](glass-canvas.md)、[蓝图皮肤](blueprint-skin.md)、[蓝图皮肤悬赏榜](blueprint-board.md)。
+状态：已在 v1.17.3 发布（2026-12-28）。相关：[画布透明度](glass-canvas.md)、[蓝图皮肤](blueprint-skin.md)、[蓝图皮肤悬赏榜](blueprint-board.md)。
 
 ![效果图：左边是默认皮肤，右边是蓝图；从上到下是深板岩砖、云杉木板、石砖、石砖加 50% 透明度，亮度都是 40%](assets/block-backdrop.png)
 

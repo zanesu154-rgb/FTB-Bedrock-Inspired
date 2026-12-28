@@ -1,0 +1,46 @@
+{
+  "version": "1.17.3",
+  "date": "2026-12-28",
+  "items": {
+    "zh_CN": [
+      "新增「方块底图」：选一种原版方块铺满任务画布，有 395 种贴图，可以按名字搜索。在「外观」里设置，用于「默认」和「蓝图」皮肤，蓝图的悬赏榜会一起换。",
+      "「底图亮度」和「画布透明度」分开调。亮度默认 40%，选了方块后默认不透明。",
+      "贴图用游戏自带的，不会让附加包变大，玩家的材质包也会一起生效。"
+    ],
+    "en_US": [
+      "New: Block backdrop. Tile a vanilla block behind your quests, with 395 textures to search. Set it under Appearance for the default and Blueprint skins; Blueprint's bounty board follows.",
+      "Backdrop brightness and Canvas transparency are separate. Brightness starts at 40%, and a block is solid unless you change the transparency.",
+      "The game's own textures are used, so the add-on does not grow and a player's texture pack changes the backdrop too."
+    ],
+    "ja_JP": [
+      "新機能「ブロックの背景」：クエストの後ろにバニラのブロックを敷き詰められます。395 種類のテクスチャを名前で検索できます。「外観」で設定し、デフォルトと「設計図」のスキンで使えます。「設計図」の懸賞掲示板にも反映されます。",
+      "「背景の明るさ」と「キャンバスの透明度」は別々に調整できます。明るさの初期値は 40% で、ブロックを選ぶと初期状態では不透明になります。",
+      "ゲーム内のテクスチャを使うので、アドオンのサイズは増えず、プレイヤーのテクスチャパックも反映されます。"
+    ],
+    "ko_KR": [
+      "새 기능 '블록 배경': 퀘스트 뒤에 바닐라 블록을 깔 수 있습니다. 텍스처 395종을 이름으로 검색할 수 있습니다. '외형'에서 설정하며 기본 스킨과 '청사진' 스킨에서 쓸 수 있고, '청사진'의 현상금 의뢰 게시판에도 적용됩니다.",
+      "'배경 밝기'와 '캔버스 투명도'를 따로 조절할 수 있습니다. 밝기의 기본값은 40%이고, 블록을 고르면 기본적으로 불투명합니다.",
+      "게임에 있는 텍스처를 쓰므로 애드온 크기가 늘지 않고, 플레이어의 텍스처 팩도 적용됩니다."
+    ],
+    "vi_VN": [
+      "Mới: Nền khối. Lát một khối gốc phía sau các nhiệm vụ, có 395 kết cấu để tìm theo tên. Đặt trong mục Diện mạo cho giao diện mặc định và “Bản thiết kế”; bảng nhiệm vụ thưởng của “Bản thiết kế” cũng đổi theo.",
+      "Độ sáng của nền và Độ trong suốt của khung nhiệm vụ được chỉnh riêng. Độ sáng mặc định là 40%, và khối không trong suốt trừ khi bạn thay đổi.",
+      "Kết cấu lấy từ chính trò chơi, nên gói không nặng thêm và gói kết cấu của người chơi cũng có tác dụng."
+    ],
+    "ru_RU": [
+      "Новое: «Фон из блоков». За заданиями можно выложить обычный блок: 395 текстур с поиском по названию. Настройка находится в разделе «Внешний вид» и работает в стандартном скине и в скине «Чертёж», где меняется и доска контрактов.",
+      "«Яркость фона» и «Прозрачность холста» настраиваются отдельно. Яркость по умолчанию 40%, а блок непрозрачен, пока вы не измените прозрачность.",
+      "Текстуры берутся из самой игры, поэтому дополнение не становится больше, а наборы текстур игрока тоже меняют фон."
+    ],
+    "fr_FR": [
+      "Nouveau : Fond de blocs. Répétez un bloc vanilla derrière vos quêtes, avec 395 textures à rechercher par nom. À régler dans Apparence, pour les apparences par défaut et Plan technique ; le tableau des primes de Plan technique suit.",
+      "Luminosité du fond et Transparence du canevas se règlent séparément. La luminosité est de 40 % au départ, et le bloc est opaque tant que vous ne changez pas la transparence.",
+      "Les textures viennent du jeu : l’add-on ne grossit pas et le pack de textures du joueur s’applique aussi au fond."
+    ],
+    "pt_BR": [
+      "Novo: Fundo de blocos. Repita um bloco vanilla atrás das missões, com 395 texturas para buscar pelo nome. Ajuste em Aparência, nos visuais padrão e Planta técnica; o quadro de contratos da Planta técnica acompanha.",
+      "Brilho do fundo e Transparência do quadro são ajustados separadamente. O brilho começa em 40%, e o bloco é opaco até você mudar a transparência.",
+      "As texturas são as do próprio jogo, então o add-on não fica maior e o pacote de texturas do jogador também muda o fundo."
+    ]
+  }
+}
