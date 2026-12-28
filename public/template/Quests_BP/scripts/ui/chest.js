@@ -664,6 +664,7 @@ function syncSlot(container, index, entry) {
   if (current?.typeId === typeId && current?.amount === amount && current?.nameTag === entry?.text) return false;
   const next = entry ? new ItemStack(BUTTON, amount) : undefined;
   if (entry?.text) next.nameTag = entry.text;
+  if (entry?.lore) next.setLore(entry.lore);
   container.setItem(index, next);
   return true;
 }

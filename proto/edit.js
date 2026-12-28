@@ -70,6 +70,13 @@ export function decorateDetail(view) {
   slots[22] = { text: iconOf(patch.condition.type, patch.condition.target) };
   slots[28] = { text: nameKey(patch.condition.type, patch.condition.target) };
   slots[16] = { text: nameKey("collect", patch.reward.target) };
+  // Three ways to show a whole sentence in the player's language, and the screenshot code on two font pages.
+  const { type, target, count } = patch.condition;
+  const words = { collect: "收集", break_block: "破坏", kill: "击杀" };
+  slots[32] = { text: `§r1. ${words[type]} ${count} x §e%${nameKey(type, target)}§r` };
+  slots[34] = { text: "§r2.", lore: [{ translate: "tzgq.edit." + type, with: { rawtext: [{ text: String(count) }, tr(nameKey(type, target))] } }] };
+  slots[35] = { text: "§r" + picture(16, 5, 0xe200) };
+  slots[12] = { text: "§r" + picture(16, 5, 0xed00) };
   slots[33] = { text: iconOf("collect", patch.reward.target) };
   slots[36] = { text: "§r" + patch.reward.count };
   slots[31] = { ...slots[31], text: "§r" + slots[31].text };
@@ -78,15 +85,14 @@ export function decorateDetail(view) {
   for (const index of [17, 23]) slots[index] = slots[index]?.action ? { ...slots[index], text: "|e_press|" } : { text: "|e_hover|" };
 }
 
-const GLYPHS = 0xed00;
 /** Rows of bytes between two markers. The last byte of a row is the sum of the others. */
-export function picture(width, rows) {
+export function picture(width, rows, page) {
   const lines = [];
   for (let row = 0, next = 0; row < rows; row++) {
     const bytes = [row];
     while (bytes.length < width - 1) bytes.push(next = (next * 73 + 41 + row) & 255);
     bytes.push(bytes.reduce((sum, value) => (sum + value) & 255, 0));
-    lines.push("\uee00" + String.fromCharCode(...bytes.map(value => GLYPHS + value)) + "\uee01");
+    lines.push(String.fromCharCode(page + 256) + String.fromCharCode(...bytes.map(value => page + value)) + String.fromCharCode(page + 257));
   }
   return lines.join("\n");
 }
@@ -232,12 +238,13 @@ async function showForm(player, campaign, quest, draft) {
     applyPatch(campaign, quest, patch);
     code.setData(raw);
     status.setData(`§a已保存（${raw.length} 字），马上生效`);
+    player.sendMessage(`[BTB] 字体测试：\ue100 \ue2ff\ue20f\ue300 \uedff\ued0f\uee00`);
     log(`saved ${keyOf(campaign, quest)} ${raw}`);
   });
 
   // Phones cannot copy out of a field, so the changes become a picture: one byte per character of a font page of our own.
-  form.divider().header("测试：截图代码").label("把下面两块完整截图发给我（可以分两张）。");
-  form.label("A").label(picture(16, 6)).label("B").label(picture(24, 10));
+  form.divider().header("测试：截图代码").label("截图代码改到任务详情里了，先保存，再打开任务看。");
+  form.label(`原版：\ue100\ue102  自定义：\ue2ff\ued0f\ue300`);
   form.closeButton();
   refresh();
 

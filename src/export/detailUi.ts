@@ -821,6 +821,11 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
         ...box(0, 0, 350, 24), type: "collection_panel", collection_name: collection, layer: 3,
         controls: [{ text: { ...label("#hover_text", 28, 6, 294), localize: false, text_alignment: "center", color: DARK_HEADING, collection_index: d + 10, bindings: [details, hover] } }],
       }) },
+      ...([[32, 118, true, "a"], [34, 130, false, "b"], [35, 150, false, "c"], [12, 150, false, "d"]] as const).map(([slot, y, localize, name]) => ({
+        [`edited_test_${name}`]: gate("|edited|", d + 4, { ...box(name === "d" ? 180 : 12, y, 160, 40), type: "collection_panel", collection_name: collection, layer: 7, controls: [{
+          text: { ...label("#hover_text", 0, 0, 160, 40), localize, collection_index: d + slot, bindings: [details, hover] },
+        }] }),
+      })),
       ...editedEntry(d, "goal", entryPosition(91, 0, 1), { icon: 22, name: 28, count: 31, status: 5, press: 17 }, viewport),
       ...editedEntry(d, "gift", entryPosition(259, 0, 1), { icon: 33, name: 16, count: 36, status: 11, press: 23 }, viewport),
       { confirmation: detailConfirmation(d, skin) },

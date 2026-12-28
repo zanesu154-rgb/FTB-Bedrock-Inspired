@@ -36,6 +36,7 @@ const files = (dir: string) => execSync(`git -C /tmp/bs ls-tree --name-only HEAD
   .flatMap(path => /\/([a-z0-9_]+)\.png$/.exec(path)?.[1] ?? []);
 const icons: Record<string, string> = {};
 for (const dir of ["blocks", "items"]) for (const name of files(dir)) icons[`minecraft:${name}`] = `textures/${dir}/${name}`;
+for (const name of files("items/spawn_eggs")) if (name.startsWith("spawn_egg_")) icons[`minecraft:${name.slice(10)}_spawn_egg`] = `textures/items/spawn_eggs/${name}`;
 Object.assign(icons, VANILLA_ICONS);
 
 const template = loadTemplate();
@@ -54,7 +55,7 @@ for (const path of ["Quests_BP/manifest.json", "Quests_RP/manifest.json"]) {
   }
   built.set(path, encode(JSON.stringify(manifest, null, 2)));
 }
-for (const path of built.keys()) if (/^Quests_RP\/texts\/\w+\.lang$/.test(path)) built.set(path, encode(`${text(path).trimEnd()}\ntzgq.ui.edit=编辑\n`));
+for (const path of built.keys()) if (/^Quests_RP\/texts\/\w+\.lang$/.test(path)) built.set(path, encode(`${text(path).trimEnd()}\ntzgq.ui.edit=编辑\ntzgq.edit.collect=收集 %1 x §e%2§r\ntzgq.edit.break_block=破坏 %1 x §e%2§r\ntzgq.edit.kill=击杀 %1 x §e%2§r\ntzgq.edit.reward=奖励 %1 x §e%2§r\n`));
 /** Two font pages: every byte as eight dots, and the markers at both ends of a row. */
 const page = (draw: (code: number, x: number, y: number) => number[] | undefined) => {
   const rgba = new Uint8Array(256 * 256 * 4);
@@ -64,8 +65,8 @@ const page = (draw: (code: number, x: number, y: number) => number[] | undefined
   }
   return new Uint8Array(encodePNG(rgba, 256, 256));
 };
-built.set("Quests_RP/font/glyph_ED.png", page((code, x, y) => code >> ((y >> 2) * 2 + (x >> 3)) & 1 ? [255, 255, 255] : [0, 0, 0]));
-built.set("Quests_RP/font/glyph_EE.png", page(code => code === 0 ? [255, 0, 0] : code === 1 ? [0, 0, 255] : undefined));
+for (const name of ["ED", "E2"]) built.set(`Quests_RP/font/glyph_${name}.png`, page((code, x, y) => code >> ((y >> 2) * 2 + (x >> 3)) & 1 ? [255, 255, 255] : [0, 0, 0]));
+for (const name of ["EE", "E3"]) built.set(`Quests_RP/font/glyph_${name}.png`, page(code => code === 0 ? [255, 0, 0] : code === 1 ? [0, 0, 255] : undefined));
 
 const zip = new JSZip();
 for (const [path, bytes] of built) zip.file(path, bytes);
