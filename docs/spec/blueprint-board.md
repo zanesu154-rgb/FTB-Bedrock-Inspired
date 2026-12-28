@@ -1,6 +1,6 @@
 # 蓝图皮肤悬赏榜：任务单
 
-状态：站长已确认（2026-12-28，合并 #425）。已实现，待游戏内验收。计划 v1.17.2。版面由站长选定（效果图 A）。悬赏规则和存档见 [bounty.md](bounty.md)，皮肤见 [blueprint-skin.md](blueprint-skin.md)，本文只改蓝图皮肤的榜面。
+状态：已在 v1.17.2 发布（2026-12-28）。版面由站长选定（效果图 A）。悬赏规则和存档见 [bounty.md](bounty.md)，皮肤见 [blueprint-skin.md](blueprint-skin.md)，本文只改蓝图皮肤的榜面。
 
 ![效果图：上面是电脑，下面是手机](assets/blueprint-board.png)
 
