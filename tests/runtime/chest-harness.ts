@@ -16,7 +16,7 @@ export function loadRuntime<T>(path: string, exports: string[], dependencies: Re
   }
   if (["ui/chest.js", "main.js"].includes(path)) {
     const nothing = () => undefined;
-    dependencies = { aimedQuest: nothing, takeAimedQuest: nothing, bookHeld: nothing, bookPutAway: nothing, useWhileSneaking: nothing,
+    dependencies = { decorateDetail: nothing, isEditing: () => false, openEditor: nothing, registerEdit: nothing, aimedQuest: nothing, takeAimedQuest: nothing, bookHeld: nothing, bookPutAway: nothing, useWhileSneaking: nothing,
       describeBook: nothing, forgetBookUse: nothing, openSearch: nothing, tellBookUse: nothing, ...dependencies };
   }
   if (["ui/chest.js", "ui/chestDetail.js"].includes(path)) {

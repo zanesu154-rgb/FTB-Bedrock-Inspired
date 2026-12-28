@@ -815,6 +815,21 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
       { unpin: button("unpin", d + DETAIL_PIN_SLOT, 115, DETAIL_FOOTER_Y, 120, "|unpin|") },
       { pin_limit: button("pin", d + DETAIL_PIN_SLOT, 115, DETAIL_FOOTER_Y, 120, "|pin_limit|") },
       { back: button("back", d, 254, DETAIL_FOOTER_Y, 80, "|enabled|") },
+      // Prototype: what an edited quest shows, from free slots.
+      { edit: button("edit", d + 29, 284, 21, 50, "|edit|") },
+      { edited: gate("|edited|", d + 4, {
+        ...box(0, 0, 350, 224), type: "collection_panel", collection_name: collection, layer: 8,
+        controls: [
+          { edited_title: { ...label("#hover_text", 28, 6, 294), localize: false, text_alignment: "center", color: DARK_HEADING, layer: 3, collection_index: d + 10, bindings: [details, hover] } },
+          { goal_back: { ...box(9, 55, 165, 45), type: "image", texture: "textures/tzgq/proto_white", color: [0.776, 0.776, 0.776], layer: 1, keep_ratio: false } },
+          { goal_icon: { ...box(20, 66, 20, 20), type: "image", layer: 3, collection_index: d + 22, bindings: [details, hover, view(NORMALIZED_HOVER, "#texture")] } },
+          { goal_name: { ...label("#edited_text", 46, 64, 124), layer: 3, color: [0.2, 0.2, 0.2], collection_index: d + 28, bindings: [details, hover, view(NORMALIZED_HOVER, "#edited_text")] } },
+          { goal_count: { ...label("#hover_text", 46, 78, 124), localize: false, layer: 3, color: [0.2, 0.2, 0.2], collection_index: d + 31, bindings: [details, hover] } },
+          { reward_back: { ...box(176, 55, 165, 45), type: "image", texture: "textures/tzgq/proto_white", color: [0.776, 0.776, 0.776], layer: 1, keep_ratio: false } },
+          { reward_name: { ...label("#edited_text", 192, 64, 144), layer: 3, color: [0.2, 0.2, 0.2], collection_index: d + 16, bindings: [details, hover, view(NORMALIZED_HOVER, "#edited_text")] } },
+          { reward_count: { ...label("#hover_text", 192, 78, 144), localize: false, layer: 3, color: [0.2, 0.2, 0.2], collection_index: d + 36, bindings: [details, hover] } },
+        ],
+      }) },
       { confirmation: detailConfirmation(d, skin) },
     ],
   };
@@ -923,7 +938,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   const route = (text: string): UiControl => ({ ...label(text, 334 - ROUTE_WIDTH, 28, ROUTE_WIDTH), text_alignment: "right" });
   return detailLayer(detailMarker(id), skin, [
     ...(shared?.underlay ?? []),
-    { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: DARK_HEADING } },
+    { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: DARK_HEADING,
+      collection_index: d + 4, bindings: [details, hover, view(`(not ${hasTag("|retitled|")})`)] } },
     ...headerTags,
     ...(routes?.rivals ? [{ route_pick: gate("|pick|", d + 4, { ...route(`${prefix}.route`), color: [1, 0.83, 0.35] }) }] : []),
     ...(routes?.closable ? [{ route_closed: gate("|closed|", d + 4, route("tzgq.ui.route_closed")) }] : []),

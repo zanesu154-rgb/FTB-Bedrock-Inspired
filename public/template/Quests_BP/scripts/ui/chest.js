@@ -7,6 +7,7 @@ import { lotteryArt } from "../generated/lottery.js";
 import { chapterForScope, cooldownRemainingMs, createProgressSnapshot, forgetProgressRevision, progressRevision, questVisibility, requiredQuest, rollAllRepeatables, rollRepeatable, key, read, scopeFor, stateFor, write } from "../progress/store.js";
 import { collectCount, countInventory, inspect,/*@signs*/ readyToSubmit,/*@end*/ submit } from "../conditions/index.js";
 import { claim, claimChoice, finishRewardBatch } from "../rewards/index.js";
+import { decorateDetail, isEditing, openEditor } from "../edit/index.js";
 import { detailAction, detailPageTag, detailSlots, formatCooldown, resetDetail } from "./chestDetail.js";
 import { LOTTERY_SPIN_TICKS, lotteryBigWin, lotteryDistance, lotteryFrame } from "./lottery.js";
 import { protectChestTitle } from "./chestTitleGuard.js";
@@ -29,7 +30,7 @@ const MAX_SAVED_CHAPTERS = 24;
 const views = new Map();
 
 const inventory = entity => entity.getComponent("minecraft:inventory")?.container;
-const held = player => inventory(player)?.getItem(player.selectedSlotIndex)?.typeId === BOOK;
+const held = player => !isEditing(player.id) && inventory(player)?.getItem(player.selectedSlotIndex)?.typeId === BOOK;
 
 function forget(playerId) {
   const view = views.get(playerId);
@@ -942,6 +943,7 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
       ? { text: "|enabled|related|", action: { kind: "related" } } : undefined;
   }
 // @journal-end
+  decorateDetail(view);
   fillDetail(detail);
 // @related-begin
   fillRelated(view, snapshot);
@@ -1080,6 +1082,15 @@ function pollDetail(view) {
       if (view.journal) refreshJournal(view, snapshot);
 // @journal-end
       updateDetail(view, snapshot);
+      return;
+    }
+    if (action.kind === "edit") {
+      const { player } = view, { quest } = detail;
+      clearButtons(player);
+      system.run(() => {
+        invalidateQuestBook(player.id);
+        openEditor(player, campaign, quest);
+      });
       return;
     }
     if (action.kind === "back") {

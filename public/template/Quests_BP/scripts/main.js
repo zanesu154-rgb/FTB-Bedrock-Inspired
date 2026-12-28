@@ -1,3 +1,4 @@
+import { registerEdit } from "./edit/index.js";
 import { registerAdminCommands } from "./admin/commands.js";
 import { trackPins } from "./ui/pins.js";
 import { CommandPermissionLevel, CustomCommandParamType, CustomCommandSource, CustomCommandStatus, ItemStack, system, world } from "@minecraft/server";
@@ -131,6 +132,7 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
       return { status: valid ? CustomCommandStatus.Success : CustomCommandStatus.Failure };
     });
   }
+  registerEdit(customCommandRegistry);
   if (typeof registerAdminCommands === "function") registerAdminCommands(customCommandRegistry, campaigns);
   customCommandRegistry.registerEnum("tzgq:team_operation", ["create", "join", "remove"]);
   customCommandRegistry.registerCommand({

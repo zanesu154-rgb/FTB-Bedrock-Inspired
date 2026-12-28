@@ -415,7 +415,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   const releaseTextures = new Map<string, string>();
   const iconStats = { count: 0, bytes: 0 };
-  const externalTextures = new Set<string>();
+  const externalTextures = new Set<string>(["textures/tzgq/proto_white"]);
   for (const [id, resource] of imported) {
     if (!resource.icon) continue;
     if (!forPreview && !input.copyImportedTextures && resource.icon.path) {
