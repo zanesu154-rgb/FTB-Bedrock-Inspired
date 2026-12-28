@@ -138,13 +138,13 @@ export function openBuiltInQuestUi(player) {
 
 ### 运行时检测与优先级
 
-BTB 在脚本启动时通过 `ItemTypes.get` / `ItemTypes.getAll` / `EntityTypes.getAll` 检测已知弹窗包并缓存结果（不在每次通知时重复检测）。当导出设置「完成通知样式」为 **自动（`auto`，默认）** 时，按以下优先级选择：
+BTB 在脚本启动时通过 `ItemTypes.get` / `ItemTypes.getAll` / `EntityTypes.getAll` 检测已知弹窗包并缓存结果（不在每次通知时重复检测）。当任务属性里的「弹窗样式」为 **自动（`auto`，默认）** 时，按以下优先级选择：
 
 1. **主包（WUPO，`wupo`）**：检测 `ms:book_of_knowledge`、`ms:gongfa_scroll`、`ms:elixir_chenlusui`。
 2. **BedrockAdvancements（`ba`）**：检测 `ba:advancement_book` / `ba:book_of_advancements` / `ba:advancements_book` / `ba:book` 或 `ba:` 命名空间物品/实体。
 3. **BTB 自带（`btb`）**：兜底方案；若已选中的外部适配器发送失败，也会自动退回 BTB 自带弹窗。
 
-导出设置同样允许手动指定 `自动 / BTB 自带 / 主包 / BedrockAdvancements`。同时显示数可配置 1～5（默认 5）。
+任务属性的「完成弹窗」里可以手动指定 `自动 / BTB 自带 / 主包 / BedrockAdvancements`。同时显示数可配置 1～5（默认 5）。
 
 章节可以单独设置 `completionToast`：`on` 一定通知，`off` 不通知，缺省跟随书本导出开关。书本开关开启，或任一章节为 `on` 时，资源包导出 `ui/hud_screen.json`；两者都关时不导出，脚本也不发送。队伍任务完成时，通知所有在线的同队成员，每人进自己的队列；同一次完成只发一轮，去重记录超过 512 条时删掉最早的一半。保密任务完成后用真实图标和标题；完成后书本里仍然看不见的隐藏任务不通知。
 

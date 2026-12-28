@@ -29,6 +29,7 @@ import { journalLang } from "../skin/journalLang";
 import { GLASS_PANE, GLASS_SHELL, glassShell } from "./glass";
 import { btbTexture } from "../skin/btb";
 import { bookColors } from "../skin/colors";
+import { TOAST_FRAME, TOAST_FRAME_METADATA, ownToastFrame, toastColor, toastFrame } from "../skin/toast";
 import { backdropTexture, canvasBlock } from "../skin/backdrop";
 import { canvasClear, scrollThumbPart, skinParts } from "../skin/blueprint";
 import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
@@ -49,7 +50,7 @@ import { configSource } from "./configJs";
 import { btbCanvasHole, buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } from "./chestUi";
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
-import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
+import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_HEADING_SUFFIX, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import { cardBoard } from "./bountyCards";
 import { signAssets, signBoard } from "./bountySigns";
 import { isBuiltinFluid, tankOverlay, type StationLayer } from "../schema/station";
@@ -110,6 +111,7 @@ export type PackInput = {
   confirmOverLimit?: boolean;
   grantStarterBook?: boolean;
   completionToastEnabled?: boolean;
+  /** These two override the project's own settings. */
   toastStyle?: ToastStyle;
   toastMaxVisible?: number;
   /** Test packs print journal condition slot nameTags. Formal exports leave this off. */
@@ -332,8 +334,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const toastEnabled = input.completionToastEnabled !== false;
   const chapterToastOn = input.config.campaigns.some(campaign => campaign.chapters.some(chapter => chapter.completionToast === "on"));
   const exportToastUi = toastEnabled || chapterToastOn || bounty;
-  const toastStyle: ToastStyle = input.toastStyle ?? "auto";
-  const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible);
+  const toastStyle: ToastStyle = input.toastStyle ?? input.config.toast?.style ?? "auto";
+  const toastMaxVisible = clampToastMaxVisible(input.toastMaxVisible ?? input.config.toast?.maxVisible);
   putText(files, SETTINGS_SCRIPT, `export const ${STARTER_BOOK_SETTING} = ${input.grantStarterBook !== false};\nexport const ${COMPLETION_TOAST_SETTING} = ${toastEnabled};\nexport const ${TOAST_STYLE_SETTING} = ${JSON.stringify(toastStyle)};\nexport const ${TOAST_MAX_VISIBLE_SETTING} = ${toastMaxVisible};\n` +
     (journal ? `export const JOURNAL_SLOT_DEBUG = ${input.journalSlotDebug === true};\n` : ""));
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
@@ -671,6 +673,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   /** The first picture of a moving icon, for the search list, which shows still pictures only. */
   const stillIcons: Record<string, string> = {};
   let toastSeq = 0;
+  const ownHeadings = input.config.campaigns.some(campaign => campaign.quests.some(quest => quest.toast?.headingKey));
   for (const campaign of input.config.campaigns) {
     for (const quest of campaign.quests) {
       toastSeq++;
@@ -678,8 +681,13 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       const questKey = `${campaign.id}/${quest.id}`;
       toastIds[questKey] = shortId;
 
-      for (const strings of Object.values(detailLang)) {
-        strings[`${TOAST_TITLE_KEY_PREFIX}${shortId}`] = strings[quest.titleKey] ?? quest.titleKey;
+      for (const [locale, strings] of Object.entries(detailLang)) {
+        const { headingKey, nameKey } = quest.toast ?? {};
+        // The toasts of other packs translate the quest's own keys, so every language needs them.
+        for (const key of [headingKey, nameKey]) if (key && !strings[key]?.trim()) strings[key] = resolveProjectText(input.lang, locale, key).value;
+        const toastKey = `${TOAST_TITLE_KEY_PREFIX}${shortId}`;
+        strings[toastKey] = nameKey && strings[nameKey] || (strings[quest.titleKey] ?? quest.titleKey);
+        if (ownHeadings) strings[toastKey + TOAST_HEADING_SUFFIX] = headingKey && strings[headingKey] || strings["tzgq.ui.toast_complete"];
       }
 
       const iconId = quest.icon;
@@ -733,7 +741,11 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   if (!forPreview) putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   if (exportToastUi) {
-    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible, bounty), null, 2)}\n`);
+    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible, bounty, { toast: input.config.toast, ownHeadings }), null, 2)}\n`);
+    if (ownToastFrame(input.config.toast)) {
+      put(`Quests_RP/${TOAST_FRAME}.png`, encodePNG(toastFrame(toastColor(input.config.toast, "border"), toastColor(input.config.toast, "background")), 16, 16));
+      putText(files, `Quests_RP/${TOAST_FRAME}.json`, `${JSON.stringify(TOAST_FRAME_METADATA)}\n`);
+    }
   }
   putText(files, "Quests_RP/ui/_ui_defs.json", `${JSON.stringify({ ui_defs: ["ui/chest_screen.json"] }, null, 2)}\n`);
   // Both packs need their own translations for the manifest header.

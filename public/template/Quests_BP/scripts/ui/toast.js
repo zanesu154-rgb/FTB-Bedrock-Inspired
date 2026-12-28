@@ -533,7 +533,7 @@ function deliverQuestToast(player, campaign, quest) {
   map[key] = now;
   const icon = (typeof toastIcons !== "undefined" && toastIcons?.[key]) || TOAST_DEFAULT_ICON;
   const toastId = (typeof toastIds !== "undefined" && toastIds?.[key]) || "q0001";
-  return notify(player, { icon, titleKey: quest.titleKey, toastId, muteSound: !!(campaign.sounds?.questComplete || quest.completionSound) });
+  return notify(player, { icon, titleKey: quest.toast?.nameKey ?? quest.titleKey, headingKey: quest.toast?.headingKey, toastId, muteSound: !!(campaign.sounds?.questComplete || quest.completionSound) });
 }
 
 function teamRecipients(player, campaign, quest, snapshot) {

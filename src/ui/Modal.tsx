@@ -28,7 +28,11 @@ export function Modal({ tour, title, onClose, busy = false, hideCancel, external
     if (externalChallenge) {
       if (editor) editor.inert = true;
       element.show();
-    } else element.showModal();
+    } else {
+      element.showModal();
+      // The browser focuses the first control. A link in the text would look selected, so the window itself takes the focus.
+      if (document.activeElement?.tagName === "A") element.focus();
+    }
     targets.forEach((target) => { target.style.overflow = "hidden"; });
     return () => {
       element.close();
@@ -45,6 +49,7 @@ export function Modal({ tour, title, onClose, busy = false, hideCancel, external
         if (externalChallenge && event.key === "Escape" && !busy) onClose();
       }}
       ref={dialog}
+      tabIndex={-1}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

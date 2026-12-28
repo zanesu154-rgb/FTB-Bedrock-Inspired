@@ -76,6 +76,7 @@ export function canonQuest(quest: Quest): Record<string, unknown> {
     y: quest.y,
     titleKey: quest.titleKey,
     descriptionKey: quest.descriptionKey,
+    ...(quest.toast ? { toast: { ...quest.toast } } : {}),
     icon: quest.icon,
     shape: questShape(quest),
     deps: [...quest.deps],

@@ -45,6 +45,7 @@ import { ThemeSettings } from "./ui/ThemeSettings";
 import { darkSkin, type SkinId } from "./skin/frames";
 import { canvasClear } from "./skin/blueprint";
 import { BackdropCard } from "./editor/BackdropCard";
+import { ToastCard, toastSummary } from "./editor/ToastCard";
 import { BookColorsCard } from "./editor/BookColorsCard";
 import { ColorCodes } from "./editor/ColorCodes";
 import { StatusBarToggle } from "./editor/CanvasStatusBar";
@@ -97,7 +98,7 @@ import { inputInteger } from "./schema/numeric";
 import { NODE_SIZE } from "./editor/geometry";
 import { MAX_ROW_STEP, NODE_STEP, STARTER_PAGE, WIDE_PAGE } from "./editor/editGeometry";
 import { localized, nodeVisual, type PreviewMode } from "./editor/preview";
-import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, TOAST_MAX_VISIBLE_DEFAULT, TOAST_MAX_VISIBLE_MAX, TOAST_MAX_VISIBLE_MIN, PROGRESS_MODE_MIGRATION, type ToastStyle } from "./export/contract";
+import { ACTIVE, CLAIMABLE, COMPLETE, LOCKED, PROGRESS_MODE_MIGRATION } from "./export/contract";
 import { buildPack, controlsWarning, estimateBookControls } from "./export/mcaddon";
 import { createExportJob, exportVersion } from "./editor/exportJob";
 import { exportPreviewKey, useDebouncedPreview, useDownloadLinks } from "./editor/exportPreview";
@@ -1800,6 +1801,7 @@ function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar
       </QuestSwitches>
       <SoundPicker event="completionSound" value={quest.completionSound} onChange={completionSound => onChange({ completionSound })} />
       </details>
+      <details data-toast=""><SectionSummary label="ui.toast.title" value={toastSummary(quest, lang, locale)} /><ToastCard quest={quest} /></details>
       <details><SectionSummary label="ui.dependencies" value={dependency} /><Dependencies quest={quest} onChange={onChange} /><ExclusiveGroup quest={quest} /></details>
       <details data-related=""><SectionSummary label="ui.related" value={uiText(quest.related ? "ui.related.on" : "ui.none")} /><RelatedQuests quest={quest} onChange={onChange} /></details>
       <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
@@ -2123,8 +2125,6 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [bothTargets, setBothTargets] = useState(false);
   const [downloads, replaceDownloads] = useDownloadLinks();
   const { grantStarterBook, animateIconSequences, setAnimateIconSequences } = state;
-  const [toastStyle, setToastStyle] = useState<ToastStyle>("auto");
-  const [toastMaxVisible, setToastMaxVisible] = useState<number>(TOAST_MAX_VISIBLE_DEFAULT);
   const [copyImportedTextures, setCopyImportedTextures] = useState(false);
   const addonDependencyMode = state.config.addonDependencyMode ?? "optional";
   const requirements = useChapterRequirements();
@@ -2152,7 +2152,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const iconKey = Object.keys(state.iconUrls).sort().join("\0");
   const skin = useMemo(() => skinView(state.skinId, iconKey ? iconKey.split("\0") : [], releaseIds), [state.skinId, iconKey, releaseIds]);
   const previewKey = exportPreviewKey({
-    skin: state.skinId, toastStyle, toastMaxVisible, grantStarterBook, animateIconSequences, copyImportedTextures, addonDependencyMode,
+    skin: state.skinId, grantStarterBook, animateIconSequences, copyImportedTextures, addonDependencyMode,
   });
   // Store edits replace these references. Avoid serializing multi-MB project assets per keystroke.
   const job = useMemo(() => {
@@ -2169,7 +2169,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         releaseArt: getReleaseArt(), releaseArtFailed: assets.unavailable,
         animateIconSequences, uploadedIconIds: state.uploadedIconIds, loadFrame: fetchAsset,
         confirmOverLimit: true, grantStarterBook, soundFiles: new Map(Object.entries(state.soundFiles)),
-        backgrounds: new Map(Object.entries(state.backgroundFiles)), toastStyle, toastMaxVisible,
+        backgrounds: new Map(Object.entries(state.backgroundFiles)),
         progressModeLocked: state.progressModeLocked, lockedModes: state.lockedModes,
       };
     });
@@ -2224,22 +2224,6 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           <option value="blueprint">{uiText("ui.blueprintSkin")}</option>
           <option value="journal">{uiText("ui.journal.title")}</option>
         </MiddleSelect>
-      </label>
-      <label className="mb-2 block">{uiText("ui.completionToastStyle")}
-        <MiddleSelect aria-label={uiText("ui.completionToastStyle")} value={toastStyle} onChange={event => setToastStyle(event.target.value as ToastStyle)}>
-          <option value="auto">{uiText("ui.auto")}</option>
-          <option value="btb">{uiText("ui.btbBuiltIn")}</option>
-          <option value="wupo">{uiText("ui.mainPackWUPO")}</option>
-          <option value="ba">BedrockAdvancements</option>
-        </MiddleSelect>
-      </label>
-      <label className="mb-2 block">{uiText("ui.maxVisibleToasts")}
-        <MiddleSelect aria-label={uiText("ui.maxVisibleToasts")} value={toastMaxVisible} onChange={event => setToastMaxVisible(Number(event.target.value))}>
-          {Array.from({ length: TOAST_MAX_VISIBLE_MAX - TOAST_MAX_VISIBLE_MIN + 1 }, (_, i) => TOAST_MAX_VISIBLE_MIN + i).map(n => (
-            <option key={n} value={n}>{n}</option>
-          ))}
-        </MiddleSelect>
-        <span className="ml-2 text-xs opacity-75">{uiText("ui.upTo5ExtraToastsWaitInQueue")}</span>
       </label>
       <label className="modal-check"><input type="checkbox" checked={animateIconSequences}
         onChange={event => setAnimateIconSequences(event.target.checked)} />{uiText("ui.animateMultiVariantEntityIcons")}</label>

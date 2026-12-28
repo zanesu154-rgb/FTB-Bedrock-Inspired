@@ -23,7 +23,16 @@ function ColorRow({ kind, name }: { kind: "edges" | "text"; name: EdgeColor | Te
   const skin = useEditor(state => state.skinId);
   const own = useEditor(state => (state.config.colors?.[kind] as Partial<Record<string, string>> | undefined)?.[name]);
   const save = useEditor(state => state.setBookColor);
-  const value = own ?? defaultColor(kind, name, skin);
+  return <ColorField id={`${kind}.${name}`} label={uiText(`ui.colors.${name}`)} value={own ?? defaultColor(kind, name, skin)} own={!!own}
+    faint={kind === "text" && !!own && hardToRead(name as TextColor, own, skin)} save={(color, follows) => save(kind, name, color, follows)} />;
+}
+
+/** A colour with the system picker, its code and a way back to the default. */
+export function ColorField({ id, label, value, own, faint, save, onStep }: { id: string; label: string; value: string; own: boolean; faint?: boolean;
+  /** `follows` joins the step before it, so that one use of the picker is one step to undo. */
+  save: (color: string | undefined, follows?: boolean) => void;
+  /** Every step of a drag, before anything is saved; nothing once it is. */
+  onStep?: (color: string | undefined) => void }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   // The system picker reports every step of a drag, and saving one redraws the whole book. The row follows at once;
@@ -36,7 +45,8 @@ function ColorRow({ kind, name }: { kind: "edges" | "text"; name: EdgeColor | Te
     window.clearTimeout(timer);
     pick.current = { follows: !done && (follows || !!color) };
     setDraft(undefined);
-    if (color) save(kind, name, color, follows);
+    if (color) save(color, follows);
+    onStep?.(undefined);
   };
   const latest = useRef(flush);
   latest.current = flush;
@@ -44,6 +54,7 @@ function ColorRow({ kind, name }: { kind: "edges" | "text"; name: EdgeColor | Te
     window.clearTimeout(pick.current.timer);
     pick.current = { ...pick.current, color, timer: window.setTimeout(() => latest.current(false), 250) };
     setDraft(color);
+    onStep?.(color);
     setText(color);
   };
   useEffect(() => {
@@ -52,19 +63,17 @@ function ColorRow({ kind, name }: { kind: "edges" | "text"; name: EdgeColor | Te
     input.addEventListener("change", done);
     return () => { input.removeEventListener("change", done); done(); };
   }, []);
-  const label = uiText(`ui.colors.${name}`);
   const commit = () => {
     const color = parseColor(text);
-    if (color && color !== value) save(kind, name, color);
+    if (color && color !== value) save(color);
     else setText(value);
   };
-  const faint = kind === "text" && !!own && hardToRead(name as TextColor, own, skin);
-  return <div className="book-color" data-color={`${kind}.${name}`}>
-    <span>{label}{faint && <small role="status">{uiText("ui.colors.faint")}</small>}</span>
+  return <div className="book-color" data-color={id}>
+    <span>{label}{faint && <small role="status">{uiText(id === "toast.background" ? "ui.toast.faint" : "ui.colors.faint")}</small>}</span>
     <input ref={picker} type="color" aria-label={label} value={(draft ?? value).toLowerCase()} onBlur={() => flush(true)}
       onChange={event => step(event.target.value.toUpperCase())} />
     <input type="text" aria-label={`${label} #`} value={text} maxLength={9} spellCheck={false}
       onChange={event => setText(event.target.value)} onBlur={commit} onKeyDown={event => { if (event.key === "Enter") commit(); }} />
-    <button type="button" aria-label={`${label}: ${uiText("ui.reset")}`} title={uiText("ui.reset")} disabled={!own} onClick={() => save(kind, name, undefined)}>↺</button>
+    <button type="button" aria-label={`${label}: ${uiText("ui.reset")}`} title={uiText("ui.reset")} disabled={!own} onClick={() => save(undefined)}>↺</button>
   </div>;
 }

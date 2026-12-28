@@ -189,3 +189,12 @@ it.each([{ source: "silent" }, { ...orb, volume: 0 }])("blocks chapter inheritan
     expect(h.player.playSound.mock.calls).toEqual(silent ? [] : [["random.orb", { pitch: 1, volume: 1 }]]);
   }
 });
+
+it.each([[undefined, "tzgq.ui.toast_complete", "one"], [{ headingKey: "own.h" }, "own.h", "one"], [{ headingKey: "own.h", nameKey: "own.n" }, "own.h", "own.n"]])(
+  "sends the quest's own toast lines %j", (toast, heading, name) => {
+    const h = setup();
+    if (toast) h.first.toast = toast;
+    h.submit();
+    const { rawtext } = h.player.sendMessage.mock.calls.at(-1)![0];
+    expect(rawtext.flatMap((part: { translate?: string }) => part.translate ?? [])).toEqual([heading, name]);
+  });

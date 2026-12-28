@@ -7,7 +7,7 @@ import { exportPreviewKey, useDebouncedPreview, useDownloadLinks, type ExportPre
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const options: ExportPreviewOptions = {
-  skin: "adrift", toastStyle: "auto", toastMaxVisible: 3, grantStarterBook: true,
+  skin: "adrift", grantStarterBook: true,
   animateIconSequences: true, copyImportedTextures: false, addonDependencyMode: "optional",
 };
 
@@ -56,7 +56,7 @@ it("builds again after an export option changes", async () => {
   vi.useFakeTimers();
   const first = exportPreviewKey(options);
   expect(exportPreviewKey({ ...options, addonDependencyMode: "required" })).not.toBe(first);
-  const second = exportPreviewKey({ ...options, toastStyle: "btb" });
+  const second = exportPreviewKey({ ...options, skin: "btb" });
   const builds: string[] = [];
   const { root } = mount();
   roots.push(root);
