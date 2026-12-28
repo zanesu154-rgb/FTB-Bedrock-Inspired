@@ -31,7 +31,8 @@ it("leaves the export alone until something is changed", async () => {
   const [plain, empty] = [await build(), await build(config => { config.toast = {}; })];
   expect([...empty.files.keys()]).toEqual([...plain.files.keys()]);
   expect(empty.source).toBe(plain.source);
-  expect(label(plain, "tzgq_toast_header")).toMatchObject({ text: "tzgq.ui.toast_complete", color: [1, 0.9, 0.3] });
+  expect(label(plain, "tzgq_toast_header")).toMatchObject({ text: "tzgq.ui.toast_complete", color: [1, 0.9, 0.3], font_scale_factor: 1, offset: [32, 5] });
+  expect(label(plain, "tzgq_toast_title")).toMatchObject({ font_scale_factor: 1, offset: [32, 17] });
   expect(plain.source).toContain("textures/ui/greyBorder");
   expect(Object.keys(plain.strings("en_US")).some(key => /^tzgq\.toast\..*\.h$/.test(key))).toBe(false);
 });

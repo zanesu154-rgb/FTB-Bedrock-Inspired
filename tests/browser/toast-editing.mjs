@@ -38,7 +38,7 @@ try {
       return [inner.left - outer.left, inner.top - outer.top, inner.width, inner.height].map(value => Math.round(value / unit));
     }).concat([[Math.round(outer.height / unit)]]);
   });
-  assert.deepEqual(place, [[32, 5, 120, 10], [32, 16, 120, 12], [32]]);
+  assert.deepEqual(place, [[32, 5, 120, 10], [32, 17, 120, 10], [32]]);
 
   // The first line: a mark under the text, a text of this quest and a colour of the book.
   await part("heading").click();
