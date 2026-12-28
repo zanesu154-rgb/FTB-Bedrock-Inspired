@@ -49,6 +49,7 @@ import { btbCanvasHole, buildChestUi, CHEST_TITLE, questButtonOutsideCanvas } fr
 import { buildIconStrip, stripKeyForReleaseId, type IconStripMeta } from "./iconSequence";
 import { carouselKey, carouselMembers, questCarousel } from "../schema/anyOf";
 import { BTB_SLOT_ICON_LEN, buildHudScreenUi, TOAST_DEBUG_OVERLAY, TOAST_DEFAULT_ICON, TOAST_TITLE_KEY_PREFIX } from "./toastUi";
+import { cardBoard } from "./bountyCards";
 import { signAssets, signBoard } from "./bountySigns";
 import { isBuiltinFluid, tankOverlay, type StationLayer } from "../schema/station";
 import { FRONT, fluidTexture, imageTexture } from "./recipeUi";
@@ -235,7 +236,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
   const reveal = input.config.campaigns.some(c => c.quests.some(q => q.reveal));
   const journal = input.skin.id === "journal";
-  const signs = signBoard(input.skin.id) && !!input.config.bounties?.length;
+  const cards = cardBoard(input.skin.id) && !!input.config.bounties?.length;
+  const signs = cards ? "cards" : signBoard(input.skin.id) && !!input.config.bounties?.length;
   const related = relatedSetups(input.config, input.lang);
   const skipPages = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.skipWhenEmpty)));
   const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
@@ -258,7 +260,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         }
         if (output.includes("@signs")) {
           output = output.replace(/^\/\/ @signs-begin\n([\s\S]*?)^\/\/ @signs-end\n/gm, signs ? "$1" : "")
-            .replace(/\/\*@signs\*\/(.*?)\/\*@end\*\//g, signs ? "$1" : "");
+            .replace(/\/\*@signs\*\/(.*?)\/\*@end\*\//g, signs ? "$1" : "")
+            .replace(/^\/\/ @cards-begin\n([\s\S]*?)^\/\/ @cards-end\n/gm, cards ? "$1" : "")
+            .replace(/\/\*@cards\*\/(.*?)\/\*@end\*\//g, cards ? "$1" : "");
         }
         if (path === "Quests_BP/scripts/progress/store.js") {
           output = output.replace(/^\/\/ @reveal-begin\n([\s\S]*?)^\/\/ @reveal-end\n/gm, reveal ? "$1" : "")
@@ -585,7 +589,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     };
     putText(files, "Quests_BP/scripts/generated/bounty.js", bountySource(boards, built.detailStart, icon, journal, built.detailSlots, signs));
     if (journal) copyTexture(input, put, "bounty/barrier.png");
-    else for (const asset of signs ? [...bountyBoardAssets, ...signAssets] : bountyBoardAssets) copyTexture(input, put, asset);
+    else for (const asset of signs === true ? [...bountyBoardAssets, ...signAssets] : bountyBoardAssets) copyTexture(input, put, asset);
     addBountyLanguage(boards, detailLang, itemNames, signs);
   }
   const paperText = (strings: Record<string, string>) => {

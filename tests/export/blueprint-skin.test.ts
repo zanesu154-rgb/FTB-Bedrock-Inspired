@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { DESKTOP_TARGET, FULL_TARGET, fullCanvas, fullGuides, projectBook, type BookTarget } from "../../src/editor/canvasFit";
 import { controlRect } from "../../src/editor/uiLayout";
+import { cardLayout } from "../../src/export/bountyCards";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import type { UiControl } from "../../src/export/jsonUi";
 import { loadSampleConfig } from "../../src/schema/sample";
@@ -171,7 +172,7 @@ describe("Blueprint skin", () => {
       const frame = controlRect(controlRect({ x: 0, y: 0, width, height }, root), board);
       const at = (key: string) => controlRect(frame, parts[key]);
       expect(at("inner")).toEqual({ x: 96, y: 0, width: width - 115, height });
-      const rows = ["side_title", "side_reputation", "side_refresh", "side_cost"].map(at);
+      const rows = ["side_title", "side_reputation", "side_refresh", "side_cost", "side_accepted"].map(at);
       rows.forEach((row, index) => {
         expect([row.x, row.width]).toEqual([3, 89]);
         if (index) expect(row.y).toBeGreaterThanOrEqual(rows[index - 1].y + rows[index - 1].height);
@@ -181,12 +182,56 @@ describe("Blueprint skin", () => {
     expect(["close", "campaigns", "reroll"].map(key => kids(parts[key]).press.collection_index)).toEqual([29, 20, 19]);
     // The price has the script's tags of the slot that already carries it.
     const cost = kids(parts.side_cost);
-    expect(cost.price_3.collection_index).toBe(30);
+    expect(cost.price_3.collection_index).toBe(19);
     const { amount, price_icon } = kids(cost.price_3);
     expect(amount).toMatchObject({ text: "Lv.3", offset: [0, 0] });
     expect(price_icon.texture).toBe("textures/items/experience_bottle");
     expect(price_icon.offset![0]).toBeGreaterThan(12);
     expect(kids(cost.need_3).amount.color).toBeDefined();
+  });
+
+  it("lists the bounties as orders that keep their shape on every screen", async () => {
+    for (const slots of [1, 2, 5, 8]) {
+      const { files, ui, all } = await pack(FULL_TARGET, config => { Object.assign(config.bounties![0], { slots, maxActive: 1, reputation: undefined }); });
+      const content = ui.bounty_signs_0;
+      expect(Object.keys(kids(content))).toHaveLength(slots);
+      expect(kids(kids(all.tzgq_bounty_board).inner).signs_port.clips_children).toBe(true);
+      for (const [width, height] of screens) {
+        const port = { x: 0, y: 0, width: width - 115, height }, list = controlRect(port, content);
+        const cards = Object.values(kids(content)).map(card => controlRect(list, card));
+        const layout = cardLayout(port.width);
+        expect(list.height).toBeCloseTo(layout.contentHeight(slots), 0);
+        cards.forEach((card, index) => {
+          const { x, y } = layout.at(index);
+          expect(Math.abs(card.x - x) + Math.abs(card.y - y) + Math.abs(card.width - layout.width) + Math.abs(card.height - layout.height)).toBeLessThan(0.5);
+          expect(card.x + card.width).toBeLessThanOrEqual(port.width - 6);
+          expect(card.y + card.height).toBeLessThanOrEqual(list.height + 0.01);
+          // The last line of the description ends above the foot.
+          const order = kids(Object.values(kids(content))[index]).order, inside = controlRect(card, order), parts = kids(order);
+          const [about, foot] = [controlRect(inside, parts.sign_about), controlRect(inside, parts.foot_line)];
+          expect(about.y + about.height).toBeLessThanOrEqual(foot.y);
+        });
+        if (slots === 8 && width >= 640) expect(list.height).toBeLessThanOrEqual(height);
+      }
+      const script = new TextDecoder().decode(files.get("Quests_BP/scripts/ui/chest.js"));
+      expect(script).toContain("def.cards");
+      expect(script).not.toMatch(/@cards|@signs/);
+    }
+  });
+
+  it("only lets bounties be pressed, and marks every state of an order", async () => {
+    const { ui, text } = await pack();
+    const card = kids(kids(ui.bounty_signs_0).bounty_slot_1);
+    const shown = (control: UiControl) => JSON.stringify(control.bindings);
+    expect(shown(card.select)).toContain("|bty:");
+    expect(shown(card.empty)).toContain("|barrier|");
+    expect(kids(card.empty).barrier.texture).toMatch(/barrier$/);
+    expect(shown(card.frame_active)).toContain("|bty:active|");
+    expect(shown(card.frame_ready)).toContain("|bty:ready|");
+    for (const name of ["common", "uncommon", "rare", "epic", "legend"]) expect(shown(card[`rarity_${name}`])).toContain(`|rar:${name}|`);
+    expect(text).not.toContain("hanging_sign");
+    // Labels lie above the paper of their order.
+    for (const [name, part] of Object.entries(kids(card.order))) if (part.type === "label") expect(part.layer, name).toBeGreaterThan(kids(card.order).paper.layer!);
   });
 
   it("keeps details and lists on the smallest screen", async () => {

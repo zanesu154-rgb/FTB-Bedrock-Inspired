@@ -24,6 +24,7 @@ import { namedPageKey } from "../export/pageTitles";
 import { JOURNAL_FLOW } from "../export/journal";
 import { sidebarLabel } from "../export/sidebarText";
 import { FONT_FALLBACK_MARKS } from "../export/fontSafe";
+import { cardBoard, cardLayout } from "../export/bountyCards";
 import { signBoard, signLayout } from "../export/bountySigns";
 import { textWidth } from "../export/tooltipText";
 import { bookSize, projectBook, canvasViewport, pageInset, canvasOverflows, fullGuides, visibleCanvasGuide, type BookTarget } from "../editor/canvasFit";
@@ -1148,9 +1149,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         quests: entries.map((entry, i) => ({ ...bountyQuest(entry), x: 32 + i % 8 * 57, y: 32 + Math.floor(i / 8) * 57 })),
       }],
     }, { ...ctx, bookTarget: { kind: "desktop" }, progressModeLocked: false }, true);
-    if (signBoard(ctx.skin.id)) {
+    if (signBoard(ctx.skin.id) || cardBoard(ctx.skin.id)) {
       const book = projectBook(config.campaigns, ctx.bookTarget, ctx.skin.id);
-      const { text, font } = signLayout(book.width, bookSize(book).height - CANVAS_Y - 7, 8);
+      const { text, font } = cardBoard(ctx.skin.id) ? { text: { width: cardLayout(book.width).nameWidth }, font: 1 }
+        : signLayout(book.width, bookSize(book).height - CANVAS_Y - 7, 8);
       for (const entry of entries) if (Object.values(ctx.lang).some(strings => textWidth((strings?.[entry.titleKey] ?? "").replace(/§./g, "")) * font > text.width)) {
         push({ severity: "info", code: "bounty.name_width", loc: { questId: entry.id }, message: message(site, "validation.bountyNameWidth") });
       }

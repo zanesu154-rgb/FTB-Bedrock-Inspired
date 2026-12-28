@@ -2157,7 +2157,7 @@
   "tzgq.ui.bounty_lost": "已失败",
   "ui.addBounty": "添加悬赏",
   "ui.bounty.moveTo": "移到「{name}」",
-  "validation.bountyNameWidth": "这个悬赏的名称在告示牌上放不下一行，游戏里会显示省略号。",
+  "validation.bountyNameWidth": "这个悬赏的名称在榜上放不下一行，游戏里会显示省略号。",
   "tzgq.ui.bounty_next": "下次刷新",
   "ui.recipes": "配方",
   "ui.recipe.station.crafting": "工作台",
@@ -2742,5 +2742,6 @@
   "ui.codes.scrambled": "乱码跳动",
   "ui.codes.reset": "恢复默认",
   "ui.codes.copied": "已复制 {code}",
-  "ui.codes.failed": "浏览器不允许复制，请手动输入 {code}"
+  "ui.codes.failed": "浏览器不允许复制，请手动输入 {code}",
+  "tzgq.ui.bounty_accepted": "已接取"
 }

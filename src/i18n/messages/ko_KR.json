@@ -2157,7 +2157,7 @@
   "tzgq.ui.bounty_lost": "실패",
   "ui.addBounty": "현상금 의뢰 추가",
   "ui.bounty.moveTo": "“{name}”(으)로 이동",
-  "validation.bountyNameWidth": "이 현상금 의뢰 이름은 표지판 한 줄에 들어가지 않아 게임에서 말줄임표로 표시됩니다.",
+  "validation.bountyNameWidth": "이 현상금 의뢰 이름은 게시판 한 줄에 들어가지 않아 게임에서 말줄임표로 표시됩니다.",
   "tzgq.ui.bounty_next": "다음 갱신",
   "ui.recipes": "제작법",
   "ui.recipe.station.crafting": "제작대",
@@ -2742,5 +2742,6 @@
   "ui.codes.scrambled": "난독화",
   "ui.codes.reset": "기본으로",
   "ui.codes.copied": "{code} 복사됨",
-  "ui.codes.failed": "브라우저가 복사를 막았습니다. {code}를 직접 입력하세요."
+  "ui.codes.failed": "브라우저가 복사를 막았습니다. {code}를 직접 입력하세요.",
+  "tzgq.ui.bounty_accepted": "수락함"
 }

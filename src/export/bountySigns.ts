@@ -26,15 +26,15 @@ const inks: Record<"dark" | "light", { color: Color; shadow: boolean }> = {
 export const signAssets = ["sign_button", "sign_button_hover", "sign_button_pressed", "sign_button_disabled", "sign_plate"]
   .flatMap(name => [`bounty/${name}.png`, `bounty/${name}.json`]);
 /** Widths of the times a sign can show, from "5s" to "23h 59m". */
-const timeWidths = [12, 18, 28, 34, 40];
+export const timeWidths = [12, 18, 28, 34, 40];
 const shade = "textures/ui/Black";
-const scrollBar = 6;
+export const scrollBar = 6;
 
 /** Each slot past the first ones opens at a reputation, lowest first. */
 export const slotThresholds = (board: Pick<BountyBoard, "reputation">) =>
   (board.reputation?.unlocks ?? []).flatMap(unlock => Array<number>(unlock.slots ?? 0).fill(unlock.at)).sort((a, b) => a - b);
 export const unlockKey = (at: number) => `tzgq.bounty.unlock.${at}`;
-export const signKey = (id: string, part: "name" | "about" | "rarity") => `tzgq.bounty.sign.${id}.${part}`;
+export const signKey = (id: string, part: "name" | "about" | "rarity" | "foot") => `tzgq.bounty.sign.${id}.${part}`;
 
 /**
  * Two hanging signs side by side make one 30-texel card; two cards share a row. The scale is the largest that
@@ -65,10 +65,10 @@ export function signLayout(width: number, height: number, count: number) {
   };
 }
 
-const offerKey = (part: string) => `(('tzgq.bounty.sign.' + ${subtractAll(NORMALIZED_HOVER, "'|offer:'", "'|'")}) + '.${part}')`;
+export const offerKey = (part: string) => `(('tzgq.bounty.sign.' + ${subtractAll(NORMALIZED_HOVER, "'|offer:'", "'|'")}) + '.${part}')`;
 
 /** A label whose text is a language key the script put into the slot. */
-const bound = (slot: number, expression: string, control: UiControl, marker?: string): UiControl => ({
+export const bound = (slot: number, expression: string, control: UiControl, marker?: string): UiControl => ({
   ...control, type: "label", text: "#text", localize: true, collection_index: slot,
   bindings: [details, hover, view(expression, "#text"), ...(marker ? [view(hasTag(marker), "#visible")] : [])],
 });
@@ -136,6 +136,21 @@ function card(board: BountyBoard, position: number, metadataStart: number, layou
     ], "|bty:") },
   ] });
 }
+
+/** The scrolling list of a board. */
+export const signsPort = (index: number, place: UiControl): Group => ({ signs_port: { ...place, type: "panel", layer: 2, clips_children: true, controls: [{
+  "scroll@common.scrolling_panel": {
+    ...box(0, 0, 1, 1), size: ["100%", "100%"],
+    $show_background: false, $scrolling_content: `chest.${signsContent(index)}`,
+    $scroll_size: [scrollBar - 1, "100%"], $scroll_size_touch: [scrollBar - 1, "100%"],
+    $scroll_bar_left_padding_size: [0, 0], $scroll_bar_right_padding_size: [0, 0],
+    $scroll_bar_left_padding_size_touch: [0, 0], $scroll_bar_right_padding_size_touch: [0, 0],
+    $scroll_bar_contained_touch: false, $view_port_size_touch: ["fill", "100%"],
+    $scroll_box_visible_touch: true, $scroll_track_image_control: "common.empty_panel",
+    $scroll_box_mouse_image_control: "chest.graph_scroll_thumb", $scroll_box_touch_image_control: "chest.graph_scroll_thumb",
+    $scrolling_pane_size: ["100%", "100%"], $scrolling_pane_offset: [0, 0],
+  } as UiControl,
+}] } });
 
 export function bountySignsUi(board: BountyBoard, metadataStart: number,
   { width, height, innerX, innerWidth, top, full }: { full?: UiControl["size"]; width: number; height: number; innerX: number; innerWidth: number; top: number },
@@ -232,19 +247,7 @@ export function bountySignsUi(board: BountyBoard, metadataStart: number,
         { inner: panel({ ...box(innerX, top, across(innerWidth), down(portHeight)), layer: 1, controls: [
           // It reaches the wooden side, or a strip of the frame would show between them.
           { canvas_shade: image("textures/tzgq/chest_panel_shade", side.x + side.width - innerX, 0, full ? `100% + ${innerX - side.x - side.width}px` : innerWidth + innerX - side.x - side.width, full ? "100%" : portHeight) },
-          { signs_port: { ...box(1, 1, full ? "100% - 2px" : innerWidth - 2, full ? "100% - 2px" : portHeight - 2), type: "panel", layer: 2, clips_children: true, controls: [{
-            "scroll@common.scrolling_panel": {
-              ...box(0, 0, 1, 1), size: ["100%", "100%"],
-              $show_background: false, $scrolling_content: `chest.${signsContent(index)}`,
-              $scroll_size: [scrollBar - 1, "100%"], $scroll_size_touch: [scrollBar - 1, "100%"],
-              $scroll_bar_left_padding_size: [0, 0], $scroll_bar_right_padding_size: [0, 0],
-              $scroll_bar_left_padding_size_touch: [0, 0], $scroll_bar_right_padding_size_touch: [0, 0],
-              $scroll_bar_contained_touch: false, $view_port_size_touch: ["fill", "100%"],
-              $scroll_box_visible_touch: true, $scroll_track_image_control: "common.empty_panel",
-              $scroll_box_mouse_image_control: "chest.graph_scroll_thumb", $scroll_box_touch_image_control: "chest.graph_scroll_thumb",
-              $scrolling_pane_size: ["100%", "100%"], $scrolling_pane_offset: [0, 0],
-            } as UiControl,
-          }] } },
+          signsPort(index, { ...box(1, 1, full ? "100% - 2px" : innerWidth - 2, full ? "100% - 2px" : portHeight - 2) }),
         ] }) },
         { close: button(29, across(closeX), 4, 16, 16, [{ highlight: closeHighlight(false) }, { icon: image("textures/tzgq/start_close", 5, 5, 6, 6, 2) }]) },
       ],

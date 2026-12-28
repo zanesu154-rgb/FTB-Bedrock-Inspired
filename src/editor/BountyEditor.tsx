@@ -1,10 +1,12 @@
 import { Fragment } from "react";
 import { message } from "../i18n/messages";
+import { cardBoard } from "../export/bountyCards";
 import { publicUrl } from "../publicUrl";
 import { bountyQuest, bountyUrgency, bountyWood, rarityRibbon } from "../schema/bounty";
 import type { LangPack } from "../schema/lang";
 import { bountyWoods, type Bounty, type BountyBoard, type BountyPool, type Quest, type Recipe } from "../schema/quest";
 import { resolveProjectText } from "../schema/projectText";
+import type { SkinId } from "../skin/frames";
 import { useEditor } from "../store/editorStore";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { uiText } from "../ui/siteLanguage";
@@ -35,7 +37,9 @@ function Sign({ offer, hanging = true }: { offer: Bounty; hanging?: boolean }) {
   </span>;
 }
 
-/** The journal has no signs, so its bounties are listed by icon, title and rarity. */
+/** The journal and Blueprint have no signs, so their bounties are listed by icon, title and rarity. */
+const hasSigns = (skin: SkinId) => skin !== "journal" && !cardBoard(skin);
+
 function OfferRow({ offer }: { offer: Bounty }) {
   const state = useEditor();
   const release = useReleaseArt();
@@ -118,14 +122,14 @@ export function BountyEditor({ phone }: { phone: boolean }) {
 
 function PoolEditor({ board, pool }: { board: BountyBoard; pool: BountyPool }) {
   const state = useEditor();
-  const journal = state.skinId === "journal";
+  const rows = !hasSigns(state.skinId);
   return <>
     <div className="bounty-fields">
       <Fields fields={poolFields(board, pool)} />
       <button type="button" disabled={board.pools.length <= 1} onClick={() => removePool(pool.id)}>{uiText("ui.removePool")}</button>
     </div>
-    <div className={journal ? "bounty-cards bounty-rows" : "bounty-cards"}>{pool.bounties.map(offer => <button type="button" key={offer.id} onClick={() => selectBounty({ kind: "bounty", id: offer.id })}>
-      {journal ? <OfferRow offer={offer} /> : <><Sign offer={offer} /><span>{localized(state.lang, state.locale, offer.titleKey)}</span></>}
+    <div className={rows ? "bounty-cards bounty-rows" : "bounty-cards"}>{pool.bounties.map(offer => <button type="button" key={offer.id} onClick={() => selectBounty({ kind: "bounty", id: offer.id })}>
+      {rows ? <OfferRow offer={offer} /> : <><Sign offer={offer} /><span>{localized(state.lang, state.locale, offer.titleKey)}</span></>}
     </button>)}</div>
     <button type="button" disabled={bountiesFull(state.config) || pool.bounties.length >= POOL_LIMIT} onClick={() => addBounty(pool.id)}>+ {uiText("ui.bounty")}</button>
   </>;
@@ -133,7 +137,7 @@ function PoolEditor({ board, pool }: { board: BountyBoard; pool: BountyPool }) {
 
 function OfferEditor({ board, offer, phone }: { board: BountyBoard; offer: Bounty; phone: boolean }) {
   const state = useEditor();
-  const journal = state.skinId === "journal";
+  const journal = state.skinId === "journal", signs = hasSigns(state.skinId);
   const quest = bountyQuest(offer);
   const description = projectField(state.lang, state.locale, offer.descriptionKey);
   const { change, entries, conditionText, namespace, recipes } = bountyActions(offer);
@@ -143,7 +147,7 @@ function OfferEditor({ board, offer, phone }: { board: BountyBoard; offer: Bount
   const only = board.pools.some(pool => pool.bounties.length < 2 && pool.bounties[0].id === offer.id);
   return <div data-bounty-offer={offer.id}>
     <h2>{localized(state.lang, state.locale, offer.titleKey)}</h2>
-    {!journal && <Sign offer={offer} hanging={false} />}
+    {signs && <Sign offer={offer} hanging={false} />}
     <div className="bounty-fields">
       {icon.editor}
       {!inPlace && <><Field label={uiText("ui.title")} {...projectField(state.lang, state.locale, offer.titleKey)} onCommit={title => state.setLang(state.locale, offer.titleKey, title)} />
@@ -152,8 +156,8 @@ function OfferEditor({ board, offer, phone }: { board: BountyBoard; offer: Bount
         {description.fallbackLabel && <small className="field-hint">{description.fallbackLabel}</small>}
       </label></>}
       <Fields fields={fields} />
-      {/* Signs and their exclamation mark exist only in the graph styles; the saved values are kept. */}
-      {!journal && <label className="field">{uiText("ui.signMaterial")}<MiddleSelect value={offer.sign ?? ""} onChange={e => change({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
+      {/* Only the default skin and BTB have signs, and the journal has no exclamation mark; the saved values are kept. */}
+      {signs && <label className="field">{uiText("ui.signMaterial")}<MiddleSelect value={offer.sign ?? ""} onChange={e => change({ sign: (e.target.value || undefined) as Bounty["sign"] })}>
         <option value="">{uiText("ui.default")}</option>{bountyWoods.map(value => <option key={value} value={value}>{uiText("ui.wood." + value)}</option>)}
       </MiddleSelect></label>}
       {!journal && <label><input type="checkbox" checked={!!offer.wanted} onChange={e => change({ wanted: e.target.checked })} /> {uiText("ui.wanted")}</label>}

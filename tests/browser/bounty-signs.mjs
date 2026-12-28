@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
 
-// Editing a bounty board in the preview (docs/spec/bounty-signs.md §4), in the default skin and BTB.
+// Editing a bounty board in the preview (docs/spec/bounty-signs.md §4), in the default skin, BTB and Blueprint.
 const { base } = await resolveConfig({}, "build");
 const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
 try {
-  for (const skin of ["adrift", "btb"]) {
+  for (const skin of ["adrift", "btb", "blueprint"]) {
     const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1440, height: 900 } });
     page.setDefaultTimeout(12000);
     const errors = [];
@@ -17,9 +17,9 @@ try {
     await skipStartupDialogs(page);
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
     await page.locator(".package-shell").waitFor();
-    if (skin === "btb") {
+    if (skin !== "adrift") {
       await page.getByRole("button", { name: "外观", exact: true }).click();
-      await page.getByRole("combobox", { name: "皮肤", exact: true }).selectOption("btb");
+      await page.getByRole("combobox", { name: "皮肤", exact: true }).selectOption(skin);
     }
     await page.locator("#tree-panel").getByRole("button", { name: "悬赏榜", exact: true }).click();
     await page.getByRole("button", { name: "启用悬赏榜" }).click();
@@ -44,7 +44,7 @@ try {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await editor.waitFor({ state: "detached" });
-    await cards.first().locator('[data-texture$="mangrove_no_chains"]').first().waitFor();
+    await cards.first().locator(skin === "blueprint" ? '[data-ui-control="rarity_epic"]' : '[data-texture$="mangrove_no_chains"]').first().waitFor();
     await cards.first().getByText("清理丧尸", { exact: true }).first().waitFor();
 
     // "+" adds a bounty and opens it.
@@ -84,7 +84,18 @@ try {
     await page.locator('[data-ui-control="refresh_time"]', { hasText: "12m" }).waitFor();
     await page.keyboard.press("Escape");
     await refresh.waitFor({ state: "detached" });
-    await spot("刷新悬赏花费").click();
+    if (skin === "blueprint") {
+      await spot("同时接取上限").click();
+      const limit = page.getByRole("dialog", { name: "同时接取上限" });
+      await limit.getByRole("spinbutton").fill("3");
+      await page.locator('[data-ui-control="accepted"]', { hasText: "0/3" }).waitFor();
+      await page.keyboard.press("Escape");
+      await limit.waitFor({ state: "detached" });
+      // Without signs there is no wood to choose; the exclamation mark stays.
+      assert.equal(await page.getByRole("combobox", { name: "告示牌材质", exact: true }).count(), 0);
+      assert.equal(await page.getByRole("checkbox", { name: "通缉", exact: true }).count(), 1);
+    }
+    await spot("刷新悬赏花费").first().click();
     await page.getByRole("dialog", { name: "刷新悬赏花费" }).getByRole("combobox", { name: "刷新悬赏花费" }).selectOption("xp");
     await page.keyboard.press("Escape");
     await page.locator('[data-ui-control="reroll"]').waitFor();

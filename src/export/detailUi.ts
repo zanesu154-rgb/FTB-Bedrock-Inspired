@@ -1048,8 +1048,9 @@ export function bountyDetailUi(bounty: Bounty, d: number, language: LangPack | u
   body.controls.push(
     ...[["offered", "bounty_offered"], ["active", "active"], ["ready", "bounty_ready"], ["failed", "bounty_failed"]].map(([state, key]) =>
       ({ [`bounty_status_${state}`]: gate(`|bty_status_${state}|`, d + 4, statusLabel(`tzgq.ui.${key}`)) })),
-    { bounty_sign: { ...box(16, 4, 22, 16), type: "image", layer: 3,
-      texture: `textures/tzgq/bounty/hanging_sign_${bountyWood(bounty)}_no_chains` } },
+    // The Blueprint skin has no wood: the bar of the order's rarity stands beside its name instead.
+    skin === "blueprint" ? { bounty_rarity: { ...box(16, 5, 2, 14), type: "image", layer: 3, texture: blueprintTexture(`rarity_${bounty.rarity ?? "common"}`) } } :
+      { bounty_sign: { ...box(16, 4, 22, 16), type: "image", layer: 3, texture: `textures/tzgq/bounty/hanging_sign_${bountyWood(bounty)}_no_chains` } },
     { bounty_accept: button("bounty_accept", d + 1, 16, 201, 86, "|bty_accept|") },
     { bounty_abandon: button("bounty_abandon", d + 1, 16, 201, 86, "|bty_abandon|") },
     { bounty_claim: button("bounty_claim", d + 1, 16, 201, 86, "|bty_claim|") },

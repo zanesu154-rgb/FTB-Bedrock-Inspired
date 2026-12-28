@@ -2478,6 +2478,9 @@ dialog.modal-root[open] {
 .board-caption { position: absolute; inset-inline: -5px; color: #fff; text-align: center; text-shadow: 1px 1px 0 #000; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .board-add { position: absolute; min-height: 0; padding: 0; border: 1px dashed #c9a877; border-radius: 0; background: rgb(255 255 255 / 0.06); color: #e8d3ad; font: 16px/1 var(--game-font, inherit); }
 .board-add:is(:hover, :focus-visible) { background: rgb(255 255 255 / 0.18); }
+.board-plain .board-pools button { background: #282b33; color: #b9bec9; }
+.board-plain .board-pools button[aria-selected="true"] { background: #d5d9e2; color: #22242b; }
+.board-plain .board-add { border-color: #8a909e; color: #d5d9e2; }
 .board-hotspot { min-height: 0; padding: 0; pointer-events: auto; }
 .board-missing { border: 1px dashed currentColor; color: #2b1c0c; font: 7px/1 var(--game-font, inherit); overflow: hidden; }
 .board-missing[data-place="right"] { color: #d6dbe6; }

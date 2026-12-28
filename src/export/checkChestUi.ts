@@ -394,6 +394,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
       const slot = Number(name.slice("bounty_slot_".length));
       const layers = new Map(children(sign));
       for (const [key, expected] of [["sign", 20 + slot], ["offer_icon", 8 + slot]] as const) {
+        // The orders of the Blueprint skin have no planks.
+        if (key === "sign" && layers.has("order")) continue;
         const control = layers.get(key);
         if (control?.collection_index !== expected || !control.bindings?.some(binding => binding.target_property_name === "#texture")) {
           fail(uiText("error.checkChestUi.39", { p0: name, p1: key }));

@@ -18,16 +18,16 @@ export const BLUEPRINT_CLEAR = 15;
 
 /** Where the n-th figure of a bounty board stands in the left column. */
 export const blueprintRow = (index: number) => BLUEPRINT_HEAD + 4 + index * 28;
-export const BLUEPRINT_COST_ROW = blueprintRow(2);
 
 export const BLUEPRINT_TOOL_NAMES = ["close", "back", "list", "claim_all", "prev", "next"] as const;
 export type BlueprintTool = typeof BLUEPRINT_TOOL_NAMES[number];
-type BlueprintPart = "side" | "canvas" | "line" | "grid" | `tool_${BlueprintTool}`;
+type BlueprintPart = "side" | "canvas" | "line" | "grid" | `tool_${BlueprintTool}`
+  | "shade" | "frame_active" | "frame_ready" | `rarity_${"common" | "uncommon" | "rare" | "epic" | "legend"}`;
 export const blueprintTexture = (part: BlueprintPart) => `textures/tzgq/blueprint_${part}`;
 
 /** BTB's panels and buttons are shared: the pack keeps their names and gets this skin's pictures. */
 const shared: readonly BtbPart[] = ["panel_bg", "btn_default", "btn_hover", "btn_pressed"];
-const own: readonly BlueprintPart[] = ["side", "canvas", "line", "grid", ...BLUEPRINT_TOOL_NAMES.map(name => `tool_${name}` as const)];
+const own: readonly BlueprintPart[] = ["side", "canvas", "line", "grid", "shade", "rarity_common", "rarity_uncommon", "rarity_rare", "rarity_epic", "rarity_legend", ...BLUEPRINT_TOOL_NAMES.map(name => `tool_${name}` as const)];
 
 /** How far the canvas lets the game through, in percent. The journal has no canvas. */
 export const defaultClear = (skin: SkinId) => skin === "blueprint" ? BLUEPRINT_CLEAR : 0;
@@ -49,6 +49,8 @@ export function skinParts(skin: SkinId): SkinPart[] {
   return [
     ...shared.map((part): SkinPart => ({ file: `skin/blueprint/${part}`, texture: btbTexture(part), pixels: [32, 32],
       metadata: { base_size: [16, 16], nineslice_size: part === "btn_hover" || part === "btn_pressed" ? 2 : 1 } })),
+    ...(["frame_active", "frame_ready"] as const).map((part): SkinPart => ({ file: `skin/blueprint/${part}`, texture: blueprintTexture(part), pixels: [32, 32],
+      metadata: { base_size: [16, 16], nineslice_size: 1 } })),
     ...own.map((part): SkinPart => {
       const units = part === "grid" ? 64 : part.startsWith("tool_") ? 12 : 1;
       const pixels = part === "grid" ? 64 : part.startsWith("tool_") ? 96 : 2;

@@ -3,6 +3,7 @@ import { RELATED_FLAGS, relatedRows, relatedSetup, relatedSlotTexts } from "../s
 import { JOURNAL_BAR, JOURNAL_BAR_TEXTURE, journalBarCode } from "../export/journalBar";
 import { RELATED_ICON, RELATED_TEXTURE, relatedStart } from "../export/relatedUi";
 import { linkAt, pageNodes, placeOf, type PageNode } from "../schema/links";
+import { cardBoard, cardLayout } from "../export/bountyCards";
 import { signBoard, signInk, signKey, signLayout } from "../export/bountySigns";
 import { TOOLTIP_MAX_WIDTH, textWidth, wrapTooltipText } from "../export/tooltipText";
 import { MiddleSelect } from "../ui/MiddleSelect";
@@ -27,7 +28,7 @@ import nightScene from "./glass-scene/night.webp?url";
 import { btbTexture } from "../skin/btb";
 import { bookColors } from "../skin/colors";
 import { paintBook } from "../export/bookColors";
-import { BLUEPRINT_COST_ROW, canvasClear, skinParts } from "../skin/blueprint";
+import { blueprintRow, canvasClear, skinParts } from "../skin/blueprint";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
 import { carouselFrames, conditionIcon, editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
@@ -81,7 +82,7 @@ import { newIdentity } from "../store/progressMode";
 import { pngSize, type Rect, type TextureMetadata } from "./nineSlice";
 import { UiTexture, type Texture } from "./UiTexture";
 import { BOUNTY_CAMPAIGN, BOUNTY_SLOT_LIMIT, boardControl, boardRarities, boardSlots, bountyDetailId, bountyPage, bountyQuest, bountyUrgency, bountyWood } from "../schema/bounty";
-import { bountyMetadataStart } from "../export/bountyUi";
+import { bountyMetadataStart, cardFoot } from "../export/bountyUi";
 import { useBountyPreview } from "./bountyPreview";
 import { bountyActions } from "./BountyEditor";
 import { BoardList, BoardPopover, boardPartLabel, openPool, useBoardPopover, type BoardPart } from "./BoardEditor";
@@ -721,10 +722,11 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       // A quest or bounty added a moment ago is not in the generated pack yet.
       (resolveProjectText(lang, state.locale, key).value || undefined)) ?? key;
     const text = (key: string) => {
-      const sign = boardEditing && /^tzgq\.bounty\.sign\.(.+)\.(name|about|rarity)$/.exec(key);
+      const sign = boardEditing && /^tzgq\.bounty\.sign\.(.+)\.(name|about|rarity|foot)$/.exec(key);
       const live = sign && openBoard?.pools.flatMap(pool => pool.bounties).find(offer => offer.id === sign[1]);
       // While editing, a sign follows the project at once instead of waiting for the next generated preview.
       if (live && sign[2] === "rarity") return (rarityCode(live.rarity) ?? "§f") + localized("tzgq.ui.bounty_rarity_" + (live.rarity ?? "common"));
+      if (live && sign[2] === "foot") return cardFoot(live.rarity ?? "common", localized("tzgq.ui.bounty_rarity_" + (live.rarity ?? "common")), localized("tzgq.ui.bounty_reputation"), live.reputation);
       if (live) return resolveProjectText(lang, state.locale, sign[2] === "name" ? live.titleKey : live.descriptionKey).value.replace(/§./g, "").replace(/\s+/g, " ").trim() || localized(key);
       const match = liveShell && /^(.*)\.sidebar_(chapter|member|group|campaign)_([01])$/.exec(key);
       return match ? sidebarLabel(localized(match[1]), match[2] as SidebarKind)[Number(match[3])] : localized(key);
@@ -983,14 +985,15 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
       addData(29, "", text("tzgq.ui.close"));
       const cost = openBoard.reroll?.cost;
       const price = cost && `|price:${cost.type === "item" ? cost.count : cost.amount}|`;
-      const signs = signBoard(skinId);
+      const cards = cardBoard(skinId), signs = signBoard(skinId) || cards;
       if (price) addData(19, "|enabled|" + (signs ? price : ""));
-      if (signs) addData(30, "", text("tzgq.ui.back"));
+      if (cards) addData(30, "0/" + openBoard.maxActive);
+      else if (signs) addData(30, "", text("tzgq.ui.back"));
       else if (price) addData(30, price);
     } else if (bountyOpen && board) {
       slots.length = 0;
       const metadata = bountyMetadataStart(d, page.detailSlots);
-      const signs = signBoard(skinId);
+      const cards = cardBoard(skinId), signs = signBoard(skinId) || cards;
       for (let index = 0; index < Math.min(BOUNTY_SLOT_LIMIT, boardSlots(board)); index++) {
         const entry = bounty.slots[index];
         const locked = index >= bounty.capacity;
@@ -999,7 +1002,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           const wood = bountyWood(offer);
           const urgency = status === "failed" ? "none" : bountyUrgency(offer);
           const sign = signs && signStatus(entry, bounty.now);
-          addData(1 + index, sign ? `|bty:${status}||urg:${urgency}||ink:${signInk(wood)}|${signMarks(sign)}`
+          addData(1 + index, sign ? `|bty:${status}||urg:${urgency}||ink:${signInk(wood)}|${cards ? `|rar:${offer.rarity ?? "common"}|` : ""}${signMarks(sign)}`
             : `|bty:${status}||wood:${wood}||urg:${urgency}|`, text(offer.titleKey));
           addData(9 + index, artifact?.bountyIcons.get(offer.id) ?? "");
           addData(21 + index, `textures/tzgq/bounty/hanging_sign_${wood}_no_chains`);
@@ -1021,7 +1024,8 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         addData(19, (bounty.canRefresh ? "|enabled|" : "|disabled|") + (signs ? price : ""));
         if (!signs) addData(30, price);
       }
-      if (signs) addData(30, "", text("tzgq.ui.back"));
+      if (cards) addData(30, bounty.active + "/" + board.maxActive);
+      else if (signs) addData(30, "", text("tzgq.ui.back"));
     }
     const isNavModalTag = (tag?: string) => Boolean(tag && (tag.startsWith("|modal:deps:") || tag.startsWith("|modal:next:")));
     for (const entry of controls) {
@@ -1551,18 +1555,18 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         drawerOpen, toggleDrawer: () => setDrawerOpen(open => !open),
       };
       if (boardEditing && openBoard) {
-        const signs = signBoard(skinId);
+        const cards = cardBoard(skinId), signs = signBoard(skinId) || cards;
         const inner = findControl(control, "inner");
         const card = inner && findControl(inner, "bounty_slot_1");
         const bookRect = findControl(control, boardControl("tzgq_bounty_board", boardIndex));
         const area = inner && bookRect ? controlRect(controlRect(rect, bookRect), inner) : undefined;
         const { width, height } = area ?? { width: 0, height: 0 };
         // The signs of a full-screen board keep the size they have on the smallest screen.
-        const signArea = fullBook ? { width: book.width, height: bookSize(book).height - CANVAS_Y - 7 } : { width, height };
+        const signArea = fullBook && !cards ? { width: book.width, height: bookSize(book).height - CANVAS_Y - 7 } : { width, height };
         const signsX = (width - signArea.width) / 2;
         if (card) {
           const pool = openPool(openBoard, boardSelection.kind === "info" ? undefined : boardSelection.id);
-          const layout = signLayout(signArea.width, signArea.height, 0);
+          const layout = cards ? cardLayout(width) : signLayout(signArea.width, signArea.height, 0);
           const [cardWidth, cardHeight] = signs ? [layout.width, layout.height] : card.size as number[];
           const columns = signs ? 2 : Math.max(1, Math.min(4, Math.floor((signArea.width - 6) / (cardWidth + 12))));
           const step = (signArea.width - 6) / columns, row = cardHeight + 6;
@@ -1570,13 +1574,13 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
           const m = bountyMetadataStart(d, page.detailSlots);
           sceneBase.boardEditor = <BoardList board={openBoard} pool={pool} selected={boardSelection.kind === "bounty" ? boardSelection.id : undefined}
             width={width} height={height} card={{ width: cardWidth, height: cardHeight }} columns={columns} at={at}
-            contentHeight={count => signs ? signLayout(signArea.width, signArea.height, count).contentHeight : 6 + Math.ceil(count / columns) * row}
-            caption={signs ? undefined : cardHeight - 12} open={id => { selectBounty({ kind: "bounty", id }); setDetail(id); }} add={() => { const id = addBounty(pool.id); if (id) setDetail(id); }}
+            contentHeight={count => cards ? cardLayout(width).contentHeight(count) : signs ? signLayout(signArea.width, signArea.height, count).contentHeight : 6 + Math.ceil(count / columns) * row}
+            plain={cards} caption={signs ? undefined : cardHeight - 12} open={id => { selectBounty({ kind: "bounty", id }); setDetail(id); }} add={() => { const id = addBounty(pool.id); if (id) setDetail(id); }}
             draw={(offer, activate) => {
               const wood = bountyWood(offer), sign = signStatus({ offer, status: "offered" }, 0);
               const own: Slot[] = [];
               const put = (index: number, data: string, label = "") => { own[index - 1] = { index: index - 1, data, label }; };
-              put(1, `|bty:offered||wood:${wood}||urg:${bountyUrgency(offer)}||ink:${signInk(wood)}|${signMarks(sign)}`, text(offer.titleKey));
+              put(1, `|bty:offered||wood:${wood}||urg:${bountyUrgency(offer)}||ink:${signInk(wood)}|${cards ? `|rar:${offer.rarity ?? "common"}|` : ""}${signMarks(sign)}`, text(offer.titleKey));
               put(9, artifact?.bountyIcons.get(offer.id) ?? "");
               put(21, `textures/tzgq/bounty/hanging_sign_${wood}_no_chains`);
               if (sign.text) put(m, sign.text);
@@ -1587,10 +1591,10 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         }
         const spot = (part: BoardPart, extra: Partial<Hotspot> = {}): Hotspot => ({ label: uiText(boardPartLabel[part]),
           open: element => boardPopover.toggle(part, element), expanded: boardPopover.state?.part === part, ...extra });
-        const missing = spot("cost", { place: signs ? "above" : "right", caption: "+ " + uiText("ui.bountyRefreshCost") });
+        const missing = spot("cost", { place: signs && !cards ? "above" : "right", caption: "+ " + uiText("ui.bountyRefreshCost") });
         // The left column of the Blueprint skin has a row for each setting, and room for the one that is not set.
-        sceneBase.hotspots = skinId === "blueprint" ? { side_title: spot("title"), side_reputation: spot("reputation"), side_refresh: spot("refresh"),
-          ...(openBoard.reroll ? { side_cost: spot("cost"), reroll: spot("cost") } : { side_chapters_line: { ...missing, at: { x: 3, y: BLUEPRINT_COST_ROW, width: 89, height: 16 } } }),
+        sceneBase.hotspots = skinId === "blueprint" ? { side_title: spot("title"), side_reputation: spot("reputation"), side_refresh: spot("refresh"), side_accepted: spot("accepted"),
+          ...(openBoard.reroll ? { side_cost: spot("cost"), reroll: spot("cost") } : { side_chapters_line: { ...missing, at: { x: 3, y: blueprintRow(3), width: 89, height: 16 } } }),
         } : { heading: spot("title"), ...(signs
           ? { side_reputation: spot("reputation"), side_refresh: spot("refresh"), side_cost: spot("cost"), ...(openBoard.reroll ? {} : { campaigns: missing }) }
           : { reputation_label: spot("reputation", { width: 105 }), refresh_label: spot("refresh", { until: "refresh_time" }), reroll: spot("cost"), ...(openBoard.reroll ? {} : { campaigns: missing }) }) };
@@ -2327,7 +2331,7 @@ function boundTexture(source: string | undefined, slot: { data?: string; texture
 /** The text a sign builds from its slot: a language key for the bounty in it, or the slot's own key or value. */
 function signText(control: UiControl, data: string, text: (key: string) => string) {
   const source = control.bindings?.find(binding => binding.target_property_name === "#text")?.source_property_name ?? "";
-  const part = /^\(\('tzgq\.bounty\.sign\.' .* \+ '\.(name|about|rarity)'\)$/.exec(source)?.[1];
+  const part = /^\(\('tzgq\.bounty\.sign\.' .* \+ '\.(name|about|rarity|foot)'\)$/.exec(source)?.[1];
   if (part) {
     const id = /\|offer:([^|]+)\|/.exec(data)?.[1];
     return id ? text(signKey(id, part as "name")) : "";

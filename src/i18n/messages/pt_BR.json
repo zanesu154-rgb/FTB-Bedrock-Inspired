@@ -2157,7 +2157,7 @@
   "tzgq.ui.bounty_lost": "Falhou",
   "ui.addBounty": "Adicionar contrato",
   "ui.bounty.moveTo": "Mover para “{name}”",
-  "validation.bountyNameWidth": "O nome deste contrato não cabe em uma linha da placa. O jogo mostra reticências.",
+  "validation.bountyNameWidth": "O nome deste contrato não cabe em uma linha do quadro. O jogo mostra reticências.",
   "tzgq.ui.bounty_next": "Troca",
   "ui.recipes": "Receitas",
   "ui.recipe.station.crafting": "Bancada de trabalho",
@@ -2742,5 +2742,6 @@
   "ui.codes.scrambled": "Embaralhado",
   "ui.codes.reset": "Voltar ao normal",
   "ui.codes.copied": "{code} copiado",
-  "ui.codes.failed": "O navegador bloqueou a cópia. Digite {code} manualmente."
+  "ui.codes.failed": "O navegador bloqueou a cópia. Digite {code} manualmente.",
+  "tzgq.ui.bounty_accepted": "Aceitas"
 }
