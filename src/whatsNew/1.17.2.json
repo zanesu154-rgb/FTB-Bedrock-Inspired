@@ -1,0 +1,46 @@
+{
+  "version": "1.17.2",
+  "date": "2026-12-28",
+  "items": {
+    "zh_CN": [
+      "「蓝图」皮肤的悬赏榜换成灰色任务单：每排两张，直接看到名称、描述、稀有度、声望和状态，左栏显示已接取的数量。",
+      "修复：「默认」和「蓝图」皮肤的悬赏榜在游戏里不显示补位倒计时、限时和进度数字。",
+      "修复：任务列表里，钉选任务的进度数字不显示。以上改动要重新导出附加包才会生效。"
+    ],
+    "en_US": [
+      "The bounty board of the Blueprint skin now lists gray work orders, two in a row, with name, description, rarity, reputation and status. The left column shows how many bounties are accepted.",
+      "Fixed: the bounty boards of the default and Blueprint skins did not show refill timers, time limits and progress numbers in the game.",
+      "Fixed: the quest list did not show the progress of pinned quests. Export the add-on again to get these changes."
+    ],
+    "ja_JP": [
+      "スキン「設計図」の懸賞掲示板が、2 列に並ぶ灰色の依頼票になりました。名前、説明、レア度、評判、状態がそのまま見え、左の列に受注中の数が表示されます。",
+      "修正：デフォルトと「設計図」のスキンの懸賞掲示板で、補充までの時間、制限時間、進行度の数字がゲーム内で表示されませんでした。",
+      "修正：クエスト一覧で、ピン留めしたクエストの進行度が表示されませんでした。変更を反映するにはアドオンを書き出し直してください。"
+    ],
+    "ko_KR": [
+      "'청사진' 스킨의 현상금 의뢰 게시판이 한 줄에 두 장씩 놓이는 회색 의뢰서로 바뀌었습니다. 이름, 설명, 희귀도, 평판, 상태가 바로 보이고 왼쪽 열에 수락한 수가 표시됩니다.",
+      "수정: 기본 스킨과 '청사진' 스킨의 현상금 의뢰 게시판에서 보충 시간, 제한 시간, 진행 숫자가 게임에 표시되지 않던 문제.",
+      "수정: 퀘스트 목록에서 고정한 퀘스트의 진행 숫자가 표시되지 않던 문제. 애드온을 다시 내보내면 적용됩니다."
+    ],
+    "vi_VN": [
+      "Bảng nhiệm vụ thưởng của giao diện “Bản thiết kế” nay là các phiếu màu xám, mỗi hàng hai phiếu, hiện tên, mô tả, độ hiếm, danh vọng và trạng thái. Cột trái cho biết số nhiệm vụ đã nhận.",
+      "Đã sửa: bảng nhiệm vụ thưởng của giao diện mặc định và “Bản thiết kế” không hiện thời gian bổ sung, giới hạn thời gian và số tiến độ trong trò chơi.",
+      "Đã sửa: danh sách nhiệm vụ không hiện tiến độ của nhiệm vụ đã ghim. Hãy xuất lại gói để áp dụng các thay đổi này."
+    ],
+    "ru_RU": [
+      "Доска контрактов в скине «Чертёж» теперь состоит из серых карточек, по две в ряд: видны название, описание, редкость, репутация и состояние. В левом столбце показано, сколько контрактов принято.",
+      "Исправлено: на доске контрактов в стандартном скине и в скине «Чертёж» в игре не отображались время до пополнения, ограничение по времени и числа прогресса.",
+      "Исправлено: в списке заданий не отображался прогресс закреплённых заданий. Чтобы изменения появились, экспортируйте дополнение заново."
+    ],
+    "fr_FR": [
+      "Le tableau des primes de l’apparence Plan technique présente des fiches grises, deux par ligne, avec nom, description, rareté, réputation et état. La colonne de gauche indique le nombre de primes acceptées.",
+      "Corrigé : les tableaux des primes des apparences par défaut et Plan technique n’affichaient pas en jeu le délai de remplacement, la limite de temps ni la progression.",
+      "Corrigé : la liste des quêtes n’affichait pas la progression des quêtes épinglées. Exportez de nouveau l’add-on pour obtenir ces changements."
+    ],
+    "pt_BR": [
+      "O quadro de contratos do visual Planta técnica agora mostra fichas cinza, duas por linha, com nome, descrição, raridade, reputação e estado. A coluna da esquerda mostra quantos contratos foram aceitos.",
+      "Corrigido: os quadros de contratos dos visuais padrão e Planta técnica não mostravam no jogo o tempo de reposição, o limite de tempo e os números de progresso.",
+      "Corrigido: a lista de missões não mostrava o progresso das missões fixadas. Exporte o add-on de novo para receber as mudanças."
+    ]
+  }
+}
