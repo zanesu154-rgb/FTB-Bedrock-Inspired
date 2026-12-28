@@ -146,10 +146,11 @@ function buildToastSlot(index: number, bounty: boolean, { toast, ownHeadings = f
   const heading = (text: string, kind: string) => ({
     type: "label", layer: 2, text, localize: true, color: toast?.colors?.heading ? uiColor(toast.colors.heading) : [1, 0.9, 0.3], shadow: true,
     ...linePlace("heading"),
-    ...(bounty || text === "#text" ? { bindings: [
-      ...(text === "#text" ? [{ binding_type: "view", source_control_name: slotName, source_property_name: "#tzgq_heading_key",
+    // With texts of their own, one label serves all kinds of toasts: the key it reads belongs to the toast.
+    ...(bounty || ownHeadings ? { bindings: [
+      ...(ownHeadings ? [{ binding_type: "view", source_control_name: slotName, source_property_name: "#tzgq_heading_key",
         target_property_name: "#text", resolve_sibling_scope: true }] : []),
-      ...(bounty ? [{ binding_type: "view", source_control_name: slotName, source_property_name: "#tzgq_kind",
+      ...(bounty && !ownHeadings ? [{ binding_type: "view", source_control_name: slotName, source_property_name: "#tzgq_kind",
         target_property_name: "#tzgq_kind", resolve_sibling_scope: true },
       v(`(#tzgq_kind = '${kind}')`, "#visible")] : []),
     ] } : {}),
@@ -194,7 +195,7 @@ function buildToastSlot(index: number, bounty: boolean, { toast, ownHeadings = f
         },
       },
       { tzgq_toast_header: heading(ownHeadings ? "#text" : "tzgq.ui.toast_complete", "q") },
-      ...(bounty ? [
+      ...(bounty && !ownHeadings ? [
         { tzgq_bounty_complete_header: heading("tzgq.ui.bounty_complete", "b") },
         { tzgq_bounty_failed_header: heading("tzgq.ui.bounty_failed", "f") },
       ] : []),

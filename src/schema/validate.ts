@@ -1,3 +1,4 @@
+import type { QuestToast } from "../skin/toast";
 import { revealIds, separateReveal } from "./reveal";
 import { bookItemSchema, bookMaterials, knownBookItem } from "./bookItem";
 import { isAnyOf } from "./anyOf";
@@ -1147,7 +1148,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         id: "bounty", titleKey: board.titleKey, progressMode: "solo",
         chapters: [{ id: "bounty", titleKey: board.titleKey, icon: board.icon, order: 1,
           pages: [{ id: "bounty", width: 512, height: 512 }] }],
-        quests: entries.map((entry, i) => ({ ...bountyQuest(entry), x: 32 + i % 8 * 57, y: 32 + Math.floor(i / 8) * 57 })),
+        quests: entries.map((entry, i) => ({ ...bountyQuest(entry), ...(entry.failToast ? { failToast: entry.failToast } : {}), x: 32 + i % 8 * 57, y: 32 + Math.floor(i / 8) * 57 })),
       }],
     }, { ...ctx, bookTarget: { kind: "desktop" }, progressModeLocked: false }, true);
     if (signBoard(ctx.skin.id) || cardBoard(ctx.skin.id)) {
@@ -1208,7 +1209,9 @@ function referencedKeys(config: QuestConfig, lang: LangPack): string[] {
     for (const group of campaign.chapterGroups ?? []) keys.push(group.titleKey);
     for (const quest of campaign.quests) {
       keys.push(quest.titleKey, quest.descriptionKey);
-      for (const key of [quest.toast?.headingKey, quest.toast?.nameKey]) if (key) keys.push(key);
+      // Bounties are checked as quests, and have a second toast.
+      const { toast, failToast }: { toast?: QuestToast; failToast?: QuestToast } = quest;
+      for (const key of [toast?.headingKey, toast?.nameKey, failToast?.headingKey, failToast?.nameKey]) if (key) keys.push(key);
       for (const condition of quest.conditions) if (condition.textKey) keys.push(condition.textKey);
       keys.push(...recipeTextKeys(quest));
       for (const reward of quest.rewards) {

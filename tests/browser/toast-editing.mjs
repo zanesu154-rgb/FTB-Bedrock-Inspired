@@ -113,6 +113,39 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-part="heading"]')?.innerText === "任务完成");
   assert.notEqual(await text("name"), title);
   assert.equal(await colorOf("heading"), "rgb(102, 204, 255)");
+
+  // Several quests: a shape is changed directly and the sizes stay (docs/spec/bounty-toast.md §4).
+  const frame = id => page.locator(`[data-quest="${id}"]`).first().boundingBox();
+  await node.click();
+  await page.locator('[data-quest="supplies"] svg').first().click({ modifiers: ["Shift"] });
+  const shapes = page.locator(".multi-shape .shape-picker button");
+  const size = (await frame("supplies")).width;
+  await shapes.nth(2).click();
+  assert.deepEqual(await shapes.evaluateAll(list => list.map(button => button.getAttribute("aria-pressed"))), ["false", "false", "true"]);
+  assert.ok(Math.abs((await frame("supplies")).width - size) < 1);
+  await shot("shapes");
+
+  // A bounty has two toasts, each with its own lines, in the colours of the book.
+  await page.locator("#tree-panel").getByRole("button", { name: "悬赏榜", exact: true }).click();
+  await page.getByRole("button", { name: "启用悬赏榜" }).click();
+  await page.locator(".bounty-editor .bounty-cards button").first().click();
+  await section.locator(":scope > summary").click();
+  assert.equal(await text("heading"), "悬赏完成");
+  assert.equal(await colorOf("heading"), "rgb(102, 204, 255)");
+  await section.getByRole("button", { name: "悬赏失败时" }).click();
+  assert.equal(await text("heading"), "悬赏失败");
+  await part("heading").click();
+  await options.getByRole("textbox", { name: "第一行", exact: true }).fill("让它跑了");
+  await page.waitForFunction(() => document.querySelector('[data-part="heading"]').innerText === "让它跑了");
+  await shot("bounty");
+  await section.getByRole("button", { name: "悬赏完成时" }).click();
+  assert.equal(await text("heading"), "悬赏完成");
+  await section.locator(":scope > summary", { hasText: "让它跑了" }).waitFor();
+  // Bounties keep this toast next to BedrockAdvancements.
+  await section.getByRole("combobox", { name: "弹窗样式" }).selectOption("ba");
+  assert.equal(await section.locator("[data-toast-preview]").count(), 1);
+  await section.getByRole("combobox", { name: "弹窗样式" }).selectOption("wupo");
+  assert.equal(await section.getByRole("textbox").count(), 2);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

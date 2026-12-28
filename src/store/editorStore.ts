@@ -113,7 +113,8 @@ type EditorState = {
   setRelated: (enabled: boolean) => void;
   /** Saves a description with a new quest link and opens the section that lists it, as one step to undo. */
   addQuestLink: (id: string, description: string) => void;
-  applyAppearancePreset: (preset: AppearancePreset) => void;
+  /** Without a size, only the shape changes. */
+  applyAppearancePreset: (preset: Pick<AppearancePreset, "shape"> & Partial<AppearancePreset>) => void;
   setBookItem: (value: QuestConfig["bookItem"]) => void;
   setGrantStarterBook: (value: boolean) => void;
   setAnimateIconSequences: (value: boolean) => void;
@@ -138,7 +139,7 @@ type EditorState = {
   setToast: (patch: { style?: ToastStyle; maxVisible?: number }) => void;
   setToastColor: (name: ToastColor, value: string | undefined, follows?: boolean) => void;
   /** Writes one line of a quest's toast in the current language. A line without any text goes back to the default. */
-  setToastText: (questId: string, field: keyof QuestToast, value: string) => void;
+  setToastText: (id: string, field: keyof QuestToast, value: string, of?: ToastOwner) => void;
   /** Leaves out the brightness when it is the default. */
   setCanvasBlock: (block: CanvasBlock | undefined) => void;
   /** While the brightness slider moves; not saved. */
@@ -465,7 +466,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const ids = selectedIds(state.selection);
       if (!ids.length) return;
-      commit(placeNodes(state.config, state, node => ids.includes(node.id) ? { shape, frameSize } : undefined), state.lang);
+      commit(placeNodes(state.config, state, node => ids.includes(node.id) ? { shape, ...(frameSize === undefined ? {} : { frameSize }) } : undefined), state.lang);
     },
     guide: false,
     corrupt: null,
@@ -515,11 +516,15 @@ export const useEditor = create<EditorState>((set, get) => {
       if (toast?.colors?.[name] === old?.colors?.[name]) return;
       commit(toast ? { ...next, toast } : next, lang, {}, undefined, follows);
     },
-    setToastText(questId, field, value) {
+    setToastText(id, field, value, of = "quest") {
       const { config, campaignId, locale, lang: old } = get();
-      const quest = currentQuests(config, campaignId).find(entry => entry.id === questId);
-      if (!quest) return;
-      const key = quest.toast?.[field] ?? `tzgq.campaign.${campaignId}.${questId}${toastSuffix[field]}`;
+      const quest = of === "quest" && currentQuests(config, campaignId).find(entry => entry.id === id);
+      const bounty = of !== "quest" && config.bounties?.flatMap(board => board.pools.flatMap(pool => pool.bounties)).find(entry => entry.id === id);
+      const owner = quest || bounty;
+      if (!owner) return;
+      const current = bounty && of === "failToast" ? bounty.failToast : owner.toast;
+      const key = current?.[field] ?? (bounty ? `tzgq.bounty.${id}.${of === "toast" ? "toast" : "fail_toast"}_${field === "headingKey" ? "heading" : "name"}`
+        : `tzgq.campaign.${campaignId}.${id}${toastSuffix[field]}`);
       const text = value.trim();
       if ((old[locale]?.[key] ?? "") === text) return;
       const lang = cloneLang(old);
@@ -527,12 +532,17 @@ export const useEditor = create<EditorState>((set, get) => {
       else delete lang[locale]?.[key];
       const used = Object.values(lang).some(strings => strings?.[key]?.trim());
       if (!used) for (const strings of Object.values(lang)) delete strings?.[key];
-      commit(mapCampaign(config, campaignId, campaign => ({ ...campaign, quests: campaign.quests.map(entry => {
-        if (entry.id !== questId) return entry;
-        const { toast, ...rest } = entry;
-        const next = { ...toast, [field]: used ? key : undefined };
-        return next.headingKey || next.nameKey ? { ...rest, toast: { ...(next.headingKey ? { headingKey: next.headingKey } : {}), ...(next.nameKey ? { nameKey: next.nameKey } : {}) } } : rest;
-      }) })), lang);
+      const { headingKey, nameKey }: QuestToast = { ...current, [field]: used ? key : undefined };
+      const next: QuestToast | undefined = headingKey || nameKey ? { ...(headingKey ? { headingKey } : {}), ...(nameKey ? { nameKey } : {}) } : undefined;
+      const change = <T extends object>(entry: T, name: ToastOwner): T => {
+        const copy = { ...entry } as Record<string, unknown>;
+        if (next) copy[name] = next;
+        else delete copy[name];
+        return copy as T;
+      };
+      commit(quest ? mapCampaign(config, campaignId, campaign => ({ ...campaign, quests: campaign.quests.map(entry => entry.id === id ? change(entry, "toast") : entry) }))
+        : { ...config, bounties: config.bounties!.map(board => ({ ...board, pools: board.pools.map(pool => ({ ...pool,
+          bounties: pool.bounties.map(entry => entry.id === id ? change(entry, of) : entry) })) })) }, lang);
     },
     setPreviewBrightness(previewBrightness) { if (get().previewBrightness !== previewBrightness) set({ previewBrightness }); },
     setCanvasBlock(block) {
@@ -2633,6 +2643,9 @@ function renamedQuest(state: EditorState, id: string, next: string, automatic: b
     automaticQuestIds, questNaming, ...(selected ? { selection: { kind: "quest", id: next } as Selection } : {}),
   } };
 }
+
+/** Whose toast a text belongs to: a quest, or one of the two of a bounty. */
+export type ToastOwner = "quest" | "toast" | "failToast";
 
 /** Where the texts of a quest's toast live, after the key of its title. */
 const toastSuffix = { headingKey: "_toast_heading", nameKey: "_toast_name" } as const;

@@ -29,7 +29,7 @@ import { journalLang } from "../skin/journalLang";
 import { GLASS_PANE, GLASS_SHELL, glassShell } from "./glass";
 import { btbTexture } from "../skin/btb";
 import { bookColors } from "../skin/colors";
-import { TOAST_FRAME, TOAST_FRAME_METADATA, ownToastFrame, toastColor, toastFrame } from "../skin/toast";
+import { TOAST_FRAME, TOAST_FRAME_METADATA, ownToastFrame, toastColor, toastFrame, type QuestToast } from "../skin/toast";
 import { backdropTexture, canvasBlock } from "../skin/backdrop";
 import { canvasClear, scrollThumbPart, skinParts } from "../skin/blueprint";
 import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
@@ -70,7 +70,7 @@ import { withUiLocale } from "../i18n/messages";
 import { selfCheck } from "./selfCheck";
 import { pngSize } from "../editor/nineSlice";
 import { STATUS_BADGE_PREFIX, STATUS_BADGE_SOURCES } from "./statusBadge";
-import { BOUNTY_CAMPAIGN, bountyArtConfig, bountyDetailId, bountyQuest } from "../schema/bounty";
+import { BOUNTY_CAMPAIGN, bountyArtConfig, bountyDetailId, bountyQuest, bountyToastId } from "../schema/bounty";
 import { SEARCH_SCRIPT, searchSource } from "./questSearch";
 import { addBountyLanguage, bountyBoardAssets, bountySource } from "./bountyUi";
 import { CLIENT_BUILD } from "./loadTemplate";
@@ -673,7 +673,22 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   /** The first picture of a moving icon, for the search list, which shows still pictures only. */
   const stillIcons: Record<string, string> = {};
   let toastSeq = 0;
-  const ownHeadings = input.config.campaigns.some(campaign => campaign.quests.some(quest => quest.toast?.headingKey));
+  const ownHeadings = input.config.campaigns.some(campaign => campaign.quests.some(quest => quest.toast?.headingKey)) ||
+    offers.some(offer => offer.toast?.headingKey || offer.failToast?.headingKey);
+  const toastLines = (id: string, titleKey: string, heading: string, { headingKey, nameKey }: QuestToast = {}) => {
+    for (const [locale, strings] of Object.entries(detailLang)) {
+      // The toasts of other packs translate the own keys, so every language needs them.
+      for (const key of [headingKey, nameKey]) if (key && !strings[key]?.trim()) strings[key] = resolveProjectText(input.lang, locale, key).value;
+      const toastKey = `${TOAST_TITLE_KEY_PREFIX}${id}`;
+      strings[toastKey] = nameKey && strings[nameKey] || (strings[titleKey] ?? detailLang.en_US[titleKey] ?? titleKey);
+      if (ownHeadings) strings[toastKey + TOAST_HEADING_SUFFIX] = headingKey && strings[headingKey] || strings[`tzgq.ui.${heading}`];
+    }
+  };
+  offers.forEach((offer, index) => {
+    const id = bountyToastId(index + 1);
+    toastLines(id, offer.titleKey, "bounty_complete", offer.toast);
+    toastLines(id.replace(/^b/, "f"), offer.titleKey, "bounty_failed", offer.failToast);
+  });
   for (const campaign of input.config.campaigns) {
     for (const quest of campaign.quests) {
       toastSeq++;
@@ -681,14 +696,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       const questKey = `${campaign.id}/${quest.id}`;
       toastIds[questKey] = shortId;
 
-      for (const [locale, strings] of Object.entries(detailLang)) {
-        const { headingKey, nameKey } = quest.toast ?? {};
-        // The toasts of other packs translate the quest's own keys, so every language needs them.
-        for (const key of [headingKey, nameKey]) if (key && !strings[key]?.trim()) strings[key] = resolveProjectText(input.lang, locale, key).value;
-        const toastKey = `${TOAST_TITLE_KEY_PREFIX}${shortId}`;
-        strings[toastKey] = nameKey && strings[nameKey] || (strings[quest.titleKey] ?? quest.titleKey);
-        if (ownHeadings) strings[toastKey + TOAST_HEADING_SUFFIX] = headingKey && strings[headingKey] || strings["tzgq.ui.toast_complete"];
-      }
+      toastLines(shortId, quest.titleKey, "toast_complete", quest.toast);
 
       const iconId = quest.icon;
       let resolved: string | undefined;

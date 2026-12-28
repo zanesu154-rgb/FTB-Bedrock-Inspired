@@ -9,7 +9,7 @@ import { editorArtwork, releaseItemIconIds, useReleaseArt } from "../releaseArt"
 import { AppearancePresets } from "./AppearancePresets";
 import { useMemo, useRef, useState } from "react";
 import type { Quest } from "../../schema/quest";
-import { questShape, shapes } from "../../schema/quest";
+import { type Shape, questShape, shapes } from "../../schema/quest";
 import { detailName } from "../../export/detailUi";
 import { editorIconChoices } from "../../skin/itemArt";
 import { isUploadIconId } from "../../skin/uploads";
@@ -23,17 +23,22 @@ import { usePickerSelection } from "../pickerSelection";
 
 export const shapeLabels = { circle: "ui.circle", square: "ui.square", diamond: "ui.diamond" };
 
-export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
+/** `value` is undefined when the selected quests differ. */
+export function ShapePicker({ value, choose }: { value?: Shape; choose: (shape: Shape) => void }) {
   const skinId = useEditor(state => state.skinId);
+  return <div className="shape-picker" role="group" aria-label={uiText("ui.shape")}>
+    {shapes.map(shape => <button type="button" key={shape} aria-pressed={value === shape} onClick={() => choose(shape)}>
+      <NodeArtwork skin={skinId} shape={shape} state="active" selected={false} />
+      <span>{uiText(shapeLabels[shape])}</span>
+    </button>)}
+  </div>;
+}
+
+export function Appearance({ quest, onChange }: { quest: Quest; onChange: (patch: Partial<Quest>) => void }) {
   return <>
     <IconField questId={quest.id} value={quest.icon} alternatives={quest.iconIds ?? []} onCommit={icon => onChange({ icon })}
       onChoose={(icon, alternatives) => onChange({ icon, iconIds: alternatives?.length ? alternatives : undefined })} />
-    <div className="shape-picker" role="group" aria-label={uiText("ui.shape")}>
-      {shapes.map(shape => <button type="button" key={shape} aria-pressed={questShape(quest) === shape} onClick={() => onChange({ shape })}>
-        <NodeArtwork skin={skinId} shape={shape} state="active" selected={false} />
-        <span>{uiText(shapeLabels[shape])}</span>
-      </button>)}
-    </div>
+    <ShapePicker value={questShape(quest)} choose={shape => onChange({ shape })} />
     <AppearancePresets quest={quest} />
   </>;
 }

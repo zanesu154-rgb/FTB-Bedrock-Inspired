@@ -502,6 +502,7 @@ const questLink = z.object({
   hideUntilOriginal: z.literal(true).optional(),
 }).strict();
 export type QuestLink = z.infer<typeof questLink>;
+const toastText = z.object({ headingKey: langKey.optional(), nameKey: langKey.optional() }).strict();
 const questV2 = quest.extend({
   /** Other pages that show this quest (docs/spec/linked-quests.md). */
   links: z.array(questLink).min(1).optional(),
@@ -511,7 +512,7 @@ const questV2 = quest.extend({
   hideIncomingEdges: z.literal(true).optional(),
   completionSound: soundRef.optional(),
   /** The lines of its completion toast; missing ones say what they always did (docs/spec/toast-editing.md). */
-  toast: z.object({ headingKey: langKey.optional(), nameKey: langKey.optional() }).strict().optional(),
+  toast: toastText.optional(),
   iconIds: z.array(z.string().min(1)).min(1).max(15).optional(),
   conditions: z.array(conditionV2),
   rewards: z.array(rewardV2),
@@ -551,6 +552,8 @@ const bountySchema = z.object({
   reputation: nonNegativeInt.default(1),
   failReputation: nonNegativeInt.optional(), abandonReputation: nonNegativeInt.optional(),
   timeLimitMinutes: bountyMinutes.optional(), noDeath: z.boolean().optional(), wanted: z.boolean().optional(),
+  /** The lines of its two toasts (docs/spec/bounty-toast.md). */
+  toast: toastText.optional(), failToast: toastText.optional(),
   recipes,
   /** The bounty can only be drawn once this quest is complete. */
   requires: z.object({ questId: configId }).strict().optional(),

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { buildPackFiles } from "../../src/export/mcaddon";
-import { questConfigSchema, type QuestConfig } from "../../src/schema/quest";
+import { questConfigSchema, type Bounty, type QuestConfig } from "../../src/schema/quest";
 import { validate } from "../../src/schema/validate";
 import { toastFrame } from "../../src/skin/toast";
 import { newIdentity } from "../../src/store/progressMode";
@@ -101,4 +101,37 @@ it("checks what was stored and whether the texts are translated", () => {
   config.campaigns[0].quests[0].toast = { nameKey: "own.name" };
   const issues = validate(config, context());
   expect(issues.some(issue => issue.code === "lang.missing" && issue.message.includes("own.name"))).toBe(true);
+});
+
+const bounties = (own?: Pick<Bounty, "toast" | "failToast">) => (config: QuestConfig, lang: Record<string, Record<string, string>>) => {
+  const offer = (id: string): Bounty => ({ id, weight: 1, titleKey: `${id}.title`, descriptionKey: `${id}.title`, icon: "book", reputation: 1,
+    conditions: [{ id: "a", type: "checkmark" }], rewards: [{ id: "r", type: "xp", unit: "levels", amount: 1 }] });
+  config.bounties = [{ id: "board", titleKey: "board", icon: "book", slots: 2, maxActive: 1, refreshMinutes: 60, cooldownMinutes: 5,
+    pools: [{ id: "pool", weight: 1, bounties: [{ ...offer("hunt"), ...own }, offer("fish")] }] }] as QuestConfig["bounties"];
+  Object.assign(lang.en_US, { board: "Board", "hunt.title": "Hunt", "fish.title": "Fish", "own.fail": "It got away", "own.done": "A trophy" });
+};
+
+it("gives a bounty lines of its own for completing and for failing", async () => {
+  const [plain, own] = [await build(bounties()), await build(bounties({ toast: { nameKey: "own.done" }, failToast: { headingKey: "own.fail" } }))];
+  const before = plain.strings("en_US"), after = own.strings("en_US");
+  expect([before["tzgq.toast.b0001"], before["tzgq.toast.f0001"], before["tzgq.toast.b0001.h"]]).toEqual(["Hunt", "Hunt", undefined]);
+  expect(label(plain, "tzgq_bounty_failed_header").text).toBe("tzgq.ui.bounty_failed");
+  expect(["b0001", "f0001", "b0002", "f0002", "q0001"].map(id => after[`tzgq.toast.${id}.h`]))
+    .toEqual(["Bounty complete", "It got away", "Bounty complete", "Bounty failed", "Quest Complete"]);
+  expect(["b0001", "f0001", "b0002"].map(id => after[`tzgq.toast.${id}`])).toEqual(["A trophy", "Hunt", "Fish"]);
+  // One label reads the first line of any toast, so nothing depends on its kind.
+  expect(label(own, "tzgq_bounty_failed_header")).toBeUndefined();
+  expect(label(own, "tzgq_toast_header").bindings).toHaveLength(1);
+  const source = [...own.files.keys()].filter(path => /^Quests_BP.*js$/.test(path)).map(path => text(own.files, path)).join("");
+  expect(source).toContain('"failToast":{"headingKey":"own.fail"}');
+  expect(source).toContain('"toast":{"nameKey":"own.done"}');
+});
+
+it("checks the texts of both toasts of a bounty", () => {
+  const config = loadSampleConfig(), ctx = context();
+  bounties({ toast: { nameKey: "missing.done" }, failToast: { headingKey: "missing.fail" } })(config, ctx.lang as Record<string, Record<string, string>>);
+  const missing = validate(config, ctx).filter(issue => issue.code === "bounty.lang.missing").map(issue => issue.message).join();
+  expect(missing).toContain("missing.done");
+  expect(missing).toContain("missing.fail");
+  expect(questConfigSchema.safeParse(config).success).toBe(true);
 });

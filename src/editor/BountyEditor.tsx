@@ -20,6 +20,7 @@ import { Conditions, Rewards } from "./forms/EntryCards";
 import { Field, projectField } from "./forms/Field";
 import { RecipeList } from "./RecipeDialog";
 import { localized } from "./preview";
+import { BountyToastCard, bountyToastSummary } from "./ToastCard";
 import { editorArtwork, useReleaseArt } from "./releaseArt";
 
 const asset = (file: string) => publicUrl(`template/Quests_RP/textures/tzgq/bounty/${file}.png`);
@@ -162,6 +163,8 @@ function OfferEditor({ board, offer, phone }: { board: BountyBoard; offer: Bount
       </MiddleSelect></label>}
       {!journal && <label><input type="checkbox" checked={!!offer.wanted} onChange={e => change({ wanted: e.target.checked })} /> {uiText("ui.wanted")}</label>}
     </div>
+    <details className="bounty-toast" data-toast=""><summary>{uiText("ui.toast.bountyTitle")} <small>{bountyToastSummary(offer, state.lang, state.locale)}</small></summary>
+      <BountyToastCard offer={offer} /></details>
     {inPlace ? <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("tzgq:edit-bounty", { detail: offer.id }))}>{uiText("ui.openDetails")}</button> : <>
     <h3>{uiText("ui.conditions")}</h3>
     <Conditions quest={quest} advanced onChange={entries} onConditionText={conditionText} />

@@ -1158,6 +1158,17 @@ dialog.modal-root[open] {
 .toast-line > span > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .toast-line:is(:hover, [aria-expanded="true"]) > span::after { content: ""; position: absolute; inset: auto 0 calc(-1 * var(--unit)); height: 2px; background: currentColor; }
 .toast-line:hover:not([aria-expanded="true"]) > span::after { opacity: .45; }
+.toast-card > .segments { display: flex; max-width: 320px; }
+.toast-card > .segments button { flex: 1; min-height: 30px; }
+.shell[data-phone] .toast-card > .segments button { min-height: 44px; }
+.bounty-toast { margin: 10px 0; }
+.bounty-toast > summary { cursor: pointer; font-weight: 600; }
+.bounty-toast > summary small { margin-inline-start: 6px; color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
+.bounty-toast > .toast-card { margin-top: 8px; }
+.multi-tools > :is(.multi-shape, .appearance-presets) { width: 100%; }
+.multi-tools > p { width: 100%; }
+.multi-shape { margin-bottom: 10px; }
+.multi-shape .shape-picker { margin: 4px 0; }
 .toast-options { margin-top: 8px; }
 .toast-editor > .field-hint { margin-top: 6px; }
 .shell .book-colors-reset { width: 100%; margin-top: 8px; }

@@ -2770,5 +2770,13 @@
   "ui.toast.other": "The other pack decides how this toast looks. Only its text can be changed here.",
   "ui.toast.ba": "BedrockAdvancements has one first line for the whole book, so it cannot differ between quests.",
   "ui.toast.off": "Completion notices are off in this chapter, so this quest shows no toast.",
-  "ui.toast.faint": "Close to the text color; it may be hard to read"
+  "ui.toast.faint": "Close to the text color; it may be hard to read",
+  "ui.shape.only": "Changes the shape and keeps the size.",
+  "ui.preset.both": "Changes shape and size together.",
+  "ui.toast.bountyTitle": "Toasts",
+  "ui.toast.whenComplete": "When complete",
+  "ui.toast.whenFailed": "When failed",
+  "ui.toast.bounty": "For this bounty only. Leave empty for the default text.",
+  "ui.toast.bountyAuto": "In worlds with WUPO, its toasts are used instead and these colors have no effect.",
+  "ui.toast.bountyBa": "BedrockAdvancements shows quests only. Bounties keep the built-in BTB toast."
 }

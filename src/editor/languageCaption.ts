@@ -49,6 +49,7 @@ export function languageCaption(config: QuestConfig, lang: LangPack, locale: str
     for (const pool of board.pools) for (const bounty of pool.bounties) {
       const name = titled(lang, locale, bounty.titleKey, bounty.id);
       if (bounty.titleKey === key) return { type: "ui.bounty", name, field: "ui.title" };
+      if ([bounty.toast, bounty.failToast].some(toast => toast?.headingKey === key || toast?.nameKey === key)) return { type: "ui.bounty", name, field: "ui.toast.title" };
       if (bounty.descriptionKey === key) return { type: "ui.bounty", name, field: "ui.description" };
       if (bounty.conditions.some(condition => condition.textKey === key)) return { type: "ui.bounty", name, field: "ui.conditions" };
       if (recipeTextKeys(bounty).includes(key)) return { type: "ui.bounty", name, field: "ui.recipes" };

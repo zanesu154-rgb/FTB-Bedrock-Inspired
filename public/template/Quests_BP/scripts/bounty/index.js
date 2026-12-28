@@ -192,14 +192,15 @@ export const bountyBoards = id => id === undefined ? boards : boards.filter(def 
 
 function noticeFailure(player, bounty, def) {
   addReputation(player, -(bounty.failReputation ?? 0), def);
-  notifyBounty(player, bounty, "bounty_failed", bounty.toastId?.replace(/^b/, "f"));
+  notifyBounty(player, bounty, "bounty_failed", bounty.toastId?.replace(/^b/, "f"), bounty.failToast);
 }
 
-function notifyBounty(player, bounty, heading, toastId) {
-  const headingKey = `tzgq.ui.${heading}`;
+function notifyBounty(player, bounty, heading, toastId, own) {
+  const headingKey = own?.headingKey ?? `tzgq.ui.${heading}`;
+  const titleKey = own?.nameKey ?? bounty.quest.titleKey;
   const icon = bounty.iconTexture?.length <= BTB_SLOT_ICON_LEN ? bounty.iconTexture : undefined;
-  if (!notify(player, { titleKey: bounty.quest.titleKey, icon, headingKey, toastId })) {
-    player.sendMessage({ rawtext: [{ translate: headingKey }, { text: "\n" }, { translate: bounty.quest.titleKey }] });
+  if (!notify(player, { titleKey, icon, headingKey, toastId, bounty: true })) {
+    player.sendMessage({ rawtext: [{ translate: headingKey }, { text: "\n" }, { translate: titleKey }] });
   }
 }
 
@@ -300,7 +301,7 @@ export function activeBountyCampaign(player, includeReady = false) {
       save(player, state, def);
       if (completedNow) {
         const offer = offers.get(def).get(slot.bountyId);
-        notifyBounty(player, offer, "bounty_complete", offer.toastId);
+        notifyBounty(player, offer, "bounty_complete", offer.toastId, offer.quest.toast);
       }
     },
   };

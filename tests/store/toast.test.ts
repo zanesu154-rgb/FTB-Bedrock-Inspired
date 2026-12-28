@@ -60,3 +60,30 @@ it("stores only what differs from the default", () => {
   state().setToastColor("border", undefined);
   expect("toast" in state().config).toBe(false);
 });
+
+it("writes the two toasts of a bounty", () => {
+  const { config } = state();
+  const offer = { id: "hunt", weight: 1, titleKey: "hunt", descriptionKey: "hunt", icon: "book", reputation: 1,
+    conditions: [{ id: "a", type: "checkmark" as const }], rewards: [{ id: "r", type: "xp" as const, unit: "levels" as const, amount: 1 }] };
+  useEditor.setState({ config: { ...config, bounties: [{ id: "board", titleKey: "board", icon: "book", slots: 1, maxActive: 1, refreshMinutes: 60, cooldownMinutes: 5, failedCooldownMinutes: 5, abandonCooldownMinutes: 5,
+    pools: [{ id: "pool", weight: 1, bounties: [offer] }] }] } });
+  const bounty = () => state().config.bounties![0].pools[0].bounties[0];
+  state().setToastText("hunt", "headingKey", "让它跑了", "failToast");
+  state().setToastText("hunt", "nameKey", "战利品", "toast");
+  expect(bounty().toast!.nameKey).not.toBe(bounty().failToast!.headingKey);
+  expect(state().lang.zh_CN[bounty().failToast!.headingKey!]).toBe("让它跑了");
+  state().setToastText("hunt", "headingKey", "", "failToast");
+  expect("failToast" in bounty()).toBe(false);
+  expect(state().lang.zh_CN[bounty().toast!.nameKey!]).toBe("战利品");
+});
+
+it("changes only the shape of several quests, in one step", () => {
+  const sizes = () => ["ready", "supplies"].map(id => quest(id).frameSize);
+  const before = sizes(), shapes = ["ready", "supplies"].map(id => quest(id).shape);
+  state().select({ kind: "quests", ids: ["ready", "supplies"] });
+  state().applyAppearancePreset({ shape: "diamond" });
+  expect(["ready", "supplies"].map(id => quest(id).shape)).toEqual(["diamond", "diamond"]);
+  expect(sizes()).toEqual(before);
+  state().undo();
+  expect(["ready", "supplies"].map(id => quest(id).shape)).toEqual(shapes);
+});

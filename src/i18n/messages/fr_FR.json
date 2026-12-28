@@ -2770,5 +2770,13 @@
   "ui.toast.other": "L’autre pack décide de l’apparence de cette notification. Seul le texte est modifiable ici.",
   "ui.toast.ba": "BedrockAdvancements n’a qu’une première ligne pour tout le livre ; elle ne peut pas changer selon la quête.",
   "ui.toast.off": "Les notifications de fin de quête sont désactivées dans ce chapitre : cette quête n’en affiche pas.",
-  "ui.toast.faint": "Proche de la couleur du texte : peut être difficile à lire"
+  "ui.toast.faint": "Proche de la couleur du texte : peut être difficile à lire",
+  "ui.shape.only": "Change la forme et garde la taille.",
+  "ui.preset.both": "Change la forme et la taille à la fois.",
+  "ui.toast.bountyTitle": "Notifications",
+  "ui.toast.whenComplete": "En cas de réussite",
+  "ui.toast.whenFailed": "En cas d’échec",
+  "ui.toast.bounty": "Pour cette prime seulement. Laissez vide pour garder le texte par défaut.",
+  "ui.toast.bountyAuto": "Si le monde contient WUPO, ses notifications sont utilisées et les couleurs n’ont pas d’effet.",
+  "ui.toast.bountyBa": "BedrockAdvancements ne sert qu’aux quêtes. Les primes gardent la notification intégrée à BTB."
 }

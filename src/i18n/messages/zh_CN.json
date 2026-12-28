@@ -2770,5 +2770,13 @@
   "ui.toast.other": "这种弹窗的外观由对方的包决定，这里只能改文字。",
   "ui.toast.ba": "BedrockAdvancements 的第一行整本书只能有一种，所以不能按任务修改。",
   "ui.toast.off": "这一章关闭了完成通知，这个任务不会弹窗。",
-  "ui.toast.faint": "和文字颜色太接近，可能看不清"
+  "ui.toast.faint": "和文字颜色太接近，可能看不清",
+  "ui.shape.only": "只换形状，大小不变。",
+  "ui.preset.both": "形状和大小一起换。",
+  "ui.toast.bountyTitle": "弹窗",
+  "ui.toast.whenComplete": "悬赏完成时",
+  "ui.toast.whenFailed": "悬赏失败时",
+  "ui.toast.bounty": "只改这个悬赏。留空就用默认文字。",
+  "ui.toast.bountyAuto": "玩家的世界里有 WUPO 时，会改用它的弹窗，颜色不生效。",
+  "ui.toast.bountyBa": "BedrockAdvancements 只用来显示任务，悬赏仍然用 BTB 自带的弹窗。"
 }

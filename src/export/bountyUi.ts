@@ -11,7 +11,6 @@ import { DETAIL_SLOTS, detailName, hasTag, tooltipContents, tooltipContentWidth,
 import type { ItemNames } from "../editor/mainPack";
 import type { LangPack } from "../schema/lang";
 import { rarityCode } from "./lottery";
-import { TOAST_TITLE_KEY_PREFIX } from "./toastUi";
 import type { UiControl } from "./jsonUi";
 import { NORMALIZED_HOVER } from "./statusBadge";
 import { bountyCards } from "./bountyCards";
@@ -287,14 +286,10 @@ export function bountyBoardUi(board: BountyBoard, skin: SkinId, metadataStart: n
 type BoardText = boolean | "cards";
 
 export function addBountyLanguage(boards: readonly BountyBoard[], lang: LangPack, itemNames?: ItemNames, signs: BoardText = false) {
-  let offset = 0;
-  boards.forEach((board, index) => {
-    addBoardLanguage(board, index, offset, lang, itemNames, signs);
-    offset += board.pools.reduce((total, pool) => total + pool.bounties.length, 0);
-  });
+  boards.forEach((board, index) => addBoardLanguage(board, index, lang, itemNames, signs));
 }
 
-function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number, lang: LangPack, itemNames?: ItemNames, signs: BoardText = false) {
+function addBoardLanguage(board: BountyBoard, boardIndex: number, lang: LangPack, itemNames?: ItemNames, signs: BoardText = false) {
   const cost = board.reroll?.cost;
   for (const [index, locale] of (["en_US", "zh_CN"] as const).entries()) {
     if (cost) {
@@ -309,7 +304,6 @@ function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number
       }
     }
     if (signs) for (const at of slotThresholds(board)) lang[locale][unlockKey(at)] = lang[locale]["tzgq.ui.bounty_unlock"].replace("%1", String(at));
-    let sequence = offset;
     for (const pool of board.pools) for (const bounty of pool.bounties) {
       const detail = `tzgq.detail.${bountyDetailId(bounty.id)}`;
       const key = offerTooltipKey(bounty);
@@ -333,9 +327,6 @@ function addBoardLanguage(board: BountyBoard, boardIndex: number, offset: number
         const kind = bounty.timeLimitMinutes && bounty.noDeath ? "both" : bounty.timeLimitMinutes ? "timed" : "no_death";
         lang[locale][`${key}.extra`] = `§4§o${lang[locale][`tzgq.ui.bounty_extra_${kind}`]}§r`;
       }
-      const id = bountyToastId(++sequence);
-      lang[locale][TOAST_TITLE_KEY_PREFIX + id] = title;
-      lang[locale][TOAST_TITLE_KEY_PREFIX + id.replace(/^b/, "f")] = title;
     }
   }
 }
@@ -354,7 +345,7 @@ export function bountySource(boards: readonly BountyBoard[], d: number, icon: (i
       requires: bounty.requires, failReputation: bounty.failReputation, abandonReputation: bounty.abandonReputation,
       timeLimitMinutes: bounty.timeLimitMinutes, noDeath: bounty.noDeath,
       wood: bountyWood(bounty), urgency: bountyUrgency(bounty), ...(signs === "cards" ? { rarity: bounty.rarity ?? "common" } : {}), ...(signs ? { ink: signInk(bountyWood(bounty)) } : {}), detailId: bountyDetailId(bounty.id),
-      iconTexture: icon(bounty.icon), toastId: bountyToastId(++sequence), quest: canonQuest(bountyQuest(bounty)),
+      iconTexture: icon(bounty.icon), toastId: bountyToastId(++sequence), ...(bounty.failToast ? { failToast: bounty.failToast } : {}), quest: canonQuest(bountyQuest(bounty)),
     })) })),
   })))};\n`;
 }
