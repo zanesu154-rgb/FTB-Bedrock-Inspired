@@ -2743,5 +2743,14 @@
   "ui.codes.reset": "元に戻す",
   "ui.codes.copied": "{code} をコピーしました",
   "ui.codes.failed": "ブラウザがコピーを許可していません。{code} を入力してください。",
-  "tzgq.ui.bounty_accepted": "受注中"
+  "tzgq.ui.bounty_accepted": "受注中",
+  "ui.backdrop.title": "ブロックの背景",
+  "ui.backdrop.help": "クエストの後ろにバニラのブロックを敷き詰めます。ゲーム内のテクスチャを使うので、プレイヤーのテクスチャパックも反映されます。",
+  "ui.backdrop.none": "なし",
+  "ui.backdrop.brightness": "背景の明るさ",
+  "ui.backdrop.top": "上面",
+  "ui.backdrop.bottom": "底面",
+  "ui.backdrop.side": "側面",
+  "ui.backdrop.front": "正面",
+  "ui.backdrop.hidden": "この背景画像は不透明でキャンバス全体を覆うため、ブロックの背景が見えません。"
 }

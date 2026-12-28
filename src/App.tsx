@@ -44,6 +44,7 @@ import { requiredMainPacks, usedImportedResources } from "./export/importedIcons
 import { ThemeSettings } from "./ui/ThemeSettings";
 import { darkSkin, type SkinId } from "./skin/frames";
 import { canvasClear } from "./skin/blueprint";
+import { BackdropCard } from "./editor/BackdropCard";
 import { BookColorsCard } from "./editor/BookColorsCard";
 import { ColorCodes } from "./editor/ColorCodes";
 import { StatusBarToggle } from "./editor/CanvasStatusBar";
@@ -2079,7 +2080,7 @@ export function SkinPanel() {
       <p className="text-xs text-[var(--muted)]">{uiText("ui.windowsFramesAndItemIconsAreBuiltIn")}</p>
       {skinId === "journal"
         ? <Switch checked={showFlowchart} onChange={setJournalFlowchart}>{uiText("ui.journal.showFlowchart")}</Switch>
-        : <><CanvasGlass /><BookColorsCard /><BookBackgroundCard /></>}
+        : <>{skinId !== "btb" && <BackdropCard />}<CanvasGlass /><BookColorsCard /><BookBackgroundCard /></>}
       <BookItemPanel />
       <section className="icon-assets">
         <h3>{uiText("ui.iconAssets")}</h3>

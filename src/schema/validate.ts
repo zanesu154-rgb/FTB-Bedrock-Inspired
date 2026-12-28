@@ -24,6 +24,7 @@ import { namedPageKey } from "../export/pageTitles";
 import { JOURNAL_FLOW } from "../export/journal";
 import { sidebarLabel } from "../export/sidebarText";
 import { FONT_FALLBACK_MARKS } from "../export/fontSafe";
+import { canvasBlock } from "../skin/backdrop";
 import { cardBoard, cardLayout } from "../export/bountyCards";
 import { signBoard, signLayout } from "../export/bountySigns";
 import { textWidth } from "../export/tooltipText";
@@ -287,7 +288,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
         `${width}×${height} / GUI ${scale}${message(site, "validation.openParenthesis")}${Math.floor(canvas.width)}×${Math.floor(canvas.height)}${message(site, "validation.closeParenthesis")}`).join(message(site, "validation.separator")),
   });
   if (!bountyDetails) for (const issue of soundIssues(config, ctx)) push(issue);
-  if (!bountyDetails) for (const issue of [...backgroundIssues(config, ctx.backgrounds, site, ctx.skin.id !== "journal"), ...stationIssues(config, ctx, site)]) push(issue);
+  if (!bountyDetails) for (const issue of [...backgroundIssues(config, ctx.backgrounds, site, ctx.skin.id !== "journal", !!canvasBlock(config, ctx.skin.id)), ...stationIssues(config, ctx, site)]) push(issue);
   for (const campaign of config.campaigns) {
     const loc = { campaignId: campaign.id };
     if (ctx.progressModeLocked && ctx.lockedModes && ctx.lockedModes[campaign.id] && ctx.lockedModes[campaign.id] !== campaign.progressMode) {
@@ -1245,7 +1246,7 @@ function stationIssues(config: QuestConfig, ctx: ValidateContext, site: SiteLoca
   return issues;
 }
 
-function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8Array> | undefined, site: SiteLocale, canvas: boolean): Issue[] {
+function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8Array> | undefined, site: SiteLocale, canvas: boolean, block: boolean): Issue[] {
   const issues: Issue[] = [];
   const counted = new Map<Uint8Array, string[]>();
   const check = (background: Pick<BackgroundConfig, "assetId">, loc: Issue["loc"], label: string) => {
@@ -1267,8 +1268,8 @@ function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8A
       layer.id, layer.fileName].filter(Boolean).join("/");
     check(layer, { ...location, field: "background" }, label);
     const { fit, scroll, opacity, placement } = resolveBackground(layer);
-    if (canvas && config.canvasTransparency && layer.visible !== false && opacity === 1 && scroll === "fixed" && !placement && (fit === "cover" || fit === "stretch")) {
-      issues.push({ severity: "warning", code: "background.hidesGame", message: message(site, "validation.p0P1", { p0: label, p1: message(site, "ui.glass.hidden") }), loc: { ...location, field: "background" } });
+    if (canvas && (config.canvasTransparency || block) && layer.visible !== false && opacity === 1 && scroll === "fixed" && !placement && (fit === "cover" || fit === "stretch")) {
+      issues.push({ severity: "warning", code: "background.hidesGame", message: message(site, "validation.p0P1", { p0: label, p1: message(site, block ? "ui.backdrop.hidden" : "ui.glass.hidden") }), loc: { ...location, field: "background" } });
     }
   }
   for (const station of config.stations ?? []) for (const assetId of stationImages(station)) {

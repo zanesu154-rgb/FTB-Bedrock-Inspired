@@ -2046,6 +2046,11 @@ dialog.modal-root[open] {
 /* A control named "shell" would otherwise take the app's own background. */
 .glass-scene .json-ui-control.shell { background: none; }
 .canvas-glass { display: grid; gap: 6px; }
+.canvas-glass > .backdrop-row { display: flex; align-items: center; gap: 8px; }
+.backdrop-row > span:nth-last-of-type(1) { flex: 1; min-width: 0; }
+.backdrop-options { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.backdrop-options .resource-art { width: 32px; height: 32px; }
+.backdrop-options button > span:last-child { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
 .canvas-glass input { display: block; width: 100%; margin-top: 6px; }
 .canvas-glass .segments { display: flex; }
 .canvas-glass .segments button { flex: 1; min-height: 30px; }

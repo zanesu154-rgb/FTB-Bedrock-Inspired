@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import entityItemIcons from "../src/editor/entityItemIcons.json" with { type: "json" };
+import backdropBlocks from "../src/skin/backdropBlocks.generated.json" with { type: "json" };
 import { isTechnicalItem } from "../src/editor/officialCatalog.ts";
 import { readOfficialCatalog } from "./official-catalog.ts";
 import { atlasTexture, blockFaces, isPartialBlock, resourceJson } from "../src/editor/textureAtlas.ts";
@@ -51,6 +52,13 @@ export async function fillOfficialArt(root, output, index, origin = "local/resou
     throw new Error("Required name index unavailable", { cause });
   }
   index.catalog = catalog;
+  // The blocks offered behind the quests are shown flat, as the game tiles them.
+  let backdrops = 0;
+  for (const texture of Object.keys(backdropBlocks)) {
+    const target = join(output, "backdrop", texture + ".png");
+    await mkdir(dirname(target), { recursive: true });
+    await copyFile(join(root, "textures/blocks", texture + ".png"), target).then(() => { backdrops++; }, () => {});
+  }
   index.texturePaths = {};
   const names = [
     ...Object.entries(catalog.items).map(([id, entry]) => [`item/${id}`, entry]),
@@ -197,5 +205,5 @@ export async function fillOfficialArt(root, output, index, origin = "local/resou
     else reportMissing(qualified, flatKeys, [...flatPaths, ...facePaths, ...egg?.evidence ?? []]);
   }
   for (const folder of Object.keys(sets)) index[folder].sort();
-  return { sources: frequencies, missingCount: missingNoTexture.length + missingUnmatched.length, missingNoTexture, missingUnmatched, technicalMissing, duplicates, discarded };
+  return { sources: frequencies, backdrops, missingCount: missingNoTexture.length + missingUnmatched.length, missingNoTexture, missingUnmatched, technicalMissing, duplicates, discarded };
 }

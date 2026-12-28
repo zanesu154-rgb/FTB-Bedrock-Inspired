@@ -2743,5 +2743,14 @@
   "ui.codes.reset": "恢复默认",
   "ui.codes.copied": "已复制 {code}",
   "ui.codes.failed": "浏览器不允许复制，请手动输入 {code}",
-  "tzgq.ui.bounty_accepted": "已接取"
+  "tzgq.ui.bounty_accepted": "已接取",
+  "ui.backdrop.title": "方块底图",
+  "ui.backdrop.help": "选一种原版方块铺在任务后面。贴图用游戏自带的，玩家的材质包会一起生效。",
+  "ui.backdrop.none": "没有选择",
+  "ui.backdrop.brightness": "底图亮度",
+  "ui.backdrop.top": "顶面",
+  "ui.backdrop.bottom": "底面",
+  "ui.backdrop.side": "侧面",
+  "ui.backdrop.front": "正面",
+  "ui.backdrop.hidden": "这张背景图铺满画布而且不透明，会挡住方块底图。"
 }

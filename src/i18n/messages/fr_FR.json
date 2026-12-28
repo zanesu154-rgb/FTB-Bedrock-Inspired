@@ -2743,5 +2743,14 @@
   "ui.codes.reset": "Retour à la normale",
   "ui.codes.copied": "{code} copié",
   "ui.codes.failed": "Le navigateur bloque la copie. Saisissez {code} à la main.",
-  "tzgq.ui.bounty_accepted": "Acceptées"
+  "tzgq.ui.bounty_accepted": "Acceptées",
+  "ui.backdrop.title": "Fond de blocs",
+  "ui.backdrop.help": "Répète un bloc vanilla derrière les quêtes. La texture vient du jeu, donc le pack de textures du joueur s’applique aussi.",
+  "ui.backdrop.none": "Aucun",
+  "ui.backdrop.brightness": "Luminosité du fond",
+  "ui.backdrop.top": "dessus",
+  "ui.backdrop.bottom": "dessous",
+  "ui.backdrop.side": "côté",
+  "ui.backdrop.front": "face",
+  "ui.backdrop.hidden": "Cette image opaque couvre tout le canevas et cache le fond de blocs."
 }

@@ -29,6 +29,7 @@ import { journalLang } from "../skin/journalLang";
 import { GLASS_PANE, GLASS_SHELL, glassShell } from "./glass";
 import { btbTexture } from "../skin/btb";
 import { bookColors } from "../skin/colors";
+import { backdropTexture, canvasBlock } from "../skin/backdrop";
 import { canvasClear, scrollThumbPart, skinParts } from "../skin/blueprint";
 import { bundleIcons, isReleasePng, memberReleaseIds, nodeReleaseKey, releaseIconTexture, usedVanillaIcons } from "./releaseIcons";
 import type { ItemNames } from "../editor/mainPack";
@@ -511,6 +512,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     else putText(files, `${path}.json`, `${JSON.stringify(metadata)}\n`);
   }
   const transparency = canvasClear(input.config, input.skin.id);
+  const block = canvasBlock(input.config, input.skin.id);
+  if (block) externalTextures.add(backdropTexture(block.texture));
   if (transparency && input.skin.id === "btb") {
     const shell = glassShell(files.get(`Quests_RP/${btbTexture("panel_bg")}.png`)!, btbCanvasHole(book));
     put(`Quests_RP/${GLASS_SHELL}.png`, shell.png);
@@ -659,7 +662,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     day: Boolean(input.releaseIcons?.has("minecraft:clock")),
     night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
   };
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations, transparency, colors);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations, transparency, colors, block);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);

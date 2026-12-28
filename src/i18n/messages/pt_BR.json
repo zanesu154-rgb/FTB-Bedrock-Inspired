@@ -2743,5 +2743,14 @@
   "ui.codes.reset": "Voltar ao normal",
   "ui.codes.copied": "{code} copiado",
   "ui.codes.failed": "O navegador bloqueou a cópia. Digite {code} manualmente.",
-  "tzgq.ui.bounty_accepted": "Aceitas"
+  "tzgq.ui.bounty_accepted": "Aceitas",
+  "ui.backdrop.title": "Fundo de blocos",
+  "ui.backdrop.help": "Repete um bloco vanilla atrás das missões. A textura é a do próprio jogo, então o pacote de texturas do jogador também vale.",
+  "ui.backdrop.none": "Nenhum",
+  "ui.backdrop.brightness": "Brilho do fundo",
+  "ui.backdrop.top": "topo",
+  "ui.backdrop.bottom": "base",
+  "ui.backdrop.side": "lado",
+  "ui.backdrop.front": "frente",
+  "ui.backdrop.hidden": "Esta imagem opaca cobre todo o quadro e esconde o fundo de blocos."
 }

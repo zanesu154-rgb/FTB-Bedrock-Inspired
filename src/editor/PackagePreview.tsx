@@ -28,10 +28,12 @@ import nightScene from "./glass-scene/night.webp?url";
 import { btbTexture } from "../skin/btb";
 import { bookColors } from "../skin/colors";
 import { paintBook } from "../export/bookColors";
-import { blueprintRow, canvasClear, skinParts } from "../skin/blueprint";
+import { backdropPage } from "../export/backdropUi";
+import { BACKDROP_SCALE, canvasBlock } from "../skin/backdrop";
+import { blueprintRow, blueprintTexture, canvasClear, skinParts } from "../skin/blueprint";
 import { sidebarLabel, type SidebarKind } from "../export/sidebarText";
 import { resolveForeground } from "../skin/vanilla-icons";
-import { carouselFrames, conditionIcon, editorArtwork, getReleaseArt, loadPackReleaseIcons, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
+import { carouselFrames, conditionIcon, editorArtwork, getReleaseArt, loadPackReleaseIcons, useBackdrop, useReleaseArt, useReleaseArtEpoch } from "./releaseArt";
 import { OVERLAY_MARKER } from "../export/contract";
 import { depsListName, listName, modalButtons, modalTag, nextListName } from "../export/bookModals";
 import type { FlowView } from "./journalFlow";
@@ -627,6 +629,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
   const memoryKey = (chapterId: string) => [projectId, state.campaignId, chapterId].join("/");
   let pageFallback: string | undefined;
   const glass = canvasClear(config, skinId);
+  const block = canvasBlock(config, skinId);
+  const blockUrl = useBackdrop(block?.texture);
+  const previewBrightness = useEditor(state => state.previewBrightness);
   const colors = bookColors(config, skinId);
   let screenSize: { width: number; height: number } | undefined;
   let skipped = "";
@@ -669,7 +674,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const control = journal ? { size: FULL_SCREEN, controls: [] } : liveShell ? {
       size: darkSkin(skinId) ? FULL_SCREEN : CHEST_ROOT_SIZE, controls: [
         ...(skinId === "btb" ? [btbFullscreen(), paintBook([btbDrawer([page], book, liveForeground)], colors)[0]] : []),
-        { editor_book: glassPage(paintBook(pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined), colors), glass, false) },
+        { editor_book: glassPage(backdropPage(paintBook(pageUi(page, new Set(Object.keys(iconUrls)), book, liveForeground, skinId, undefined, undefined, undefined, undefined), colors), block), glass, false) },
       ],
     } : artifact?.pageControl(paperBoard ? boardControl("tzgq_journal_board", boardIndex) : bountyOpen ? bountyDetail ? `tzgq_bounty_detail_${bountyDetailId(bountyDetail.offer.id)}` : boardControl("tzgq_bounty_board", boardIndex) : `tzgq_page_${page.layoutId}`, boardIndex);
     /** The two pages of the journal's bounty editor: the board's settings, and what follows a bounty's rewards. */
@@ -1545,6 +1550,9 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
         // Export can trim unused phone columns. The warning needs the original width.
         pageSize: authoredPage ?? page,
         scrollThumb: artifact?.scrollThumb,
+        backdrop: blockUrl ? { texture: { url: blockUrl, pixels: [16, 16], metadata: { base_size: [16 * BACKDROP_SCALE, 16 * BACKDROP_SCALE], nineslice_size: 0 } },
+          light: previewBrightness === undefined ? undefined : [previewBrightness / 100, previewBrightness / 100, previewBrightness / 100] } : undefined,
+        plainCanvas: skinId === "blueprint" ? blueprintTexture("canvas") : "textures/tzgq/chest_panel_shade",
         textures: liveShell ? liveTextures : artifact!.textures, slots, page,
         text: key => claimLabel && key === "tzgq.ui.inspect" ? uiText("ui.simulateClaim", previewLocale) : text(key),
         act, contextQuest, rootData, bounty: bountyOpen, paperBoard,
@@ -1903,6 +1911,9 @@ type Hotspot = {
 };
 
 type Scene = {
+  /** The block behind the quests, with the brightness while its slider moves. */
+  backdrop?: { texture: Texture; light?: [number, number, number] };
+  plainCanvas: string;
   /** Replaces the signs of a bounty board while it is edited. */
   boardEditor?: ReactNode;
   hotspots?: Record<string, Hotspot>;
@@ -2188,7 +2199,11 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
   const textureBinding = control.bindings?.find(({ target_property_name }) => target_property_name === "#texture");
   const textureKey = (textureBinding ? boundTexture(textureBinding.source_property_name, slot) : undefined) ?? control.texture;
   if (textureBinding?.source_property_name === STATUS_BADGE_TEXTURE && textureKey === `${STATUS_BADGE_PREFIX}n`) return null;
-  const texture = textureKey && scene.textures.get(textureKey);
+  const backdrop = name === "canvas_shade" && !!control.tiled_scale;
+  // A block that has not loaded leaves the skin's own canvas.
+  const texture = backdrop && scene.backdrop ? scene.backdrop.texture
+    : textureKey && scene.textures.get(backdrop ? scene.plainCanvas : textureKey);
+  const color = !backdrop ? control.color : scene.backdrop?.light ?? (scene.backdrop ? control.color : undefined);
   const fallback = !texture && textureKey ? vanillaTextureUrl(textureKey) : undefined;
   const dataLabel = control.text === "#text"
     ? scene.paperBoard && slot?.data?.includes("|show|") ? slot.label : (slot?.data ?? "").replace(/\|[^|]+\|/g, "")
@@ -2237,7 +2252,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       overflow: horizontal ? "auto" : canScroll || descScroll ? "hidden auto" : isLabel ? (control.allow_clipping === false ? "visible" : "hidden") : control.clips_children ? "hidden" : undefined,
       ...(isLabel ? { fontSize: 8 * fontScale, lineHeight: signLine ? `${10 * fontScale}px` : fontScale < 0.7 ? `${Math.max(6, Math.round(10 * fontScale))}px` : control.font_scale_factor && !scene.paperBoard ? "9px" : "10px", margin: 0, padding: 0 } : {}),
       backgroundColor: textureKey === OVERLAY_TEXTURE || scene.editor && textureKey === "textures/tzgq/chest_panel_shade" ? "var(--game-ground)" : undefined }}>
-    {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={control.color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined}
+    {texture ? <PreviewTexture textureKey={textureKey} texture={texture} width={rect.width} height={rect.height} tiled={control.tiled} color={color} crop={Array.isArray(control.uv) && Array.isArray(control.uv_size) ? { x: Number(control.uv[0]), y: Number(control.uv[1]), width: Number(control.uv_size[0]), height: Number(control.uv_size[1]) } : undefined}
       flip={flipBook(control)} /> :
       fallback && <img src={fallback} width={rect.width} height={rect.height} alt="" />}
     {isLabel && <div className="json-ui-label-text" title={label && stripFormatting(label)} style={{

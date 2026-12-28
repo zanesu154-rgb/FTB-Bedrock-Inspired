@@ -1,3 +1,4 @@
+import { isBackdrop } from "../skin/backdrop";
 import { enchantIds, enchantTargets, MAX_ENCHANTED_ITEMS, MAX_ENCHANT_LEVEL, MAX_ENCHANTS } from "./enchant";
 import { CONTENT, energyKinds, ENERGY_RADIUS, MAX_ENERGY, storedResources } from "./energy";
 import { REVEAL_LIMIT } from "./reveal";
@@ -599,6 +600,8 @@ export const questConfigSchema = questConfigV1Schema.extend({
   journalFlowchart: z.boolean().optional(),
   /** How much of the game shows through the quest canvas, in percent. Missing means none. */
   canvasTransparency: z.number().int().min(0).max(100).optional(),
+  /** A vanilla block tiled over the canvas (docs/spec/block-backdrop.md). */
+  canvasBlock: z.object({ texture: z.string().refine(isBackdrop), brightness: z.number().int().min(10).max(100).optional() }).strict().optional(),
   /** The author's colours for lines and texts (docs/spec/book-colors.md). */
   colors: bookColorsSchema.optional(),
   /** Languages checked for missing texts besides the main one. Editor only. */
