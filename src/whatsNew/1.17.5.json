@@ -1,0 +1,54 @@
+{
+  "version": "1.17.5",
+  "date": "2026-12-28",
+  "items": {
+    "zh_CN": [
+      "悬赏的弹窗文字可以自己写了：在悬赏属性的「弹窗」里，「悬赏完成时」和「悬赏失败时」各写两行，留空用默认的。",
+      "选中多个任务后，可以直接点「形状」一起换，大小不变。",
+      "第一次进入世界时的三条任务书说明，前面会加上 [BTB]。",
+      "修复：使用 BedrockAdvancements 弹窗时，写过第一行的任务会变成 BTB 自带的弹窗。重新导出后生效。"
+    ],
+    "en_US": [
+      "Bounties can have toast texts of their own: open Toasts in the bounty's properties and write two lines for When complete and two for When failed. Empty lines use the default.",
+      "Select several quests and click a Shape to change them all at once. Their sizes stay the same.",
+      "The three lines about the quest book that players see when they first join now start with [BTB].",
+      "Fixed: with BedrockAdvancements toasts, a quest with its own first line showed the BTB toast instead. Export again to get the fix."
+    ],
+    "ja_JP": [
+      "懸賞の通知の文字を自由に書けるようになりました。懸賞のプロパティの「通知」で、「完了したとき」と「失敗したとき」に2行ずつ書けます。空にすると既定の文字になります。",
+      "複数のクエストを選んで「形」をクリックすると、まとめて変えられます。大きさはそのままです。",
+      "初めてワールドに入ったときに出るクエストブックの説明3行の先頭に [BTB] が付きます。",
+      "修正：BedrockAdvancements の通知を使うとき、1行目を書いたクエストで BTB 内蔵の通知が出ていました。もう一度エクスポートすると直ります。"
+    ],
+    "ko_KR": [
+      "현상금 의뢰의 알림 글자를 직접 쓸 수 있습니다. 현상금 의뢰 속성의 '팝업 알림'에서 '완료했을 때'와 '실패했을 때'에 두 줄씩 쓰세요. 비워 두면 기본 글자를 씁니다.",
+      "퀘스트를 여러 개 선택하고 '모양'을 누르면 한꺼번에 바뀝니다. 크기는 그대로입니다.",
+      "월드에 처음 들어갈 때 나오는 퀘스트 북 안내 세 줄 앞에 [BTB]가 붙습니다.",
+      "수정: BedrockAdvancements 알림을 쓸 때 첫째 줄을 쓴 퀘스트에서 BTB 기본 알림이 뜨던 문제. 다시 내보내면 해결됩니다."
+    ],
+    "vi_VN": [
+      "Có thể tự viết chữ trong thông báo của nhiệm vụ thưởng: mở mục Thông báo nhanh trong thuộc tính của nhiệm vụ thưởng, viết hai dòng cho lúc hoàn thành và hai dòng cho lúc thất bại. Để trống thì dùng chữ mặc định.",
+      "Chọn nhiều nhiệm vụ rồi nhấp vào một hình dạng để đổi tất cả cùng lúc. Kích thước giữ nguyên.",
+      "Ba dòng hướng dẫn về sách nhiệm vụ khi người chơi vào thế giới lần đầu nay bắt đầu bằng [BTB].",
+      "Sửa lỗi: khi dùng thông báo của BedrockAdvancements, nhiệm vụ có dòng thứ nhất riêng lại hiện thông báo của BTB. Hãy xuất lại để áp dụng."
+    ],
+    "ru_RU": [
+      "У контрактов могут быть свои тексты уведомлений: откройте «Уведомления» в свойствах контракта и напишите по две строки для выполнения и для провала. Пустые строки вернут обычный текст.",
+      "Выберите несколько заданий и нажмите на форму, чтобы изменить её сразу у всех. Размеры останутся прежними.",
+      "Три строки о книге заданий, которые игрок видит при первом входе в мир, теперь начинаются с [BTB].",
+      "Исправлено: с уведомлениями BedrockAdvancements задание со своей первой строкой показывало уведомление BTB. Экспортируйте книгу заново."
+    ],
+    "fr_FR": [
+      "Les primes peuvent avoir leurs propres textes de notification : ouvrez Notifications dans les propriétés de la prime et écrivez deux lignes pour la réussite et deux pour l’échec. Une ligne vide garde le texte par défaut.",
+      "Sélectionnez plusieurs quêtes et cliquez sur une forme pour les changer toutes à la fois. Leur taille ne change pas.",
+      "Les trois lignes sur le livre de quêtes affichées à la première connexion commencent maintenant par [BTB].",
+      "Corrigé : avec les notifications de BedrockAdvancements, une quête ayant sa propre première ligne affichait celle de BTB. Exportez à nouveau pour corriger."
+    ],
+    "pt_BR": [
+      "Os contratos podem ter textos de notificação próprios: abra Notificações nas propriedades do contrato e escreva duas linhas para a conclusão e duas para a falha. Linhas vazias usam o padrão.",
+      "Selecione várias missões e clique em uma forma para mudar todas de uma vez. Os tamanhos continuam iguais.",
+      "As três linhas sobre o livro de missões que o jogador vê ao entrar no mundo pela primeira vez agora começam com [BTB].",
+      "Corrigido: com as notificações do BedrockAdvancements, uma missão com primeira linha própria mostrava a do BTB. Exporte de novo para corrigir."
+    ]
+  }
+}

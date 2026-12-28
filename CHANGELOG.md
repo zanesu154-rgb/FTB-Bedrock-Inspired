@@ -13,6 +13,8 @@
 - **v2.0.0 游戏内编辑**　采用 DDUI，在游戏中直接编辑任务书。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
 
+## [1.17.5] - 2026-12-28
+
 ### 新增
 
 - **悬赏的弹窗文字**：每个悬赏可以单独写完成弹窗和失败弹窗的两行文字，在悬赏属性的「弹窗」里修改（[规范](docs/spec/bounty-toast.md)）。
@@ -744,7 +746,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.4...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.5...HEAD
+[1.17.5]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.4...v1.17.5
 [1.17.4]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.3...v1.17.4
 [1.17.3]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.2...v1.17.3
 [1.17.2]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.1...v1.17.2
