@@ -126,13 +126,17 @@ function buildSlotAnims(maxSlots: number) {
   return anims;
 }
 
-/** Where the texts stand in a toast of 160 × 32 units. The editor draws its picture from the same numbers. */
+/** Where the texts stand in a toast of 160 × 32 units: glyphs begin one unit below y, so three units stay free above and below. The editor draws its picture from the same numbers. */
 export const TOAST_SIZE = [160, 32] as const;
 export const TOAST_ICON = { x: 8, size: 18 } as const;
 export const TOAST_LINES = {
-  heading: { x: 32, y: 5, width: 120, height: 10, scale: 0.85 },
-  name: { x: 32, y: 16, width: 120, height: 12, scale: 0.9 },
+  heading: { x: 32, y: 5, width: 120, height: 10, scale: 1 },
+  name: { x: 32, y: 17, width: 120, height: 10, scale: 1 },
 } as const;
+const linePlace = (line: keyof typeof TOAST_LINES) => {
+  const { x, y, width, height, scale } = TOAST_LINES[line];
+  return { font_scale_factor: scale, anchor_from: "top_left", anchor_to: "top_left", offset: [x, y], size: [width, height] };
+};
 /** After the toast's own language key: the first line, once a quest of the book has one of its own. */
 export const TOAST_HEADING_SUFFIX = ".h";
 export type ToastLook = { toast?: BookToast; ownHeadings?: boolean };
@@ -141,7 +145,7 @@ function buildToastSlot(index: number, bounty: boolean, { toast, ownHeadings = f
   const slotName = `tzgq_toast_slot_${index}`;
   const heading = (text: string, kind: string) => ({
     type: "label", layer: 2, text, localize: true, color: toast?.colors?.heading ? uiColor(toast.colors.heading) : [1, 0.9, 0.3], shadow: true,
-    font_scale_factor: 0.85, anchor_from: "top_left", anchor_to: "top_left", offset: [32, 5], size: [120, 10],
+    ...linePlace("heading"),
     ...(bounty || text === "#text" ? { bindings: [
       ...(text === "#text" ? [{ binding_type: "view", source_control_name: slotName, source_property_name: "#tzgq_heading_key",
         target_property_name: "#text", resolve_sibling_scope: true }] : []),
@@ -202,12 +206,8 @@ function buildToastSlot(index: number, bounty: boolean, { toast, ownHeadings = f
           localize: true,
           color: toast?.colors?.name ? uiColor(toast.colors.name) : [1.0, 1.0, 1.0],
           shadow: true,
-          font_scale_factor: 0.9,
-          anchor_from: "top_left",
-          anchor_to: "top_left",
-          offset: [32, 16],
-          size: [120, 12],
-          max_size: [120, 12],
+          ...linePlace("name"),
+          max_size: [TOAST_LINES.name.width, TOAST_LINES.name.height],
           bindings: [
             {
               binding_type: "view",
