@@ -15,6 +15,7 @@ import { clearToastQueue, handleCustomHudBusy, initToastAdapter } from "./ui/toa
 import { activeBountyCampaign, bountyBoards, bountyDeath, bountyEnabled, bountyTimerSettings, validBountyMinutes } from "./bounty/index.js";
 // @edit-begin
 import { settlePlayer } from "./edit/index.js";
+import { registerEditCommand } from "./edit/window.js";
 // @edit-end
 
 console.log(`BTB build ${buildId}`);
@@ -134,6 +135,7 @@ system.beforeEvents.startup.subscribe(({ itemComponentRegistry, customCommandReg
       return { status: valid ? CustomCommandStatus.Success : CustomCommandStatus.Failure };
     });
   }
+  if (typeof registerEditCommand === "function") registerEditCommand(customCommandRegistry); // @edit
   if (typeof registerAdminCommands === "function") registerAdminCommands(customCommandRegistry, campaigns);
   customCommandRegistry.registerEnum("tzgq:team_operation", ["create", "join", "remove"]);
   customCommandRegistry.registerCommand({

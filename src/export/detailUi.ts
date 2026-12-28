@@ -763,6 +763,9 @@ export function detailHeading(quest: Pick<Quest, "repeatable" | "optional">) {
 }
 
 const DETAIL_FOOTER_Y = 201;
+/** The slot of the confirm button, which covers the page while it is shown. */
+export const DETAIL_EDIT_SLOT = 29;
+const EDIT_WIDTH = 50;
 
 function detailLayer(marker: string, skin: SkinId, controls: NonNullable<UiControl["controls"]>, shield?: UiControl): UiControl {
   return gate(marker, 0, {
@@ -776,7 +779,7 @@ function detailLayer(marker: string, skin: SkinId, controls: NonNullable<UiContr
   });
 }
 
-function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport): {
+function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport, editing = false): {
   shield: UiControl;
   underlay: NonNullable<UiControl["controls"]>;
   overlay: NonNullable<UiControl["controls"]>;
@@ -815,6 +818,7 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
       { unpin: button("unpin", d + DETAIL_PIN_SLOT, 115, DETAIL_FOOTER_Y, 120, "|unpin|") },
       { pin_limit: button("pin", d + DETAIL_PIN_SLOT, 115, DETAIL_FOOTER_Y, 120, "|pin_limit|") },
       { back: button("back", d, 254, DETAIL_FOOTER_Y, 80, "|enabled|") },
+      ...(editing ? [{ edit: button("edit", d + DETAIL_EDIT_SLOT, 284, 21, EDIT_WIDTH, "|edit|") }] : []),
       { confirmation: detailConfirmation(d, skin) },
     ],
   };
@@ -890,15 +894,15 @@ export function detailRewardDialogs(
   ];
 }
 
-export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipViewport, relatedSlot?: number) {
-  const { shield, underlay, overlay } = sharedDetailControls(d, skin, viewport);
+export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipViewport, relatedSlot?: number, editing = false) {
+  const { shield, underlay, overlay } = sharedDetailControls(d, skin, viewport, editing);
   return {
     underlay: detailLayer(DETAIL_PANEL_MARKER, skin, underlay, shield),
     overlay: detailLayer(DETAIL_PANEL_MARKER, skin, relatedSlot === undefined ? overlay : [{ related_scroll: relatedSection(relatedSlot) }, ...overlay]),
   };
 }
 
-export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, includeShared = true, timeIcons?: { day: boolean; night: boolean }, routes?: { rivals?: Quest[]; closable?: boolean; related?: boolean }): UiControl {
+export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, includeShared = true, timeIcons?: { day: boolean; night: boolean }, routes?: { rivals?: Quest[]; closable?: boolean; related?: boolean; editing?: boolean }): UiControl {
   const columns = quest.recipes || routes?.related;
   const prefix = `tzgq.detail.${id}`;
   const shared = includeShared ? sharedDetailControls(d, skin, viewport) : undefined;
@@ -920,7 +924,8 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   if (quest.optional) pushTag("tag_optional", "textures/ui/trade_icon", 12, 11);
   const { headingMargin, headingWidth } = detailHeading(quest);
   // Right end of the status row: "choose only one" until a route is taken, then why this one is shut.
-  const route = (text: string): UiControl => ({ ...label(text, 334 - ROUTE_WIDTH, 28, ROUTE_WIDTH), text_alignment: "right" });
+  const routeRight = routes?.editing ? 334 - EDIT_WIDTH - 4 : 334;
+  const route = (text: string): UiControl => ({ ...label(text, routeRight - ROUTE_WIDTH, 28, ROUTE_WIDTH), text_alignment: "right" });
   return detailLayer(detailMarker(id), skin, [
     ...(shared?.underlay ?? []),
     { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: DARK_HEADING } },

@@ -4,7 +4,7 @@ import { bountyMetadataStart } from "./bountyUi";
 import type { LangPack } from "../schema/lang";
 import {
   conditionArt, detailConfirmation, detailMarker, detailRewardDialogs,
-  DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_ROW, DETAIL_SLOTS, entrySlot,
+  DETAIL_EDIT_SLOT, DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_ROW, DETAIL_SLOTS, entrySlot,
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
   VANILLA_TOOLTIP,
 } from "./detailUi";
@@ -180,7 +180,7 @@ function modal(control: UiControl): UiControl {
   };
 }
 
-function sharedControls(d: number, flow: boolean, board?: BountyBoard): UiControl {
+function sharedControls(d: number, flow: boolean, board?: BountyBoard, editing = false): UiControl {
   const confirmation = detailConfirmation(d, "journal");
   if (board) confirmation.controls!.find(group => group.dialog)!.dialog.controls!.push({
     abandon: gate("|abandon|", d + 4, label("tzgq.ui.bounty_abandon_prompt", box(12, 35, 186, 12))),
@@ -206,6 +206,9 @@ function sharedControls(d: number, flow: boolean, board?: BountyBoard): UiContro
             offset: [3, -1], size: ["100%sm + 8px", "100%sm + 6px"], layer: 1, color } },
         ],
       }) })),
+      // Beside the chapter name, for administrators.
+      ...(editing ? [{ edit: gate("|edit|", d + DETAIL_EDIT_SLOT,
+        action(d + DETAIL_EDIT_SLOT, "edit", box("100% - 54px", 14, 54, 13), undefined, "|edit|")) }] : []),
       { cooldown: gate("|cooldown|", d + 4, {
         ...panel, ...stampPosition, controls: [{ time: progress(d + 2, box(0, 0, full, full)) }],
       }) },
@@ -293,7 +296,7 @@ function progressBar(slot: number): UiControl {
 export function journalDetails(
   pages: BuiltPage[], language: LangPack | undefined, textures: ReadonlyMap<string, string>,
   strips?: IconStripRegistry, animations?: UsedFlipAnimations, _timeIcons?: { day: boolean; night: boolean },
-  foreground?: (id: string, questKey?: string) => string, board?: BountyBoard, stations?: Stations,
+  foreground?: (id: string, questKey?: string) => string, board?: BountyBoard, stations?: Stations, editing = false,
 ) {
   const definitions: Group = {};
   const controls: Group[] = [];
@@ -404,7 +407,7 @@ export function journalDetails(
         // One line high, so a long title ends in "..." instead of wrapping under the divider.
         { title: label(quest.titleKey, box(28, 0, "100% - 85px", 10), 1) },
         { divider: image("title_divider", box(28, 12, 35, 3)) },
-        { subtitle: { ...label(page.chapterTitleKey, box(28, 16, "100% - 30px", 10), 1),
+        { subtitle: { ...label(page.chapterTitleKey, box(28, 16, editing ? "100% - 86px" : "100% - 30px", 10), 1),
           color: offer ? inkColor(rarityInk[offer.rarity ?? "common"]) : faded } },
         ...(offer?.timeLimitMinutes ? [{ timer: gate("|bty_status_time|", d + 4, slotCountLabel(d + 2, box(98, 16, 62, 10), 1, "right")) }] : []),
         { body: {
@@ -415,7 +418,7 @@ export function journalDetails(
       ],
     }) });
   }
-  controls.push({ journal_shared: sharedControls(d, pages.some(page => page.flow), board) });
+  controls.push({ journal_shared: sharedControls(d, pages.some(page => page.flow), board, editing) });
   if (board) {
     const m = bountyMetadataStart(d, pages[0].detailSlots);
     // The dots end right before the value. Its width is only known in game, so the

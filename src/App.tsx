@@ -105,6 +105,8 @@ import { createExportJob, exportVersion } from "./editor/exportJob";
 import { exportPreviewKey, useDebouncedPreview, useDownloadLinks } from "./editor/exportPreview";
 import { nextPackVersion, type PackKind } from "./export/packIdentity";
 import { loadTemplate, fetchAsset } from "./export/loadTemplate";
+import { gameLocales } from "./export/gameLanguages";
+import { loadNameShards } from "./editor/resourceNames";
 import { dependencyWarning, exportGate, validate, type Issue } from "./schema/validate";
 import { questDepMode, questShape, type Campaign, type Chapter, type ChapterGroup, type Quest } from "./schema/quest";
 import { skinView } from "./skin/vanilla-icons";
@@ -2175,7 +2177,10 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     return createExportJob(identity, target, async () => {
       const [template, uploads, assets] = await Promise.all([loadTemplate(undefined, state.skinId === "journal"), state.readUploads(),
         release.catch(() => loadPackReleaseIcons(state.config, state.uploadedIconIds))]);
+      const names = state.config.ingameEditing ? await Promise.all(gameLocales.map(async locale =>
+        [locale, (await loadNameShards(locale))[locale]?.names ?? {}] as const)) : undefined;
       return {
+        ...(names ? { resourceNames: Object.fromEntries(names) } : {}),
         siteLocale: state.siteLocale, config: state.config, edgeWidth: state.edgeWidth,
         bookTarget: state.bookTarget, lang: state.lang, itemNames: state.itemNames,
         importedResources: state.importedResources, removedResourceIds: state.packCatalog.removedIds, copyImportedTextures,
