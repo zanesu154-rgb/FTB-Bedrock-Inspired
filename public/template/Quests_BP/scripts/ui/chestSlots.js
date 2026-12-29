@@ -93,7 +93,7 @@ export function chestSlots(layout, quests, stateForQuest, dependencyState, chapt
   }
   const completed = isComplete ?? (id => states.get(id) === "complete" || states.get(id) === "claimable");
   for (const { from, to, texture/*decor*/, decorative/*end*/ } of layout.edges) {
-    if (visibilities.get(from) === "hidden" || visibilities.get(to) === "hidden") {
+    if (visibilities.get(from) === "hidden" || visibilities.get(to) === "hidden"/*@edit*/ || quests.get(to)?.edited?.gone.includes(from)/*@end*/) {
       slots.push({ text: "textures/tzgq/edge_hidden" });
       continue;
     }

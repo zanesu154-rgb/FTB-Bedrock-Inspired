@@ -1,11 +1,11 @@
-import { BlockTypes, CommandPermissionLevel, CustomCommandStatus, EntityTypes, ItemTypes, system, world } from "@minecraft/server";
+import { CommandPermissionLevel, CustomCommandStatus, system, world } from "@minecraft/server";
 import { CustomForm, ObservableBoolean, ObservableNumber, ObservableString, ObservableUIRawMessage } from "@minecraft/server-ui";
 import { campaigns } from "../config/index.js";
 import { questTexts, searchNames } from "../generated/edit.js";
-import { layouts } from "../generated/layout.js";
 import { searchTexts } from "../generated/search.js";
 import { ui } from "../ui/session.js";
 import { mayEdit, restoreQuest, saveEdit } from "./index.js";
+import { KINDS, TYPES, join, nameOf, say, sentence } from "./text.js";
 import { MAX_ABOUT, MAX_ENTRIES, byteLength, draftOf, editOf, editVersion, goalEditing, goalFields, originalOf, rewardEditing } from "./store.js";
 
 // The window for changing a quest. Everything is made once and shown or hidden, because a form
@@ -17,56 +17,15 @@ const SLIDER = 64;
 const GOALS = Object.keys(goalFields);
 const REWARDS = ["item", "points", "levels"];
 const MODES = ["all", "any", "count"];
-const KINDS = { itemId: "item", blockId: "block", entityId: "entity" };
-const TYPES = { item: ItemTypes, block: BlockTypes, entity: EntityTypes };
 
 /** player ID -> what the player is doing. Nobody holds an open quest book meanwhile. */
 const editing = new Map();
 const last = new Map();
 export const isEditing = playerId => editing.has(playerId);
 
-const say = value => ({ text: value });
-const join = (...parts) => ({ rawtext: parts.flat().map(part => typeof part === "string" ? say(part) : part) });
-const translated = (key, ...parts) => ({ translate: key, with: { rawtext: parts.map(part => typeof part === "string" ? say(part) : part) } });
 const escaped = value => value.replace(/\r?\n/g, "\\n");
 const unescaped = value => value.replace(/\\n/g, "\n");
 const wait = ticks => new Promise(resolve => system.runTimeout(resolve, ticks));
-
-/* ---- names ---- */
-function nameOf(kind, id) {
-  if (!id) return say("?");
-  try {
-    const key = TYPES[kind].get(id)?.localizationKey ?? ItemTypes.get(id)?.localizationKey;
-    return key ? { translate: key } : say(id);
-  } catch {
-    return say(id);
-  }
-}
-
-function lineOf(campaign, quest, part, entry) {
-  const list = originalOf(quest)[part];
-  const index = list.findIndex(other => other.id === entry.id);
-  const id = layouts[campaign.id]?.[quest.chapterId]?.[quest.pageId]?.details?.[quest.id] ?? quest.id;
-  return index < 0 ? undefined : { original: list[index], key: `tzgq.detail.${id}.${part === "conditions" ? "condition" : "reward"}.${index}` };
-}
-
-/**
- * A goal or reward in words, the ones of the pack exactly as the book says them.
- * Buttons cannot show colors, so every line also comes without them ("….plain").
- */
-function sentence(campaign, quest, part, entry, plain = "") {
-  const line = lineOf(campaign, quest, part, entry);
-  if (line && JSON.stringify(line.original) === JSON.stringify(entry)) return { translate: line.key + plain };
-  if (part === "conditions") {
-    if (entry.type === "checkmark") return ui("checkmark");
-    const field = goalFields[entry.type];
-    if (goalEditing(entry) === "all") return translated(`tzgq.ui.${entry.type}${plain}`, nameOf(KINDS[field], entry[field]), String(entry.count));
-    return line ? join({ translate: line.key + plain }, ` → ${entry.count}`) : say(entry.type);
-  }
-  if (entry.type === "item") return translated("tzgq.ui.item" + plain, nameOf("item", entry.itemId), String(entry.count));
-  if (entry.type === "xp") return translated("tzgq.ui." + entry.unit + plain, "", String(entry.amount));
-  return line ? { translate: line.key + plain } : say(entry.type);
-}
 
 function titleOf(player, campaign, quest) {
   let locale;
@@ -231,7 +190,7 @@ function rowText(state, row) {
   if (state.view === "deps") return join(state.draft.deps.includes(row.id) ? "[X] " : "[  ] ", titleMessage(row));
   return join(nameOf(kindOf(state), row), ` (${row.replace(/^minecraft:/, "")})`);
 }
-const titleMessage = quest => editOf(quest)?.title ? say(editOf(quest).title) : { translate: quest.titleKey };
+const titleMessage = quest => ({ translate: quest.titleKey });
 
 function chooseRow(state, row) {
   if (row === undefined) return;

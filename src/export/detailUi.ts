@@ -31,6 +31,7 @@ import { releaseIdFor, resolveForeground, VANILLA_ICONS } from "../skin/vanilla-
 import { ENTITY_NAME_OVERRIDES } from "../skin/vanillaNameOverrides";
 import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
 import { JOURNAL_BOOK } from "./journal";
+import { editedDetail } from "./editedUi";
 import { recipeFluids } from "../schema/recipe";
 import { fluidText, recipeMaterialsText, recipeTitle } from "./recipeText";
 import { COLUMN, DESCRIPTION_WIDTH, recipeContentName } from "./recipeUi";
@@ -58,15 +59,24 @@ export const entrySlot = (kind: keyof typeof ENTRY_SLOTS, index: number) => inde
 /** Which reward a claim slot belongs to, or -1. */
 export const claimIndex = (offset: number) => Array.from({ length: DETAIL_LIMIT }, (_, i) => entrySlot("claim", i)).indexOf(offset);
 
+/** Slots for what an administrator changed in the game, after those of twelve entries (editedUi.ts). */
+export const EDITED_ABOUT_LINES = 5;
+export const EDITED_SLOT = {
+  title: DETAIL_WIDE_SLOTS, about: DETAIL_WIDE_SLOTS + 1, repeat: DETAIL_WIDE_SLOTS + 6,
+  condition: { picture: DETAIL_WIDE_SLOTS + 7, name: DETAIL_WIDE_SLOTS + 19 }, reward: { picture: DETAIL_WIDE_SLOTS + 31, name: DETAIL_WIDE_SLOTS + 43 },
+} as const;
+export const EDITED_ABOUT = EDITED_SLOT.about;
+export const DETAIL_EDITED_SLOTS = DETAIL_WIDE_SLOTS + 55;
+
 type Entries = Pick<Quest, "conditions" | "rewards" | "related">;
 const wideEntries = (entry: Pick<Quest, "conditions" | "rewards">) => entry.conditions.length > DETAIL_ROW || entry.rewards.length > DETAIL_ROW;
 /** Slots every detail of this book gets: all pages share one range. */
-export const detailSlotCount = (config: { campaigns: { quests: Entries[] }[]; bounties?: { pools: { bounties: Pick<Quest, "conditions" | "rewards">[] }[] }[] }) =>
-  (config.campaigns.some(campaign => campaign.quests.some(wideEntries)) ||
+export const detailSlotCount = (config: { ingameEditing?: true; campaigns: { quests: Entries[] }[]; bounties?: { pools: { bounties: Pick<Quest, "conditions" | "rewards">[] }[] }[] }) =>
+  (config.ingameEditing ? DETAIL_EDITED_SLOTS : config.campaigns.some(campaign => campaign.quests.some(wideEntries)) ||
   config.bounties?.some(board => board.pools.some(pool => pool.bounties.some(wideEntries))) ? DETAIL_WIDE_SLOTS : DETAIL_SLOTS) +
   // The rows of the related section come last (relatedUi.ts).
   (config.campaigns.some(campaign => campaign.quests.some(quest => quest.related)) ? RELATED_SLOTS : 0);
-export const DETAIL_SLOT_COUNTS = [DETAIL_SLOTS, DETAIL_WIDE_SLOTS].flatMap(count => [count, count + RELATED_SLOTS]);
+export const DETAIL_SLOT_COUNTS = [DETAIL_SLOTS, DETAIL_WIDE_SLOTS, DETAIL_EDITED_SLOTS].flatMap(count => [count, count + RELATED_SLOTS]);
 export const DESCRIPTION_LIMIT = 1000;
 export const CHEST_UI_WARNING_BYTES = 1024 * 1024;
 export const DETAIL_PANEL_MARKER = "|panel:01|";
@@ -138,11 +148,15 @@ export function overlayShield(skin: SkinId): UiControl {
   };
 }
 
-const label = (text: string, x: number, y: number, w: number, h = 14): UiControl => ({
+export const label = (text: string, x: number, y: number, w: number, h = 14): UiControl => ({
   ...box(x, y, w, h), type: "label", text, localize: true, layer: 3,
 });
 export function gate(marker: string, slot: number, control: UiControl): UiControl {
   return { ...control, collection_index: slot, bindings: [details, hover, view(hasTag(marker))] };
+}
+/** Shown while the slot does not have the tag. */
+export function unless(marker: string, slot: number, control: UiControl): UiControl {
+  return { ...control, collection_index: slot, bindings: [details, hover, view(`((#hover_text - '${marker}') = #hover_text)`)] };
 }
 export const VANILLA_TOOLTIP = "textures/ui/purpleBorder";
 const enabled = "|enabled|";
@@ -385,7 +399,7 @@ export function dialogButtonLayout(dialogWidth: number, count: 1 | 2) {
   return { width, xs: [8, 8 + width + 6] };
 }
 
-function button(text: string, slot: number, x: number, y: number, width: number, marker?: string): UiControl {
+export function button(text: string, slot: number, x: number, y: number, width: number, marker?: string): UiControl {
   const control: UiControl = {
     ...box(x, y, width, 16), type: "collection_panel", collection_name: collection, layer: 6,
     controls: [
@@ -485,7 +499,7 @@ export function countBadgeBase(x: number, y: number): UiControl {
 export const DETAIL_DESC_CONTENT = "detail_desc_content";
 
 /** The scrolling area between the goals and the buttons. */
-function detailScroll(x: number, width: number, content: string, variables: Partial<UiControl> = {}): UiControl {
+export function detailScroll(x: number, width: number, content: string, variables: Partial<UiControl> = {}): UiControl {
   return {
     ...box(x, 104, width, 88), type: "panel", layer: 2, clips_children: true,
     controls: [{
@@ -779,7 +793,7 @@ function detailLayer(marker: string, skin: SkinId, controls: NonNullable<UiContr
   });
 }
 
-function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport, editing = false): {
+function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport, editing = false, timeIcons?: { day: boolean; night: boolean }): {
   shield: UiControl;
   underlay: NonNullable<UiControl["controls"]>;
   overlay: NonNullable<UiControl["controls"]>;
@@ -819,6 +833,7 @@ function sharedDetailControls(d: number, skin: SkinId, viewport: TooltipViewport
       { pin_limit: button("pin", d + DETAIL_PIN_SLOT, 115, DETAIL_FOOTER_Y, 120, "|pin_limit|") },
       { back: button("back", d, 254, DETAIL_FOOTER_Y, 80, "|enabled|") },
       ...(editing ? [{ edit: button("edit", d + DETAIL_EDIT_SLOT, 284, 21, EDIT_WIDTH, "|edit|") }] : []),
+      ...(editing ? editedDetail(d, viewport, DESCRIPTION_WIDTH + 7, timeIcons) : []),
       { confirmation: detailConfirmation(d, skin) },
     ],
   };
@@ -894,8 +909,8 @@ export function detailRewardDialogs(
   ];
 }
 
-export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipViewport, relatedSlot?: number, editing = false) {
-  const { shield, underlay, overlay } = sharedDetailControls(d, skin, viewport, editing);
+export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipViewport, relatedSlot?: number, editing = false, timeIcons?: { day: boolean; night: boolean }) {
+  const { shield, underlay, overlay } = sharedDetailControls(d, skin, viewport, editing, timeIcons);
   return {
     underlay: detailLayer(DETAIL_PANEL_MARKER, skin, underlay, shield),
     overlay: detailLayer(DETAIL_PANEL_MARKER, skin, relatedSlot === undefined ? overlay : [{ related_scroll: relatedSection(relatedSlot) }, ...overlay]),
@@ -926,10 +941,16 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   // Right end of the status row: "choose only one" until a route is taken, then why this one is shut.
   const routeRight = routes?.editing ? 334 - EDIT_WIDTH - 4 : 334;
   const route = (text: string): UiControl => ({ ...label(text, routeRight - ROUTE_WIDTH, 28, ROUTE_WIDTH), text_alignment: "right" });
+  // What an administrator changed in the game hides the exported part and shows one of the whole book (editedUi.ts).
+  const own = (part: string, controls: Record<string, UiControl>[]): Record<string, UiControl>[] => !routes?.editing ? controls
+    : [{ [`own_${part}`]: unless(`|${part}|`, d + 4, { ...box(0, 0, "100%", "100%"), type: "collection_panel", collection_name: collection, controls }) }];
+  const about = (control: UiControl) => routes?.editing && !quest.recipes ? unless("|about", d + 4, control) : control;
   return detailLayer(detailMarker(id), skin, [
     ...(shared?.underlay ?? []),
-    { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: DARK_HEADING } },
-    ...headerTags,
+    ...own("heads", [
+      { heading: { ...label(quest.titleKey, headingMargin, 6, headingWidth), text_alignment: "center", color: DARK_HEADING } },
+      ...headerTags,
+    ]),
     ...(routes?.rivals ? [{ route_pick: gate("|pick|", d + 4, { ...route(`${prefix}.route`), color: [1, 0.83, 0.35] }) }] : []),
     ...(routes?.closable ? [{ route_closed: gate("|closed|", d + 4, route("tzgq.ui.route_closed")) }] : []),
     ...(quest.repeatable ? [
@@ -952,8 +973,9 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
       alpha: skin === "blueprint" ? 1 : skin === "btb" ? 0.25 : 0.28, layer: 1, keep_ratio: false,
     } }] : []),
     // Beside related quests the text keeps to the left; the scroll bar takes 7 units.
-    { description_scroll: detailScroll(9, quest.recipes || !routes?.related ? 332 : DESCRIPTION_WIDTH + 7,
-      quest.recipes ? recipeContentName(id) : DETAIL_DESC_CONTENT, quest.recipes ? {} : { $desc_text: quest.descriptionKey }) },
+    { description_scroll: about(detailScroll(9, quest.recipes || !routes?.related ? 332 : DESCRIPTION_WIDTH + 7,
+      quest.recipes ? recipeContentName(id) : DETAIL_DESC_CONTENT, quest.recipes ? {} : { $desc_text: quest.descriptionKey })) },
+    ...own("entries", [
     ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
       const { x, y } = entryPosition(91, i, quest.conditions.length);
       const slot = d + entrySlot("condition", i);
@@ -1029,6 +1051,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
           language, undefined, viewport, rewardTooltipExtra(reward, `${prefix}.reward.${i}`)) },
       ];
     }),
+    ]),
     ...detailRewardDialogs(quest, prefix, d, language, releaseTextures, skin, viewport, iconStrips, usedAnims),
     ...(shared?.overlay ?? []),
   ], shared?.shield);

@@ -22,7 +22,7 @@ it("ships the editing scripts, and asks for the newer game, only when the projec
   expect(versions(off)).toEqual([[1, 26, 0], [1, 26, 0], "2.4.0", "2.0.0"]);
   expect(versions(on)).toEqual([[1, 26, 50], [1, 26, 50], "2.10.0", "2.2.0"]);
   const scripts = [...on.keys()].filter(path => path.startsWith("Quests_BP/scripts/"));
-  expect(scripts.filter(path => !off.has(path))).toEqual(["index", "store", "window"].map(name => `Quests_BP/scripts/edit/${name}.js`).concat("Quests_BP/scripts/generated/edit.js"));
+  expect(scripts.filter(path => !off.has(path))).toEqual(["display", "index", "store", "text", "window"].map(name => `Quests_BP/scripts/edit/${name}.js`).concat("Quests_BP/scripts/generated/edit.js"));
   for (const path of [...off.keys()].filter(name => name.endsWith(".js"))) expect(text(off.get(path))).not.toMatch(/@edit|\bedited\b|settleEdited/);
   for (const path of scripts) {
     expect(text(on.get(path))).not.toContain("@edit");

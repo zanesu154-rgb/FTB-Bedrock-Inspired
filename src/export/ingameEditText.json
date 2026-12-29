@@ -81,7 +81,8 @@
     "tzgq.ui.edit_problem_cooldown": "间隔要写大于 0 的整数，最长一年。",
     "tzgq.ui.edit_problem_deps_wrong": "前置任务有误，请重新选。",
     "tzgq.ui.edit_problem_deps_count": "需要完成的个数，不能超过前置任务的个数。",
-    "tzgq.ui.edit_problem_deps_circle": "这样改以后，有的任务会永远解锁不了，因为它们互相等对方完成。"
+    "tzgq.ui.edit_problem_deps_circle": "这样改以后，有的任务会永远解锁不了，因为它们互相等对方完成。",
+    "tzgq.ui.edit_wait": "冷却："
   },
   "en_US": {
     "tzgq.ui.edit": "Edit",
@@ -165,7 +166,8 @@
     "tzgq.ui.edit_problem_cooldown": "The wait must be a whole number of seconds above 0, one year at most.",
     "tzgq.ui.edit_problem_deps_wrong": "Something is wrong with the quests before this one. Choose them again.",
     "tzgq.ui.edit_problem_deps_count": "How many are needed cannot be more than the quests before this one.",
-    "tzgq.ui.edit_problem_deps_circle": "With this change some quests could never unlock, because they would wait for each other."
+    "tzgq.ui.edit_problem_deps_circle": "With this change some quests could never unlock, because they would wait for each other.",
+    "tzgq.ui.edit_wait": "Cooldown:"
   },
   "ja_JP": {
     "tzgq.ui.edit": "編集",
@@ -249,7 +251,8 @@
     "tzgq.ui.edit_problem_cooldown": "間隔は 1 以上の整数で、最長 1 年です。",
     "tzgq.ui.edit_problem_deps_wrong": "前提クエストに誤りがあります。選び直してください。",
     "tzgq.ui.edit_problem_deps_count": "必要な数は、前提クエストの数以下にしてください。",
-    "tzgq.ui.edit_problem_deps_circle": "この変更では、互いに完了を待つため、永久に解放されないクエストができます。"
+    "tzgq.ui.edit_problem_deps_circle": "この変更では、互いに完了を待つため、永久に解放されないクエストができます。",
+    "tzgq.ui.edit_wait": "クールダウン："
   },
   "ko_KR": {
     "tzgq.ui.edit": "편집",
@@ -333,7 +336,8 @@
     "tzgq.ui.edit_problem_cooldown": "간격은 1 이상의 정수여야 하며 최대 1년입니다.",
     "tzgq.ui.edit_problem_deps_wrong": "선행 퀘스트가 잘못되었습니다. 다시 선택하세요.",
     "tzgq.ui.edit_problem_deps_count": "필요한 개수는 선행 퀘스트 수를 넘을 수 없습니다.",
-    "tzgq.ui.edit_problem_deps_circle": "이렇게 바꾸면 서로 완료를 기다리느라 영원히 열리지 않는 퀘스트가 생깁니다."
+    "tzgq.ui.edit_problem_deps_circle": "이렇게 바꾸면 서로 완료를 기다리느라 영원히 열리지 않는 퀘스트가 생깁니다.",
+    "tzgq.ui.edit_wait": "재사용 대기:"
   },
   "vi_VN": {
     "tzgq.ui.edit": "Sửa",
@@ -417,7 +421,8 @@
     "tzgq.ui.edit_problem_cooldown": "Thời gian chờ phải là số nguyên lớn hơn 0, tối đa một năm.",
     "tzgq.ui.edit_problem_deps_wrong": "Nhiệm vụ trước đó có lỗi. Hãy chọn lại.",
     "tzgq.ui.edit_problem_deps_count": "Số lượng cần không thể nhiều hơn số nhiệm vụ trước đó.",
-    "tzgq.ui.edit_problem_deps_circle": "Với thay đổi này, một số nhiệm vụ sẽ không bao giờ mở được vì chờ lẫn nhau."
+    "tzgq.ui.edit_problem_deps_circle": "Với thay đổi này, một số nhiệm vụ sẽ không bao giờ mở được vì chờ lẫn nhau.",
+    "tzgq.ui.edit_wait": "Hồi:"
   },
   "ru_RU": {
     "tzgq.ui.edit": "Изменить",
@@ -501,7 +506,8 @@
     "tzgq.ui.edit_problem_cooldown": "Интервал — целое число больше 0, не больше года.",
     "tzgq.ui.edit_problem_deps_wrong": "Ошибка в предыдущих заданиях. Выберите их заново.",
     "tzgq.ui.edit_problem_deps_count": "Нужное число не может превышать количество предыдущих заданий.",
-    "tzgq.ui.edit_problem_deps_circle": "С этим изменением некоторые задания никогда не откроются: они будут ждать друг друга."
+    "tzgq.ui.edit_problem_deps_circle": "С этим изменением некоторые задания никогда не откроются: они будут ждать друг друга.",
+    "tzgq.ui.edit_wait": "Перезарядка:"
   },
   "fr_FR": {
     "tzgq.ui.edit": "Modifier",
@@ -585,7 +591,8 @@
     "tzgq.ui.edit_problem_cooldown": "Le délai doit être un entier supérieur à 0, un an au maximum.",
     "tzgq.ui.edit_problem_deps_wrong": "Les quêtes préalables sont incorrectes. Choisissez-les de nouveau.",
     "tzgq.ui.edit_problem_deps_count": "Le nombre requis ne peut pas dépasser celui des quêtes préalables.",
-    "tzgq.ui.edit_problem_deps_circle": "Avec cette modification, des quêtes ne se débloqueraient jamais, car elles s'attendraient l'une l'autre."
+    "tzgq.ui.edit_problem_deps_circle": "Avec cette modification, des quêtes ne se débloqueraient jamais, car elles s'attendraient l'une l'autre.",
+    "tzgq.ui.edit_wait": "Délai :"
   },
   "pt_BR": {
     "tzgq.ui.edit": "Editar",
@@ -669,6 +676,7 @@
     "tzgq.ui.edit_problem_cooldown": "O intervalo deve ser um número inteiro acima de 0, no máximo um ano.",
     "tzgq.ui.edit_problem_deps_wrong": "Há um erro nas missões anteriores. Escolha de novo.",
     "tzgq.ui.edit_problem_deps_count": "A quantidade necessária não pode passar do número de missões anteriores.",
-    "tzgq.ui.edit_problem_deps_circle": "Com esta mudança, algumas missões nunca seriam liberadas, pois esperariam umas pelas outras."
+    "tzgq.ui.edit_problem_deps_circle": "Com esta mudança, algumas missões nunca seriam liberadas, pois esperariam umas pelas outras.",
+    "tzgq.ui.edit_wait": "Recarga:"
   }
 }

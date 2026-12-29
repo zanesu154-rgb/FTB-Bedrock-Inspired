@@ -72,7 +72,7 @@ import { pngSize } from "../editor/nineSlice";
 import { STATUS_BADGE_PREFIX, STATUS_BADGE_SOURCES } from "./statusBadge";
 import { BOUNTY_CAMPAIGN, bountyArtConfig, bountyDetailId, bountyQuest, bountyToastId } from "../schema/bounty";
 import { SEARCH_SCRIPT, searchSource } from "./questSearch";
-import { addEditingTexts, EDIT_DATA_SCRIPT, editDataSource, type ResourceNames } from "./ingameEditing";
+import { addEditingTexts, EDIT_DATA_SCRIPT, editArtSource, editDataSource, type ResourceNames } from "./ingameEditing";
 import { addBountyLanguage, bountyBoardAssets, bountySource } from "./bountyUi";
 import { CLIENT_BUILD } from "./loadTemplate";
 import type { ExportIdentity } from "../store/progressMode";
@@ -670,7 +670,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     day: Boolean(input.releaseIcons?.has("minecraft:clock")),
     night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
   };
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations, transparency, colors, block, editing);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations, transparency, colors, block, editing && !forPreview);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);
@@ -703,6 +703,8 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
       toastIds[questKey] = shortId;
 
       toastLines(shortId, quest.titleKey, "toast_complete", quest.toast);
+      // The first line stays its own when the name comes from the game.
+      if (editing && ownHeadings) toastLines(shortId.replace("q", "e"), quest.titleKey, "toast_complete", quest.toast);
 
       const iconId = quest.icon;
       let resolved: string | undefined;
@@ -755,7 +757,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   }
   if (!forPreview) putText(files, "Quests_RP/ui/chest_screen.json", uiSource);
   if (exportToastUi) {
-    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible, bounty, { toast: input.config.toast, ownHeadings }), null, 2)}\n`);
+    putText(files, "Quests_RP/ui/hud_screen.json", `${JSON.stringify(buildHudScreenUi(input.toastDebugOverlay ?? TOAST_DEBUG_OVERLAY, toastMaxVisible, bounty, { toast: input.config.toast, ownHeadings, ...(editing ? { editing: toastMaxVisible } : {}) }), null, 2)}\n`);
     if (ownToastFrame(input.config.toast)) {
       put(`Quests_RP/${TOAST_FRAME}.png`, encodePNG(toastFrame(toastColor(input.config.toast, "border"), toastColor(input.config.toast, "background")), 16, 16));
       putText(files, `Quests_RP/${TOAST_FRAME}.json`, `${JSON.stringify(TOAST_FRAME_METADATA)}\n`);
@@ -774,7 +776,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   if (!forPreview) putText(files, SEARCH_SCRIPT, searchSource(input.config, details, stillIcons,
     gameLocales.map(locale => parseLang(decode(files.get(`Quests_RP/texts/${locale}.lang`))))));
   if (editing && !forPreview) {
-    putText(files, EDIT_DATA_SCRIPT, editDataSource(input.config, input.lang, input.resourceNames, itemNames));
+    putText(files, EDIT_DATA_SCRIPT, editDataSource(input.config, input.lang, input.resourceNames, itemNames) + await editArtSource(artConfig, releaseTextures, files));
     await addEditingTexts(files);
   }
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, mandatory ? packDependencies : [], hasStructures, editing), null, 2)}\n`);

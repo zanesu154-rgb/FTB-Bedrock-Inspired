@@ -6,8 +6,9 @@ import {
   conditionArt, detailConfirmation, detailMarker, detailRewardDialogs,
   DETAIL_EDIT_SLOT, DETAIL_LIMIT, DETAIL_PANEL_MARKER, DETAIL_PIN_SLOT, DETAIL_ROW, DETAIL_SLOTS, entrySlot,
   gate, rewardArt, rewardCountText, rewardTooltipExtra, tooltipButton,
-  VANILLA_TOOLTIP,
+  EDITED_SLOT, type TooltipViewport, unless, VANILLA_TOOLTIP,
 } from "./detailUi";
+import { editedAbout, editedCount, editedIcon, editedTarget, slotText } from "./editedUi";
 import { JOURNAL_BAR, JOURNAL_BAR_TEXTURE } from "./journalBar";
 import { relatedControls, relatedStart } from "./relatedUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
@@ -293,9 +294,67 @@ function progressBar(slot: number): UiControl {
   };
 }
 
+/** The page of a quest changed in the game: one for the whole book, filled from slots (editedUi.ts). */
+const EDITED_BODY = "journal_body_edited";
+function editedBody(d: number, viewport: TooltipViewport, extras: Group[], time?: { day: boolean; night: boolean }): UiControl {
+  const count = (slot: number, x: number, y: number): UiControl => ({ ...box(x, y, 18, 18), ...panel, layer: 8, controls: [{ quantity: editedCount(slot, {
+    type: "label", localize: false, color: [1, 1, 1], shadow: true, text_alignment: "right", layer: 9, size: [17, 9],
+    anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [-1, -1], allow_clipping: false,
+  }) }] });
+  const row = (slot: number, control: UiControl, height: number): UiControl => ({ ...panel, ...box(0, 0, full, "100%cm"), controls: [
+    { shown: gate("|e|", slot, { ...panel, ...box(0, 0, full, height), controls: control.controls }) },
+  ] });
+  const goals = Array.from({ length: DETAIL_LIMIT }, (_, i): Group => {
+    const slot = d + EDITED_SLOT.condition.picture + i, status = d + entrySlot("condition", i);
+    const countWidth = numberWidth("999/999");
+    return { ["condition_" + i]: row(slot, { controls: [
+      { slot: image("slot", box(0, 2, 18, 18)) },
+      { done: gate("|done|", status, { ...image("slot_done", box(0, 2, 18, 18)), layer: 1 }) },
+      { quantity: gate("|show_qty|", status, count(slot, 0, 2)) },
+      { target: editedIcon(slot, box(2, 4, 14, 14)) },
+      ...(["day", "night"] as const).filter(name => time?.[name]).map(name => ({ ["time_" + name]: gate("|" + name + "|", slot, {
+        ...box(12, 0, 8, 8), type: "image", layer: 6, texture: "textures/tzgq/time_" + name,
+      }) })),
+      { name: { ...panel, ...box(22, 0, "100% - 24px", 11), controls: [{ text: slotText(d + EDITED_SLOT.condition.name + i, label("", box(0, 0, full, full), 1)) }] } },
+      { badge: gate("|done|", status, { ...image("badge_done", box(12, 14, 7, 7)), layer: 12 }) },
+      { count: gate("|show_count|", status, slotCountLabel(d + entrySlot("progress", i), box(22, 12, countWidth, 9), HEADING_SCALE)) },
+      { completed: gate("|show_done|", status, { ...label("tzgq.ui.journal_done", box(22, 12, 40, 10), 1), color: [91 / 255, 140 / 255, 58 / 255] }) },
+      { bar: gate("|show_bar|", status, { ...progressBar(status), ...box(22 + countWidth + 3, 15, 60, 3) }) },
+      ...["verify", "submit"].map(caption => ({ ["action_" + caption]: gate("|" + caption + "|", d + entrySlot("submit", i), action(d + entrySlot("submit", i), "journal_" + caption, {
+        ...box(-1, 0, 38, 11), anchor_from: "bottom_right", anchor_to: "bottom_right",
+      })) })),
+    ] }, 23) };
+  });
+  const reward = (i: number): Group => {
+    const slot = d + EDITED_SLOT.reward.picture + i, status = d + entrySlot("reward", i);
+    return { ["reward_" + i]: { ...panel, ...box(i % DETAIL_ROW * 22, 0, 22, "100%cm"), controls: [{ shown: gate("|e|", slot, { ...panel, ...box(0, 0, 22, 23), controls: [
+      { slot: image("slot", box(0, 0, 18, 18)) },
+      { icon: editedIcon(slot, box(2, 2, 14, 14)) },
+      { claimable: gate("|show_claimable|", status, { ...image("badge_claimable", box(12, 12, 7, 7)), layer: 12 }) },
+      { done: gate("|show_claimed|", status, { ...image("badge_done", box(12, 12, 7, 7)), layer: 12 }) },
+      { quantity: gate("|show_qty|", status, count(slot, 0, 0)) },
+      ...editedTarget(d, "reward", i, i % DETAIL_ROW * 22, 22, viewport, "|show_hint|"),
+    ] }) }] } };
+  };
+  return {
+    ...box(0, 0, full, "100%c"), type: "stack_panel", orientation: "vertical",
+    controls: [
+      ...editedAbout(d, full, { color: faded, shadow: false, text_alignment: "left" }),
+      ...extras,
+      { tasks_gap: { type: "panel", size: [full, 4] } },
+      { tasks: heading("journal_tasks", slotCountLabel(d + 37, {}, HEADING_SCALE, "right").controls![0].text, numberWidth("12/12")) },
+      ...goals,
+      { rewards: heading("journal_rewards", slotCountLabel(d + EDITED_SLOT.repeat, {}, HEADING_SCALE, "right").controls![0].text, numberWidth("12")) },
+      { items_gap: { type: "panel", size: [full, 2] } },
+      ...[0, DETAIL_ROW].map(from => ({ ["items_" + from]: { ...box(0, 0, full, from ? "100%cm" : 23), type: "panel" as const,
+        controls: Array.from({ length: DETAIL_ROW }, (_, i) => reward(from + i)) } })),
+    ],
+  };
+}
+
 export function journalDetails(
   pages: BuiltPage[], language: LangPack | undefined, textures: ReadonlyMap<string, string>,
-  strips?: IconStripRegistry, animations?: UsedFlipAnimations, _timeIcons?: { day: boolean; night: boolean },
+  strips?: IconStripRegistry, animations?: UsedFlipAnimations, timeIcons?: { day: boolean; night: boolean },
   foreground?: (id: string, questKey?: string) => string, board?: BountyBoard, stations?: Stations, editing = false,
 ) {
   const definitions: Group = {};
@@ -304,6 +363,7 @@ export function journalDetails(
   if (d === undefined) return { controls, definitions };
   const icon = (texture: string, position: UiControl) => resolveIconControl(texture, position, strips, animations, { layer: 2 });
   const viewport = { minX: -120, maxX: 184, minY: -56, maxY: 40 };
+  const editedExtras: Group[] = [];
   for (const page of pages) for (const { quest, id, rivals, closable, related } of page.details ?? []) {
     const offer = board?.pools.flatMap(p => p.bounties).find(b => b.id === quest.id);
     const prefix = "tzgq.detail." + id;
@@ -330,16 +390,8 @@ export function journalDetails(
       if (count !== undefined) rewards.push({ ["reward_count_" + i]: gate("|show_qty|", d + entrySlot("reward", i), quantity(x, y, count)) });
     });
 
-    // Auto-height text plus fixed-size entry rows scroll together. The title
-    // and the action strip stay accessible even on short screens.
-    definitions[body] = {
-      ...box(0, 0, full, "100%c"), type: "stack_panel", orientation: "vertical",
-      controls: [
-        { description: { ...label(quest.descriptionKey, box(0, 0, full, "default"), 1), color: faded } },
-        ...(offer?.timeLimitMinutes || offer?.noDeath ? [{           extra: {
-          ...label("tzgq.ui.bounty_extra_" + (offer.noDeath ? offer.timeLimitMinutes ? "both" : "no_death" : "timed"), box(0, 0, full, "default")),
-          color: [0.7, 0.12, 0.1] as [number, number, number],
-        }         }] : []),
+    // Between the description and the goals. Only the exported quest has these, also after it was changed in the game.
+    const extras = (): Group[] => [
         ...recipeRows(quest, id, BODY_WIDTH, { stations, textures, strips, animations }, ink),
         ...(related ? [{ related_gap: { type: "panel", size: [full, 4] } as UiControl },
           ...relatedControls(relatedStart(d, page.detailSlots ?? DETAIL_SLOTS), related, BODY_WIDTH, "paper")] : []),
@@ -354,6 +406,22 @@ export function journalDetails(
           // The gate needs a collection panel as its direct parent; the stack is not one.
           { button: gate("|related|", d + 3, action(d + 3, "journal_related", box(0, 0, "50%", 14))) },
         ] } }] : []),
+    ];
+    if (editing && extras().length) editedExtras.push({ ["extras_" + id]: { ...panel, ...box(0, 0, full, "100%cm"), controls: [
+      { quest_extras: gate(detailMarker(id), 0, { ...box(0, 0, full, "100%c"), type: "stack_panel", orientation: "vertical", controls: extras() }) },
+    ] } });
+
+    // Auto-height text plus fixed-size entry rows scroll together. The title
+    // and the action strip stay accessible even on short screens.
+    definitions[body] = {
+      ...box(0, 0, full, "100%c"), type: "stack_panel", orientation: "vertical",
+      controls: [
+        { description: { ...label(quest.descriptionKey, box(0, 0, full, "default"), 1), color: faded } },
+        ...(offer?.timeLimitMinutes || offer?.noDeath ? [{           extra: {
+          ...label("tzgq.ui.bounty_extra_" + (offer.noDeath ? offer.timeLimitMinutes ? "both" : "no_death" : "timed"), box(0, 0, full, "default")),
+          color: [0.7, 0.12, 0.1] as [number, number, number],
+        }         }] : []),
+        ...extras(),
         { tasks_gap: { type: "panel", size: ["100%", 4] } },
         { tasks: heading("journal_tasks", slotCountLabel(d + 37, {}, HEADING_SCALE, "right").controls![0].text,
           numberWidth(`${quest.conditions.length}/${quest.conditions.length}`)) },
@@ -405,7 +473,7 @@ export function journalDetails(
         { frame: image("icon_frame", box(0, 0, 24, 24)) },
         { icon: icon(texture, box(4, 4, 16, 16)) },
         // One line high, so a long title ends in "..." instead of wrapping under the divider.
-        { title: label(quest.titleKey, box(28, 0, "100% - 85px", 10), 1) },
+        { title: { ...label(quest.titleKey, box(28, 0, "100% - 85px", 10), 1), ...(editing ? unless("|heads|", d + 4, {}) : {}) } },
         { divider: image("title_divider", box(28, 12, 35, 3)) },
         { subtitle: { ...label(page.chapterTitleKey, box(28, 16, editing ? "100% - 86px" : "100% - 30px", 10), 1),
           color: offer ? inkColor(rarityInk[offer.rarity ?? "common"]) : faded } },
@@ -413,10 +481,25 @@ export function journalDetails(
         { body: {
           ...box(0, 32, full, "100% - 50px"), type: "panel", clips_children: true,
           controls: [{ "body_scroll@common.scrolling_panel": journalScroll(body) }],
+          ...(editing ? unless("|body|", d + 4, {}) : {}),
         } },
         ...dialogs,
       ],
     }) });
+  }
+  if (editing) {
+    definitions[EDITED_BODY] = editedBody(d, viewport, editedExtras, timeIcons);
+    controls.push({ journal_edited: gate(DETAIL_PANEL_MARKER, 0, { ...panel, size: [full, full], controls: [
+      { title: { ...panel, ...box(28, 0, "100% - 85px", 10), controls: [
+        { text: gate("|heads|", d + 4, { ...panel, ...box(0, 0, full, full), controls: [
+          { name: slotText(d + EDITED_SLOT.title, label("", box(0, 0, full, full), 1)) },
+        ] }) },
+      ] } },
+      { body: gate("|body|", d + 4, {
+        ...box(0, 32, full, "100% - 50px"), type: "panel", clips_children: true,
+        controls: [{ "body_scroll@common.scrolling_panel": journalScroll(EDITED_BODY) }],
+      }) },
+    ] }) });
   }
   controls.push({ journal_shared: sharedControls(d, pages.some(page => page.flow), board, editing) });
   if (board) {

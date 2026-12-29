@@ -19,6 +19,7 @@ import { JOURNAL_SLOT_DEBUG, JOURNAL_WIDE } from "../generated/settings.js";
 // @journal-end
 import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, bountyQuestId, bountyRerollStatus, /*@journal*/toggleBountyLock, /*@end*/finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
 // @edit-begin
+import { decorateDetail, titledPin, titledRow } from "../edit/display.js";
 import { mayEdit } from "../edit/index.js";
 import { isEditing, openEditor } from "../edit/window.js";
 // @edit-end
@@ -677,14 +678,18 @@ const boardOf = id => bountyDefinitions.find(def => def.id === id);
 
 const isNavModal = tag => tag.startsWith("|modal:deps:") || tag.startsWith("|modal:next:");
 
-function openModal(view, tag, returnTo, snapshot, returnQuest) {
+// @edit-begin
+const listedRows = quests => quests.slice(0, MODAL_ROWS).map(quest => ({ action: { kind: "modal_quest", id: quest.id } }));
+
+// @edit-end
+function openModal(view, tag, returnTo, snapshot, returnQuest/*@edit*/, listed/*@end*/) {
   const definition = bookModals.find(entry => entry.tag === tag);
   if (!definition) return;
   const underlay = view.modal?.underlay ?? view.container.getItem(0)?.nameTag ?? "";
   if (view.modal) closeModal(view);
   const navOnlyVisible = isNavModal(tag);
   const entries = [
-    ...definition.rows.map((entry, offset) => ({ ...entry, offset })),
+    .../*@edit*/(listed ? listedRows(listed) : /*@end*/definition.rows/*@edit*/)/*@end*/.map((entry, offset) => ({ ...entry, offset })),
     ...definition.footer.map((entry, index) => ({ ...entry, offset: MODAL_ROWS + index })),
   ];
   for (const entry of entries) {
@@ -707,6 +712,7 @@ function openModal(view, tag, returnTo, snapshot, returnQuest) {
           entry.disabled = true;
         } else {
           entry.text = modalStatusSlot(stateFor(view.scope, view.campaign, quest, undefined, snap), navOnlyVisible);
+          if (listed || quest.edited?.title) entry.text = titledRow(entry.text, quest); // @edit
         }
       }
     }
@@ -724,7 +730,7 @@ function openModal(view, tag, returnTo, snapshot, returnQuest) {
       for (let i = 0; i < 3; i++) {
         const pin = pins[i];
         const offset = MODAL_ROWS + 3 + i;
-        entries.push(pin ? { offset, text: `|pin:${pin.quest.id}|§r${pin.progress}`, action: { kind: "modal_pin", id: pin.quest.id } }
+        entries.push(pin ? { offset, text: /*@edit*/pin.quest.edited?.title ? titledPin(pin.quest, pin.progress) : /*@end*/`|pin:${pin.quest.id}|§r${pin.progress}`, action: { kind: "modal_pin", id: pin.quest.id } }
           : { offset, disabled: true, text: "|hidden|" });
       }
     }
@@ -951,6 +957,9 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
   if (!detail.pending && !detail.lottery && !Number.isInteger(detail.choice) && mayEdit(view.player)) detail.slots[29] = { text: "|edit|", action: { kind: "edit" } };
 // @edit-end
   fillDetail(detail);
+// @edit-begin
+  decorateDetail(view);
+// @edit-end
 // @related-begin
   fillRelated(view, snapshot);
 // @related-end
@@ -1139,6 +1148,14 @@ function pollDetail(view) {
       } else if (targets.length >= 2) {
         const tag = `|modal:${action.kind === "nav_prev" ? "deps" : "next"}:${campaign.id}:${detail.quest.id}|`;
         clearButtons(player);
+// @edit-begin
+        // The exported list names the exported quests. Others get a list whose rows the script fills in.
+        const known = bookModals.find(entry => entry.tag === tag)?.rows.map(entry => entry.action.id) ?? [];
+        if (targets.some(target => !known.includes(target.id)) || known.some(id => !targets.some(target => target.id === id) && campaign.questsById.get(id)?.edited)) {
+          openModal(view, `|modal:${action.kind === "nav_prev" ? "deps" : "next"}:*${Math.min(targets.length, MODAL_ROWS)}|`, undefined, snapshot, undefined, targets);
+          if (view.modal) return;
+        }
+// @edit-end
         openModal(view, tag, undefined, snapshot);
         if (view.modal) return;
       }

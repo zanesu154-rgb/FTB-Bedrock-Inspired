@@ -1,7 +1,8 @@
 import type { Quest, Recipe, Station } from "../schema/quest";
 import { carouselKey } from "../schema/anyOf";
 import { cellAt, isOutput, layoutOf, layoutSlots, recipeArt, recipeWays, slotCarousel, type CellSlot, type Stations } from "../schema/recipe";
-import { itemTexture } from "./detailUi";
+import { gate, itemTexture, unless } from "./detailUi";
+import { editedAbout } from "./editedUi";
 import { resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
 import type { UiControl } from "./jsonUi";
 import { MATERIAL_SCALE, RECIPE_WIDTH } from "./recipeText";
@@ -87,7 +88,7 @@ export function recipeRows(quest: Quest, id: string, width: number, art: Art, in
 }
 
 /** The description and the recipes side by side; both columns scroll together. Related quests go below the description. */
-export function recipeDetailContent(quest: Quest, id: string, art: Art, related?: Group[]): UiControl {
+export function recipeDetailContent(quest: Quest, id: string, art: Art, related?: Group[], editedAt?: number): UiControl {
   let y = 0;
   const rows = (quest.recipes ?? []).map((recipe, i): Group => {
     const row = recipePanel(recipe, recipeKey(id, i), RECIPE_WIDTH, art);
@@ -97,8 +98,18 @@ export function recipeDetailContent(quest: Quest, id: string, art: Art, related?
   });
   const description: Group = { description: { ...box(0, 0, DESCRIPTION_WIDTH, "default"), type: "label", text: quest.descriptionKey,
     localize: true, text_alignment: "center", layer: 3 } };
-  const left = related && { ...box(0, 0, DESCRIPTION_WIDTH, "100%c"), type: "stack_panel", orientation: "vertical",
-    controls: [description, { related_gap: { type: "panel", size: [DESCRIPTION_WIDTH, GAP] } }, ...related] } satisfies UiControl;
+  const gap: Group = { related_gap: { type: "panel", size: [DESCRIPTION_WIDTH, GAP] } };
+  // A description written in the game takes the place of this one, beside the same recipes.
+  const left: UiControl | undefined = editedAt !== undefined ? { ...box(0, 0, DESCRIPTION_WIDTH, "100%c"), type: "stack_panel", orientation: "vertical", controls: [
+    { own_about: { ...box(0, 0, DESCRIPTION_WIDTH, "100%cm"), type: "collection_panel", collection_name: "container_items", controls: [
+      { line: unless("|about_", editedAt + 4, { ...box(0, 0, DESCRIPTION_WIDTH, "100%cm"), type: "panel", controls: [description] }) },
+    ] } },
+    { edited_about: { ...box(0, 0, DESCRIPTION_WIDTH, "100%cm"), type: "collection_panel", collection_name: "container_items", controls: [
+      { line: gate("|about_", editedAt + 4, { ...box(0, 0, DESCRIPTION_WIDTH, "100%c"), type: "stack_panel", orientation: "vertical", controls: editedAbout(editedAt, DESCRIPTION_WIDTH) }) },
+    ] } },
+    ...(related ? [gap, ...related] : []),
+  ] } : related && { ...box(0, 0, DESCRIPTION_WIDTH, "100%c"), type: "stack_panel", orientation: "vertical",
+    controls: [description, gap, ...related] } satisfies UiControl;
   return {
     // The taller column sets the height.
     ...box(0, 0, "100%", "100%cm"), type: "panel",

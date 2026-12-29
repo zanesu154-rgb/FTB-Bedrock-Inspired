@@ -49,7 +49,7 @@ export function findQuests(player, campaigns, query, range = "all", within) {
     for (const chapter of within ? [within.chapter] : campaign.chapters) for (const quest of campaign.quests) {
       if (quest.chapterId !== chapter.id) continue;
       const [name = "", rest = ""] = texts.quests?.[quest.id] ?? [];
-      const group = rank(words, name, texts.chapters?.[chapter.id] ?? "", rest);
+      const group = rank(words, /*@edit*/quest.edited?.title ? quest.titleKey.toLowerCase() : /*@end*/name, texts.chapters?.[chapter.id] ?? "", rest);
       if (group === undefined || !shown(campaign, scope, snapshot, quest)) continue;
       if (!rolled) { rolled = true; rollAllRepeatables(scope, campaign, campaign.quests, snapshot); }
       const state = stateFor(scope, campaign, quest, undefined, snapshot);

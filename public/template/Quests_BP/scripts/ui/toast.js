@@ -119,7 +119,7 @@ export function buildBtbPayload(slots, maxSlots = resolveBtbMaxSlots()) {
       out += `${BTB_SLOT_TAGS[i]}${BTB_STATE_HOLD}${"$".repeat(BTB_SLOT_ID_LEN + BTB_SLOT_ICON_LEN)}`;
     }
   }
-  return out;
+  return out/*@edit*/ + (slots.find(entry => entry?.title)?.title ?? "")/*@end*/;
 }
 
 function hasItem(id) {
@@ -443,6 +443,13 @@ function scheduleBtbExpiry(player, state) {
 function sendBtbToast(player, entry) {
   if (typeof player.onScreenDisplay?.setTitle !== "function") return false;
   let state = btbStates.get(player.id);
+// @edit-begin
+  // The message has room for one name that is not in the language files, so the next one waits.
+  if (entry.title && [...state?.active ?? [], ...state?.queue ?? []].some(item => item.title)) {
+    system.runTimeout(() => { if (player.isValid) sendBtbToast(player, entry); }, 10);
+    return true;
+  }
+// @edit-end
   if (!state) {
     state = { player, active: [], queue: [], timer: null, deferTimer: null, deferSound: false };
     btbStates.set(player.id, state);
@@ -470,12 +477,12 @@ function sendBtbToast(player, entry) {
 }
 
 /** `bounty`: BedrockAdvancements has one first line for the whole book, which says a quest was completed, so bounties keep the toast of BTB there. */
-export function notify(player, { icon, titleKey, toastId, headingKey, muteSound = false, bounty = false }) {
+export function notify(player, { icon, titleKey, toastId, headingKey, muteSound = false, bounty = false/*@edit*/, title/*@end*/ }) {
   if (!player?.isValid || !titleKey) return false;
   const entry = {
     icon: icon || TOAST_DEFAULT_ICON,
     titleKey,
-    headingKey, muteSound,
+    headingKey, muteSound,/*@edit*/ title,/*@end*/
     toastId: typeof toastId === "string" && toastId.length ? toastId : "q0001",
   };
   const adapter = resolveToastAdapter();
@@ -534,6 +541,13 @@ function deliverQuestToast(player, campaign, quest) {
   map[key] = now;
   const icon = (typeof toastIcons !== "undefined" && toastIcons?.[key]) || TOAST_DEFAULT_ICON;
   const toastId = (typeof toastIds !== "undefined" && toastIds?.[key]) || "q0001";
+// @edit-begin
+  // "e" instead of "q": the name comes with the message.
+  if (quest.edited?.title && !quest.toast?.nameKey) {
+    return notify(player, { icon, titleKey: quest.titleKey, headingKey: quest.toast?.headingKey, toastId: "e" + toastId.slice(1), title: [...quest.titleKey].slice(0, 40).join(""),
+      muteSound: !!(campaign.sounds?.questComplete || quest.completionSound) });
+  }
+// @edit-end
   return notify(player, { icon, titleKey: quest.toast?.nameKey ?? quest.titleKey, headingKey: quest.toast?.headingKey, toastId, muteSound: !!(campaign.sounds?.questComplete || quest.completionSound) });
 }
 

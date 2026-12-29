@@ -67,8 +67,9 @@ function setup({ level = 1, bag = [] as string[], conditions = [{ id: "g", type:
   const dependencies = { world, system, campaigns, ...store, ...edits, BlockTypes: types(ids.block), ItemTypes: types(ids.item), EntityTypes: types(ids.entity),
     CommandPermissionLevel: { GameDirectors: 1 }, CustomCommandStatus: { Success: "ok", Failure: "no" }, invalidateQuestBook: vi.fn(), inspect: vi.fn(), settleEdited: vi.fn() };
   const { ui } = loadRuntime<Any>("ui/session.js", ["ui"], {});
+  const text = loadRuntime<Any>("edit/text.js", ["KINDS", "TYPES", "join", "nameOf", "say", "sentence"], { ...dependencies, ui, layouts: {} });
   const main = loadRuntime<Any>("edit/index.js", ["mayEdit", "restoreQuest", "saveEdit"], dependencies);
-  const window = loadRuntime<Any>("edit/window.js", ["openEditor", "isEditing", "registerEditCommand"], { ...dependencies, ...main, ui, CustomForm: Form, layouts: {},
+  const window = loadRuntime<Any>("edit/window.js", ["openEditor", "isEditing", "registerEditCommand"], { ...dependencies, ...main, ...text, ui, CustomForm: Form,
     ObservableBoolean: Observable, ObservableNumber: Observable, ObservableString: Observable, ObservableUIRawMessage: Observable,
     questTexts: { en_US: { book: { a: ["Hunt", "one\ntwo"] } }, zh_CN: { book: { a: ["打猎", ""] } } },
     searchNames: { item: { iron_ingot: "iron ingot\n铁锭", raw_iron: "raw iron\n粗铁", stone: "stone\n石头" }, entity: { llama: "llama\n羊驼" } },
