@@ -29,7 +29,7 @@ function project() {
 function play({ config, lang, id }: ReturnType<typeof project>, changes: Record<string, (draft: Any) => void>, locale = "zh_CN", saved = new Map<string, string>()) {
   const world = { getDynamicProperty: (key: string) => saved.get(key), setDynamicProperty: (key: string, value?: string) => { if (value === undefined) saved.delete(key); else saved.set(key, value); } };
   const { campaigns, indexCampaignEvents } = loadRuntime<Any>("config/index.js", ["campaigns", "indexCampaignEvents"], { config: structuredClone(config) });
-  const store = loadRuntime<Any>("edit/store.js", ["storeDraft", "draftOf", "editVersion", "loadEdits"], { world, campaigns, indexCampaignEvents, bookPrint: "x",
+  const store = loadRuntime<Any>("edit/store.js", ["storeDraft", "draftOf", "editVersion", "loadEdits"], { questTexts: Object.fromEntries(Object.entries(lang).map(([locale, table]) => [locale, { [id]: Object.fromEntries(config.campaigns[0].quests.map(quest => [quest.id, [table[quest.titleKey], table[quest.descriptionKey]]])) }])), world, campaigns, indexCampaignEvents, bookPrint: "x",
     questPrints: { [id]: Object.fromEntries(config.campaigns[0].quests.map(quest => [quest.id, questPrint(quest, lang)])) }, chapterUnlocked: () => true });
   store.loadEdits();
   const campaign = campaigns.get(id);
@@ -38,7 +38,7 @@ function play({ config, lang, id }: ReturnType<typeof project>, changes: Record<
     change(draft);
     expect(store.storeDraft(campaign, quest, draft, store.editVersion(quest), () => true, locale)).toEqual([]);
   }
-  return { saved, quest: (questId: string) => campaign.questsById.get(questId), edits: parseEdits(saved).edits };
+  return { saved: new Map(saved), quest: (questId: string) => campaign.questsById.get(questId), edits: parseEdits(saved).edits };
 }
 const check = (config: QuestConfig, lang: LangPack) => validate(config, context({ lang }));
 const compare = ({ config, lang }: { config: QuestConfig; lang: LangPack }, edits: GameEdit[]) => compareEdits(config, lang, edits, linkQuests, check);
@@ -51,7 +51,7 @@ it("starts from a project without errors", () => {
 });
 
 it("makes the quest of the project the one of the game", () => {
-  const { edits, quest } = play(game, {
+  const { edits, quest, saved } = play(game, {
     a: draft => { Object.assign(draft, { title: "5 things", about: "one\ntwo", optional: true, repeatable: { cooldownSec: 60 }, autoClaim: true }); draft.conditions[0].count = 9; draft.conditions.push({ type: "collect", itemId: "minecraft:dirt", count: 4 }); },
     b: draft => { draft.conditions[0].entityId = "minecraft:cow"; draft.rewards = [{ type: "xp", unit: "levels", amount: 2 }]; },
   });
@@ -65,6 +65,10 @@ it("makes the quest of the project the one of the game", () => {
   expect(findQuest(next.config, game.id, "a")).toMatchObject({ optional: true, repeatable: { cooldownSec: 60 }, autoClaim: true, x: 40, titleKey: "tzgq.campaign.trail.a" });
   expect(next.lang.zh_CN).toMatchObject({ "tzgq.campaign.trail.a": "5 things", "tzgq.campaign.trail.a_desc": "one\ntwo", "tzgq.campaign.trail.b": "\u4efb\u52a1 b" });
   expect(next.lang.en_US).toEqual(game.lang.en_US);
+  // The game with the merged pack agrees: only its notes about the rewards are left.
+  const again = play({ ...game, ...next }, {}, "zh_CN", saved);
+  expect(again.edits).toEqual([]);
+  expect(again.quest("a")).not.toHaveProperty("edited");
   // The same world once more: nothing is left to do.
   expect(compare(next, edits)).toMatchObject({ rows: [], same: 2 });
 });

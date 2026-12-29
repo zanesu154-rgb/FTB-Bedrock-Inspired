@@ -1,10 +1,12 @@
 import { world } from "@minecraft/server";
 import { campaigns, indexCampaignEvents } from "../config/index.js";
-import { bookPrint, questPrints } from "../generated/edit.js";
+import { bookPrint, questPrints, questTexts } from "../generated/edit.js";
 import { chapterUnlocked } from "../progress/store.js";
 
 // Changes made to quests in the game, kept in the world. docs/spec/ingame-editor.md
 const PREFIX = "tzgq:e1:";
+/** The export whose changes an administrator decided about. */
+const DECIDED = "tzgq:eb";
 const MAX_BYTES = 8192;
 export const MAX_ENTRIES = 12;
 const MAX_TITLE = 240;
@@ -37,14 +39,20 @@ const keyOf = (campaign, quest) => `${PREFIX}${campaign.id}:${quest.id}`;
 const originals = new WeakMap();
 const patches = new WeakMap();
 const versions = new WeakMap();
+/** Rewards that came from the game, also when a newer pack has them: nobody who took everything gets them later. */
+const added = new WeakMap();
 
 /** The quest as the pack has it. */
 export const originalOf = quest => originals.get(quest) ?? quest;
 /** Goes up with every change, so an editor can see that somebody else was faster. */
 export const editVersion = quest => versions.get(quest) ?? 0;
 export const editOf = quest => patches.get(quest);
-/** Whether a stored change was made on another export of the pack. */
-export const fromOtherBuild = quest => patches.has(quest) && patches.get(quest).build !== bookPrint;
+/** How many quests were changed on another export of the pack, until somebody decides about them. */
+export function oldChanges() {
+  if (world.getDynamicProperty(DECIDED) === bookPrint) return 0;
+  return [...campaigns.values()].reduce((sum, campaign) => sum + campaign.quests.filter(quest => patches.has(quest) && patches.get(quest).build !== bookPrint).length, 0);
+}
+export const keepOldChanges = () => world.setDynamicProperty(DECIDED, bookPrint);
 
 const settings = quest => ({
   deps: [...quest.deps], depMode: quest.depMode ?? "all", depCount: quest.depMode === "count" ? quest.depCount : undefined,
@@ -93,7 +101,12 @@ function applyTo(quest, patch) {
   // The book drops a text that begins with a digit.
   quest.titleKey = patch?.title?.replace(/^(?=\d)/, " ") ?? base.titleKey;
   quest.descriptionKey = patch?.about ?? base.descriptionKey;
-  if (patch) quest.edited = { title: patch.title !== undefined, rewards: base.rewards.map(reward => reward.id), gone: base.deps.filter(id => !quest.deps.includes(id)) };
+  const known = added.get(quest);
+  const rewards = base.rewards.map(reward => reward.id).filter(id => !known?.includes(id));
+  // Progress made before a change is still read by its rules once a newer pack contains it.
+  if (!patch && known) quest.settled = { rewards };
+  else delete quest.settled;
+  if (patch) quest.edited = { title: patch.title !== undefined, rewards, gone: base.deps.filter(id => !quest.deps.includes(id)) };
   else delete quest.edited;
 }
 
@@ -137,6 +150,7 @@ function use(quest, patch) {
   if (!originals.has(quest)) originals.set(quest, copy(quest));
   if (patch) patches.set(quest, patch);
   else patches.delete(quest);
+  if (patch?.added) added.set(quest, patch.added);
   applyTo(quest, patch);
 }
 
@@ -146,8 +160,34 @@ const listOf = value => value === undefined || Array.isArray(value) && value.eve
 function readPatch(raw) {
   const patch = JSON.parse(raw);
   if (!object(patch) || patch.v !== 1 || !listOf(patch.conditions) || !listOf(patch.rewards) ||
-    patch.deps !== undefined && !Array.isArray(patch.deps)) throw Error("unknown content");
+    patch.deps !== undefined && !Array.isArray(patch.deps) || patch.added !== undefined && !Array.isArray(patch.added)) throw Error("unknown content");
   return patch;
+}
+
+/** What the pack says in a language. Mirrors textLocale of src/store/gameEdits.ts. */
+function packText(campaign, quest, locale, index) {
+  const code = questTexts[locale] ? locale : Object.keys(questTexts).find(other => other.slice(0, 2) === locale?.slice(0, 2)) ?? "en_US";
+  return questTexts[code]?.[campaign.id]?.[quest.id]?.[index];
+}
+
+/** Whether the pack already contains a change, because it was brought to the web editor and exported again. */
+function inPack(campaign, quest, patch) {
+  const base = originals.get(quest);
+  const settled = value => { const all = settings(value); return { ...all, deps: all.deps.sort() }; };
+  return ["title", "about"].every((field, index) => patch[field] === undefined || patch[field] === packText(campaign, quest, patch[field + "In"], index)) &&
+    same(quest.conditions, base.conditions) && same(quest.rewards, base.rewards) && same(settled(quest), settled(base));
+}
+
+const CONTENT = ["title", "about", ...SIMPLE, ...PLAIN];
+const hasContent = patch => CONTENT.some(field => Object.hasOwn(patch, field));
+
+/** The pack counts again. A note about the rewards from the game stays. */
+function settle(campaign, quest, known = []) {
+  if (!originals.has(quest)) originals.set(quest, copy(quest));
+  added.set(quest, known);
+  const note = JSON.stringify({ v: 1, added: known });
+  if (world.getDynamicProperty(keyOf(campaign, quest)) !== note) world.setDynamicProperty(keyOf(campaign, quest), note);
+  use(quest, undefined);
 }
 
 /** Puts the changes of this world into the quests. Runs once, before any player joins. */
@@ -166,7 +206,11 @@ export function loadEdits() {
           if (patch.depMode === "count") patch.depCount = Math.min(patch.depCount, patch.deps.length);
           if (patch.depCount === 0) Object.assign(patch, { depMode: "all", depCount: undefined });
         }
-        use(quest, patch);
+        if (hasContent(patch)) use(quest, patch);
+        if (!hasContent(patch) || inPack(campaign, quest, patch)) {
+          settle(campaign, quest, patch.added);
+          continue;
+        }
         changed = true;
         count++;
       } catch (error) {
@@ -252,13 +296,14 @@ function toPatch(campaign, quest, draft, locale) {
   if (!untouched(conditions, base.conditions)) patch.conditions = withGone(conditions, base.conditions);
   const rewards = storedRewards(quest, draft.rewards);
   if (!untouched(rewards, base.rewards)) patch.rewards = withGone(rewards, base.rewards);
+  const fresh = [...new Set([...added.get(quest) ?? [], ...rewards.map(reward => reward.id).filter(id => !base.rewards.some(own => own.id === id))])];
   const was = settings(base), now = settings({ ...draft, optional: !!draft.optional, autoClaim: !!draft.autoClaim });
   // The three belong together: how many of which quests.
   if (!same([was.deps, was.depMode, was.depCount], [now.deps, now.depMode, now.depCount])) {
     Object.assign(patch, { deps: now.deps, depMode: now.depMode, ...(now.depMode === "count" ? { depCount: now.depCount } : {}) });
   }
   for (const field of ["optional", "repeatable", "autoClaim"]) if (!same(was[field], now[field])) patch[field] = now[field];
-  return Object.keys(patch).length > fixed ? patch : undefined;
+  return Object.keys(patch).length > fixed ? { ...patch, ...(fresh.length ? { added: fresh } : {}) } : undefined;
 }
 
 /* ---- checks ---- */
@@ -339,8 +384,14 @@ export function draftProblems(campaign, quest, draft, known) {
 }
 
 function store(campaign, quest, patch) {
-  world.setDynamicProperty(keyOf(campaign, quest), patch && JSON.stringify(patch));
-  use(quest, patch);
+  // Rewards of the pack that once came from the game are still remembered.
+  const known = !patch && added.get(quest)?.filter(id => originalOf(quest).rewards.some(own => own.id === id));
+  if (known?.length) settle(campaign, quest, known);
+  else {
+    if (!patch) added.delete(quest);
+    world.setDynamicProperty(keyOf(campaign, quest), patch && JSON.stringify(patch));
+    use(quest, patch);
+  }
   versions.set(quest, editVersion(quest) + 1);
   reindex(campaign);
 }
@@ -359,4 +410,23 @@ export function storeDraft(campaign, quest, draft, version, known, locale) {
 /** Back to what the pack says. */
 export function dropEdit(campaign, quest) {
   if (patches.has(quest)) store(campaign, quest, undefined);
+}
+
+/** Removes every change of this world, for a new pack that contains what was worth keeping. Returns the changed campaigns. */
+export function takeNewPack() {
+  const known = new Set(), changed = [];
+  for (const campaign of campaigns.values()) {
+    const quests = campaign.quests.filter(quest => patches.has(quest));
+    for (const quest of campaign.quests) known.add(keyOf(campaign, quest));
+    if (!quests.length) continue;
+    for (const quest of quests) {
+      settle(campaign, quest, patches.get(quest).added);
+      versions.set(quest, editVersion(quest) + 1);
+    }
+    reindex(campaign);
+    changed.push(campaign);
+  }
+  for (const id of world.getDynamicPropertyIds()) if (id.startsWith(PREFIX) && !known.has(id)) world.setDynamicProperty(id, undefined);
+  keepOldChanges();
+  return changed;
 }

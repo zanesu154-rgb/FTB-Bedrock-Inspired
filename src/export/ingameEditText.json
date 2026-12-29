@@ -97,7 +97,12 @@
     "tzgq.ui.edit_code_all": "带全部改动",
     "tzgq.ui.edit_code_no_fresh": "没有新的改动",
     "tzgq.ui.edit_code_next": "下一张",
-    "tzgq.ui.edit_code_prev": "上一张"
+    "tzgq.ui.edit_code_prev": "上一张",
+    "tzgq.ui.edit_pack_ask": "任务包更新过。这个世界里有 %1 个任务的改动，是在旧的任务包上做的。",
+    "tzgq.ui.edit_pack_keep": "保留游戏里的改动",
+    "tzgq.ui.edit_pack_new": "全部用新包的内容",
+    "tzgq.ui.edit_pack_sure": "再点一次，删除这个世界里的所有改动",
+    "tzgq.ui.edit_pack_hint": "改动已经带回网页、合并并重新导出的，选新包的内容。还没带回的，先保留。"
   },
   "en_US": {
     "tzgq.ui.edit": "Edit",
@@ -197,7 +202,12 @@
     "tzgq.ui.edit_code_all": "All changes",
     "tzgq.ui.edit_code_no_fresh": "No new changes",
     "tzgq.ui.edit_code_next": "Next code",
-    "tzgq.ui.edit_code_prev": "Previous code"
+    "tzgq.ui.edit_code_prev": "Previous code",
+    "tzgq.ui.edit_pack_ask": "The quest pack was updated. In this world, %1 quests were changed on the older pack.",
+    "tzgq.ui.edit_pack_keep": "Keep the changes made in the game",
+    "tzgq.ui.edit_pack_new": "Use the new pack for everything",
+    "tzgq.ui.edit_pack_sure": "Press again to delete all changes in this world",
+    "tzgq.ui.edit_pack_hint": "If you already merged the changes on the website and exported again, use the new pack. If not, keep them for now."
   },
   "ja_JP": {
     "tzgq.ui.edit": "編集",
@@ -297,7 +307,12 @@
     "tzgq.ui.edit_code_all": "すべての変更",
     "tzgq.ui.edit_code_no_fresh": "新しい変更なし",
     "tzgq.ui.edit_code_next": "次のコード",
-    "tzgq.ui.edit_code_prev": "前のコード"
+    "tzgq.ui.edit_code_prev": "前のコード",
+    "tzgq.ui.edit_pack_ask": "クエストパックが更新されました。このワールドには、古いパックで行った変更が %1 個のクエストにあります。",
+    "tzgq.ui.edit_pack_keep": "ゲーム内の変更を残す",
+    "tzgq.ui.edit_pack_new": "すべて新しいパックの内容にする",
+    "tzgq.ui.edit_pack_sure": "もう一度押すと、このワールドの変更をすべて削除します",
+    "tzgq.ui.edit_pack_hint": "変更をサイトで反映して書き出し直した場合は、新しいパックを選んでください。まだの場合は、ひとまず残してください。"
   },
   "ko_KR": {
     "tzgq.ui.edit": "편집",
@@ -397,7 +412,12 @@
     "tzgq.ui.edit_code_all": "모든 변경",
     "tzgq.ui.edit_code_no_fresh": "새 변경 없음",
     "tzgq.ui.edit_code_next": "다음 코드",
-    "tzgq.ui.edit_code_prev": "이전 코드"
+    "tzgq.ui.edit_code_prev": "이전 코드",
+    "tzgq.ui.edit_pack_ask": "퀘스트 팩이 업데이트되었습니다. 이 월드에는 이전 팩에서 변경한 퀘스트가 %1개 있습니다.",
+    "tzgq.ui.edit_pack_keep": "게임에서 한 변경 유지",
+    "tzgq.ui.edit_pack_new": "모두 새 팩의 내용 사용",
+    "tzgq.ui.edit_pack_sure": "한 번 더 누르면 이 월드의 모든 변경을 삭제합니다",
+    "tzgq.ui.edit_pack_hint": "변경을 웹사이트에서 병합하고 다시 내보냈다면 새 팩을 사용하세요. 아직이라면 일단 유지하세요."
   },
   "vi_VN": {
     "tzgq.ui.edit": "Sửa",
@@ -497,7 +517,12 @@
     "tzgq.ui.edit_code_all": "Mọi thay đổi",
     "tzgq.ui.edit_code_no_fresh": "Không có gì mới",
     "tzgq.ui.edit_code_next": "Mã sau",
-    "tzgq.ui.edit_code_prev": "Mã trước"
+    "tzgq.ui.edit_code_prev": "Mã trước",
+    "tzgq.ui.edit_pack_ask": "Gói nhiệm vụ đã được cập nhật. Trong thế giới này có %1 nhiệm vụ được sửa trên gói cũ.",
+    "tzgq.ui.edit_pack_keep": "Giữ thay đổi trong trò chơi",
+    "tzgq.ui.edit_pack_new": "Dùng gói mới cho tất cả",
+    "tzgq.ui.edit_pack_sure": "Nhấn lần nữa để xóa mọi thay đổi trong thế giới này",
+    "tzgq.ui.edit_pack_hint": "Nếu bạn đã gộp thay đổi trên trang web và xuất lại, hãy dùng gói mới. Nếu chưa, hãy giữ lại đã."
   },
   "ru_RU": {
     "tzgq.ui.edit": "Изменить",
@@ -597,7 +622,12 @@
     "tzgq.ui.edit_code_all": "Все изменения",
     "tzgq.ui.edit_code_no_fresh": "Новых нет",
     "tzgq.ui.edit_code_next": "След. код",
-    "tzgq.ui.edit_code_prev": "Пред. код"
+    "tzgq.ui.edit_code_prev": "Пред. код",
+    "tzgq.ui.edit_pack_ask": "Набор заданий обновлён. Заданий, изменённых в этом мире на старом наборе: %1.",
+    "tzgq.ui.edit_pack_keep": "Оставить изменения из игры",
+    "tzgq.ui.edit_pack_new": "Взять всё из нового набора",
+    "tzgq.ui.edit_pack_sure": "Нажмите ещё раз, чтобы удалить все изменения в этом мире",
+    "tzgq.ui.edit_pack_hint": "Если вы уже перенесли изменения на сайт и экспортировали набор заново, выберите новый набор. Если нет, пока оставьте их."
   },
   "fr_FR": {
     "tzgq.ui.edit": "Modifier",
@@ -697,7 +727,12 @@
     "tzgq.ui.edit_code_all": "Toutes",
     "tzgq.ui.edit_code_no_fresh": "Rien de nouveau",
     "tzgq.ui.edit_code_next": "Code suivant",
-    "tzgq.ui.edit_code_prev": "Précédent"
+    "tzgq.ui.edit_code_prev": "Précédent",
+    "tzgq.ui.edit_pack_ask": "Le pack de quêtes a été mis à jour. Dans ce monde, %1 quêtes ont été modifiées avec l'ancien pack.",
+    "tzgq.ui.edit_pack_keep": "Garder les modifications du jeu",
+    "tzgq.ui.edit_pack_new": "Utiliser le nouveau pack partout",
+    "tzgq.ui.edit_pack_sure": "Appuyez encore pour supprimer toutes les modifications de ce monde",
+    "tzgq.ui.edit_pack_hint": "Si vous avez déjà fusionné les modifications sur le site et exporté à nouveau, utilisez le nouveau pack. Sinon, gardez-les pour l'instant."
   },
   "pt_BR": {
     "tzgq.ui.edit": "Editar",
@@ -797,6 +832,11 @@
     "tzgq.ui.edit_code_all": "Todas",
     "tzgq.ui.edit_code_no_fresh": "Nada de novo",
     "tzgq.ui.edit_code_next": "Próximo código",
-    "tzgq.ui.edit_code_prev": "Anterior"
+    "tzgq.ui.edit_code_prev": "Anterior",
+    "tzgq.ui.edit_pack_ask": "O pacote de missões foi atualizado. Neste mundo, %1 missões foram alteradas no pacote antigo.",
+    "tzgq.ui.edit_pack_keep": "Manter as alterações do jogo",
+    "tzgq.ui.edit_pack_new": "Usar o novo pacote em tudo",
+    "tzgq.ui.edit_pack_sure": "Pressione de novo para excluir todas as alterações deste mundo",
+    "tzgq.ui.edit_pack_hint": "Se você já mesclou as alterações no site e exportou de novo, use o novo pacote. Se não, mantenha-as por enquanto."
   }
 }

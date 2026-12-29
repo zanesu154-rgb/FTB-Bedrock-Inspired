@@ -279,6 +279,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
     if (detailSlots <= DETAIL_SLOTS || slots - (detailSlots - DETAIL_SLOTS) > CONTAINER_SLOTS) return "";
     const related = config.campaigns.some(campaign => campaign.quests.some(quest => quest.related)) ? RELATED_SLOTS : 0;
     const wide = detailSlots - DETAIL_SLOTS - related;
+    if (config.ingameEditing) return message(site, "validation.editing.slots", { slots: wide });
     return (wide ? message(site, "validation.wideDetailSlots", { slots: wide }) : "") + (related ? message(site, "validation.related.slots", { slots: related }) : "");
   };
   // A manually forced zoom can crop a valid project; report that in the simulator.

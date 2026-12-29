@@ -5,10 +5,10 @@ type Any = Record<string, any>;
 const kill = (count = 3, entityId = "minecraft:zombie") => ({ id: "c", type: "kill", entityId, count });
 const bread = { id: "r", type: "item", itemId: "minecraft:bread", count: 1 };
 
-function setup(quests: Any[], { chapters = [{ id: "ch", order: 1 }], shared = new Map<string, unknown>(), build = "b1", mode = "solo", campaign: extra = {} }: Any = {}): Any & { edit(admin: any, id: string, change: (draft: Any) => void): string[] } {
+function setup(quests: Any[], { chapters = [{ id: "ch", order: 1 }], shared = new Map<string, unknown>(), build = "b1", mode = "solo", campaign: extra = {}, texts = {} }: Any = {}): Any & { edit(admin: any, id: string, change: (draft: Any) => void): string[] } {
   const players: any[] = [];
   const property = (map: Map<string, unknown>) => ({
-    getDynamicProperty: (key: string) => map.get(key),
+    getDynamicProperty: (key: string) => map.get(key), getDynamicPropertyIds: () => [...map.keys()],
     setDynamicProperty: (key: string, value?: unknown) => { if (value === undefined) map.delete(key); else map.set(key, value); },
   });
   let loaded = () => {};
@@ -22,11 +22,11 @@ function setup(quests: Any[], { chapters = [{ id: "ch", order: 1 }], shared = ne
   const conditions = loadRuntime<Any>("conditions/index.js", ["creditEvent", "inspect", "submit", "settleEdited"], {
     world, ...store, playQuestSound: vi.fn(), autoClaim: (_p: unknown, _c: unknown, _s: unknown, quest: Any) => { if (quest.autoClaim) claimed.push(quest.id); },
     enqueueQuestToast: (_p: unknown, _c: unknown, quest: Any) => { toasts.push(quest.id); return true; } });
-  const edits = loadRuntime<Any>("edit/store.js", ["storeDraft", "draftOf", "draftProblems", "dropEdit", "loadEdits", "editVersion", "editOf", "fromOtherBuild", "goalEditing"],
-    { world, campaigns, indexCampaignEvents, bookPrint: build, questPrints: { book: { a: "p1" } }, ...store });
+  const edits = loadRuntime<Any>("edit/store.js", ["storeDraft", "draftOf", "draftProblems", "dropEdit", "loadEdits", "editVersion", "editOf", "oldChanges", "keepOldChanges", "takeNewPack", "goalEditing"],
+    { world, campaigns, indexCampaignEvents, bookPrint: build, questPrints: { book: { a: "p1" } }, questTexts: { en_US: { book: texts } }, ...store });
   const types = { get: (id: string) => id.startsWith("minecraft:") ? {} : undefined };
   const closed = vi.fn();
-  const api = loadRuntime<Any>("edit/index.js", ["saveEdit", "restoreQuest", "settlePlayer", "mayEdit"], { world, campaigns, ...store, ...conditions, ...edits,
+  const api = loadRuntime<Any>("edit/index.js", ["saveEdit", "restoreQuest", "useNewPack", "settlePlayer", "mayEdit"], { world, campaigns, ...store, ...conditions, ...edits,
     BlockTypes: types, ItemTypes: types, EntityTypes: types, CommandPermissionLevel: { GameDirectors: 1 }, invalidateQuestBook: closed });
   loaded();
   const campaign = campaigns.get("book");
@@ -93,7 +93,7 @@ describe("what is stored", () => {
     expect(first.edit(admin, "a", draft => { draft.conditions[1].y = 9; })).toEqual(["goal_kind"]);
     expect(first.edit(admin, "a", draft => { draft.conditions[0].count = 1; draft.conditions.push({ type: "checkmark" }); })).toEqual([]);
     const later = setup([{ id: "a", conditions: [complex, { id: "h", type: "reach_height", y: 70, direction: "above" }] }], { shared: first.shared, build: "b2" });
-    expect(later.fromOtherBuild(later.quest("a"))).toBe(true);
+    expect(later.oldChanges()).toBe(1);
     expect(later.quest("a").conditions).toMatchObject([{ id: "c", count: 1, when: { time: "night" } }, { id: "h", y: 70 }, { type: "checkmark" }]);
     // Quests and goals a newer pack no longer has.
     const smaller = setup([{ id: "a", conditions: [kill(7)].map(goal => ({ ...goal, id: "x" })) }], { shared: new Map([["tzgq:e1:book:a", JSON.stringify({ v: 1, build: "b1", conditions: [{ id: "c" }], rewards: [{ id: "gone" }], deps: ["old"], depMode: "count", depCount: 1 })]]) });
@@ -239,5 +239,62 @@ describe("progress", () => {
     game.edit(admin, "a", draft => { draft.title = "x"; });
     expect(game.closed.mock.calls.flat()).toEqual(["op", "p"]);
     expect(game.store.progressRevision(scope)).toBeGreaterThan(before);
+  });
+});
+
+describe("after an update of the pack", () => {
+  const gift = { type: "xp", unit: "levels", amount: 2 };
+
+  it("forgets changes that the new pack contains, and gives nobody a reward twice", () => {
+    const first = setup([{ id: "a" }, { id: "b" }], { mode: "team" }), admin = first.join("op", 1);
+    first.edit(admin, "a", draft => { draft.title = "Hunt"; draft.conditions[0].count = 2; draft.rewards.push(gift); });
+    first.edit(admin, "b", draft => { draft.optional = true; });
+    const { conditions, rewards } = structuredClone(first.quest("a"));
+    // The web editor merged one of the two.
+    const later = setup([{ id: "a", conditions, rewards }, { id: "b" }], { shared: first.shared, build: "b2", texts: { a: ["Hunt", ""] } });
+    expect(later.editOf(later.quest("a"))).toBeUndefined();
+    expect(later.quest("a")).not.toHaveProperty("edited");
+    expect(later.quest("b").optional).toBe(true);
+    expect(later.oldChanges()).toBe(1);
+    const added = rewards[1].id;
+    expect(raw(later, "a")).toEqual({ v: 1, added: [added] });
+    // One had taken everything long ago, one still has everything to take, one had enough for the lower count.
+    const solo = setup([{ id: "a", conditions, rewards }], { shared: later.shared, build: "b2", texts: { a: ["Hunt", ""] } });
+    const saved = (value: Any) => new Map<string, unknown>([[solo.store.key("solo", "book", "a"), JSON.stringify({ version: 1, revision: 1, complete: false, conditions: {}, rewards: {}, ...value })]]);
+    const done = solo.join("done", 0, saved({ complete: true, conditions: { c: { count: 3, done: true } }, rewards: { r: { state: "claimed" } } }));
+    expect(solo.record(done, "a").rewards[added]).toEqual({ state: "claimed" });
+    const open = solo.join("open", 0, saved({ complete: true, conditions: { c: { count: 3, done: true } } }));
+    expect(solo.record(open, "a").rewards).toEqual({});
+    const half = solo.join("half", 0, saved({ conditions: { c: { count: 2, done: false } } }));
+    expect(solo.record(half, "a").complete).toBe(true);
+    // Another change of the quest keeps the note, and so does taking it back.
+    const op = solo.join("op2", 1);
+    solo.edit(op, "a", draft => { draft.optional = true; });
+    expect(raw(solo, "a")).toMatchObject({ optional: true, added: [added] });
+    solo.restoreQuest(op, solo.campaign, solo.quest("a"));
+    expect(raw(solo, "a")).toEqual({ v: 1, added: [added] });
+  });
+
+  it("asks once, and either keeps everything or takes the new pack", () => {
+    const first = setup([{ id: "a" }, { id: "b" }]), admin = first.join("op", 1);
+    first.edit(admin, "a", draft => { draft.title = "Hunt"; });
+    first.edit(admin, "b", draft => { draft.deps = ["a"]; });
+    expect(first.oldChanges()).toBe(0);
+    const kept = setup([{ id: "a" }, { id: "b" }], { shared: new Map(first.shared), build: "b2" });
+    expect(kept.oldChanges()).toBe(2);
+    kept.keepOldChanges();
+    expect(kept.oldChanges()).toBe(0);
+    expect(kept.quest("a").titleKey).toBe("Hunt");
+    expect(setup([{ id: "a" }], { shared: kept.shared, build: "b3" }).oldChanges()).toBe(1);
+
+    const shared = new Map(first.shared).set("tzgq:e1:book:gone", '{"v":1,"title":"x"}').set("other", "x");
+    const taken = setup([{ id: "a" }, { id: "b" }], { shared, build: "b2" }), player = taken.join("p"), op = taken.join("op", 1);
+    expect(taken.useNewPack(player)).toEqual([{ code: "no_permission" }]);
+    expect(taken.useNewPack(op)).toEqual([]);
+    expect([taken.quest("a").titleKey, taken.quest("b").deps, taken.oldChanges()]).toEqual(["t.a", [], 0]);
+    expect(taken.closed).toHaveBeenCalledWith("p");
+    expect(taken.state(player, "b")).toBe("active");
+    expect([shared.has("tzgq:e1:book:gone"), shared.get("other")]).toEqual([false, "x"]);
+    expect(setup([{ id: "a" }, { id: "b" }], { shared, build: "b2" }).quest("a").titleKey).toBe("t.a");
   });
 });

@@ -3,7 +3,7 @@ import { campaigns } from "../config/index.js";
 import { inspect, settleEdited } from "../conditions/index.js";
 import { scopeFor, touchProgress } from "../progress/store.js";
 import { invalidateQuestBook } from "../ui/chest.js";
-import { dropEdit, loadEdits, storeDraft } from "./store.js";
+import { dropEdit, loadEdits, storeDraft, takeNewPack } from "./store.js";
 
 // Editing quests in the game. docs/spec/ingame-editor.md
 export function mayEdit(player) {
@@ -25,7 +25,7 @@ function known(kind, id) {
 /** Finishes what a change made easy enough. Progress of players who are away is settled when they join. */
 export function settlePlayer(player, only) {
   for (const campaign of campaigns.values()) {
-    if (only && campaign !== only || !only && !campaign.quests.some(quest => quest.edited)) continue;
+    if (only && campaign !== only || !only && !campaign.quests.some(quest => quest.edited || quest.settled)) continue;
     try {
       const scope = scopeFor(player, campaign);
       if (!scope) continue;
@@ -68,6 +68,14 @@ export function restoreQuest(player, campaign, quest) {
   dropEdit(campaign, quest);
   console.log(`[TZGQ] ${player.name} restored ${campaign.id}/${quest.id}`);
   refresh(campaign);
+  return [];
+}
+
+/** The quests of a newer pack instead of everything that was changed in this world. */
+export function useNewPack(player) {
+  if (!mayEdit(player)) return [{ code: "no_permission" }];
+  for (const campaign of takeNewPack()) refresh(campaign);
+  console.log(`[TZGQ] ${player.name} removed the changes of this world`);
   return [];
 }
 

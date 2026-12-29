@@ -25,17 +25,21 @@ export async function prepare(
   copy: boolean,
 ) {
   const s = useEditor.getState();
+  // Editing in the game is for the author's own tests and needs a newer game.
+  const { ingameEditing: _editing, ...config } = s.config;
   const files: Files = {};
   const importedResources = copy ? s.importedResources : withoutIcons(s.importedResources);
   const used = usedImportedResources(withoutRecipes(bountyArtConfig(s.config)), importedResources, s.uploadedIconIds);
   const addons = addonLabels(requiredMainPacks(used.values()));
   if (type === "template" || backup) {
     const catalog = s.packCatalog;
-    const text = await s.backupProject(
+    const project = JSON.parse(await s.backupProject(
       copy
         ? catalog
         : { ...catalog, packs: catalog.packs.map((p) => ({ ...p, resources: withoutIcons(p.resources) })) },
-    );
+    ));
+    delete project.config?.ingameEditing;
+    const text = JSON.stringify(project);
     files.backup = new Blob([text], { type: "application/json" });
     if (files.backup.size > 10 * MiB) throw Error("limits");
   }
@@ -51,7 +55,7 @@ export async function prepare(
     for (const target of ["desktop", "phone"] as const) {
       if (target === "desktop" ? !pc : !mobile) continue;
       const result = await buildPack({
-        config: s.config,
+        config,
         lang: s.lang,
         edgeWidth: s.edgeWidth,
         siteLocale: s.siteLocale,

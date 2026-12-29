@@ -5,7 +5,7 @@ import { bountyBoardSchema, type QuestConfig } from "../../src/schema/quest";
 import { exportGate, validate } from "../../src/schema/validate";
 import { buildPack } from "../../src/export/mcaddon";
 import { newIdentity } from "../../src/store/progressMode";
-import { node, warningCodes, withLang } from "../helpers";
+import { node, warningCodes, withLang, errorCodes } from "../helpers";
 
 describe("page budget", () => {
   it("warns about density only above 64 nodes without making it an error", () => {
@@ -73,6 +73,13 @@ describe("page budget", () => {
     };
     expect(inspect(455 - MODAL_SLOTS)).toBeUndefined();
     expect(inspect(456 - MODAL_SLOTS)).toMatchObject({ severity: "error", message: expect.stringMatching(/501/) });
+  });
+
+  it("names editing in the game when only its slots are too many", () => {
+    const config = { ...wide(400), ingameEditing: true as const };
+    expect(validate(config, withLang(config)).find(issue => issue.code === "budget.slots")?.message).toContain("打开「游戏内编辑」多占了");
+    delete (config as { ingameEditing?: true }).ingameEditing;
+    expect(errorCodes(config, withLang(config))).not.toContain("budget.slots");
   });
 
   it("refuses to pack an over-limit page until the user confirms", async () => {

@@ -19,6 +19,7 @@ export type Patch = {
 };
 export type GameEdit = { campaignId: string; questId: string; patch: Patch };
 
+const CONTENT = ["title", "about", "conditions", "rewards", "deps", "depMode", "depCount", "optional", "repeatable", "autoClaim"];
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const list = (value: unknown) => value === undefined || Array.isArray(value) && value.every(item => object(item) && typeof item.id === "string");
 const optional = (value: unknown, type: string) => value === undefined || typeof value === type;
@@ -36,6 +37,8 @@ export function parseEdits(values: ReadonlyMap<string, string>) {
       ["title", "about", "base", "titleIn", "aboutIn", "depMode"].every(field => optional((patch as Record<string, unknown>)[field], "string")) &&
       (patch.deps === undefined || Array.isArray(patch.deps) && patch.deps.every(id => typeof id === "string")) &&
       optional(patch.depCount, "number") && (patch.repeatable === null || patch.repeatable === undefined || object(patch.repeatable));
+    // Only a note of the game about a change that the pack already has.
+    if (ok && !CONTENT.some(field => Object.hasOwn(patch as Patch, field))) continue;
     if (ok) edits.push({ campaignId, questId, patch: patch as Patch });
     else unreadable++;
   }
