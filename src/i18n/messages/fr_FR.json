@@ -2821,5 +2821,13 @@
   "ui.game.codesMissing": "Codes manquants : {list}. Vous pouvez les ajouter maintenant.",
   "ui.game.codeBroken": "Ces codes ne vont pas ensemble. Rouvrez les codes QR dans le jeu et refaites les captures.",
   "ui.game.otherCodes": "Ces modifications viennent de « {name} », et non du projet ouvert. Ouvrez d'abord ce projet, ou sélectionnez les captures sur l'appareil où il se trouve.",
-  "error.checkChestUi.noType": "{p0} n'a pas de type de contrôle, le jeu ne l'afficherait pas"
+  "error.checkChestUi.noType": "{p0} n'a pas de type de contrôle, le jeu ne l'afficherait pas",
+  "ui.game.option": "Modification dans le jeu",
+  "ui.game.optionHelp": "Les administrateurs peuvent modifier les quêtes dans le jeu, puis fusionner ces modifications sur le site. Nécessite la version 26.50 ou plus récente. Prévu pour vos propres tests : désactivez-le avant de publier le pack.",
+  "ui.game.how": "Comment ça marche",
+  "ui.game.how1": "Mettez à jour le pack de quêtes dans votre monde, ouvrez une quête et choisissez Modifier. La commande /tzgq:edit fonctionne aussi.",
+  "ui.game.how2": "Choisissez Enregistrer une fois terminé. Les joueurs voient aussitôt la modification.",
+  "ui.game.how3": "Pour rapporter les modifications, choisissez Retour à l'éditeur dans la fenêtre. Exportez le monde sur ordinateur, ou faites des captures des codes QR sur téléphone.",
+  "ui.game.how4": "Dans le menu principal du site, choisissez Importer les modifications du jeu, sélectionnez le fichier du monde ou les captures, fusionnez, puis exportez à nouveau.",
+  "validation.editing.slots": ". La modification dans le jeu occupe {slots} emplacements de plus. Vous pouvez la désactiver dans la fenêtre d'exportation"
 }

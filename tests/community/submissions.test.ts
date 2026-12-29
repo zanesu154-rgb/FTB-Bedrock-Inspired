@@ -102,6 +102,9 @@ it("prepares a backup-only template with stripped catalog artwork by default", a
       expect(Object.keys(files)).toEqual(["backup"]);
       expect((await files.backup!.text()).includes("data:image")).toBe(copy);
     }
+    // Editing in the game is only for the author.
+    useEditor.setState({ backupProject: async () => JSON.stringify({ config: { ingameEditing: true, schemaVersion: 2 } }) });
+    expect(JSON.parse(await (await prepare("template", true, true, false, false)).files.backup!.text())).toEqual({ config: { schemaVersion: 2 } });
   } finally {
     useEditor.setState(old);
   }

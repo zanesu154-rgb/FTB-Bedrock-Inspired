@@ -270,6 +270,7 @@ type EditorState = {
   /** `fresh`: a pack of its own, with new UUIDs, instead of the next version of the old one. */
   restoreProject: (text: string, fresh?: boolean) => Promise<void>;
   setEmbedBackup: (enabled: boolean) => void;
+  setIngameEditing: (enabled: boolean) => void;
   /** The backup that goes into an exported add-on (docs/spec/pack-backup.md §2). */
   /** Quests changed in the game, as one step (docs/spec/ingame-editor.md). */
   mergeGameEdits: (edits: readonly GameEdit[]) => void;
@@ -2037,6 +2038,13 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!id) throw Error(message(get().siteLocale, "ui.noProjectIsOpen"));
       const { project, view, blobs } = await projectSource(id, typeof catalogOrId === "object" ? catalogOrId : undefined);
       return encodeBackup(project, view, blobs);
+    },
+    setIngameEditing(enabled) {
+      const { config, lang } = get();
+      const next = { ...config };
+      if (enabled) next.ingameEditing = true;
+      else delete next.ingameEditing;
+      commit(next, lang);
     },
     setEmbedBackup(enabled) {
       const { config, lang } = get();

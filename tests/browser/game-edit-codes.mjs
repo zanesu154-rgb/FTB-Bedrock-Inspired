@@ -27,14 +27,9 @@ try {
   await quest.waitFor();
   const shot = async name => { if (process.env.BOARD_SHOTS) await page.screenshot({ path: `${process.env.BOARD_SHOTS}/game-codes-${name}.png` }); };
   const save = async action => { const [download] = await Promise.all([page.waitForEvent("download"), action()]); return readFile(await download.path()); };
-  const original = JSON.parse(await save(() => page.keyboard.press("Control+s")));
-  await page.keyboard.press("Control+o");
-  await dialog.locator('input[type="file"]').setInputFiles({ name: "project.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...original, config: { ...original.config, ingameEditing: true } })) });
-  await dialog.getByRole("button", { name: "导入", exact: true }).click();
-  await dialog.waitFor({ state: "detached" });
-  await quest.waitFor();
   await page.getByRole("button", { name: /^导出/ }).first().click();
   await dialog.getByText(/约 \d+ KB/).waitFor();
+  await dialog.getByRole("checkbox", { name: "游戏内编辑" }).check();
   const confirm = dialog.getByRole("checkbox", { name: /确认带警告导出/ });
   if (await confirm.count() && !await confirm.isChecked()) await confirm.check();
   const pack = unzipSync(new Uint8Array(await save(() => dialog.getByRole("button", { name: "下载", exact: true }).click())));

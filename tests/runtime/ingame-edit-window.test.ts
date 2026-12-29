@@ -44,11 +44,11 @@ const plain = (message: any): string => {
   return (english[key] ?? message.translate).replace(/%(\d)/g, (_all: string, index: string) => parts[Number(index) - 1]);
 };
 
-function setup({ level = 1, bag = [] as string[], conditions = [{ id: "g", type: "kill", entityId: "minecraft:zombie", count: 3 }] as Any[] } = {}): Any {
+function setup({ saved = {} as Record<string, string>, level = 1, bag = [] as string[], conditions = [{ id: "g", type: "kill", entityId: "minecraft:zombie", count: 3 }] as Any[] } = {}): Any {
   open.length = 0;
-  const shared = new Map<string, unknown>(), players: any[] = [], signals: Record<string, (event: any) => void> = {};
+  const shared = new Map<string, unknown>(Object.entries(saved)), players: any[] = [], signals: Record<string, (event: any) => void> = {};
   const group = () => new Proxy({}, { get: (_target, name: string) => ({ subscribe: (job: (event: any) => void) => { signals[name] = job; } }) }) as Any;
-  const property = (map: Map<string, unknown>) => ({ getDynamicProperty: (key: string) => map.get(key),
+  const property = (map: Map<string, unknown>) => ({ getDynamicProperty: (key: string) => map.get(key), getDynamicPropertyIds: () => [...map.keys()],
     setDynamicProperty: (key: string, value?: unknown) => { if (value === undefined) map.delete(key); else map.set(key, value); } });
   const world = { ...property(shared), getAllPlayers: () => players, afterEvents: group(), beforeEvents: group() };
   const waiting: { at: number; job: () => void; every?: number }[] = [];
@@ -60,15 +60,16 @@ function setup({ level = 1, bag = [] as string[], conditions = [{ id: "g", type:
     .map(quest => ({ chapterId: "ch", pageId: "p", deps: [], depMode: "all", titleKey: "t." + quest.id, rewards: [{ id: "r", type: "item", itemId: "minecraft:bread", count: 2 }], ...structuredClone(quest) }));
   const { campaigns, indexCampaignEvents } = loadRuntime<Any>("config/index.js", ["campaigns", "indexCampaignEvents"],
     { config: { schemaVersion: 2, campaigns: [{ id: "book", titleKey: "t", progressMode: "solo", chapters: [{ id: "ch", order: 1 }], quests }] } });
-  const edits = loadRuntime<Any>("edit/store.js", ["MAX_ABOUT", "MAX_ENTRIES", "byteLength", "storeDraft", "draftOf", "dropEdit", "loadEdits", "editVersion", "editOf", "goalEditing", "goalFields", "originalOf", "rewardEditing"],
-    { world, campaigns, indexCampaignEvents, bookPrint: "b", questPrints: { book: { a: "p1" } }, ...store });
+  const edits = loadRuntime<Any>("edit/store.js", ["MAX_ABOUT", "MAX_ENTRIES", "byteLength", "storeDraft", "draftOf", "dropEdit", "loadEdits", "editVersion", "editOf", "goalEditing", "goalFields", "keepOldChanges", "oldChanges", "takeNewPack", "originalOf", "rewardEditing"],
+    { world, campaigns, indexCampaignEvents, bookPrint: "b", questPrints: { book: { a: "p1" } }, questTexts: {}, ...store });
+  edits.loadEdits();
   const ids = { item: ["stone", "bread", "iron_ingot", "raw_iron", "iron_block"], block: ["stone", "iron_block"], entity: ["zombie", "llama", "player"] };
   const types = (list: string[]) => ({ getAll: () => list.map(id => ({ id: "minecraft:" + id })), get: (id: string) => list.includes(id.slice(10)) ? { id, localizationKey: "name " + id.slice(10) } : undefined });
   const dependencies = { world, system, campaigns, ...store, ...edits, BlockTypes: types(ids.block), ItemTypes: types(ids.item), EntityTypes: types(ids.entity),
     CommandPermissionLevel: { GameDirectors: 1 }, CustomCommandStatus: { Success: "ok", Failure: "no" }, invalidateQuestBook: vi.fn(), inspect: vi.fn(), settleEdited: vi.fn() };
   const { ui } = loadRuntime<Any>("ui/session.js", ["ui"], {}), aimCodes = vi.fn();
   const text = loadRuntime<Any>("edit/text.js", ["KINDS", "TYPES", "join", "nameOf", "say", "sentence"], { ...dependencies, ui, layouts: {} });
-  const main = loadRuntime<Any>("edit/index.js", ["mayEdit", "restoreQuest", "saveEdit"], dependencies);
+  const main = loadRuntime<Any>("edit/index.js", ["mayEdit", "restoreQuest", "saveEdit", "useNewPack"], dependencies);
   const window = loadRuntime<Any>("edit/window.js", ["openEditor", "isEditing", "registerEditCommand"], { ...dependencies, ...main, ...text, ui, aimCodes, CustomForm: Form,
     ObservableBoolean: Observable, ObservableNumber: Observable, ObservableString: Observable, ObservableUIRawMessage: Observable,
     questTexts: { en_US: { book: { a: ["Hunt", "one\ntwo"] } }, zh_CN: { book: { a: ["打猎", ""] } } },
@@ -271,6 +272,23 @@ describe("editing window", () => {
     game.press("Save");
     game.press("Save mine over it");
     expect(game.editOf(game.quest).title).toBe("Mine");
+  });
+
+  it("asks what counts after an update of the pack", async () => {
+    const old = JSON.stringify({ v: 1, build: "older", title: "Old change" });
+    const game = setup({ saved: { "tzgq:e1:book:a": old } });
+    game.start();
+    expect(game.text()).toContain("In this world, 1 quests were changed on the older pack.");
+    expect(game.rows()).toEqual(["Keep the changes made in the game", "Use the new pack for everything"]);
+    game.press("Keep the changes");
+    expect(game.value("text", "Name")).toBe("Old change");
+    const other = setup({ saved: { "tzgq:e1:book:a": old } });
+    other.start();
+    other.press("Use the new pack");
+    expect(other.shared.get("tzgq:e1:book:a")).toBe(old);
+    other.press("Press again");
+    expect(other.value("text", "Name")).toBe("Hunt");
+    expect(other.editOf(other.quest)).toBeUndefined();
   });
 
   it("sends the player to the QR codes in the book", async () => {

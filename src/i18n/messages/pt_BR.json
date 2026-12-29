@@ -2821,5 +2821,13 @@
   "ui.game.codesMissing": "Faltam os códigos: {list}. Você pode selecioná-los agora.",
   "ui.game.codeBroken": "Estes códigos não combinam entre si. Abra os códigos QR no jogo de novo e faça novas capturas.",
   "ui.game.otherCodes": "Estas alterações vêm de \"{name}\", não do projeto aberto agora. Abra esse projeto primeiro ou selecione as capturas no dispositivo que o tem.",
-  "error.checkChestUi.noType": "{p0} não tem tipo de controle, então o jogo não o mostraria"
+  "error.checkChestUi.noType": "{p0} não tem tipo de controle, então o jogo não o mostraria",
+  "ui.game.option": "Edição no jogo",
+  "ui.game.optionHelp": "Administradores podem alterar missões no jogo e depois mesclar as alterações no site. Requer a versão 26.50 ou mais recente. Serve para os seus testes: desative antes de publicar o pacote.",
+  "ui.game.how": "Como funciona",
+  "ui.game.how1": "Atualize o pacote de missões no seu mundo, abra uma missão e escolha Editar. O comando /tzgq:edit também funciona.",
+  "ui.game.how2": "Escolha Salvar ao terminar. Os jogadores veem a alteração na hora.",
+  "ui.game.how3": "Para levar as alterações de volta, escolha Levar ao editor na janela de edição. Exporte o mundo no computador ou capture os códigos QR no celular.",
+  "ui.game.how4": "No menu principal do site, escolha Importar alterações do jogo, selecione o arquivo do mundo ou as capturas, mescle o que quiser e exporte de novo.",
+  "validation.editing.slots": ". A edição no jogo usa {slots} espaços a mais. Você pode desativá-la na janela de exportação"
 }

@@ -2821,5 +2821,13 @@
   "ui.game.codesMissing": "Còn thiếu mã: {list}. Bạn có thể chọn tiếp.",
   "ui.game.codeBroken": "Các mã này không khớp nhau. Hãy mở lại mã QR trong trò chơi và chụp lại.",
   "ui.game.otherCodes": "Các thay đổi này thuộc \"{name}\", không phải dự án đang mở. Hãy mở dự án đó trước, hoặc chọn ảnh trên thiết bị có dự án.",
-  "error.checkChestUi.noType": "{p0} thiếu loại điều khiển nên trò chơi sẽ không hiển thị"
+  "error.checkChestUi.noType": "{p0} thiếu loại điều khiển nên trò chơi sẽ không hiển thị",
+  "ui.game.option": "Chỉnh sửa trong trò chơi",
+  "ui.game.optionHelp": "Quản trị viên có thể sửa nhiệm vụ ngay trong trò chơi rồi gộp lại trên trang web. Cần phiên bản 26.50 trở lên. Dùng để bạn tự thử nghiệm: hãy tắt trước khi phát hành gói.",
+  "ui.game.how": "Cách dùng",
+  "ui.game.how1": "Cập nhật gói nhiệm vụ trong thế giới, mở một nhiệm vụ và chọn Sửa. Cũng có thể dùng lệnh /tzgq:edit.",
+  "ui.game.how2": "Sửa xong thì chọn Lưu. Người chơi thấy thay đổi ngay.",
+  "ui.game.how3": "Để mang về trang web, chọn Mang về trình chỉnh sửa trong cửa sổ sửa. Trên máy tính, xuất thế giới. Trên điện thoại, chụp màn hình các mã QR.",
+  "ui.game.how4": "Trong menu chính của trang web, chọn Nhập thay đổi trong trò chơi, chọn tệp thế giới hoặc ảnh chụp, gộp rồi xuất lại.",
+  "validation.editing.slots": ". Chỉnh sửa trong trò chơi dùng thêm {slots} ô. Bạn có thể tắt trong cửa sổ xuất"
 }

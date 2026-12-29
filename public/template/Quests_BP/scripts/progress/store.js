@@ -78,14 +78,15 @@ const COUNTED = ["collect", "kill", "break_block", "place_block", "interact_enti
 
 /** Reads progress made before a quest was changed in the game. docs/spec/ingame-editor.md section 6 */
 function adaptRecord(quest, record) {
-  if (!quest.edited) return record;
+  const change = quest.edited ?? quest.settled;
+  if (!change) return record;
   if (record.complete) {
     // Finished stays finished, and somebody who has taken everything gets nothing more.
     for (const { id, count = 1 } of quest.conditions) {
       if (!Object.hasOwn(record.conditions, id) || !record.conditions[id].done) record.conditions[id] = { count, done: true };
     }
     const claimed = id => Object.hasOwn(record.rewards, id) && record.rewards[id].state === "claimed";
-    if (record.claimedAt !== undefined || quest.edited.rewards.length && quest.edited.rewards.every(claimed)) {
+    if (record.claimedAt !== undefined || change.rewards.length && change.rewards.every(claimed)) {
       for (const { id } of quest.rewards) if (!Object.hasOwn(record.rewards, id)) record.rewards[id] = { state: "claimed" };
     }
     return record;

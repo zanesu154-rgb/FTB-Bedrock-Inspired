@@ -14,7 +14,7 @@ function setup({ journal = false, quest: extra = {} as Any, locale = "en_US" } =
   const { campaigns, indexCampaignEvents } = loadRuntime<Any>("config/index.js", ["campaigns", "indexCampaignEvents"],
     { config: { schemaVersion: 2, campaigns: [{ id: "book", titleKey: "t", progressMode: "solo", chapters: [{ id: "ch", order: 1 }], quests: [quest, other] }] } });
   const store = loadRuntime<Any>("edit/store.js", ["storeDraft", "draftOf", "editVersion", "editOf", "originalOf", "byteLength", "goalEditing", "goalFields"],
-    { world, campaigns, indexCampaignEvents, bookPrint: "b", questPrints: { book: { a: "p1" } }, chapterUnlocked: () => true });
+    { world, campaigns, indexCampaignEvents, bookPrint: "b", questPrints: { book: { a: "p1" } }, questTexts: {}, chapterUnlocked: () => true });
   const types = { get: (id: string) => ({ id, localizationKey: "name." + id.slice(10) }) };
   const layouts = { book: { ch: { p: { details: { a: "x-1" } } } } };
   const { ui } = loadRuntime<Any>("ui/session.js", ["ui"], {});

@@ -715,7 +715,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setSourceLocale(state.siteLocale); setCommunityTab(false); setCreating(true); }}>{uiText("ui.startFromATemplate")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void transfer(state.duplicate()).catch(error => window.alert(errorMessage(error))); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
-          <div className="menu-group"><Backup epoch={epoch} />{state.config.ingameEditing && !demoFrame && <GameEditsMenu />}{ACCOUNTS && (demoFrame ? <button type="button" data-tour="account-entry">{dictionaryText("account.menu")}</button> : <AccountMenu open={setAccountView} />)}</div>
+          <div className="menu-group"><Backup epoch={epoch} />{!demoFrame && <GameEditsMenu />}{ACCOUNTS && (demoFrame ? <button type="button" data-tour="account-entry">{dictionaryText("account.menu")}</button> : <AccountMenu open={setAccountView} />)}</div>
           <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /><StationManagerButton className="tree-btn" /></div>
           <div className="menu-group">
             <BookItemPanel />
@@ -2251,6 +2251,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         onChange={event => setAnimateIconSequences(event.target.checked)} />{uiText("ui.animateMultiVariantEntityIcons")}</label>
       <Caption text="ui.animateIconsHelp" />
       <EmbedBackup pictures={copyImportedTextures} />
+      <IngameEditing exported={!!notice && !("error" in notice)} />
       <fieldset className="mb-3">
         <legend>{uiText("ui.addons.mode")}</legend>
         {(["required", "optional"] as const).map(mode => <label key={mode} className="modal-check">
@@ -2460,6 +2461,21 @@ function MainPackImport({ step, epoch, onReference }: { step?: string; epoch?: n
     </Modal>}
     {(status || count > 0) && <small role="status">{status || dictionaryText(resourceCountKey(), { n: count })}</small>}
   </div>;
+}
+
+/** Whether administrators can change quests in the game (docs/spec/ingame-editor.md §5), and how that works. */
+function IngameEditing({ exported }: { exported: boolean }) {
+  const enabled = useEditor(state => state.config.ingameEditing === true);
+  const [steps, showSteps] = useState(false);
+  // Right after the first export is when the author needs to know what comes next.
+  useEffect(() => { if (exported) showSteps(true); }, [exported]);
+  return <>
+    <label className="modal-check"><input type="checkbox" checked={enabled} data-ingame-editing=""
+      onChange={event => useEditor.getState().setIngameEditing(event.target.checked)} />{uiText("ui.game.option")}</label>
+    <small className="field-hint">{uiText("ui.game.optionHelp")}</small>
+    {enabled && <details className="game-edit-steps" open={steps} onToggle={event => showSteps(event.currentTarget.open)}><summary>{uiText("ui.game.how")}</summary>
+      <ol>{["how1", "how2", "how3", "how4"].map(step => <li key={step}>{uiText("ui.game." + step)}</li>)}</ol></details>}
+  </>;
 }
 
 /** Whether the add-on carries a backup of the project, and how much that adds (docs/spec/pack-backup.md §4). */

@@ -33,20 +33,28 @@ try {
   };
   const backup = async () => JSON.parse(await save(() => page.keyboard.press("Control+s")));
 
-  // Without the feature the menu stays as it was.
-  await menu();
-  assert.equal(await page.locator("[data-game-edits-open]").count(), 0);
-  await page.keyboard.press("Escape");
   const original = await backup();
-  await restore(JSON.stringify({ ...original, config: { ...original.config, ingameEditing: true } }));
 
   await page.getByRole("button", { name: /^导出/ }).first().click();
   const confirm = dialog.getByRole("checkbox", { name: /确认带警告导出/ });
   await dialog.getByText(/约 \d+ KB/).waitFor();
+  // Off by default; the steps are one click away, and open once the pack was made.
+  const option = dialog.getByRole("checkbox", { name: "游戏内编辑" });
+  assert.equal(await option.isChecked(), false);
+  assert.equal(await dialog.locator(".game-edit-steps").count(), 0);
+  await option.check();
+  await dialog.getByText("需要 26.50 或更高版本").waitFor();
+  assert.equal(await dialog.locator(".game-edit-steps").getAttribute("open"), null);
   if (await confirm.count() && !await confirm.isChecked()) await confirm.check();
   const pack = unzipSync(new Uint8Array(await save(() => dialog.getByRole("button", { name: "下载", exact: true }).click())));
+  await dialog.locator(".game-edit-steps[open]").waitFor();
+  await shot("option");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await shot("option-phone");
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
   const manifest = JSON.parse(strFromU8(pack["Quests_BP/manifest.json"]));
+  assert.deepEqual(manifest.header.min_engine_version, [1, 26, 50]);
   const prints = JSON.parse(/questPrints = (.*);/.exec(strFromU8(pack["Quests_BP/scripts/generated/edit.js"]))[1]);
   const patch = (id, change) => ({ [`tzgq:e1:trail:${id}`]: JSON.stringify({ v: 1, build: "b", base: prints.trail[id], ...change }) });
   const bytes = world({

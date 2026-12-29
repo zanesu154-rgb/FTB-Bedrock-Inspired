@@ -5,9 +5,9 @@ import { questTexts, searchNames } from "../generated/edit.js";
 import { searchTexts } from "../generated/search.js";
 import { aimCodes } from "../ui/bookUse.js";
 import { ui } from "../ui/session.js";
-import { mayEdit, restoreQuest, saveEdit } from "./index.js";
+import { mayEdit, restoreQuest, saveEdit, useNewPack } from "./index.js";
 import { KINDS, TYPES, join, nameOf, say, sentence } from "./text.js";
-import { MAX_ABOUT, MAX_ENTRIES, byteLength, draftOf, editOf, editVersion, goalEditing, goalFields, originalOf, rewardEditing } from "./store.js";
+import { MAX_ABOUT, MAX_ENTRIES, byteLength, draftOf, editOf, editVersion, goalEditing, goalFields, keepOldChanges, oldChanges, originalOf, rewardEditing } from "./store.js";
 
 // The window for changing a quest. Everything is made once and shown or hidden, because a form
 // cannot get new parts while it is open. docs/spec/ingame-editor.md section 4
@@ -80,6 +80,8 @@ function depRows(state) {
 function newState(player, campaign, quest) {
   const state = { player, campaign, quest, view: "main", part: "conditions", at: 0, source: "bag", query: "", rows: [], more: 0, message: undefined };
   reload(state);
+  state.old = oldChanges();
+  if (state.old) state.view = "pack";
   return state;
 }
 
@@ -261,6 +263,18 @@ async function showForm(state) {
   const view = (name, test = () => true) => when(() => state.view === name && test());
   const go = name => act(() => Object.assign(state, { view: name, query: "" }));
   const choices = names => names.map((name, value) => ({ label: ui(name), value }));
+
+  /* after an update of the pack */
+  const useNew = () => {
+    if (!state.askNew) return void (state.askNew = true);
+    const problems = useNewPack(player);
+    if (problems.length) return void (state.message = join("§c", problemText(state, problems[0])));
+    reload(state);
+  };
+  form.label(words(() => ui("edit_pack_ask", String(state.old))), { visible: view("pack") });
+  form.button(ui("edit_pack_keep"), act(() => { keepOldChanges(); state.view = "main"; }), { visible: view("pack") });
+  form.button(words(() => ui(state.askNew ? "edit_pack_sure" : "edit_pack_new")), act(useNew), { visible: view("pack") });
+  form.label(ui("edit_pack_hint"), { visible: view("pack") });
 
   /* main */
   const main = view("main");

@@ -2821,5 +2821,13 @@
   "ui.game.codesMissing": "还缺第 {list} 张，可以接着选。",
   "ui.game.codeBroken": "这几张二维码合不起来。请在游戏里重新打开二维码，再截一次图。",
   "ui.game.otherCodes": "这些改动来自「{name}」，不是现在打开的项目。请先打开那个项目，或者在存有它的设备上选截图。",
-  "error.checkChestUi.noType": "{p0} 没有写控件类型，游戏不会显示它"
+  "error.checkChestUi.noType": "{p0} 没有写控件类型，游戏不会显示它",
+  "ui.game.option": "游戏内编辑",
+  "ui.game.optionHelp": "管理员可以在游戏里直接修改任务，再带回网页合并。需要 26.50 或更高版本。给自己测试用，发布任务包时请关掉。",
+  "ui.game.how": "怎么用",
+  "ui.game.how1": "更新世界里的任务包，打开一个任务，点「编辑」。也可以用指令 /tzgq:edit。",
+  "ui.game.how2": "改好后点「保存」，马上对玩家生效。",
+  "ui.game.how3": "要带回网页时，在编辑窗口点「带回编辑器」。电脑导出世界，手机给二维码截图。",
+  "ui.game.how4": "在网站的主菜单点「导入游戏内修改」，选世界文件或截图，勾选后合并，再重新导出。",
+  "validation.editing.slots": "。打开「游戏内编辑」多占了 {slots} 个槽位，可以在导出窗口里关掉"
 }
