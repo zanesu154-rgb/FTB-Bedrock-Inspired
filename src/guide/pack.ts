@@ -9,6 +9,7 @@ import type { SiteLocale } from "../i18n/registry";
 import { renderLang, type LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import gameText from "./gameText.json";
+import { wideTitle } from "./layout";
 import { GUIDE_LIMITS, guideKeys, guideProblems, type Guide } from "./schema";
 import { GUIDE_BAR_STEPS, GUIDE_PAGE_ICONS, GUIDE_SLOTS } from "./slots";
 import { buildGuideUi, GUIDE_TEXTURES } from "./ui";
@@ -46,10 +47,11 @@ const kindCode = { text: "l", line: "r" } as const;
 
 function runtimeData(guide: Guide, lang: LangPack, own: (key: string) => string) {
   const written = (key: string) => gameLocales.some(locale => resolveProjectText(lang, locale, key).value);
+  const wide = (key: string) => wideTitle(lang, gameLocales, key) ? { wide: true } : {};
   return {
-    title: own(guide.titleKey), ...(written(guide.introKey) ? { intro: own(guide.introKey) } : {}), contents: guide.contents,
-    categories: guide.categories.map(({ id, titleKey, introKey, icon, contents }) => ({ id, title: own(titleKey), ...(written(introKey) ? { intro: own(introKey) } : {}), icon, contents })),
-    entries: guide.entries.map(({ id, categoryId, titleKey, icon, pages }) => ({ id, category: categoryId, title: own(titleKey), icon,
+    title: own(guide.titleKey), ...wide(guide.titleKey), ...(written(guide.introKey) ? { intro: own(guide.introKey) } : {}), contents: guide.contents,
+    categories: guide.categories.map(({ id, titleKey, introKey, icon, contents }) => ({ id, title: own(titleKey), ...wide(titleKey), ...(written(introKey) ? { intro: own(introKey) } : {}), icon, contents })),
+    entries: guide.entries.map(({ id, categoryId, titleKey, icon, pages }) => ({ id, category: categoryId, title: own(titleKey), ...wide(titleKey), icon,
       // An empty text would be shown as its key.
       pages: pages.map(page => page.parts.flatMap((part): { kind: string; text?: string }[] => part.kind !== "text" ? [{ kind: kindCode[part.kind] }]
         : written(part.textKey) ? [{ kind: part.align ? "c" : kindCode.text, text: own(part.textKey) }] : [])) })),

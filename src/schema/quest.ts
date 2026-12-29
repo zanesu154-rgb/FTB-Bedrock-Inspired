@@ -7,14 +7,12 @@ import { projectSounds, soundAssets, soundRef } from "./sounds";
 import { uiText } from "../i18n/messages";
 import { isProjectLocale } from "../i18n/registry";
 import { z } from "zod";
-import { isConfigId, isResourceId } from "./ids";
+import { isConfigId, isLangKey, isResourceId } from "./ids";
+import { guideSchema } from "../guide/schema";
 import { bookItemSchema } from "./bookItem";
 import { COLOR, EDGE_COLORS, TEXT_COLORS } from "../skin/colors";
-export { isConfigId, isResourceId } from "./ids";
+export { isConfigId, isLangKey, isResourceId } from "./ids";
 
-export function isLangKey(value: string): boolean {
-  return /^[a-z0-9_.]+$/.test(value);
-}
 
 export function isFamilyId(value: string): boolean {
   return /^[a-z0-9_-]{1,64}$/.test(value);
@@ -623,13 +621,18 @@ export const questConfigSchema = questConfigV1Schema.extend({
   soundAssets: soundAssets.optional(),
   schemaVersion: z.literal(2),
   campaigns: z.array(campaign.extend({ chapters: z.array(chapterV2).min(1), quests: z.array(questV2),
-    chapterGroups: z.array(chapterGroup).optional() })).min(1),
+    chapterGroups: z.array(chapterGroup).optional() })),
+  /** A book to read instead of quests (docs/spec/guide-book.md). */
+  guide: guideSchema.optional(),
   backgroundLayers,
   background: backgroundConfig.optional(),
   bounties: z.array(bountyBoardSchema).max(8).optional(),
   stations: z.array(station).min(1).optional(),
   /** Before several boards (docs/spec/multi-bounty.md §7). */
   bounty: bountyBoardSchema.optional(),
+}).superRefine(({ guide, campaigns }, ctx) => {
+  if (guide && campaigns.length) ctx.addIssue({ code: "too_big", type: "array", maximum: 0, inclusive: true, path: ["campaigns"] });
+  if (!guide && !campaigns.length) ctx.addIssue({ code: "too_small", type: "array", minimum: 1, inclusive: true, path: ["campaigns"] });
 }).transform(({ includeMainPackDependencies, bounty, bounties, ...rest }) => {
   const boards = [...(bounty ? [bounty] : []), ...(bounties ?? [])];
   const config = { ...rest, ...(boards.length ? { bounties: boards } : {}) };

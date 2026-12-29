@@ -7,3 +7,7 @@ export function isConfigId(value: string): boolean {
 export function isResourceId(value: string): boolean {
   return value.length <= RESOURCE_ID_MAX && /^[a-z0-9_]+:[a-z0-9_./]+$/.test(value);
 }
+
+export function isLangKey(value: string): boolean {
+  return /^[a-z0-9_.]+$/.test(value);
+}

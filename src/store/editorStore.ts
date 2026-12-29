@@ -39,6 +39,8 @@ import { loadNameShards, pickerName } from "../editor/resourceNames";
 import { cloneLang, type LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
 import { canRecord, readHistory } from "./repairProject";
+import { newGuide } from "../guide/edit";
+import type { Guide } from "../guide/schema";
 import { legacyLayers, loadOrKeep } from "../schema/migrate";
 import { samePageDepEdges, pageEdges } from "../schema/edges";
 import { isAt, linkAt, nodeAt, pageNodes, placeNode, pruneLinks, withLinks, type PageNode } from "../schema/links";
@@ -193,7 +195,7 @@ type EditorState = {
   boot: () => Promise<void>;
   dismissGuide: () => void;
   selectProject: (id: string) => Promise<void>;
-  createProject: (name?: string, template?: "blank" | "sample", sourceLocale?: SiteLocale) => Promise<void>;
+  createProject: (name?: string, template?: "blank" | "sample" | "guide", sourceLocale?: SiteLocale) => Promise<void>;
   duplicate: (id?: string) => Promise<void>;
   removeProject: (id?: string) => Promise<void>;
   undo: () => void;
@@ -270,6 +272,8 @@ type EditorState = {
   /** `fresh`: a pack of its own, with new UUIDs, instead of the next version of the old one. */
   restoreProject: (text: string, fresh?: boolean) => Promise<void>;
   setEmbedBackup: (enabled: boolean) => void;
+  /** One step of undo for the guide and its texts. Texts that nothing uses any more go away. */
+  editGuide: (guide: Guide, lang?: LangPack) => void;
   setIngameEditing: (enabled: boolean) => void;
   /** The backup that goes into an exported add-on (docs/spec/pack-backup.md §2). */
   /** Quests changed in the game, as one step (docs/spec/ingame-editor.md). */
@@ -310,6 +314,8 @@ function pushHistory(history: HistoryEntry[], index: number, config: QuestConfig
 
 function firstLocation(config: QuestConfig) {
   const campaign = config.campaigns[0];
+  // A guide has no quests to look at.
+  if (!campaign) return { campaignId: "", chapterId: "", pageId: "" };
   const chapter = [...campaign.chapters].sort((a, b) => a.order - b.order)[0];
   return { campaignId: campaign.id, chapterId: chapter.id, pageId: chapter.pages[0].id };
 }
@@ -1022,8 +1028,16 @@ export const useEditor = create<EditorState>((set, get) => {
     },
     async createProject(name, template = "sample", sourceLocale = get().siteLocale) {
       const { siteLocale } = get();
-      name ??= defaultText(template === "sample" ? "sample" : "project", siteLocale);
+      name ??= defaultText(template === "blank" ? "project" : template, siteLocale);
       const id = crypto.randomUUID();
+      if (template === "guide") {
+        const { guide, lang } = newGuide(defaultLocales(sourceLocale));
+        await db.projects.add({ ...rowFrom(id, name, { schemaVersion: 2, campaigns: [], guide }, lang), bookTarget: FULL_TARGET });
+        set({ projects: [...get().projects, { id, name, updatedAt: Date.now() }] });
+        await get().selectProject(id);
+        if (get().projectId === id) get().setLocale(sourceLocale);
+        return;
+      }
       const titleKey = "tzgq.campaign.main.title";
       const chapterKey = "tzgq.campaign.main.start";
       const config: QuestConfig = template === "sample" ? loadSampleConfig() : {
@@ -2046,6 +2060,12 @@ export const useEditor = create<EditorState>((set, get) => {
       else delete next.ingameEditing;
       commit(next, lang);
     },
+    editGuide(guide, lang) {
+      const state = get();
+      if (!state.config.guide) return;
+      const config = { ...state.config, guide };
+      commit(config, removeUnusedText({ ...state, lang: lang ?? state.lang }, config));
+    },
     setEmbedBackup(enabled) {
       const { config, lang } = get();
       const next = { ...config };
@@ -2479,6 +2499,9 @@ async function localizedTargetName(locale: SiteLocale, target: { kind: string; i
   // Do not materialize a fallback translation in the project.
   return shards[locale]?.names[target.kind + "/" + target.id];
 }
+
+/** The languages that get a text of their own when something new needs a name. */
+export const projectLocales = (site: SiteLocale, locale: SiteLocale) => [...new Set([...defaultLocales(site), locale])];
 
 function defaultLocales(locale: SiteLocale) {
   return [...new Set<SiteLocale>([...baseLocales, locale])];

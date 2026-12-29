@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { isConfigId, isResourceId } from "../schema/ids";
-import { isLangKey } from "../schema/quest";
+import { isConfigId, isLangKey, isResourceId } from "../schema/ids";
 
 /** A book to read, without quests (docs/spec/guide-book.md). */
 const configId = z.string().refine(isConfigId);
@@ -49,6 +48,12 @@ export function iconRows(count: number, rows: readonly number[] = []) {
 export function guideKeys(guide: Guide) {
   return [...new Set([guide.titleKey, guide.introKey, ...guide.categories.flatMap(entry => [entry.titleKey, entry.introKey]),
     ...guide.entries.flatMap(entry => [entry.titleKey, ...entry.pages.flatMap(page => page.parts.flatMap(item => item.kind === "text" ? [item.textKey] : []))])])];
+}
+
+/** The texts of more than one line. */
+export function guideParagraphs(guide: Guide) {
+  return [guide.introKey, ...guide.categories.map(entry => entry.introKey),
+    ...guide.entries.flatMap(entry => entry.pages.flatMap(page => page.parts.flatMap(item => item.kind === "text" ? [item.textKey] : [])))];
 }
 
 /** What stops the export. `written` says whether a text exists in any language. */
