@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
-import { EDITED_CONTENT } from "../../src/export/editedUi";
+import { EDITED_CONTENT, editedDetail } from "../../src/export/editedUi";
+import { DEFAULT_TOOLTIP_VIEWPORT } from "../../src/export/detailUi";
 import type { UiControl } from "../../src/export/jsonUi";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { blankRecipe } from "../../src/schema/recipe";
@@ -11,6 +12,28 @@ import { loadPublicFrame, loadSampleConfig, loadTemplate, withLang } from "../he
 const crafting = () => { const recipe = blankRecipe("r", "crafting"); return { ...recipe, inputs: recipe.inputs.map(() => ({ items: [{ itemId: "minecraft:stick" }] })), output: { items: [{ itemId: "minecraft:ladder" }] } }; };
 const board = (): NonNullable<QuestConfig["bounties"]> => [{ id: "board", titleKey: "board", icon: "book", slots: 1, maxActive: 1, refreshMinutes: 5, cooldownMinutes: 5, failedCooldownMinutes: 3, abandonCooldownMinutes: 8,
   pools: [{ id: "pool", weight: 1, bounties: [{ id: "hunt", titleKey: "title", descriptionKey: "text", icon: "book", weight: 1, reputation: 1, conditions: [{ id: "check", type: "checkmark" }], rewards: [{ id: "xp", type: "xp", unit: "levels", amount: 1 }] }] }] }];
+
+/** The controls of a name below the control that `tag` shows. */
+function find(value: unknown, name: string, tag: string, inside = false): UiControl[] {
+  if (Array.isArray(value)) return value.flatMap(child => find(child, name, tag, inside));
+  if (!value || typeof value !== "object") return [];
+  const shown = inside || JSON.stringify((value as UiControl).bindings ?? "").includes(tag);
+  return Object.entries(value).flatMap(([key, child]) => [...(shown && key === name ? [child as UiControl] : []), ...find(child, name, tag, shown)]);
+}
+/** The layers of images below a control, summed up as the game does. */
+const layers = (control: UiControl, wanted: RegExp, sum = 0, name = ""): number[] => {
+  const layer = sum + (control.layer ?? 0);
+  return [...(control.type === "image" && wanted.test(name) ? [layer] : []),
+    ...(control.controls ?? []).flatMap(group => Object.entries(group).flatMap(([key, child]) => layers(child as UiControl, wanted, layer, name + "/" + key)))];
+};
+
+it("keeps the badges of a changed quest over the pictures", () => {
+  const groups = Object.assign({}, ...editedDetail(200, DEFAULT_TOOLTIP_VIEWPORT, 160, { day: true, night: true })) as Record<string, UiControl>;
+  const pictures = layers(groups.edited_entries, /\/icon$/), badges = layers(groups.edited_entries, /\/(badge|time)_\w+(\/\w+)?$/);
+  expect(pictures.length).toBeGreaterThan(12);
+  expect(badges.length).toBeGreaterThan(24);
+  expect(Math.min(...badges)).toBeGreaterThan(Math.max(...pictures));
+});
 
 it.each(["adrift", "btb", "blueprint", "journal"] as const)("draws changed quests with one shared set of controls (%s)", async id => {
   const build = async (editing: boolean) => {
@@ -29,7 +52,11 @@ it.each(["adrift", "btb", "blueprint", "journal"] as const)("draws changed quest
   const text = JSON.stringify(on.raw);
   expect(text).toContain("|heads|");
   if (id !== "journal") {
-    expect(text).toContain("|modal:deps:*|");
+    // A list is as high as its rows.
+    const heights = [2, 3, 8].map(count => Object.values(find(expandChestTemplates(on.raw), "modal_body", `|modal:deps:*${count}|`)).map(body => Number(body.size![1])));
+    expect(heights.map(found => found.length)).toEqual([1, 1, 1]);
+    expect(heights[1][0] - heights[0][0]).toBe(18);
+    expect(heights[2][0] - heights[1][0]).toBe(90);
     expect(on.raw).toHaveProperty(EDITED_CONTENT);
     // The recipes stay, only the text beside them is exchanged.
     const recipe = Object.entries(on.raw).find(([key, value]) => key.startsWith("detail_recipes_") && key !== EDITED_CONTENT && JSON.stringify(value).includes("recipe_0"))![1];

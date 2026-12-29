@@ -679,8 +679,7 @@ const boardOf = id => bountyDefinitions.find(def => def.id === id);
 const isNavModal = tag => tag.startsWith("|modal:deps:") || tag.startsWith("|modal:next:");
 
 // @edit-begin
-const listedRows = quests => Array.from({ length: MODAL_ROWS }, (_, row) => quests[row] ? { action: { kind: "modal_quest", id: quests[row].id } }
-  : { action: { kind: "none" }, text: "n|hidden|", disabled: true });
+const listedRows = quests => quests.slice(0, MODAL_ROWS).map(quest => ({ action: { kind: "modal_quest", id: quest.id } }));
 
 // @edit-end
 function openModal(view, tag, returnTo, snapshot, returnQuest/*@edit*/, listed/*@end*/) {
@@ -1153,7 +1152,7 @@ function pollDetail(view) {
         // The exported list names the exported quests. Others get a list whose rows the script fills in.
         const known = bookModals.find(entry => entry.tag === tag)?.rows.map(entry => entry.action.id) ?? [];
         if (targets.some(target => !known.includes(target.id)) || known.some(id => !targets.some(target => target.id === id) && campaign.questsById.get(id)?.edited)) {
-          openModal(view, action.kind === "nav_prev" ? "|modal:deps:*|" : "|modal:next:*|", undefined, snapshot, undefined, targets);
+          openModal(view, `|modal:${action.kind === "nav_prev" ? "deps" : "next"}:*${Math.min(targets.length, MODAL_ROWS)}|`, undefined, snapshot, undefined, targets);
           if (view.modal) return;
         }
 // @edit-end

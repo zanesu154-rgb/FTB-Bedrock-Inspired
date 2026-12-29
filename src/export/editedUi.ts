@@ -91,7 +91,8 @@ function entry(d: number, kind: "condition" | "reward", index: number, viewport:
   // The row is centred in the game, so the tooltip is placed for the outermost entry.
   const atX = kind === "condition" ? 151 : 319;
   const badge = (texture: string, size = 9): UiControl => ({ ...place(12, -2, size, size), type: "image", layer: 4, texture: `textures/tzgq/${texture}` });
-  const picture = (tag: string, alpha: number): Group => ({ [`picture_${tag.replaceAll("|", "")}`]: gate(tag, status, panel(place(0, 0, 20, 20), [{ icon: editedIcon(slot, place(0, 0, 20, 20), alpha) }], 2)) });
+  // Layers add up: the picture has to stay under the badge.
+  const picture = (tag: string, alpha: number): Group => ({ [`picture_${tag.replaceAll("|", "")}`]: gate(tag, status, panel(place(0, 0, 20, 20), [{ icon: editedIcon(slot, place(0, 0, 20, 20), alpha) }])) });
   const inside: Group[] = [
     ...(kind === "condition" ? [
       picture("|incomplete|", 0.6), picture("|pending|", 0.6), picture("|ready|", 1), picture("|done|", 1),
