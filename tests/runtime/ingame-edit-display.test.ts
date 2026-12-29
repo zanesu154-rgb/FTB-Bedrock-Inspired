@@ -73,7 +73,7 @@ describe("details of a changed quest", () => {
     const slots = game.show({ conditions: {}, rewards: {} });
     const { condition, reward } = EDITED_SLOT;
     expect(slots[4]).toContain("|entries||one_condition||one_reward|");
-    expect(picture(slots[condition.picture])).toEqual(["textures/egg_llama", "|e||count|", "submit", "3"]);
+    expect(picture(slots[condition.picture])).toEqual(["textures/egg_llama", "|e||count|", "|submit|", "3"]);
     expect(slots[condition.name]).toBe("\u00a7rKill 3 x \u00a7e%name.llama\u00a7r\u00a7r");
     // No picture is known for it.
     expect(picture(slots[condition.picture + 1])[0]).toBe("textures/tzgq/detail_check_incomplete");
@@ -81,9 +81,9 @@ describe("details of a changed quest", () => {
     expect(slots[7]).toBe("|shown|");
     expect(picture(slots[condition.picture + 2])[0]).toBe("textures/tzgq/detail_check_ready");
     // Untouched entries keep the words and the picture of the pack.
-    expect(picture(slots[reward.picture])).toEqual(["textures/bread", "|e|", "claim", "2"]);
+    expect(picture(slots[reward.picture])).toEqual(["textures/bread", "|e|", "|claim|", "2"]);
     expect(slots[reward.name]).toBe("\u00a7r%tzgq.detail.x-1.reward.0\u00a7r");
-    expect(picture(slots[reward.picture + 1])).toEqual(["textures/items/experience_bottle", "|e|", "claim", "Lv4"]);
+    expect(picture(slots[reward.picture + 1])).toEqual(["textures/items/experience_bottle", "|e|", "|claim|", "Lv4"]);
     const japanese = setup({ locale: "ja_JP" });
     japanese.edit(change);
     expect(japanese.show()[condition.name]).toBe("\u00a7r%name.llama\u00a7r\u30923\u4f53");
@@ -94,7 +94,7 @@ describe("details of a changed quest", () => {
     game.edit((draft: Any) => { draft.conditions[0].count = 9; for (let i = 0; i < 6; i++) draft.conditions.push({ type: "checkmark" }); });
     const slots = game.show();
     expect(slots[4]).not.toContain("one_condition");
-    expect(picture(slots[EDITED_SLOT.condition.picture])).toEqual(["textures/zombie", "|e||count||night|", "submit", "9"]);
+    expect(picture(slots[EDITED_SLOT.condition.picture])).toEqual(["textures/zombie", "|e||count||night|", "|submit|", "9"]);
     expect(slots[EDITED_SLOT.condition.name]).toBe("\u00a7r%tzgq.detail.x-1.condition.0\u00a7r \u2192 9");
     expect(slots[EDITED_SLOT.condition.picture + 6]).toContain("|e|");
   });

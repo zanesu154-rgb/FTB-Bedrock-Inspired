@@ -11,7 +11,7 @@ const PART = {
   conditions: { status: 5, press: 17, picture: 76, name: 88, tag: "condition" },
   rewards: { status: 11, press: 23, picture: 100, name: 112, tag: "reward" },
 };
-const FIELDS = [96, 20, 8, 8];
+const FIELDS = [96, 20, 10, 8];
 const SLOT_BYTES = 255;
 const COUNTED = ["collect", "kill", "tame", "breed", "break_block", "place_block", "nearby_block", "interact_entity", "use_item", "enchanted_item", "scoreboard"];
 const NO_ICON = { conditions: "textures/tzgq/detail_check_incomplete", rewards: "textures/tzgq/start_badge_claimable" };
@@ -170,7 +170,7 @@ export function decorateDetail(view) {
         const goal = part === "conditions";
         const hint = goal ? "submit" : entry.type === "choice" ? "choose" : entry.type === "random" && entry.animation !== false ? "lottery" : "claim";
         const flags = "|e|" + (goal && COUNTED.includes(entry.type) ? "|count|" : "") + (entry.when?.time ? `|${entry.when.time}|` : "");
-        put(at.picture + index, fields(icon, flags, hint, goal ? COUNTED.includes(entry.type) ? String(entry.count ?? entry.min ?? "") : "" : countText(entry)));
+        put(at.picture + index, fields(icon, flags, `|${hint}|`, goal ? COUNTED.includes(entry.type) ? String(entry.count ?? entry.min ?? "") : "" : countText(entry)));
         put(at.name + index, sentenceText(view, part, entry));
         // The journal has a short button with a word of its own for each kind.
         if (journal && goal && press?.action) press.text += entry.type === "checkmark" ? "|verify|" : "|submit|";

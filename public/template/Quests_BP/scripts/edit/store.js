@@ -102,11 +102,11 @@ function applyTo(quest, patch) {
   quest.titleKey = patch?.title?.replace(/^(?=\d)/, " ") ?? base.titleKey;
   quest.descriptionKey = patch?.about ?? base.descriptionKey;
   const known = added.get(quest);
-  const rewards = base.rewards.map(reward => reward.id).filter(id => !known?.includes(id));
+  const fresh = [...new Set([...known ?? [], ...quest.rewards.map(reward => reward.id).filter(id => !base.rewards.some(own => own.id === id))])];
   // Progress made before a change is still read by its rules once a newer pack contains it.
-  if (!patch && known) quest.settled = { rewards };
+  if (!patch && known) quest.settled = { fresh };
   else delete quest.settled;
-  if (patch) quest.edited = { title: patch.title !== undefined, rewards, gone: base.deps.filter(id => !quest.deps.includes(id)) };
+  if (patch) quest.edited = { title: patch.title !== undefined, fresh, gone: base.deps.filter(id => !quest.deps.includes(id)) };
   else delete quest.edited;
 }
 
