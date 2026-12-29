@@ -8,6 +8,8 @@ import { guideIdentity, sampleGuide, sampleTexts } from "./sample";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 const BUTTON = "tzgq:guide_button_a1b2c3d4", BOOK = "tzgq:guide_a1b2c3d4", VIEW = "tzgq:guide_view_a1b2c3d4";
+/** What a slot holds for a text of the sample. */
+const T = (key: string) => "§r%tzgq.ga1b2c3d4.g." + key;
 class ItemStack {
   nameTag?: string;
   constructor(public typeId: string, public amount = 1) { if (typeId.startsWith("other:")) throw Error("unknown item"); }
@@ -33,7 +35,7 @@ async function run(guide: Guide = sampleGuide()) {
     entities.push(entity);
     return entity;
   } };
-  const start = new Function("ItemStack", "system", "world", `${code("generated/guide.js")}${code("generated/window.js")}${code("place.js")}{}\n${code("read.js").replace("const name =", "const pieceName =").replaceAll("name(piece", "pieceName(piece")}\n${code("main.js")}\nreturn { render, placeOf, spots, barCode, loadRead, saveRead };`);
+  const start = new Function("ItemStack", "system", "world", `${code("generated/guide.js")}${code("generated/window.js")}${code("place.js")}{}\n${code("read.js").replace("const name =", "const pieceName =").replaceAll("name(piece", "pieceName(piece")}\n${code("main.js")}\nreturn { render, placeOf, contentsPages, barTag, loadRead, saveRead };`);
   const api = start(ItemStack, system, world);
   const join = (id: string, saved = new Map<string, unknown>()) => {
     const bag = container(9), cursor = { item: undefined, clear: vi.fn() };
@@ -61,12 +63,12 @@ describe("the book in the game", () => {
     game.handlers.playerSpawn({ player, initialSpawn: true });
     expect(player.bag.items.filter(Boolean)).toHaveLength(1);
     const shown = game.shown();
-    expect(shown[slots.marker]).toBe("|contents|home|icons|topics|");
-    expect([shown[slots.title], shown[slots.intro], shown[slots.progress], shown[slots.bar]]).toEqual(["%g.title", "%g.intro", "§r0 / 3", "aa"]);
+    expect(shown[slots.marker]).toBe("|contents|first|icons|topics|home|");
+    expect([shown[slots.title], shown[slots.intro], shown[slots.progress], shown[slots.bar]]).toEqual([T("title"), T("intro"), "§r0 / 3", "|b0|"]);
     // One icon in each row, as the author wants it.
-    expect([0, 1, 4].map(i => shown[slots.names + i])).toEqual(["%g.start", "|blank|", "%g.power"]);
-    expect([shown[slots.icons], shown[slots.icons + 4]]).toEqual(["minecraft:book", "minecraft:redstone"]);
-    expect(shown[slots.unread]).toBe("|n0||n4|");
+    expect([0, 25, 26, 30].map(i => shown[slots.names + i])).toEqual(["|blank|", T("start"), "|blank|", T("power")]);
+    expect([shown[slots.icons + 25], shown[slots.icons + 30]]).toEqual(["minecraft:book", "minecraft:redstone"]);
+    expect(shown[slots.unread + 1]).toBe("|n25||n30|");
     expect(shown[slots.back]).toBeUndefined();
   });
 
@@ -77,31 +79,31 @@ describe("the book in the game", () => {
   });
 
   it("goes to a category, an entry, through its pages and back", () => {
-    game.press(player, slots.names);
+    game.press(player, slots.names + 25);
     expect(player.bag.items.some((item: Any) => item?.typeId === BUTTON)).toBe(false);
-    expect(game.shown()[slots.marker]).toBe("|contents|category|list|entries|back|");
+    expect(game.shown()[slots.marker]).toBe("|contents|first|list|entries|category|back|");
     expect(game.shown()[slots.progress]).toBe("§r0 / 2");
-    game.press(player, slots.names);
+    game.press(player, slots.names + 25);
     let shown = game.shown();
     expect(shown[slots.marker]).toBe("|entry|back|first|next|");
-    expect(shown.slice(slots.left, slots.left + 3)).toEqual(["%g.a", undefined, "%g.b"]);
-    expect([shown[slots.right], shown[slots.kinds]]).toEqual(["%g.c", "|0l||1r||2l||12l|"]);
-    expect(shown[slots.names]).toBeUndefined();
+    expect(shown.slice(slots.left, slots.left + 3)).toEqual([T("a"), undefined, T("b")]);
+    expect([shown[slots.right], shown[slots.kinds]]).toEqual([T("c"), "|0l||1r||2l||12l|"]);
+    expect(shown[slots.names + 25]).toBeUndefined();
     game.press(player, slots.next);
     shown = game.shown();
-    expect([shown[slots.marker], shown[slots.left], shown[slots.right]]).toEqual(["|entry|back|prev|", "%g.d", undefined]);
+    expect([shown[slots.marker], shown[slots.left], shown[slots.right]]).toEqual(["|entry|back|prev|", T("d"), undefined]);
     game.press(player, slots.prev);
     expect(game.shown()[slots.marker]).toBe("|entry|back|first|next|");
     game.press(player, slots.back);
     shown = game.shown();
-    expect([shown[slots.progress], shown[slots.unread]]).toEqual(["§r1 / 2", "|n1|"]);
+    expect([shown[slots.progress], shown[slots.unread + 1]]).toEqual(["§r1 / 2", "|n26|"]);
     game.press(player, slots.back);
-    expect([game.shown()[slots.progress], game.shown()[slots.bar]]).toEqual(["§r1 / 3", game.barCode({ done: 1, all: 3 })]);
+    expect([game.shown()[slots.progress], game.shown()[slots.bar]]).toEqual(["§r1 / 3", "|b14|"]);
   });
 
   it("opens where it was, keeps what was read, and shows a book for a missing item", () => {
-    game.press(player, slots.names + 4);
-    expect(game.shown()[slots.icons]).toBe("minecraft:book");
+    game.press(player, slots.names + 30);
+    expect(game.shown()[slots.icons + 25]).toBe("minecraft:book");
     game.box().setItem.mockClear();
     game.tick();
     expect(game.box().setItem).not.toHaveBeenCalled();
@@ -110,7 +112,7 @@ describe("the book in the game", () => {
     expect(game.entities.at(-1).isValid).toBe(false);
     player.selectedSlotIndex = 0;
     game.tick();
-    expect(game.shown()[slots.title]).toBe("%g.power");
+    expect(game.shown()[slots.title]).toBe(T("power"));
     expect(JSON.parse(player.saved.get("tzgq:g:a1b2c3d4"))).toEqual({ v: 1, read: ["first"] });
     const other = game.join("q");
     expect(game.loadRead(other).size).toBe(0);
@@ -144,9 +146,35 @@ describe("the book in the game", () => {
     expect(game.placeOf({ kind: "entry", id: "gone", spread: 0 }).kind).toBe("home");
     expect(game.placeOf({ kind: "category", id: "gone" }).kind).toBe("home");
     expect(game.placeOf({ kind: "entry", id: "first", spread: 9 }).spread).toBe(1);
-    expect(game.barCode({ done: 1, all: 500 })).toBe("ab");
-    expect(game.barCode({ done: 499, all: 500 })).not.toBe(game.barCode({ done: 500, all: 500 }));
-    expect(game.spots(5, { style: "icons", rows: [3] })).toEqual([0, 1, 2, 4, 5]);
+    expect(game.barTag({ done: 1, all: 500 })).toBe("|b1|");
+    expect(game.barTag({ done: 499, all: 500 })).toBe("|b41|");
+    expect(game.barTag({ done: 500, all: 500 })).toBe("|b42|");
+  });
+
+  it("puts names on pages, with the rows of the author first", () => {
+    const names = Array.from({ length: 23 }, (_, i) => i);
+    expect(game.contentsPages(names, { style: "list" }).map((page: Any) => page.length)).toEqual([9, 9, 5]);
+    const pages = game.contentsPages(names, { style: "icons", rows: [3, 5] });
+    expect(pages).toHaveLength(2);
+    expect([0, 2, 3, 5, 9, 10, 14].map(spot => pages[0][spot])).toEqual([0, 2, undefined, 3, 7, 8, undefined]);
+    expect(pages[1].filter((name: Any) => name !== undefined)).toEqual([20, 21, 22]);
+  });
+
+  it("turns the pages of a long list and comes back to the page of the entry", async () => {
+    const guide = sampleGuide();
+    guide.entries = Array.from({ length: 21 }, (_, i) => ({ ...guide.entries[0], id: "e" + i }));
+    guide.categories.pop();
+    const long = await run(guide), reader = long.join("p");
+    long.tick();
+    expect(long.shown()[slots.marker]).toBe("|contents|first|list|entries|home|next|");
+    long.press(reader, slots.next);
+    expect(long.shown()[slots.marker]).toBe("|contents|more|list|entries|home|prev|");
+    expect([0, 8, 9, 25, 27, 28].map(i => long.shown()[slots.names + i] === "|blank|")).toEqual([false, false, true, false, false, true]);
+    long.press(reader, slots.names + 27);
+    long.press(reader, slots.back);
+    expect(long.shown()[slots.marker]).toContain("|more|");
+    expect(long.shown()[slots.unread + 1]).toBe("|n25||n26|");
+    expect(long.placeOf({ kind: "home", spread: 7 })).toEqual({ kind: "home", spread: 1 });
   });
 
   it("lists the entries on the first page when there is one category", async () => {
@@ -154,11 +182,11 @@ describe("the book in the game", () => {
     guide.categories.pop(); guide.entries.pop();
     const small = await run(guide), reader = small.join("p");
     small.tick();
-    expect(small.shown()[slots.marker]).toBe("|contents|home|list|entries|");
-    small.press(reader, slots.names + 1);
-    expect(small.shown()[slots.title]).toBe("%g.second");
+    expect(small.shown()[slots.marker]).toBe("|contents|first|list|entries|home|");
+    small.press(reader, slots.names + 26);
+    expect(small.shown()[slots.title]).toBe(T("second"));
     small.press(reader, slots.back);
-    expect(small.shown()[slots.title]).toBe("%g.title");
+    expect(small.shown()[slots.title]).toBe(T("title"));
     expect(small.shown()[slots.progress]).toBe("§r1 / 2");
   });
 });

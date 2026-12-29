@@ -7,11 +7,11 @@ const configId = z.string().refine(isConfigId);
 const langKey = z.string().refine(isLangKey);
 const itemId = z.string().refine(isResourceId);
 
-export const GUIDE_LIMITS = { categories: 32, entries: 200, categoryEntries: 96, pages: 20, parts: 12, rowIcons: 4, rows: 24 } as const;
+export const GUIDE_LIMITS = { categories: 32, entries: 200, pages: 20, parts: 12, rowIcons: 5, freeRowIcons: 4, pageRows: 5, pageNames: 9 } as const;
 
-/** `rows`: how many icons each row holds. Rows that are not listed hold as many as fit. */
+/** `rows`: how many icons each row holds. Rows that are not listed hold four. */
 const contents = z.discriminatedUnion("style", [
-  z.object({ style: z.literal("icons"), rows: z.array(z.number().int().min(1).max(GUIDE_LIMITS.rowIcons)).min(1).max(GUIDE_LIMITS.rows).optional() }).strict(),
+  z.object({ style: z.literal("icons"), rows: z.array(z.number().int().min(1).max(GUIDE_LIMITS.rowIcons)).min(1).optional() }).strict(),
   z.object({ style: z.literal("list") }).strict(),
 ]);
 const part = z.discriminatedUnion("kind", [
@@ -33,13 +33,13 @@ export type Guide = z.infer<typeof guideSchema>;
 export type GuideContents = z.infer<typeof contents>;
 export type GuidePart = z.infer<typeof part>;
 
-export type GuideProblem = { code: "categories" | "entries" | "duplicate" | "category" | "full" | "rows" | "text"; id?: string };
+export type GuideProblem = { code: "categories" | "entries" | "duplicate" | "category" | "text"; id?: string };
 
-/** The places of `count` icons: rows of the author's, then full ones. */
+/** How many icons each row holds: first as the author wants it, then four each. */
 export function iconRows(count: number, rows: readonly number[] = []) {
   const result: number[] = [];
   for (let left = count; left > 0;) {
-    const size = Math.min(left, rows[result.length] ?? GUIDE_LIMITS.rowIcons);
+    const size = Math.min(left, rows[result.length] ?? GUIDE_LIMITS.freeRowIcons);
     result.push(size);
     left -= size;
   }
@@ -65,12 +65,6 @@ export function guideProblems(guide: Guide, written: (key: string) => boolean): 
   }
   const known = new Set(guide.categories.map(entry => entry.id));
   for (const entry of guide.entries) if (!known.has(entry.categoryId)) problems.push({ code: "category", id: entry.id });
-  const check = (id: string | undefined, count: number, contents: GuideContents) => {
-    if (count > GUIDE_LIMITS.categoryEntries) problems.push({ code: "full", id });
-    else if (contents.style === "icons" && iconRows(count, contents.rows).length > GUIDE_LIMITS.rows) problems.push({ code: "rows", id });
-  };
-  check(undefined, guide.categories.length, guide.contents);
-  for (const { id, contents } of guide.categories) check(id, guide.entries.filter(entry => entry.categoryId === id).length, contents);
   // An intro may stay empty, a name may not.
   for (const key of [guide.titleKey, ...guide.categories.map(entry => entry.titleKey), ...guide.entries.map(entry => entry.titleKey)]) {
     if (!written(key)) problems.push({ code: "text", id: key });

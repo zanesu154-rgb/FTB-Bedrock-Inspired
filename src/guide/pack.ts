@@ -10,7 +10,7 @@ import { renderLang, type LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import gameText from "./gameText.json";
 import { GUIDE_LIMITS, guideKeys, guideProblems, type Guide } from "./schema";
-import { barCode, GUIDE_BAR_STEPS, GUIDE_SLOTS } from "./slots";
+import { GUIDE_BAR_STEPS, GUIDE_PAGE_ICONS, GUIDE_SLOTS } from "./slots";
 import { buildGuideUi, GUIDE_TEXTURES } from "./ui";
 
 export type GuideInput = { guide: Guide; lang: LangPack; identity: ExportIdentity; template: ReadonlyMap<string, Uint8Array>; starterBook?: boolean };
@@ -28,17 +28,12 @@ const plain = (width: number, height: number, color: [number, number, number, nu
 function art(template: ReadonlyMap<string, Uint8Array>) {
   const files = new Map<string, Uint8Array>([
     ["line", plain(4, 1, [196, 170, 122])], ["dot", plain(4, 4, [214, 120, 30])], ["highlight", plain(4, 4, [214, 170, 90, 70])],
-    ["thumb", plain(3, 3, [160, 130, 84])],
     // The crease between the pages.
     ["fold", encodePNG(Uint8Array.from([[222, 205, 170], [222, 205, 170], [222, 205, 170], [190, 165, 120], [190, 165, 120], [222, 205, 170], [222, 205, 170], [222, 205, 170]]
       .flatMap((color, i) => rgba([color[0], color[1], color[2], i < 2 || i > 5 ? 90 : 255]))), 8, 1)],
   ]);
-  for (let step = 0; step <= GUIDE_BAR_STEPS; step++) {
-    files.set("bar_" + barCode(step), encodePNG(Uint8Array.from(Array.from({ length: GUIDE_BAR_STEPS }, (_, x) =>
-      x < step ? rgba([74, 128, 44]) : step ? [0, 0, 0, 0] : rgba([222, 205, 170])).flat()), GUIDE_BAR_STEPS, 1));
-  }
-  // While a pressed slot is refilled there are no letters.
-  files.set("bar_", plain(1, 1, [0, 0, 0, 0]));
+  // The book in front of the player is not to be seen.
+  files.set("none", plain(1, 1, [0, 0, 0, 0]));
   for (const arrow of ["prev", "next", "back"]) for (const state of ["", "_hover", "_pressed"]) {
     const path = `Quests_RP/textures/tzgq/journal/pat_${arrow}${state}.png`, bytes = template.get(path);
     if (!bytes) throw Error(path);
@@ -49,15 +44,15 @@ function art(template: ReadonlyMap<string, Uint8Array>) {
 
 const kindCode = { text: "l", line: "r" } as const;
 
-function runtimeData(guide: Guide, lang: LangPack) {
+function runtimeData(guide: Guide, lang: LangPack, own: (key: string) => string) {
   const written = (key: string) => gameLocales.some(locale => resolveProjectText(lang, locale, key).value);
   return {
-    title: guide.titleKey, ...(written(guide.introKey) ? { intro: guide.introKey } : {}), contents: guide.contents,
-    categories: guide.categories.map(({ id, titleKey, introKey, icon, contents }) => ({ id, title: titleKey, ...(written(introKey) ? { intro: introKey } : {}), icon, contents })),
-    entries: guide.entries.map(({ id, categoryId, titleKey, icon, pages }) => ({ id, category: categoryId, title: titleKey, icon,
+    title: own(guide.titleKey), ...(written(guide.introKey) ? { intro: own(guide.introKey) } : {}), contents: guide.contents,
+    categories: guide.categories.map(({ id, titleKey, introKey, icon, contents }) => ({ id, title: own(titleKey), ...(written(introKey) ? { intro: own(introKey) } : {}), icon, contents })),
+    entries: guide.entries.map(({ id, categoryId, titleKey, icon, pages }) => ({ id, category: categoryId, title: own(titleKey), icon,
       // An empty text would be shown as its key.
       pages: pages.map(page => page.parts.flatMap((part): { kind: string; text?: string }[] => part.kind !== "text" ? [{ kind: kindCode[part.kind] }]
-        : written(part.textKey) ? [{ kind: part.align ? "c" : kindCode.text, text: part.textKey }] : [])) })),
+        : written(part.textKey) ? [{ kind: part.align ? "c" : kindCode.text, text: own(part.textKey) }] : [])) })),
   };
 }
 
@@ -77,6 +72,8 @@ export async function buildGuidePack(input: GuideInput) {
   const problems = guideProblems(guide, key => gameLocales.some(locale => resolveProjectText(lang, locale, key).value));
   if (problems.length) throw Error(problems.map(({ code, id }) => id ? `${code}: ${id}` : code).join("\n"));
   const id = guideId(identity), root = "tzgq_guide_" + id;
+  // All packs of a world share one table of texts. Two books may use the same keys, above all a copy of a project.
+  const own = (key: string) => `tzgq.g${id}.${key}`;
   const names = { bookItem: "tzgq:guide_" + id, buttonItem: "tzgq:guide_button_" + id, viewEntity: "tzgq:guide_view_" + id };
   const files = new Map<string, Uint8Array>();
   const put = (path: string, text: string) => files.set(path, new TextEncoder().encode(text));
@@ -85,9 +82,9 @@ export async function buildGuidePack(input: GuideInput) {
   put("Guide_BP/manifest.json", json(bp));
   put("Guide_RP/manifest.json", json(rp));
   for (const [path, bytes] of template) if (path.startsWith("Guide_BP/")) files.set(path, bytes);
-  put("Guide_BP/scripts/generated/guide.js", `export const guide = ${JSON.stringify(runtimeData(guide, lang))};\n`);
+  put("Guide_BP/scripts/generated/guide.js", `export const guide = ${JSON.stringify(runtimeData(guide, lang, own))};\n`);
   put("Guide_BP/scripts/generated/window.js", Object.entries({ bookId: id, ...names, viewTitle: guideTitle(id), starterBook: input.starterBook !== false,
-    slots: GUIDE_SLOTS, barSteps: GUIDE_BAR_STEPS, partsPerPage: GUIDE_LIMITS.parts, namesAtOnce: GUIDE_LIMITS.categoryEntries, rowIcons: GUIDE_LIMITS.rowIcons, unreadPerSlot: 24,
+    slots: GUIDE_SLOTS, barSteps: GUIDE_BAR_STEPS, partsPerPage: GUIDE_LIMITS.parts, pageIcons: GUIDE_PAGE_ICONS, pageNames: GUIDE_LIMITS.pageNames, pageRows: GUIDE_LIMITS.pageRows, rowIcons: GUIDE_LIMITS.rowIcons, freeRowIcons: GUIDE_LIMITS.freeRowIcons,
   }).map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`).join(""));
 
   const texture = "tzgq_guide_" + id;
@@ -101,7 +98,7 @@ export async function buildGuidePack(input: GuideInput) {
   put("Guide_RP/textures/item_texture.json", json({ resource_pack_name: "tzgq_guide", texture_name: "atlas.items", texture_data: { [texture]: { textures: "textures/items/book_portfolio" } } }));
 
   const rename = (path: string) => new TextDecoder().decode(template.get(path)).replaceAll("tzgq:quest_book_view", names.viewEntity)
-    .replaceAll("geometry.tzgq_quest_book_view", "geometry." + root).replaceAll("textures/tzgq_entity/quest_book_view", GUIDE_TEXTURES + "bar_");
+    .replaceAll("geometry.tzgq_quest_book_view", "geometry." + root).replaceAll("textures/tzgq_entity/quest_book_view", GUIDE_TEXTURES + "none");
   put("Guide_BP/entities/view.json", rename("Quests_BP/entities/quest_book_view.json"));
   put("Guide_RP/entity/view.entity.json", rename("Quests_RP/entity/quest_book_view.entity.json"));
   put("Guide_RP/models/entity/view.geo.json", rename("Quests_RP/models/entity/quest_book_view.geo.json"));
@@ -117,9 +114,9 @@ export async function buildGuidePack(input: GuideInput) {
     for (const [key, text] of Object.entries(gameText[locale as SiteLocale])) table["tzgq.guide." + key] = text;
     for (const key of guideKeys(guide)) {
       const { value } = resolveProjectText(lang, locale, key);
-      if (value) table[key] = value;
+      if (value) table[own(key)] = value;
     }
-    table["item." + names.bookItem] = table[guide.titleKey];
+    table["item." + names.bookItem] = table[own(guide.titleKey)];
     put(`Guide_RP/texts/${locale}.lang`, renderLang("", table));
   }
   for (const pack of ["Guide_BP", "Guide_RP"]) {
@@ -133,11 +130,10 @@ export async function buildGuidePack(input: GuideInput) {
 
 /** Finds what the game would drop in silence. */
 export function checkGuideFiles(files: ReadonlyMap<string, Uint8Array>, ui: Record<string, unknown>) {
-  const errors: string[] = [], own = new Set(Object.keys(ui).map(key => "chest." + key));
+  const errors: string[] = [];
   for (const [key, control] of Object.entries(ui)) if (control && typeof control === "object" && key !== "small_chest_screen") {
     checkControlTree(key, control as UiControl, reason => errors.push(reason), child => {
       if (child.texture?.startsWith(GUIDE_TEXTURES) && !files.has(`Guide_RP/${child.texture}.png`)) errors.push(`${key}: ${child.texture}`);
-      if (typeof child.$scrolling_content === "string" && !own.has(child.$scrolling_content)) errors.push(`${key}: ${child.$scrolling_content}`);
     });
   }
   return errors;
