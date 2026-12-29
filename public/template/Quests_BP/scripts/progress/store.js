@@ -76,6 +76,22 @@ export function recordFor(scope, quest) {
 
 const COUNTED = ["collect", "kill", "break_block", "place_block", "interact_entity"];
 
+/** Rewards that were added in the game after somebody had taken all there were. Only the time of that tells it. */
+function missedRewards(quest, record) {
+  const change = quest.edited ?? quest.settled;
+  if (!change || !record.complete || record.claimedAt === undefined) return [];
+  return change.fresh.filter(id => !Object.hasOwn(record.rewards, id) && quest.rewards.some(reward => reward.id === id));
+}
+
+/** Writes that down, because a pack without editing does not know which rewards were added in the game. */
+export function keepMissedRewards(scope, campaign) {
+  for (const quest of campaign.quests) {
+    if (!(quest.edited ?? quest.settled)?.fresh.length) continue;
+    const stored = read(scope.owner, key(...scope.parts, quest.id), undefined, recordValid);
+    if (stored && missedRewards(quest, stored).length) transact(scope, campaign, quest, (_record, save) => { save(); });
+  }
+}
+
 /** Reads progress made before a quest was changed in the game. docs/spec/ingame-editor.md section 6 */
 function adaptRecord(quest, record) {
   const change = quest.edited ?? quest.settled;
@@ -85,10 +101,7 @@ function adaptRecord(quest, record) {
     for (const { id, count = 1 } of quest.conditions) {
       if (!Object.hasOwn(record.conditions, id) || !record.conditions[id].done) record.conditions[id] = { count, done: true };
     }
-    const claimed = id => Object.hasOwn(record.rewards, id) && record.rewards[id].state === "claimed";
-    if (record.claimedAt !== undefined || change.rewards.length && change.rewards.every(claimed)) {
-      for (const { id } of quest.rewards) if (!Object.hasOwn(record.rewards, id)) record.rewards[id] = { state: "claimed" };
-    }
+    for (const id of missedRewards(quest, record)) record.rewards[id] = { state: "claimed" };
     return record;
   }
   for (const { id, type, count = 1, consume } of quest.conditions) {

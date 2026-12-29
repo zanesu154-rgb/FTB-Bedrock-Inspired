@@ -14,7 +14,7 @@ function setup(quests: Any[], { chapters = [{ id: "ch", order: 1 }], shared = ne
   let loaded = () => {};
   const world = { ...property(shared), getAllPlayers: () => players, afterEvents: { worldLoad: { subscribe: (job: () => void) => { loaded = job; } } } };
   const store = loadRuntime<Any>("progress/store.js", ["createProgressSnapshot", "transact", "unlocked", "rollRepeatable", "markCondition", "conditionState",
-    "recordFor", "scopeFor", "stateFor", "key", "write", "touchProgress", "progressRevision", "chapterUnlocked"], { world });
+    "recordFor", "scopeFor", "stateFor", "key", "write", "touchProgress", "progressRevision", "chapterUnlocked", "keepMissedRewards"], { world });
   const config = { schemaVersion: 2, campaigns: [{ id: "book", titleKey: "t", progressMode: mode, chapters, ...extra,
     quests: quests.map(quest => ({ chapterId: chapters[0].id, deps: [], depMode: "all", titleKey: "t." + quest.id, conditions: [kill()], rewards: [bread], ...structuredClone(quest) })) }] };
   const { campaigns, indexCampaignEvents } = loadRuntime<Any>("config/index.js", ["campaigns", "indexCampaignEvents"], { config });
@@ -196,7 +196,7 @@ describe("progress", () => {
 
   it("leaves finished quests alone", () => {
     const game = setup([{ id: "a" }, { id: "b" }]), admin = game.join("op", 1);
-    game.set(admin, "a", { complete: true, conditions: { c: { count: 3, done: true } }, rewards: { r: { state: "claimed" } } });
+    game.set(admin, "a", { complete: true, claimedAt: 5, conditions: { c: { count: 3, done: true } }, rewards: { r: { state: "claimed" } } });
     game.set(admin, "b", { complete: true, conditions: { c: { count: 3, done: true } } });
     for (const id of ["a", "b"]) game.edit(admin, id, draft => {
       draft.conditions[0].count = 50;
@@ -211,6 +211,51 @@ describe("progress", () => {
     game.edit(admin, "a", draft => { draft.rewards[0].itemId = "minecraft:cake"; });
     expect(game.quest("a").rewards[0]).toEqual({ id: "r", type: "item", itemId: "minecraft:cake", count: 1 });
     expect(game.state(admin, "a")).toBe("complete");
+  });
+
+  it("tells who had taken everything before a reward was added from who had not", () => {
+    const game = setup([{ id: "a" }]), admin = game.join("op", 1), early = game.join("early"), late = game.join("late");
+    const stored = (player: any) => JSON.parse(player.saved.get(game.store.key("solo", "book", "a")));
+    game.set(early, "a", { complete: true, claimedAt: 5, conditions: { c: { count: 3, done: true } }, rewards: { r: { state: "claimed" } } });
+    game.edit(admin, "a", draft => { draft.rewards.push({ type: "xp", unit: "levels", amount: 5 }); });
+    const added = game.quest("a").rewards[1].id;
+    // Written down at once: a pack without editing has to know it as well.
+    expect(stored(early).rewards).toEqual({ r: { state: "claimed" }, [added]: { state: "claimed" } });
+    // Finished with both rewards to take, only the first one taken: the second one is still there, also after joining again.
+    game.kill(late, 3);
+    game.set(late, "a", { ...stored(late), rewards: { r: { state: "claimed" } } });
+    game.leave(late);
+    const back = game.join("late", 0, late.saved);
+    expect(game.state(back, "a")).toBe("claimable");
+    expect(game.record(back, "a").rewards).toEqual({ r: { state: "claimed" } });
+    expect(stored(back).rewards).toEqual({ r: { state: "claimed" } });
+    // Who was away gets the note with the next visit.
+    const away = game.join("away", 0, new Map([[game.store.key("solo", "book", "a"), JSON.stringify({ version: 1, revision: 1, complete: true, claimedAt: 5, conditions: {}, rewards: { r: { state: "claimed" } } })]]));
+    expect(stored(away).rewards[added]).toEqual({ state: "claimed" });
+  });
+
+  it("gives an added reward by itself, and keeps what was taken in a pack without editing", () => {
+    for (const order of [[0, 1], [1, 0]]) {
+      const game = setup([{ id: "a", rewards: [{ id: "r", type: "xp", unit: "points", amount: 1 }] }]), admin = game.join("op", 1);
+      const rewards = loadRuntime<Any>("rewards/index.js", ["claim"], { ...game.store, playQuestSound: vi.fn(), layouts: {}, inventory: vi.fn(), ItemStack: vi.fn(), originalOf: vi.fn() });
+      game.edit(admin, "a", draft => { draft.rewards.push({ type: "xp", unit: "levels", amount: 5 }); });
+      Object.assign(admin, { addExperience: vi.fn(), addLevels: vi.fn() });
+      game.kill(admin, 3);
+      const quest = game.quest("a"), scope = game.store.scopeFor(admin, game.campaign);
+      const take = (index: number) => rewards.claim(admin, game.campaign, scope, quest, quest.rewards[index]);
+      expect(take(order[0])).toBe("success");
+      expect([admin.addExperience.mock.calls.length, admin.addLevels.mock.calls.length]).toEqual(order[0] ? [0, 1] : [1, 0]);
+      expect(game.state(admin, "a")).toBe("claimable");
+      expect(Object.keys(game.record(admin, "a").rewards)).toEqual([quest.rewards[order[0]].id]);
+      expect(take(order[1])).toBe("success");
+      expect([admin.addExperience.mock.calls.length, admin.addLevels.mock.calls.length]).toEqual([1, 1]);
+      expect(game.state(admin, "a")).toBe("complete");
+      // Everything taken, then one more reward: nothing to take here or in the exported pack.
+      game.edit(admin, "a", draft => { draft.rewards.push({ type: "xp", unit: "points", amount: 9 }); });
+      const { conditions, rewards: all } = structuredClone(game.quest("a"));
+      const plain = setup([{ id: "a", conditions, rewards: all }]);
+      expect(plain.state(plain.join("op", 0, admin.saved), "a")).toBe("complete");
+    }
   });
 
   it("lets a waiting quest go when nothing is in front of it any more", () => {
@@ -261,7 +306,7 @@ describe("after an update of the pack", () => {
     // One had taken everything long ago, one still has everything to take, one had enough for the lower count.
     const solo = setup([{ id: "a", conditions, rewards }], { shared: later.shared, build: "b2", texts: { a: ["Hunt", ""] } });
     const saved = (value: Any) => new Map<string, unknown>([[solo.store.key("solo", "book", "a"), JSON.stringify({ version: 1, revision: 1, complete: false, conditions: {}, rewards: {}, ...value })]]);
-    const done = solo.join("done", 0, saved({ complete: true, conditions: { c: { count: 3, done: true } }, rewards: { r: { state: "claimed" } } }));
+    const done = solo.join("done", 0, saved({ complete: true, claimedAt: 5, conditions: { c: { count: 3, done: true } }, rewards: { r: { state: "claimed" } } }));
     expect(solo.record(done, "a").rewards[added]).toEqual({ state: "claimed" });
     const open = solo.join("open", 0, saved({ complete: true, conditions: { c: { count: 3, done: true } } }));
     expect(solo.record(open, "a").rewards).toEqual({});

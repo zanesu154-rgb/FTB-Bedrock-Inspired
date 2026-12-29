@@ -23,8 +23,8 @@ const place = (x: number, y: number, w: number | string, h: number | string): Ui
 /** Slot-bound controls need a collection panel as their direct parent. */
 const panel = (position: UiControl, controls: Group[], layer = 0): UiControl => ({ ...position, type: "collection_panel", collection_name: collection, layer, controls });
 
-/** The picture slot of an entry: texture path, tags, the end of the hint's key and the count, each of a fixed width. Mirrors edit/display.js. */
-export const EDITED_FIELDS = { icon: 96, tags: 20, hint: 8, count: 8 } as const;
+/** The picture slot of an entry: texture path, tags, the kind of the click hint and the count, each of a fixed width. Mirrors edit/display.js. */
+export const EDITED_FIELDS = { icon: 96, tags: 20, hint: 10, count: 8 } as const;
 const PAD = "'$'";
 /** The text of one field without its padding. */
 export function editedField(name: keyof typeof EDITED_FIELDS) {
@@ -66,23 +66,24 @@ export function editedTarget(d: number, kind: "condition" | "reward", index: num
   const picture = d + EDITED_SLOT[kind].picture + index, name = d + EDITED_SLOT[kind].name + index;
   const bounds = tooltipBounds(atX, atY, ["A".repeat(20)], viewport, 20, 20, 2);
   const line = (control: UiControl): UiControl => ({ type: "label", max_size: [TOOLTIP_MAX_WIDTH, 180], allow_clipping: false, ...control });
-  const words = (hint: boolean): Group => ({ highlight: {
+  const words = (hint?: string): Group => ({ highlight: {
     ...place(bounds.offsetX, bounds.offsetY, 1, 1), type: "panel", layer: 90, allow_clipping: false,
     controls: tooltipContents([
       { name: { ...line({}), ...slotText(name, {}) } },
       ...(kind === "condition" ? [{ count: { ...line({}), ...slotText(d + entrySlot("progress", index), {}), localize: false } }] : []),
-      ...(hint ? [{ hint: line({ text: "#text", localize: true, color: [1, 0.75, 0.2], collection_index: picture,
-        bindings: [hover, view(`('tzgq.ui.detail_click_' + ${editedField("hint")})`, "#text")] }) }] : []),
+      ...(hint ? [{ hint: line({ text: `tzgq.ui.detail_click_${hint}`, localize: true, color: [1, 0.75, 0.2] }) }] : []),
     ], bounds.anchor),
   } });
-  const active: UiControl = { ...button("claim", press, 0, 0, 20).controls![2].press, size: [20, 20], controls: [words(true)] };
-  const passive: UiControl = { ...active, controls: [words(false)] };
+  // The game does not translate a key that is put together from a slot, so every kind of hint is a button of its own.
+  const active = (hint: string): UiControl => ({ ...button("claim", press, 0, 0, 20).controls![2].press, size: [20, 20], controls: [words(hint)] });
+  const passive: UiControl = { ...active(""), controls: [words()] };
   delete passive.button_mappings;
   delete passive.sound_name;
   const area = place(0, 0, 20, 20);
   return [
     { hover_only: (hintTag ? gate.bind(undefined, hintTag) : unless.bind(undefined, "|enabled|"))(press, panel(area, [{ hint_target: passive }], 6)) },
-    { usable: gate("|enabled|", press, panel(area, [{ press: active }], 6)) },
+    ...(kind === "condition" ? ["submit"] : ["claim", "choose", "lottery"]).map(hint => ({ [`usable_${hint}`]:
+      gate(`|${hint}|`, picture, panel(area, [{ enabled: gate("|enabled|", press, panel(area, [{ press: active(hint) }], 6)) }])) })),
   ];
 }
 

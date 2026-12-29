@@ -35,6 +35,12 @@ it("refuses a control without a type, which the game would drop", () => {
   expect(problems[0]).toContain("root/bad");
 });
 
+it("writes the hints of a changed quest as whole keys, which the game translates", () => {
+  const drawn = JSON.stringify(editedDetail(200, DEFAULT_TOOLTIP_VIEWPORT, 160));
+  for (const hint of ["submit", "claim", "choose", "lottery"]) expect(drawn).toContain(`"tzgq.ui.detail_click_${hint}"`);
+  expect(drawn).not.toContain("detail_click_'");
+});
+
 it("keeps the badges of a changed quest over the pictures", () => {
   const groups = Object.assign({}, ...editedDetail(200, DEFAULT_TOOLTIP_VIEWPORT, 160, { day: true, night: true })) as Record<string, UiControl>;
   const pictures = layers(groups.edited_entries, /\/icon$/), badges = layers(groups.edited_entries, /\/(badge|time)_\w+(\/\w+)?$/);

@@ -1,7 +1,7 @@
 import { BlockTypes, CommandPermissionLevel, EntityTypes, ItemTypes, world } from "@minecraft/server";
 import { campaigns } from "../config/index.js";
 import { inspect, settleEdited } from "../conditions/index.js";
-import { scopeFor, touchProgress } from "../progress/store.js";
+import { keepMissedRewards, scopeFor, touchProgress } from "../progress/store.js";
 import { invalidateQuestBook } from "../ui/chest.js";
 import { dropEdit, loadEdits, storeDraft, takeNewPack } from "./store.js";
 
@@ -29,6 +29,8 @@ export function settlePlayer(player, only) {
     try {
       const scope = scopeFor(player, campaign);
       if (!scope) continue;
+      // First: what is finished only now has every reward to give.
+      keepMissedRewards(scope, campaign);
       settleEdited(player, campaign, scope);
       if (only) inspect(player, campaign, scope);
     } catch (error) {

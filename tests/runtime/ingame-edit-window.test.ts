@@ -55,7 +55,7 @@ function setup({ saved = {} as Record<string, string>, level = 1, bag = [] as st
   const system = { currentTick: 100, run: (job: () => void) => { job(); }, runTimeout: (job: () => void, ticks: number) => { waiting.push({ at: system.currentTick + ticks, job }); },
     runInterval: (job: () => void, every: number) => { const row = { at: system.currentTick + every, job, every }; waiting.push(row); return row; },
     clearRun: (row: any) => { waiting.splice(waiting.indexOf(row), 1); } };
-  const store = loadRuntime<Any>("progress/store.js", ["createProgressSnapshot", "transact", "unlocked", "rollRepeatable", "markCondition", "conditionState", "recordFor", "scopeFor", "touchProgress", "chapterUnlocked"], { world });
+  const store = loadRuntime<Any>("progress/store.js", ["createProgressSnapshot", "keepMissedRewards", "transact", "unlocked", "rollRepeatable", "markCondition", "conditionState", "recordFor", "scopeFor", "touchProgress", "chapterUnlocked"], { world });
   const quests = [{ id: "a", conditions }, { id: "b", deps: ["a"], conditions: [{ id: "k", type: "checkmark" }] }, { id: "c", conditions: [{ id: "k", type: "checkmark" }] }]
     .map(quest => ({ chapterId: "ch", pageId: "p", deps: [], depMode: "all", titleKey: "t." + quest.id, rewards: [{ id: "r", type: "item", itemId: "minecraft:bread", count: 2 }], ...structuredClone(quest) }));
   const { campaigns, indexCampaignEvents } = loadRuntime<Any>("config/index.js", ["campaigns", "indexCampaignEvents"],
