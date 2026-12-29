@@ -6,9 +6,9 @@ import { chapterUnlocked } from "../progress/store.js";
 // Changes made to quests in the game, kept in the world. docs/spec/ingame-editor.md
 const PREFIX = "tzgq:e1:";
 const MAX_BYTES = 8192;
-const MAX_ENTRIES = 12;
+export const MAX_ENTRIES = 12;
 const MAX_TITLE = 240;
-const MAX_ABOUT = 960;
+export const MAX_ABOUT = 960;
 const MAX_COOLDOWN = 31536000;
 /** The goals that can be made in the game, and the field that holds what they are about. */
 export const goalFields = {
@@ -38,7 +38,8 @@ const originals = new WeakMap();
 const patches = new WeakMap();
 const versions = new WeakMap();
 
-const exported = quest => originals.get(quest) ?? quest;
+/** The quest as the pack has it. */
+export const originalOf = quest => originals.get(quest) ?? quest;
 /** Goes up with every change, so an editor can see that somebody else was faster. */
 export const editVersion = quest => versions.get(quest) ?? 0;
 export const editOf = quest => patches.get(quest);
@@ -182,7 +183,7 @@ function freshId(taken) {
 const withoutCount = ({ count: _count, id: _id, ...rest }) => rest;
 
 function storedGoals(quest, goals) {
-  const base = exported(quest).conditions;
+  const base = originalOf(quest).conditions;
   const taken = new Set([...base, ...quest.conditions, ...goals].map(goal => goal.id));
   const used = new Set();
   const alike = (left, right) => left && same(withoutCount(left), withoutCount(right));
@@ -205,7 +206,7 @@ function storedGoals(quest, goals) {
 }
 
 function storedRewards(quest, rewards) {
-  const base = exported(quest).rewards;
+  const base = originalOf(quest).rewards;
   const taken = new Set([...base, ...quest.rewards, ...rewards].map(reward => reward.id));
   const used = new Set();
   return rewards.map(reward => {
@@ -225,7 +226,7 @@ function storedRewards(quest, rewards) {
 
 /** Only what differs from the pack. Undefined when nothing does. */
 function toPatch(quest, draft) {
-  const base = exported(quest);
+  const base = originalOf(quest);
   const patch = { v: 1, build: buildId };
   if (draft.title !== undefined) patch.title = draft.title.trim();
   if (draft.about !== undefined) patch.about = draft.about;
@@ -280,7 +281,7 @@ export function draftProblems(campaign, quest, draft, known) {
   if (draft.title !== undefined && !draft.title.trim()) add("title_empty");
   if (draft.title !== undefined && byteLength(draft.title.trim()) > MAX_TITLE) add("title_long");
   if (draft.about !== undefined && byteLength(draft.about) > MAX_ABOUT) add("about_long");
-  const base = exported(quest);
+  const base = originalOf(quest);
   if (!draft.conditions.length && quest.conditions.length) add("goals_empty");
   if (draft.conditions.length > Math.max(MAX_ENTRIES, base.conditions.length, quest.conditions.length)) add("goals_many");
   if (draft.rewards.length > Math.max(MAX_ENTRIES, base.rewards.length, quest.rewards.length)) add("rewards_many");

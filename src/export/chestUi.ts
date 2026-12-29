@@ -414,7 +414,7 @@ function viewportSurfaces(height: number | string): Record<string, UiControl>[] 
   ];
 }
 
-export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }, journalLines?: JournalLines, stations?: Stations, transparency = 0, colors?: BookColors, block?: CanvasBlock) {
+export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<string>, language: LangPack | undefined, book: ReturnType<typeof projectBook>, modals: BookModal[], modalStart: number, releaseTextures: ReadonlyMap<string, string> = new Map(), directUploads = uploadedIcons, skin: SkinId = "prototype", iconStrips?: IconStripRegistry, factor = true, boards: readonly BountyBoard[] = [], timeIcons?: { day: boolean; night: boolean }, journalLines?: JournalLines, stations?: Stations, transparency = 0, colors?: BookColors, block?: CanvasBlock, editing = false) {
   // A quest whose icon is one member of an any-of condition rotates through the same
   // carousel as that condition's detail target.
   const nodeCarousels = new Map<string, string>();
@@ -443,15 +443,15 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     maxY: 224 + (outerHeight - 224) / 2 - 4,
   };
   const journal = skin === "journal";
-  const paper = journal ? journalDetails(pages, language, releaseTextures, iconStrips, usedAnims, timeIcons, foreground, undefined, stations) : undefined;
+  const paper = journal ? journalDetails(pages, language, releaseTextures, iconStrips, usedAnims, timeIcons, foreground, undefined, stations, editing) : undefined;
   const layout = paper && journalUi(pages, modalStart - detailSlots, paper.controls, undefined, 0, 0, journalLines);
   const details = journal ? [] : pages.flatMap(page => (page.details ?? []).map(({ id, quest, rivals, closable, related }) => ({
-    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons, { rivals, closable, related: !!related }),
+    [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons, { rivals, closable, related: !!related, editing }),
   })));
   const firstDetailPage = pages.find(page => page.details?.length);
   const beside = journal ? [] : pages.flatMap(page => page.details ?? []).flatMap(({ quest, related }) => related && !quest.recipes ? [related] : []);
   const relatedSlot = relatedStart(modalStart - detailSlots, detailSlots);
-  const sharedDetail = !journal && firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport, beside.length ? relatedSlot : undefined);
+  const sharedDetail = !journal && firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport, beside.length ? relatedSlot : undefined, editing);
   const detailControls = sharedDetail ? [
     { [DETAIL_SHARED_UNDERLAY]: sharedDetail.underlay },
     ...details,

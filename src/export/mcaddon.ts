@@ -72,6 +72,7 @@ import { pngSize } from "../editor/nineSlice";
 import { STATUS_BADGE_PREFIX, STATUS_BADGE_SOURCES } from "./statusBadge";
 import { BOUNTY_CAMPAIGN, bountyArtConfig, bountyDetailId, bountyQuest, bountyToastId } from "../schema/bounty";
 import { SEARCH_SCRIPT, searchSource } from "./questSearch";
+import { addEditingTexts, EDIT_DATA_SCRIPT, editDataSource, type ResourceNames } from "./ingameEditing";
 import { addBountyLanguage, bountyBoardAssets, bountySource } from "./bountyUi";
 import { CLIENT_BUILD } from "./loadTemplate";
 import type { ExportIdentity } from "../store/progressMode";
@@ -119,6 +120,8 @@ export type PackInput = {
   toastDebugOverlay?: boolean;
   lockedModes?: Record<string, "solo" | "team">;
   progressModeLocked?: boolean;
+  /** Vanilla names in every game language, for the search of packs that can be edited in the game. */
+  resourceNames?: ResourceNames;
   soundFiles?: ReadonlyMap<string, Uint8Array>;
   backgrounds?: ReadonlyMap<string, Uint8Array>;
   /** The isolated tutorial starts with an empty condition row. */
@@ -667,7 +670,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     day: Boolean(input.releaseIcons?.has("minecraft:clock")),
     night: Boolean(input.releaseIcons?.has("minecraft:clock_32")),
   };
-  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations, transparency, colors, block);
+  const chestUi = buildChestUi(built.pages, new Set(uploads.keys()), detailLang, book, built.modals, built.modalStart, releaseTextures, uploadedIconIds, input.skin.id, iconStrips.size ? iconStrips : undefined, !forPreview, boards, timeReady, journalLineLimit, input.config.stations, transparency, colors, block, editing);
   // The preview reads the UI object directly; sizes only matter for a real export.
   const uiSource = forPreview ? "" : `${JSON.stringify(chestUi)}\n`;
   const uiStats = forPreview ? emptyUiStats() : chestUiStats(chestUi, uiSource);
@@ -770,6 +773,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   writeLanguages(files, input.template, detailLang, manifestIdentity.name === "pack.name", derive, input.config.bookItem?.name);
   if (!forPreview) putText(files, SEARCH_SCRIPT, searchSource(input.config, details, stillIcons,
     gameLocales.map(locale => parseLang(decode(files.get(`Quests_RP/texts/${locale}.lang`))))));
+  if (editing && !forPreview) {
+    putText(files, EDIT_DATA_SCRIPT, editDataSource(input.config, input.lang, input.resourceNames, itemNames));
+    await addEditingTexts(files);
+  }
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, mandatory ? packDependencies : [], hasStructures, editing), null, 2)}\n`);
   putText(files, "Quests_RP/manifest.json", `${JSON.stringify(rpManifest(manifestIdentity, hasStructures, editing), null, 2)}\n`);
   putText(files, "Quests_RP/textures/item_texture.json", `${JSON.stringify(itemTexture(), null, 2)}\n`);

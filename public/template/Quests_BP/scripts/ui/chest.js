@@ -18,6 +18,10 @@ import { ui } from "./session.js";
 import { JOURNAL_SLOT_DEBUG, JOURNAL_WIDE } from "../generated/settings.js";
 // @journal-end
 import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, bountyQuestId, bountyRerollStatus, /*@journal*/toggleBountyLock, /*@end*/finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
+// @edit-begin
+import { mayEdit } from "../edit/index.js";
+import { isEditing, openEditor } from "../edit/window.js";
+// @edit-end
 
 const BOOK = "tzgq:quest_book";
 const VIEW = "tzgq:quest_book_view";
@@ -29,7 +33,7 @@ const MAX_SAVED_CHAPTERS = 24;
 const views = new Map();
 
 const inventory = entity => entity.getComponent("minecraft:inventory")?.container;
-const held = player => inventory(player)?.getItem(player.selectedSlotIndex)?.typeId === BOOK;
+const held = player => /*@edit*/!isEditing(player.id) && /*@end*/inventory(player)?.getItem(player.selectedSlotIndex)?.typeId === BOOK;
 
 function forget(playerId) {
   const view = views.get(playerId);
@@ -942,6 +946,10 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
       ? { text: "|enabled|related|", action: { kind: "related" } } : undefined;
   }
 // @journal-end
+// @edit-begin
+  // Dialogs use this slot, and cover the button.
+  if (!detail.pending && !detail.lottery && !Number.isInteger(detail.choice) && mayEdit(view.player)) detail.slots[29] = { text: "|edit|", action: { kind: "edit" } };
+// @edit-end
   fillDetail(detail);
 // @related-begin
   fillRelated(view, snapshot);
@@ -1082,6 +1090,16 @@ function pollDetail(view) {
       updateDetail(view, snapshot);
       return;
     }
+// @edit-begin
+    if (action.kind === "edit") {
+      const { quest } = detail;
+      clearButtons(player);
+      // At once: a second look at the slots before the book is gone would open a second window.
+      invalidateQuestBook(player.id);
+      openEditor(player, campaign, quest);
+      return;
+    }
+// @edit-end
     if (action.kind === "back") {
       const origin = detail.returnModal;
       resetDetail(view, populate);
