@@ -15,6 +15,17 @@ export type ResourceNames = Partial<Record<SiteLocale, Record<string, string>>>;
 
 const plain = (text: string) => text.replace(/\u00a7./g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
+/**
+ * What changes are mostly made of. The codes of the game point back to it, so the web editor must keep every version
+ * it ever used: a new text needs a new format number in edit/codes.js and src/store/editCodes.ts.
+ */
+export const PACK_WORDS = '"optional":true,"autoClaim":true,"repeatable":{"cooldownSec":3600},"deps":[],"depMode":"any","depMode":"count","depCount":2,"gone":true},' +
+  '"aboutIn":"ja_JP","aboutIn":"en_US","aboutIn":"zh_CN","about":"minecraft:interact_entity","type":"place_block","blockId":"minecraft:' +
+  '"type":"break_block","blockId":"minecraft:"type":"checkmark"}],"type":"xp","unit":"points","amount":"type":"xp","unit":"levels","amount":' +
+  '"consume":true},{"id":"e","type":"kill","entityId":"minecraft:zombie","count":1}],"type":"collect","itemId":"minecraft:diamond","count":10}],' +
+  '"rewards":[{"id":"e","type":"item","itemId":"minecraft:iron_ingot","count":5},"conditions":[{"id":"e' +
+  '"titleIn":"en_US","titleIn":"zh_CN",{"p":"","n":"BTB","e":{"":{"v":1,"build":"","base":"","title":"';
+
 /** Scripts cannot read translations: the names to search by, and the texts to start editing from. */
 export function editDataSource(config: QuestConfig, lang: LangPack, vanilla: ResourceNames = {}, imported: ItemNames = {}) {
   const words = { item: new Map<string, Set<string>>(), entity: new Map<string, Set<string>>() };

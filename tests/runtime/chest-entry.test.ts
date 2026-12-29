@@ -7,7 +7,8 @@ import { ItemStack, loadRuntime, mockContainer } from "./chest-harness";
 function setup(events: "none" | "openOnly" | "both", deferInteraction = false, { sneaking = false, ...extra }: Record<string, any> = {}) {
   const callbacks: Record<string, (...args: any[]) => void> = {};
   const signal = (name: string) => ({ subscribe: (callback: (...args: any[]) => void) => { callbacks[name] = callback; } });
-  const container = { ...mockContainer(500), clearAll: vi.fn() };
+  const slots = mockContainer(500);
+  const container = { ...slots, clearAll: vi.fn(() => { for (let slot = 0; slot < 500; slot++) slots.setItem(slot); }) };
   const bag = {
     ...mockContainer(36),
     get emptySlotsCount(): number {
@@ -170,4 +171,33 @@ it("lets a sneaking player open the book for a chosen quest, and waits for the g
   expect(runtime.views.get(player.id)?.open).toBe(false);
   callbacks.entityContainerOpened({ entity, openSource: { entity: player } });
   expect(runtime.views.get(player.id)?.open).toBe(true);
+});
+
+it("opens at the QR codes when the edit window asked for them, turns pages and goes back to the book", () => {
+  let aim: object | undefined = { codes: true };
+  const list = [["book/a", {}]], markBrought = vi.fn();
+  const page = loadRuntime<Record<string, unknown>>("edit/codePage.js", ["drawCodes", "newCodes", "pressCodes"], { markBrought, changesToBring: () => list,
+    codeDigits: () => ["1", "2"], codeRows: (digits: string) => Array.from({ length: 51 }, (_, row) => `row ${digits} ${row}`) });
+  const take = () => { const taken = aim; aim = undefined; return taken; };
+  const { container, tick, bag } = setup("both", false, { ...page, mayEdit: () => true, aimedQuest: () => aim, takeAimedQuest: take });
+  expect(container.getItem(0)?.nameTag).toBe("|qr_page||code||next||back|");
+  expect([container.getItem(10)?.nameTag, container.getItem(60)?.nameTag, container.getItem(61)]).toEqual(["row 1 0", "row 1 50", undefined]);
+  // A press on a part that does nothing only comes back.
+  container.setItem(12);
+  tick();
+  expect(container.getItem(12)?.nameTag).toBe("row 1 2");
+  expect(markBrought).not.toHaveBeenCalled();
+  container.setItem(3);
+  bag.setItem(5, new ItemStack("tzgq:quest_book_button", 2));
+  tick();
+  expect(container.getItem(0)?.nameTag).toBe("|qr_page||code||prev||back|");
+  expect([container.getItem(3), container.getItem(10)?.nameTag, bag.getItem(5)]).toEqual([undefined, "row 2 0", undefined]);
+  expect(markBrought).toHaveBeenCalledWith(list);
+  container.setItem(6);
+  tick();
+  expect(container.clearAll).toHaveBeenCalled();
+  expect(container.getItem(0)?.nameTag).toBe(NO_TEAM_MODAL + "|overlay|");
+  // Without the permission the book opens as usual.
+  aim = { codes: true };
+  expect(setup("both", false, { ...page, aimedQuest: () => aim, takeAimedQuest: take }).container.getItem(0)?.nameTag).toBe(NO_TEAM_MODAL + "|overlay|");
 });
