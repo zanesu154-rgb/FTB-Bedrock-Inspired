@@ -6,7 +6,7 @@ BTB is a browser-based quest editor for Minecraft Bedrock Edition, inspired by F
 
 **[Open the editor](https://beatthebedrock.com/)** · [Changelog](CHANGELOG.md)
 
-Current version: **v1.17.6**. In-game editing is planned for v2.0.0.
+Current version: **v2.0.0**.
 
 ## Features
 
@@ -16,6 +16,7 @@ Current version: **v1.17.6**. In-game editing is planned for v2.0.0.
 - **Animated icons**: pick several icons in the picker, or enter comma-separated IDs, and the quest icon cycles through them in game.
 - **Bounty board**: solo bounties with configurable pools and refresh rules.
 - **In-game UI**: an FTB-style quest book built on the chest screen. Completion toasts adapt to WUPO, BedrockAdvancements or BTB's own HUD.
+- **In-game editing**: an export option, off by default, for Minecraft 26.50 or newer. Administrators change quests in the game and players get them at once; bring the changes back to the website with an exported world or screenshots of QR codes.
 - **Backgrounds and sounds**: layered backgrounds at book, chapter and page level, plus quest-complete, chapter-complete and reward-claim sounds (vanilla, built-in or your own OGG).
 - **8 languages**: the editor and the exported pack support Simplified Chinese, English, Vietnamese, Japanese, Korean, Russian, French and Brazilian Portuguese. Quest content can be written in several languages and handed to translators as CSV.
 - **Guided tour**: on desktop, the first visit offers a tour with a demo cursor and hands-on practice. You can replay it from the menu at any time.
