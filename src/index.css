@@ -668,6 +668,16 @@ dialog.modal-root[open] {
   opacity: .5;
 }
 
+.game-edits { display: grid; margin: 8px 0; gap: 10px; }
+.game-edits li { border: 1px solid var(--border); border-radius: 6px; padding: 4px 12px 10px; overflow-wrap: anywhere; }
+.game-edits dl > div { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 8px; padding: 3px 0; }
+.game-edits dt, .game-edits del { color: var(--muted); }
+.game-edits dd { white-space: pre-wrap; }
+.game-edits ins { color: var(--success); text-decoration: none; }
+.game-edits small { display: block; }
+.game-edits [role="alert"] { color: var(--danger); }
+.game-edit-changed { color: var(--warning); }
+.game-edit-notice { border: 1px solid var(--border-strong); border-radius: 6px; margin: 8px 0; padding: 10px 12px; }
 .picker-switches { display: flex; align-items: center; flex-wrap: wrap; column-gap: 16px; }
 .modal-check {
   display: flex;

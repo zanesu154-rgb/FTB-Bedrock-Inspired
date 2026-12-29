@@ -54,7 +54,9 @@ function refresh(campaign) {
 /** Returns the problems, or an empty list once every player has the new quest. */
 export function saveEdit(player, campaign, quest, draft, version) {
   if (!mayEdit(player)) return [{ code: "no_permission" }];
-  const problems = storeDraft(campaign, quest, draft, version, known);
+  let locale;
+  try { locale = player.clientSystemInfo?.locale; } catch { /* Not known yet. */ }
+  const problems = storeDraft(campaign, quest, draft, version, known, locale);
   if (problems.length) return problems;
   console.log(`[TZGQ] ${player.name} edited ${campaign.id}/${quest.id}`);
   refresh(campaign);

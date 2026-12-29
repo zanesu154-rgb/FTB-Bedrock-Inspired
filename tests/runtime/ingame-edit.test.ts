@@ -23,7 +23,7 @@ function setup(quests: Any[], { chapters = [{ id: "ch", order: 1 }], shared = ne
     world, ...store, playQuestSound: vi.fn(), autoClaim: (_p: unknown, _c: unknown, _s: unknown, quest: Any) => { if (quest.autoClaim) claimed.push(quest.id); },
     enqueueQuestToast: (_p: unknown, _c: unknown, quest: Any) => { toasts.push(quest.id); return true; } });
   const edits = loadRuntime<Any>("edit/store.js", ["storeDraft", "draftOf", "draftProblems", "dropEdit", "loadEdits", "editVersion", "editOf", "fromOtherBuild", "goalEditing"],
-    { world, campaigns, indexCampaignEvents, buildId: build, ...store });
+    { world, campaigns, indexCampaignEvents, bookPrint: build, questPrints: { book: { a: "p1" } }, ...store });
   const types = { get: (id: string) => id.startsWith("minecraft:") ? {} : undefined };
   const closed = vi.fn();
   const api = loadRuntime<Any>("edit/index.js", ["saveEdit", "restoreQuest", "settlePlayer", "mayEdit"], { world, campaigns, ...store, ...conditions, ...edits,
@@ -60,7 +60,7 @@ describe("what is stored", () => {
     expect(game.edit(admin, "a", () => {})).toEqual([]);
     expect(game.shared.has("tzgq:e1:book:a")).toBe(false);
     expect(game.edit(admin, "a", draft => { draft.title = " Hunt "; draft.conditions[0].count = 5; draft.optional = true; })).toEqual([]);
-    expect(raw(game, "a")).toEqual({ v: 1, build: "b1", title: "Hunt", conditions: [{ id: "c", count: 5 }, { id: "d" }], optional: true });
+    expect(raw(game, "a")).toEqual({ v: 1, build: "b1", base: "p1", title: "Hunt", conditions: [{ id: "c", count: 5 }, { id: "d" }], optional: true });
     game.edit(admin, "a", draft => { delete draft.title; draft.conditions[0].count = 3; draft.optional = false; });
     expect(game.shared.has("tzgq:e1:book:a")).toBe(false);
     expect(game.quest("a")).not.toHaveProperty("edited");

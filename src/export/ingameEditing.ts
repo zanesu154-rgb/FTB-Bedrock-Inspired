@@ -6,6 +6,7 @@ import { parseLang, type LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import type { QuestConfig } from "../schema/quest";
 import { conditionArt, rewardArt } from "./detailUi";
+import { bookPrint, questPrints } from "./questPrint";
 
 /** What the editing window in the game needs besides its scripts (docs/spec/ingame-editor.md). */
 export const EDIT_DATA_SCRIPT = "Quests_BP/scripts/generated/edit.js";
@@ -41,7 +42,8 @@ export function editDataSource(config: QuestConfig, lang: LangPack, vanilla: Res
   const english = JSON.stringify(textsOf("en_US"));
   const texts = Object.fromEntries(gameLocales.map(locale => [locale, textsOf(locale)] as const)
     .filter(([locale, table]) => locale === "en_US" || JSON.stringify(table) !== english));
-  return `export const searchNames = ${JSON.stringify({ item: table("item"), entity: table("entity") })};\nexport const questTexts = ${JSON.stringify(texts)};\n`;
+  return `export const searchNames = ${JSON.stringify({ item: table("item"), entity: table("entity") })};\n` +
+    `export const questPrints = ${JSON.stringify(questPrints(config, lang))};\nexport const bookPrint = ${JSON.stringify(bookPrint(config, lang))};\nexport const questTexts = ${JSON.stringify(texts)};\n`;
 }
 
 const STRIP = "textures/tzgq/strips/";
