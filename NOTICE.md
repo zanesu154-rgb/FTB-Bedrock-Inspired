@@ -45,6 +45,9 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
    - 版权与条款：Copyright (c) 2026 Aurorisla，采用 MIT 协议，许可证全文见 [`PORTHOLE_QUEST_LICENSE.txt`](public/template/Quests_RP/PORTHOLE_QUEST_LICENSE.txt)。使用「日志」皮肤导出的附加包会自动带上这份文件，再分发时请保留。
    - 更正：从 v1.7.0 起到 2026-12-26 一直没有注明这一来源，早期文档还误写为自绘。特此更正，并向舷窗任务团队致歉。在此期间导出的「日志」皮肤附加包没有带许可文件，请重新导出，或在发布页注明来源。
    - 「日志」版式的设计思路同样受舷窗任务启发；代码为本项目自行编写。
+7. **帕秋莉手册（Patchouli）**
+   - 更正：从 v1.7.0 到 v2.0.0，「日志」皮肤的翻页和返回箭头 `pat_prev`、`pat_next`、`pat_back` 用了 Patchouli 的素材（左右翻页箭头与原素材相同，悬停和按下状态由它们改色），当时没有注明来源。Patchouli 由 Vazkii 等人制作，采用 CC BY-NC-SA 3.0 协议（https://github.com/VazkiiMods/Patchouli ）。特此更正并致歉。
+   - 2026-12-29 起换成本项目自己画的箭头（`scripts/book-arrows.py`），仓库和新导出的附加包不再包含这些素材。在此期间用「日志」皮肤导出的附加包请重新导出。
 
 ### 关于导出的 `.mcaddon`
 
@@ -85,6 +88,9 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
    - Rights & Terms: Copyright (c) 2026 Aurorisla, MIT License. Full text: [`PORTHOLE_QUEST_LICENSE.txt`](public/template/Quests_RP/PORTHOLE_QUEST_LICENSE.txt). Packs exported with the Journal skin include this file; please keep it when you redistribute them.
    - Correction: from v1.7.0 until 2026-12-26 this source was not credited, and early documents wrongly described the art as hand-drawn for this project. We correct this here and apologise to the Porthole Quest team. Journal skin packs exported during that time do not contain the license file; please export them again, or credit the source on the download page.
    - The Journal layout was also inspired by Porthole Quest. Its code was written for this project.
+7. **Patchouli**
+   - Correction: from v1.7.0 to v2.0.0, the page and back arrows of the Journal skin (`pat_prev`, `pat_next`, `pat_back`) used art from Patchouli without credit. The page arrows were identical to the originals; the hover and pressed states were recoloured from them. Patchouli is by Vazkii and contributors, licensed under CC BY-NC-SA 3.0 (https://github.com/VazkiiMods/Patchouli). We correct this here and apologise.
+   - Since 2026-12-29 the arrows are drawn by this project (`scripts/book-arrows.py`). Neither the repository nor newly exported packs contain the old art. Please export Journal skin packs made during that time again.
 
 ### 识别二维码 / Reading QR codes
 
