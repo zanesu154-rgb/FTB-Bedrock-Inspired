@@ -76,6 +76,9 @@ export function createBookModals(config?: QuestConfig, journal = false): BookMod
       return modalsForQuest;
     });
   }) ?? [];
+  // Quests changed in the game can have other quests before them: the script fills in these rows.
+  const blank = Array.from({ length: MODAL_ROWS }, () => ({ label: "tzgq.ui.edit", action: { kind: "modal_quest" as const, id: "" } }));
+  if (config?.ingameEditing) navLists.push(...paginateModal("deps:*", "tzgq.ui.prev_quests", blank, "left"), ...paginateModal("next:*", "tzgq.ui.next_quests", blank, "right"));
   return [...modals, ...paginateModal("campaign", "tzgq.ui.choose_campaign", campaigns), ...lists, ...navLists];
 }
 

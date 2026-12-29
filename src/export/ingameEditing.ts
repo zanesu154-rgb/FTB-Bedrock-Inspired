@@ -1,9 +1,11 @@
 import { gameLocales } from "./gameLanguages";
 import type { ItemNames } from "../editor/mainPack";
 import type { SiteLocale } from "../i18n/registry";
-import type { LangPack } from "../schema/lang";
+import { conditionTargets } from "../schema/anyOf";
+import { parseLang, type LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import type { QuestConfig } from "../schema/quest";
+import { conditionArt, rewardArt } from "./detailUi";
 
 /** What the editing window in the game needs besides its scripts (docs/spec/ingame-editor.md). */
 export const EDIT_DATA_SCRIPT = "Quests_BP/scripts/generated/edit.js";
@@ -40,6 +42,45 @@ export function editDataSource(config: QuestConfig, lang: LangPack, vanilla: Res
   const texts = Object.fromEntries(gameLocales.map(locale => [locale, textsOf(locale)] as const)
     .filter(([locale, table]) => locale === "en_US" || JSON.stringify(table) !== english));
   return `export const searchNames = ${JSON.stringify({ item: table("item"), entity: table("entity") })};\nexport const questTexts = ${JSON.stringify(texts)};\n`;
+}
+
+const STRIP = "textures/tzgq/strips/";
+/** Entities whose spawn egg has another name. */
+const EGGS: Record<string, string> = { villager_v2: "villager", zombie_villager_v2: "zombie_villager", evocation_illager: "evoker", zombie_pigman: "zombie_pigman" };
+const TEMPLATES = ["collect", "kill", "break_block", "place_block", "interact_entity", "checkmark", "item", "points", "levels"];
+
+/**
+ * What the book needs to draw a changed quest: a flat picture for every item and mob, the pictures the goals and
+ * rewards have now, and the sentences in every language. Slots cannot hold the moving pictures of the exported details.
+ */
+export async function editArtSource(config: QuestConfig, textures: ReadonlyMap<string, string>, files: ReadonlyMap<string, Uint8Array>) {
+  const vanilla: Record<string, string> = (await import("../skin/vanillaTextures.json")).default;
+  const item: Record<string, string> = {}, entity: Record<string, string> = {};
+  for (const [id, path] of Object.entries(vanilla)) {
+    item[id] = `textures/${path}`;
+    const egg = /^(.+)_spawn_egg$/.exec(id);
+    if (egg) entity[egg[1]] = item[id];
+  }
+  for (const [id, egg] of Object.entries(EGGS)) if (entity[egg]) entity[id] = entity[egg];
+  // Pictures that are in the pack anyway, among them those of other add-ons.
+  for (const [key, path] of textures) {
+    if (path.startsWith(STRIP)) continue;
+    if (/^[a-z0-9_]+:[a-z0-9_./]+$/.test(key)) item[key.replace(/^minecraft:/, "")] = path;
+  }
+  const still = (path: string, id: string | undefined, table: Record<string, string>, none: string) =>
+    path.startsWith(STRIP) ? table[(id ?? "").replace(/^minecraft:/, "")] ?? none : path;
+  const quests = config.campaigns.flatMap(campaign => campaign.quests.map(quest => ({ key: `${campaign.id}/${quest.id}`, quest })));
+  const entries = Object.fromEntries(quests.map(({ key, quest }) => [key, [
+    quest.conditions.map(condition => still(conditionArt(condition, textures), conditionTargets(condition)[0] ?? ("entityId" in condition ? condition.entityId : undefined),
+      /^(kill|tame|breed|interact_entity)$/.test(condition.type) ? entity : item, "textures/tzgq/detail_check_incomplete")),
+    quest.rewards.map(reward => still(rewardArt(reward, textures), reward.type === "item" ? reward.itemId : undefined, item, "textures/tzgq/start_badge_claimable")),
+  ]]));
+  const lines = Object.fromEntries(gameLocales.map(locale => {
+    const strings = parseLang(new TextDecoder().decode(files.get(`Quests_RP/texts/${locale}.lang`)));
+    return [locale, Object.fromEntries(TEMPLATES.map(key => [key, strings[`tzgq.ui.${key}`]]))];
+  }));
+  return `export const icons = ${JSON.stringify({ item, entity })};\nexport const entryIcons = ${JSON.stringify(entries)};\nexport const lines = ${JSON.stringify(lines)};\n` +
+    `export const recipeQuests = ${JSON.stringify(quests.filter(({ quest }) => quest.recipes).map(({ key }) => key))};\n`;
 }
 
 /** What the lists of goals and rewards say. */

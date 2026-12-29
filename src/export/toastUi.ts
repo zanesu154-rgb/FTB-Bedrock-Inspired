@@ -80,7 +80,8 @@ function buildStackBindings(maxSlots: number) {
 
 // Slot reads only the stack's #tzgq_title (proven readable via the STACK debug line, BA toast_header style:
 // source_control_name = generated control + resolve_sibling_scope), then re-derives everything on itself.
-function buildSlotBindings(index: number, bounty: boolean, ownHeadings: boolean) {
+function buildSlotBindings(index: number, bounty: boolean, ownHeadings: boolean, editing = 0) {
+  const parts = "('%.1s' * #tzgq_id)";
   return [
     { binding_type: "view", source_control_name: "tzgq_toast_stack", source_property_name: "#tzgq_title", target_property_name: "#tzgq_title", resolve_sibling_scope: true },
     ...buildParseBindings(index + 1),
@@ -89,9 +90,13 @@ function buildSlotBindings(index: number, bounty: boolean, ownHeadings: boolean)
     v(`#tzgq_s${index}_key`, "#tzgq_title_key"),
     ...(ownHeadings ? [v(`(#tzgq_s${index}_key + '${TOAST_HEADING_SUFFIX}')`, "#tzgq_heading_key")] : []),
     ...(bounty ? [
-      v("('%.1s' * #tzgq_id)", "#tzgq_kind"),
-      v(`(#tzgq_show and (not (${subtractAll("#tzgq_kind", "'q'", "'b'", "'f'")} = #tzgq_kind)))`, "#visible"),
-    ] : [v("(#tzgq_show and (('%.1s' * #tzgq_id) = 'q'))", "#visible")]),
+      v(parts, "#tzgq_kind"),
+      v(`(#tzgq_show and (not (${subtractAll("#tzgq_kind", "'q'", "'b'", "'f'", ...(editing ? ["'e'"] : []))} = #tzgq_kind)))`, "#visible"),
+    ] : [v(editing ? `(#tzgq_show and ((${parts} = 'q') or (${parts} = 'e')))` : `(#tzgq_show and (${parts} = 'q'))`, "#visible")]),
+    // The name of a quest changed in the game follows the last toast.
+    ...(editing ? [v(`(${parts} = 'e')`, "#tzgq_own"),
+      v(`(#tzgq_title - ('%.${BTB_SHOW_PREFIX.length + editing * BTB_SLOT_LEN}s' * #tzgq_title))`, "#tzgq_own_rest"),
+      v("('\u00a7r' + #tzgq_own_rest)", "#tzgq_own_title")] : []),
   ];
 }
 
@@ -139,9 +144,10 @@ const linePlace = (line: keyof typeof TOAST_LINES) => {
 };
 /** After the toast's own language key: the first line, once a quest of the book has one of its own. */
 export const TOAST_HEADING_SUFFIX = ".h";
-export type ToastLook = { toast?: BookToast; ownHeadings?: boolean };
+/** `editing`: how many toasts a message holds, in books whose quests can be changed in the game. */
+export type ToastLook = { toast?: BookToast; ownHeadings?: boolean; editing?: number };
 
-function buildToastSlot(index: number, bounty: boolean, { toast, ownHeadings = false }: ToastLook) {
+function buildToastSlot(index: number, bounty: boolean, { toast, ownHeadings = false, editing = 0 }: ToastLook) {
   const slotName = `tzgq_toast_slot_${index}`;
   const heading = (text: string, kind: string) => ({
     type: "label", layer: 2, text, localize: true, color: toast?.colors?.heading ? uiColor(toast.colors.heading) : [1, 0.9, 0.3], shadow: true,
@@ -152,8 +158,22 @@ function buildToastSlot(index: number, bounty: boolean, { toast, ownHeadings = f
         target_property_name: "#text", resolve_sibling_scope: true }] : []),
       ...(bounty && !ownHeadings ? [{ binding_type: "view", source_control_name: slotName, source_property_name: "#tzgq_kind",
         target_property_name: "#tzgq_kind", resolve_sibling_scope: true },
-      v(`(#tzgq_kind = '${kind}')`, "#visible")] : []),
+      v(editing && kind === "q" ? "((#tzgq_kind = 'q') or (#tzgq_kind = 'e'))" : `(#tzgq_kind = '${kind}')`, "#visible")] : []),
     ] } : {}),
+  });
+  const title = (from: string, visible?: string) => ({
+    type: "label", layer: 2, text: "#text", localize: true,
+    color: toast?.colors?.name ? uiColor(toast.colors.name) : [1.0, 1.0, 1.0],
+    shadow: true,
+    ...linePlace("name"),
+    max_size: [TOAST_LINES.name.width, TOAST_LINES.name.height],
+    bindings: [
+      { binding_type: "view", source_control_name: slotName, source_property_name: from, target_property_name: "#text", resolve_sibling_scope: true },
+      ...(visible ? [
+        { binding_type: "view", source_control_name: slotName, source_property_name: "#tzgq_own", target_property_name: "#tzgq_own", resolve_sibling_scope: true },
+        v(visible, "#visible"),
+      ] : []),
+    ],
   });
   return {
     "$slot_offset|default": [TOAST_SLOT_X, 4 + index * TOAST_SLOT_STEP],
@@ -166,7 +186,7 @@ function buildToastSlot(index: number, bounty: boolean, { toast, ownHeadings = f
     size: [160, 32],
     offset: "$slot_offset",
     layer: 120,
-    bindings: buildSlotBindings(index, bounty, ownHeadings),
+    bindings: buildSlotBindings(index, bounty, ownHeadings, editing),
     controls: [
       {
         tzgq_toast_icon: {
@@ -199,27 +219,8 @@ function buildToastSlot(index: number, bounty: boolean, { toast, ownHeadings = f
         { tzgq_bounty_complete_header: heading("tzgq.ui.bounty_complete", "b") },
         { tzgq_bounty_failed_header: heading("tzgq.ui.bounty_failed", "f") },
       ] : []),
-      {
-        tzgq_toast_title: {
-          type: "label",
-          layer: 2,
-          text: "#text",
-          localize: true,
-          color: toast?.colors?.name ? uiColor(toast.colors.name) : [1.0, 1.0, 1.0],
-          shadow: true,
-          ...linePlace("name"),
-          max_size: [TOAST_LINES.name.width, TOAST_LINES.name.height],
-          bindings: [
-            {
-              binding_type: "view",
-              source_control_name: slotName,
-              source_property_name: "#tzgq_title_key",
-              target_property_name: "#text",
-              resolve_sibling_scope: true,
-            },
-          ],
-        },
-      },
+      { tzgq_toast_title: title("#tzgq_title_key", editing ? "(not #tzgq_own)" : undefined) },
+      ...(editing ? [{ tzgq_toast_own_title: { ...title("#tzgq_own_title", "#tzgq_own"), localize: false } }] : []),
     ],
   };
 }
@@ -347,7 +348,7 @@ export function buildHudScreenUi(debugOverlay = TOAST_DEBUG_OVERLAY, maxSlots = 
   const slotDefs: Record<string, unknown> = {};
   const stackControls: Record<string, unknown>[] = [];
   for (let i = 0; i < slotCount; i++) {
-    slotDefs[`tzgq_toast_slot_${i}`] = buildToastSlot(i, bounty, look);
+    slotDefs[`tzgq_toast_slot_${i}`] = buildToastSlot(i, bounty, look.editing ? { ...look, editing: slotCount } : look);
     stackControls.push({ [`tzgq_toast_slot_${i}@hud.tzgq_toast_slot_${i}`]: {} });
   }
   if (debugOverlay) {

@@ -127,7 +127,7 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   function collectMarkers(parent: UiControl | undefined, prefix = "") {
     for (const [name, control] of children(parent)) {
       const qualified = prefix + name;
-      if (control.collection_index === 0 && !/^(drawer_campaign_|sidebar_campaign_|scroll_shield_|scroll_chrome_)/.test(name)) for (const binding of control.bindings ?? []) {
+      if (control.collection_index === 0 && !/^(drawer_campaign_|sidebar_campaign_|scroll_shield_|scroll_chrome_|quest_extras$)/.test(name)) for (const binding of control.bindings ?? []) {
         if (binding.target_property_name !== "#visible") continue;
         for (const match of (binding.source_property_name ?? "").matchAll(/'((?:page:|[|]detail:|[|]modal:)[^']+)'/g)) {
           markers.push({ text: match[1], name: qualified });
@@ -163,7 +163,8 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
   function visitDetail(name: string, parent: UiControl) {
     for (const [key, control] of children(parent)) {
       const slot = control.collection_index;
-      if ((slot !== undefined || control.type === "button") &&
+      // The shared page of changed quests shows a quest's own recipes and lists by the open quest.
+      if ((slot !== undefined || control.type === "button") && !(slot === 0 && key === "quest_extras") &&
           (typeof slot !== "number" || !Number.isInteger(slot) || slot < detailStart || slot >= detailStart + detailSlots)) {
         fail(uiText("error.checkChestUi.19", { p0: name, p1: key, p2: slot }));
       }

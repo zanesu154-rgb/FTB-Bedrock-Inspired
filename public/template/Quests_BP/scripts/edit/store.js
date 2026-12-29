@@ -86,7 +86,11 @@ function applyTo(quest, patch) {
     else quest[field] = copy(value);
   }
   if (quest.depMode !== "count") delete quest.depCount;
-  if (patch) quest.edited = { rewards: base.rewards.map(reward => reward.id) };
+  // Texts written in the game are no keys, and the game shows a key it does not know as it is.
+  // The book drops a text that begins with a digit.
+  quest.titleKey = patch?.title?.replace(/^(?=\d)/, " ") ?? base.titleKey;
+  quest.descriptionKey = patch?.about ?? base.descriptionKey;
+  if (patch) quest.edited = { title: patch.title !== undefined, rewards: base.rewards.map(reward => reward.id), gone: base.deps.filter(id => !quest.deps.includes(id)) };
   else delete quest.edited;
 }
 

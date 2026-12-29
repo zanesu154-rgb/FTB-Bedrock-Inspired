@@ -3,6 +3,9 @@ import { ItemStack } from "@minecraft/server";
 import { inventory } from "../conditions/index.js";
 import { layouts } from "../generated/layout.js";
 import { transact } from "../progress/store.js";
+// @edit-begin
+import { originalOf } from "../edit/store.js";
+// @edit-end
 // @score-begin
 import { addScore } from "../bounty/index.js";
 // @score-end
@@ -136,7 +139,7 @@ function markClaimedAt(quest, record) {
 
 function notifyGot(player, campaign, quest, reward, subIndex, subKind, actualCount) {
   if (player.isValid === false) return;
-  const rewardIndex = quest.rewards.findIndex(entry => entry.id === reward.id);
+  const rewardIndex = /*@edit*/(quest.edited ? originalOf(quest) : /*@end*/quest/*@edit*/)/*@end*/.rewards.findIndex(entry => entry.id === reward.id);
   if (rewardIndex < 0) return;
   const detailId = quest.detailId ?? ((typeof layouts !== "undefined" && layouts?.[campaign?.id]?.[quest.chapterId]?.[quest.pageId]?.details?.[quest.id]) || quest.id);
   const key = `tzgq.detail.${detailId}.reward.${rewardIndex}.${subKind}.${subIndex}`;

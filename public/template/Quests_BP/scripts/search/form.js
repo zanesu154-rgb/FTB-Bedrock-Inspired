@@ -3,6 +3,9 @@ import { searchIcons } from "../generated/search.js";
 import { toastIcons } from "../generated/toastIcons.js";
 import { ask, pick, stateText } from "../ui/forms.js";
 import { ui } from "../ui/session.js";
+// @edit-begin
+import { sentence } from "../edit/text.js";
+// @edit-end
 import { RANGES, describeQuest, findQuests, openChapters } from "./index.js";
 
 const PAGE_SIZE = 20;
@@ -84,7 +87,7 @@ async function detail(player, campaigns, { campaign, quest }) {
     "§r · ", stateText(view.state, "body"), "\n\n", { translate: quest.descriptionKey }, "\n\n", ui("search_conditions")];
   quest.conditions.forEach((entry, index) => {
     const [count, goal] = view.counts[index];
-    parts.push(count >= goal ? "\n§a- " : "\n- ", { translate: `tzgq.detail.${id}.condition.${index}` }, `§r  ${count}/${goal}`);
+    parts.push(count >= goal ? "\n§a- " : "\n- ", /*@edit*/quest.edited ? sentence(campaign, quest, "conditions", entry) : /*@end*/{ translate: `tzgq.detail.${id}.condition.${index}` }, `§r  ${count}/${goal}`);
   });
   if (view.needs) {
     const { kind, count, titles } = view.needs;
