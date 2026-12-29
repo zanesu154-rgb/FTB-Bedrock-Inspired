@@ -17,7 +17,7 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
 ### 不在 MIT 授权范围内的第三方内容
 
 1. **Minecraft 原版贴图与衍生图标**
-   - 范围：`public/skin/vanilla/`、部署时生成的 `editor-art`、侧栏标记 `public/template/Quests_RP/textures/tzgq/sidebar_*.png`（取自原版 arrowLeft、RTX_Sparkle 贴图，含旋转/镜像版本）、导出用冷却角标 `public/template/Quests_RP/textures/tzgq/status_badge_t.png`（原版 timer 贴图）、悬赏榜素材 `public/template/Quests_RP/textures/tzgq/bounty/`（告示牌、地图标记、感叹号和屏障），以及 GitHub Release 中分发的原版方块、物品与实体渲染图。
+   - 范围：`public/skin/vanilla/`、部署时生成的 `editor-art`、侧栏标记 `public/template/Quests_RP/textures/tzgq/sidebar_*.png`（取自原版 arrowLeft、RTX_Sparkle 贴图，含旋转/镜像版本）、导出用冷却角标 `public/template/Quests_RP/textures/tzgq/status_badge_t.png`（原版 timer 贴图）、「日志」皮肤的翻页箭头 `public/template/Quests_RP/textures/tzgq/journal/pat_prev*.png` 与 `pat_next*.png`（Java 版书本的 page_backward、page_forward 贴图，悬停和按下状态由它们改色）、悬赏榜素材 `public/template/Quests_RP/textures/tzgq/bounty/`（告示牌、地图标记、感叹号和屏障），以及 GitHub Release 中分发的原版方块、物品与实体渲染图。
    - 版权与条款：© Mojang Studios / Microsoft。依 [Minecraft 使用准则（Minecraft Usage Guidelines）](https://www.minecraft.net/en-us/usage-guidelines) 使用，**不随本项目的 MIT 协议授权**。本项目与 Mojang Studios 或 Microsoft 无官方关联，亦未获其认可。
 
 2. **mac's Minecraft 字体**
@@ -45,6 +45,9 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
    - 版权与条款：Copyright (c) 2026 Aurorisla，采用 MIT 协议，许可证全文见 [`PORTHOLE_QUEST_LICENSE.txt`](public/template/Quests_RP/PORTHOLE_QUEST_LICENSE.txt)。使用「日志」皮肤导出的附加包会自动带上这份文件，再分发时请保留。
    - 更正：从 v1.7.0 起到 2026-12-26 一直没有注明这一来源，早期文档还误写为自绘。特此更正，并向舷窗任务团队致歉。在此期间导出的「日志」皮肤附加包没有带许可文件，请重新导出，或在发布页注明来源。
    - 「日志」版式的设计思路同样受舷窗任务启发；代码为本项目自行编写。
+7. **帕秋莉手册（Patchouli）**
+   - 更正：从 v1.7.0 到 v2.0.0，「日志」皮肤的返回箭头 `pat_back` 与 Patchouli 书本贴图里的返回箭头几乎相同，当时没有注明来源。Patchouli 由 Vazkii 等人制作，采用 CC BY-NC-SA 3.0 协议（https://github.com/VazkiiMods/Patchouli ）。特此更正并致歉。
+   - 2026-12-29 起换成站长画的回转箭头，箭头尖由本项目重画。
 
 ### 关于导出的 `.mcaddon`
 
@@ -57,7 +60,7 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
 ### Third-Party Materials Excluded from the MIT License
 
 1. **Minecraft Vanilla Textures and Derived Icons**
-   - Scope: `public/skin/vanilla/`, `editor-art` generated at deployment time, the sidebar markers `public/template/Quests_RP/textures/tzgq/sidebar_*.png` (vanilla arrowLeft and RTX_Sparkle textures, including rotated/mirrored copies), the exported cooldown badge `public/template/Quests_RP/textures/tzgq/status_badge_t.png` (vanilla timer texture), the bounty board assets under `public/template/Quests_RP/textures/tzgq/bounty/` (signs, map marker, exclamation marks, and barrier), and block/item/entity render assets distributed via GitHub Releases.
+   - Scope: `public/skin/vanilla/`, `editor-art` generated at deployment time, the sidebar markers `public/template/Quests_RP/textures/tzgq/sidebar_*.png` (vanilla arrowLeft and RTX_Sparkle textures, including rotated/mirrored copies), the exported cooldown badge `public/template/Quests_RP/textures/tzgq/status_badge_t.png` (vanilla timer texture), the page arrows of the Journal skin `public/template/Quests_RP/textures/tzgq/journal/pat_prev*.png` and `pat_next*.png` (page_backward and page_forward of the Java Edition book; the hover and pressed states are recoloured from them), the bounty board assets under `public/template/Quests_RP/textures/tzgq/bounty/` (signs, map marker, exclamation marks, and barrier), and block/item/entity render assets distributed via GitHub Releases.
    - Rights & Terms: © Mojang Studios / Microsoft. Used under the [Minecraft Usage Guidelines](https://www.minecraft.net/en-us/usage-guidelines) and **not licensed under this project's MIT License**. This project is not an official Minecraft product and is not approved by or associated with Mojang Studios or Microsoft.
 
 2. **mac's Minecraft**
@@ -85,6 +88,9 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
    - Rights & Terms: Copyright (c) 2026 Aurorisla, MIT License. Full text: [`PORTHOLE_QUEST_LICENSE.txt`](public/template/Quests_RP/PORTHOLE_QUEST_LICENSE.txt). Packs exported with the Journal skin include this file; please keep it when you redistribute them.
    - Correction: from v1.7.0 until 2026-12-26 this source was not credited, and early documents wrongly described the art as hand-drawn for this project. We correct this here and apologise to the Porthole Quest team. Journal skin packs exported during that time do not contain the license file; please export them again, or credit the source on the download page.
    - The Journal layout was also inspired by Porthole Quest. Its code was written for this project.
+7. **Patchouli**
+   - Correction: from v1.7.0 to v2.0.0, the back arrow of the Journal skin (`pat_back`) was nearly the same as the one in Patchouli's book texture, without credit. Patchouli is by Vazkii and contributors, licensed under CC BY-NC-SA 3.0 (https://github.com/VazkiiMods/Patchouli). We correct this here and apologise.
+   - Since 2026-12-29 it is a U-turn arrow drawn by the site owner, with an arrowhead redrawn for this project.
 
 ### 识别二维码 / Reading QR codes
 
