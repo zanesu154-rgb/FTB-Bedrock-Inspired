@@ -47,7 +47,7 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
    - 「日志」版式的设计思路同样受舷窗任务启发；代码为本项目自行编写。
 7. **帕秋莉手册（Patchouli）**
    - 更正：从 v1.7.0 到 v2.0.0，「日志」皮肤的返回箭头 `pat_back` 与 Patchouli 书本贴图里的返回箭头几乎相同，当时没有注明来源。Patchouli 由 Vazkii 等人制作，采用 CC BY-NC-SA 3.0 协议（https://github.com/VazkiiMods/Patchouli ）。特此更正并致歉。
-   - 2026-12-29 起换成本项目自己画的箭头（`scripts/back-arrow.py`）。
+   - 2026-12-29 起换成站长画的回转箭头，箭头尖由本项目重画。
 
 ### 关于导出的 `.mcaddon`
 
@@ -90,7 +90,7 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
    - The Journal layout was also inspired by Porthole Quest. Its code was written for this project.
 7. **Patchouli**
    - Correction: from v1.7.0 to v2.0.0, the back arrow of the Journal skin (`pat_back`) was nearly the same as the one in Patchouli's book texture, without credit. Patchouli is by Vazkii and contributors, licensed under CC BY-NC-SA 3.0 (https://github.com/VazkiiMods/Patchouli). We correct this here and apologise.
-   - Since 2026-12-29 the arrow is drawn by this project (`scripts/back-arrow.py`).
+   - Since 2026-12-29 it is a U-turn arrow drawn by the site owner, with an arrowhead redrawn for this project.
 
 ### 识别二维码 / Reading QR codes
 
