@@ -677,6 +677,7 @@ dialog.modal-root[open] {
 .game-edits small { display: block; }
 .game-edits [role="alert"] { color: var(--danger); }
 .game-edit-changed { color: var(--warning); }
+.game-edit-codes { border-radius: 6px; background: var(--subtle); margin: 8px 0; padding: 8px 12px; }
 .game-edit-notice { border: 1px solid var(--border-strong); border-radius: 6px; margin: 8px 0; padding: 10px 12px; }
 .picker-switches { display: flex; align-items: center; flex-wrap: wrap; column-gap: 16px; }
 .modal-check {

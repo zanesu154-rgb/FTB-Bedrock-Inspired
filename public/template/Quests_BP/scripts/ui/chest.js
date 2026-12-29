@@ -20,6 +20,7 @@ import { JOURNAL_SLOT_DEBUG, JOURNAL_WIDE } from "../generated/settings.js";
 import { BOUNTY_CAMPAIGN, abandonBounty, acceptBounty, activeBountyCampaign, bountyAvailable, bountyOffer, bountyQuestId, bountyRerollStatus, /*@journal*/toggleBountyLock, /*@end*/finishBounty, readBountyBoard, rerollBounties } from "../bounty/index.js";
 // @edit-begin
 import { decorateDetail, titledPin, titledRow } from "../edit/display.js";
+import { drawCodes, newCodes, pressCodes } from "../edit/codePage.js";
 import { mayEdit } from "../edit/index.js";
 import { isEditing, openEditor } from "../edit/window.js";
 // @edit-end
@@ -1802,6 +1803,33 @@ function openAt(view, { campaign: id, quest: questId }) {
   return true;
 }
 
+// @edit-begin
+/** The QR codes take the place of the whole book. */
+function drawCodePage(view) {
+  drawCodes(view.codes, view.container.size, (slot, entry) => syncSlot(view.container, slot, entry));
+}
+
+function openCodes(view) {
+  if (!mayEdit(view.player)) return false;
+  view.codes = newCodes();
+  drawCodePage(view);
+  return true;
+}
+
+function pollCodes(view) {
+  const { player, container, codes } = view;
+  const taken = codes.slots.findIndex((entry, slot) => slot > 0 && entry && (container.getItem(slot)?.typeId !== BUTTON || container.getItem(slot).amount !== (entry.action ? 2 : 1)));
+  if (taken < 0) return;
+  clearButtons(player);
+  const { action } = codes.slots[taken];
+  if (!action || !pressCodes(codes, action)) return drawCodePage(view);
+  view.codes = undefined;
+  container.clearAll();
+  if (view.chapter && canUseChapter(view)) populate(view);
+  else openModal(view, unavailableModal(view));
+}
+
+// @edit-end
 function markOpened(player, entity) {
   if (!player?.isValid || player.typeId !== "minecraft:player" || entity.typeId !== VIEW) return;
   const view = views.get(player.id);
@@ -1810,9 +1838,11 @@ function markOpened(player, entity) {
     view.openRevision = (view.openRevision ?? 0) + 1;
     if (view.open) clearButtons(player);
     if (view.modal) closeModal(view);
+    view.codes = undefined; // @edit
     view.open = true;
     const aim = takeAimedQuest(player.id);
-    if (aim && openAt(view, aim)) return;
+    if (aim?.codes && openCodes(view)) return; // @edit
+    if (aim && /*@edit*/!aim.codes && /*@end*/openAt(view, aim)) return;
     if (!view.chapter || !canUseChapter(view)) Object.assign(view, selectPage(player, view.campaign?.id));
 // @addons-begin
     if (!view.chapter && view.campaign) explainMissing(player, view.campaign, view.campaign.chapters);
@@ -1936,6 +1966,12 @@ export function trackQuestBooks() {
           const distance = Math.hypot(current.x - position.x, current.y - position.y, current.z - position.z);
           const threshold = tracksContainers ? (view.open ? 2.5 : 0.05) : 0.6;
           if (distance > threshold) view.entity.teleport(position);
+// @edit-begin
+          if (view.open && view.codes) {
+            pollCodes(view);
+            continue;
+          }
+// @edit-end
           if (view.open && view.bounty) {
             if (view.modal) pollModal(view);
             else pollBounty(view);

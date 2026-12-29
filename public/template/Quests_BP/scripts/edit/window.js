@@ -3,6 +3,7 @@ import { CustomForm, ObservableBoolean, ObservableNumber, ObservableString, Obse
 import { campaigns } from "../config/index.js";
 import { questTexts, searchNames } from "../generated/edit.js";
 import { searchTexts } from "../generated/search.js";
+import { aimCodes } from "../ui/bookUse.js";
 import { ui } from "../ui/session.js";
 import { mayEdit, restoreQuest, saveEdit } from "./index.js";
 import { KINDS, TYPES, join, nameOf, say, sentence } from "./text.js";
@@ -203,7 +204,7 @@ function chooseRow(state, row) {
   }
 }
 
-/** Builds the form for the state as it is and shows it. Returns "block" or "entity" to pick one in the world. */
+/** Builds the form for the state as it is and shows it. Returns "block" or "entity" to pick one in the world, "code" for the QR codes. */
 async function showForm(state) {
   const { player, quest } = state;
   const watchers = [];
@@ -311,10 +312,24 @@ async function showForm(state) {
   };
   form.button(words(() => ui(state.askRestore ? "edit_restore_sure" : "edit_restore")), act(askRestore), { visible: view("main", () => editOf(quest)) });
 
+  form.button(ui("edit_bring"), go("bring"), { visible: main });
+
   /* one goal or reward */
   const entry = test => view("entry", test);
   const back = go("main");
-  form.button(ui("back"), back, { visible: when(() => ["entry", "deps", "options"].includes(state.view)) });
+  form.button(ui("back"), back, { visible: when(() => ["entry", "deps", "options", "bring"].includes(state.view)) });
+
+  /* back to the web editor */
+  form.label(words(() => dirty(state) ? join("§e", ui("edit_bring_unsaved")) : say(" ")), { visible: view("bring", () => dirty(state)) });
+  form.label(ui("edit_bring_code"), { visible: view("bring") });
+  form.button(ui("edit_show_code"), () => {
+    if (leave) return;
+    leave = "code";
+    form.close();
+  }, { visible: view("bring") });
+  form.divider({ visible: view("bring") });
+  form.label(ui("edit_bring_world"), { visible: view("bring") });
+
   form.label(words(() => entryOf(state) ? sentence(state.campaign, quest, state.part, entryOf(state)) : say(" ")), { visible: entry() });
   form.label(ui("edit_on_web"), { visible: entry(() => modeOf(state) === "none") });
   form.label(ui("edit_count_only"), { visible: entry(() => modeOf(state) === "count") });
@@ -432,6 +447,7 @@ export async function openEditor(player, campaign, quest) {
     while (player.isValid) {
       const kind = await showForm(state);
       if (!kind || !player.isValid) return;
+      if (kind === "code") return aimCodes(player);
       const id = await pointAt(player, kind);
       editing.set(player.id, {});
       if (id) entryOf(state)[targetField(state)] = id;

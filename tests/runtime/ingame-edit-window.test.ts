@@ -66,10 +66,10 @@ function setup({ level = 1, bag = [] as string[], conditions = [{ id: "g", type:
   const types = (list: string[]) => ({ getAll: () => list.map(id => ({ id: "minecraft:" + id })), get: (id: string) => list.includes(id.slice(10)) ? { id, localizationKey: "name " + id.slice(10) } : undefined });
   const dependencies = { world, system, campaigns, ...store, ...edits, BlockTypes: types(ids.block), ItemTypes: types(ids.item), EntityTypes: types(ids.entity),
     CommandPermissionLevel: { GameDirectors: 1 }, CustomCommandStatus: { Success: "ok", Failure: "no" }, invalidateQuestBook: vi.fn(), inspect: vi.fn(), settleEdited: vi.fn() };
-  const { ui } = loadRuntime<Any>("ui/session.js", ["ui"], {});
+  const { ui } = loadRuntime<Any>("ui/session.js", ["ui"], {}), aimCodes = vi.fn();
   const text = loadRuntime<Any>("edit/text.js", ["KINDS", "TYPES", "join", "nameOf", "say", "sentence"], { ...dependencies, ui, layouts: {} });
   const main = loadRuntime<Any>("edit/index.js", ["mayEdit", "restoreQuest", "saveEdit"], dependencies);
-  const window = loadRuntime<Any>("edit/window.js", ["openEditor", "isEditing", "registerEditCommand"], { ...dependencies, ...main, ...text, ui, CustomForm: Form,
+  const window = loadRuntime<Any>("edit/window.js", ["openEditor", "isEditing", "registerEditCommand"], { ...dependencies, ...main, ...text, ui, aimCodes, CustomForm: Form,
     ObservableBoolean: Observable, ObservableNumber: Observable, ObservableString: Observable, ObservableUIRawMessage: Observable,
     questTexts: { en_US: { book: { a: ["Hunt", "one\ntwo"] } }, zh_CN: { book: { a: ["打猎", ""] } } },
     searchNames: { item: { iron_ingot: "iron ingot\n铁锭", raw_iron: "raw iron\n粗铁", stone: "stone\n石头" }, entity: { llama: "llama\n羊驼" } },
@@ -86,7 +86,7 @@ function setup({ level = 1, bag = [] as string[], conditions = [{ id: "g", type:
     if (found.length !== 1) throw Error(`${found.length} × ${kind} "${label}" in\n${seen().map(part => part.kind + ": " + plain(part.label)).join("\n")}`);
     return found[0];
   };
-  return { ...window, ...edits, campaign, quest, player, shared, signals, system, form, seen, waiting,
+  return { ...window, ...edits, aimCodes, campaign, quest, player, shared, signals, system, form, seen, waiting,
     start: () => { void window.openEditor(player, campaign, quest); },
     press: (label: string) => find("button", label).press(), type: (label: string, value: string) => find("text", label).value.setData(value),
     slide: (label: string, value: number) => find("slider", label).value.setData(value), flip: (label: string, value: boolean) => find("toggle", label).value.setData(value),
@@ -109,7 +109,7 @@ describe("editing window", () => {
     expect(game.value("text", "Name")).toBe("Hunt");
     expect(game.value("text", "Description")).toBe("one\\ntwo");
     expect(game.text()).toContain("The same as in the add-on");
-    expect(game.rows()).toEqual(["1. tzgq.detail.a.condition.0.plain", "+ Add goal", "1. tzgq.detail.a.reward.0.plain", "+ Add reward", "Quests before this one (0)", "Quest settings", "Save"]);
+    expect(game.rows()).toEqual(["1. tzgq.detail.a.condition.0.plain", "+ Add goal", "1. tzgq.detail.a.reward.0.plain", "+ Add reward", "Quests before this one (0)", "Quest settings", "Save", "Back to the editor"]);
     game.start();
     expect(open).toHaveLength(1);
     const other = setup({ level: 0 });
@@ -273,6 +273,19 @@ describe("editing window", () => {
     expect(game.editOf(game.quest).title).toBe("Mine");
   });
 
+  it("sends the player to the QR codes in the book", async () => {
+    const game = setup();
+    game.start();
+    game.type("Name", "New");
+    game.press("Back to the editor");
+    expect(game.text()).toContain("Unsaved changes are not included.");
+    expect(game.rows()).toEqual(["Back", "Show QR codes"]);
+    game.press("Show QR codes");
+    await game.pass(2);
+    expect(game.aimCodes).toHaveBeenCalledWith(game.player);
+    expect(game.isEditing("p")).toBe(false);
+  });
+
   it("opens the last quest again by command", () => {
     const game = setup();
     let run: (origin: Any) => Any = () => ({});
@@ -296,7 +309,8 @@ it("has every text in every game language, with the same places to fill in", () 
     expect(Object.keys(table)).toEqual(Object.keys(base));
     for (const [key, text] of Object.entries(table)) {
       expect(places(text), key).toBe(places(base[key]));
-      expect(text).not.toMatch(/^["'«“]|[\n\\=]/);
+      // Only the steps beside the QR codes have lines of their own.
+      expect(key.endsWith("_steps") ? text.replaceAll("\\n", " ") : text).not.toMatch(/^["'«“]|[\n\\=]/);
     }
   }
 });

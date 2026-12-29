@@ -50,6 +50,14 @@ export function openSearch(player) {
   }).finally(() => { state.searching = false; });
 }
 
+// @edit-begin
+/** The next opening of the book goes to the QR codes of the changes. */
+export function aimCodes(player) {
+  Object.assign(stateOf(player.id), { aim: { codes: true, until: system.currentTick + AIM_TICKS }, hintAt: 0 });
+  player.sendMessage(naming("edit_code_open", BOOK_NAME));
+}
+
+// @edit-end
 /** The item and the book in front of the player can both report the same use. */
 export function useWhileSneaking(player) {
   const state = stateOf(player.id);
@@ -101,7 +109,7 @@ export function bookHeld(player, bag, open) {
   const aim = aimedQuest(player.id);
   if (aim) aim.held = true;
   const text = open || state.searching ? undefined
-    : aim ? naming("book_aimed", BOOK_NAME, aim.title) : player.isSneaking ? naming("book_sneak", BOOK_NAME) : undefined;
+    : /*@edit*/aim?.codes ? naming("edit_code_open", BOOK_NAME) : /*@end*/aim ? naming("book_aimed", BOOK_NAME, aim.title) : player.isSneaking ? naming("book_sneak", BOOK_NAME) : undefined;
   if (!text) { state.hintAt = 0; return; }
   const now = system.currentTick;
   if (now < (state.hintAt ?? 0) || now - lastPinMessage(player.id) < PIN_TICKS) return;

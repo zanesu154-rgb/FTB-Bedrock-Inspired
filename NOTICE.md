@@ -86,6 +86,12 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
    - Correction: from v1.7.0 until 2026-12-26 this source was not credited, and early documents wrongly described the art as hand-drawn for this project. We correct this here and apologise to the Porthole Quest team. Journal skin packs exported during that time do not contain the license file; please export them again, or credit the source on the download page.
    - The Journal layout was also inspired by Porthole Quest. Its code was written for this project.
 
+### 识别二维码 / Reading QR codes
+
+网站用 [zxing-wasm](https://github.com/Sec-ant/zxing-wasm)（MIT）识别「导入游戏内修改」里的截图，它包含 [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp)（Apache License 2.0）。导出的附加包不包含它们，游戏里的二维码由本项目自己的脚本生成。
+
+The website reads screenshots with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), which contains [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) (Apache License 2.0). Exported packs contain neither; the scripts of this project draw the codes in the game.
+
 ### Exported `.mcaddon` Packages
 
 When an exported `.mcaddon` package includes any of the third-party materials listed above (such as Minecraft vanilla textures/rendered icons or other user-imported third-party assets), those materials remain subject to their respective licenses and usage terms rather than this project's MIT License.

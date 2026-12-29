@@ -1,15 +1,17 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { uiText as dictionaryText } from "../i18n/messages";
 import { isProjectLocale, projectLabels } from "../i18n/registry";
 import type { Quest } from "../schema/quest";
 import { resolveProjectText } from "../schema/projectText";
 import { compareEdits, EDIT_PREFIX, findQuest, mergeProblems, parseEdits, textLocale, type CheckProject, type Comparison } from "../store/gameEdits";
+import { forgetCodes, joinCodes, packOfCodes, readCode, rememberCode, type CodePart } from "../store/editCodes";
 import { linkQuests, useEditor } from "../store/editorStore";
 import { readWorld, type WorldPack } from "../store/worldFile";
 import { Modal } from "../ui/Modal";
 import { uiText } from "../ui/siteLanguage";
 import { conditionSummary, rewardSummary, type SummaryContext } from "./forms/summaries";
 import { formatCooldown } from "./preview";
+import { codesOnPicture } from "./readCodes";
 
 type Row = Comparison["rows"][number];
 type Line = { label: string; from?: string; to?: string };
@@ -57,39 +59,62 @@ function staleLanguages(row: Row, lang: ReturnType<typeof useEditor.getState>["l
   return [...found];
 }
 
-function GameEditsDialog({ check, onClose }: { check: CheckProject; onClose: () => void }) {
+function GameEditsDialog({ check, codes = [], onClose }: { check: CheckProject; codes?: string[]; onClose: () => void }) {
   const { config, lang, locale, identity } = useEditor();
   const describe = useLines();
-  const [file, setFile] = useState<File>();
-  const [pack, setPack] = useState<WorldPack>();
+  const [files, setFiles] = useState<File[]>([]);
+  const [world, setWorld] = useState<WorldPack>();
+  const [added, setAdded] = useState<CodePart[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   /** The author's own choices; everything else follows the comparison. */
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [done, setDone] = useState<number>();
-  const chosen = useRef<File | undefined>(undefined);
+  const round = useRef(0);
+  const sets = useMemo(() => joinCodes([...codes.flatMap(code => readCode(code) ?? []), ...added]), [codes, added]);
+  const pack = useMemo(() => world ?? packOfCodes(sets, identity?.bpHeader), [world, sets, identity]);
   const parsed = useMemo(() => pack && parseEdits(pack.values), [pack]);
   const comparison = useMemo(() => parsed && done === undefined ? compareEdits(config, lang, parsed.edits, linkQuests, check) : undefined, [parsed, config, lang, check, done]);
   const own = !!pack && pack.uuid.toLowerCase() === identity?.bpHeader.toLowerCase();
   const isPicked = (row: Row) => !row.problems.length && (picked[row.key] ?? !row.changed);
   const rows = comparison?.rows.filter(isPicked) ?? [];
 
-  const choose = async (next: File | undefined) => {
-    chosen.current = next;
-    setFile(next); setPack(undefined); setPicked({}); setMessage("");
-    if (!next) return;
-    setBusy(true);
+  const choose = async (next: File[]) => {
+    if (!next.length) return;
+    const turn = ++round.current, current = () => round.current === turn;
+    setFiles(next); setWorld(undefined); setPicked({}); setMessage(""); setBusy(true);
     try {
-      const packs = readWorld(new Uint8Array(await next.arrayBuffer()), EDIT_PREFIX);
-      if (chosen.current !== next) return;
-      const uuid = useEditor.getState().identity?.bpHeader.toLowerCase();
-      const found = packs.find(entry => entry.uuid.toLowerCase() === uuid) ?? packs[0];
-      if (found) setPack(found);
-      else setMessage(dictionaryText("ui.game.nothing"));
+      let last: File | undefined;
+      for (const file of next) if (String.fromCharCode(...new Uint8Array(await file.slice(0, 2).arrayBuffer())) === "PK") last = file;
+      if (last) {
+        const packs = readWorld(new Uint8Array(await last.arrayBuffer()), EDIT_PREFIX);
+        if (!current()) return;
+        const uuid = useEditor.getState().identity?.bpHeader.toLowerCase();
+        const found = packs.find(entry => entry.uuid.toLowerCase() === uuid) ?? packs[0];
+        setAdded([]);
+        if (found) setWorld(found);
+        else setMessage(dictionaryText("ui.game.nothing"));
+        return;
+      }
+      // Later screenshots may show newer changes of the same quests.
+      const parts: CodePart[] = [];
+      let empty = 0;
+      for (const file of [...next].sort((left, right) => left.lastModified - right.lastModified)) {
+        let texts: string[];
+        try { texts = await codesOnPicture(file); }
+        catch (error) { throw error instanceof DOMException ? Error("world.kind") : Error("codes.reader"); }
+        const found = texts.flatMap(text => readCode(text) ?? []);
+        if (!found.length) empty++;
+        parts.push(...found);
+      }
+      if (!current()) return;
+      setAdded(known => [...known, ...parts]);
+      if (empty) setMessage(dictionaryText("ui.game.noCode", { n: empty }));
     } catch (error) {
-      if (chosen.current === next) setMessage(dictionaryText(error instanceof Error && error.message === "world.kind" ? "ui.game.kind" : "ui.game.damaged"));
+      const kind = error instanceof Error ? error.message : "";
+      if (current()) setMessage(dictionaryText(kind === "world.kind" ? "ui.game.kind" : kind === "codes.reader" ? "ui.game.reader" : "ui.game.damaged"));
     } finally {
-      if (chosen.current === next) setBusy(false);
+      if (current()) setBusy(false);
     }
   };
   const openProject = async () => {
@@ -103,6 +128,7 @@ function GameEditsDialog({ check, onClose }: { check: CheckProject; onClose: () 
     if (problems.length) return setMessage(dictionaryText("ui.game.together") + " " + problems.join(" "));
     useEditor.getState().mergeGameEdits(rows);
     setMessage("");
+    forgetCodes();
     setDone(rows.length);
   };
   const nameOf = (row: Row) => resolveProjectText(lang, locale, row.before.titleKey).value || row.questId;
@@ -113,13 +139,18 @@ function GameEditsDialog({ check, onClose }: { check: CheckProject; onClose: () 
       <button className="modal-action" disabled={busy || !rows.length}>{dictionaryText("ui.game.merge", { n: rows.length })}</button>}>
     {done !== undefined ? <p role="status">{dictionaryText("ui.game.done", { n: done })}</p> : <>
       <label className="field">{dictionaryText("ui.game.file")}
-        <span className="ghost">{uiText("ui.chooseFile")} · {file?.name || uiText("ui.noFileSelected")}</span>
-        <input className="sr-only" type="file" accept=".mcworld,.zip,application/zip,application/octet-stream" disabled={busy} onChange={event => void choose(event.target.files?.[0])} />
+        <span className="ghost">{uiText("ui.chooseFile")} · {files.map(file => file.name).join(", ") || uiText("ui.noFileSelected")}</span>
+        <input className="sr-only" type="file" multiple accept=".mcworld,.zip,application/zip,application/octet-stream,image/*" disabled={busy}
+          onChange={event => { void choose([...event.target.files ?? []]); event.target.value = ""; }} />
       </label>
-      {!file && <small className="field-hint">{dictionaryText("ui.game.help")}</small>}
+      {!files.length && !sets.length && <small className="field-hint">{dictionaryText("ui.game.help")}</small>}
+      {!world && sets.map(({ set, count, missing, broken }) => <p key={set} className="game-edit-codes" role="status" data-game-codes={missing.length ? "missing" : "complete"}>
+        {broken ? dictionaryText("ui.game.codeBroken") : dictionaryText("ui.game.codes", { n: count - missing.length, count })}
+        {missing.length > 0 && " " + dictionaryText("ui.game.codesMissing", { list: missing.join(", ") })}
+      </p>)}
       {busy && <p role="status">{uiText("ui.importing")}</p>}
       {pack && !own && <div className="game-edit-notice" data-game-edits-other>
-        <p>{dictionaryText("ui.game.other", { name: pack.name || pack.uuid })}</p>
+        <p>{dictionaryText(world ? "ui.game.other" : "ui.game.otherCodes", { name: pack.name || pack.uuid })}</p>
         {pack.backup !== undefined && <><small className="field-hint">{dictionaryText("ui.game.openHelp")}</small>
           <button type="button" className="ghost" disabled={busy} onClick={() => void openProject()}>{dictionaryText("ui.game.open")}</button></>}
       </div>}
@@ -154,4 +185,23 @@ export function GameEditsButton({ check }: { check: CheckProject }) {
     <button type="button" className="ghost" data-game-edits-open onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); show(true); }}>{dictionaryText("ui.game.title")}</button>
     {shown && <GameEditsDialog check={check} onClose={() => show(false)} />}
   </>;
+}
+
+const LINK = /^#edit=(\d+)$/;
+
+/** Opens the window when another device scanned a code of the game: its address ends in the changes. */
+export function GameEditsLink({ check }: { check: CheckProject }) {
+  const [codes, setCodes] = useState<string[]>();
+  useEffect(() => {
+    const open = () => {
+      const digits = LINK.exec(location.hash)?.[1];
+      if (!digits) return;
+      history.replaceState(history.state, "", location.pathname + location.search);
+      setCodes(readCode(digits) ? rememberCode(digits) : [digits]);
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
+  return codes && <GameEditsDialog check={check} codes={codes} onClose={() => setCodes(undefined)} />;
 }

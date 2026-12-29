@@ -31,6 +31,7 @@ import { resolveForeground } from "../skin/vanilla-icons";
 import { EDITED_CONTENT, editedAboutContent } from "./editedUi";
 import { RELATED_CONTENT, DETAIL_DESC_CONTENT, DETAIL_SHARED_OVERLAY, DETAIL_SHARED_UNDERLAY, detailDescContentTemplate, lotterySlideAnimations, fullScreenOverlay, hasTag, overlayShield, questDetailUi, scrollBlocker, sharedDetailLayers } from "./detailUi";
 import { flipBookAnimation, resolveIconControl, type IconStripRegistry, type UsedFlipAnimations } from "./iconSequence";
+import { codesPage } from "./codesUi";
 import type { BuiltPage } from "./layout";
 import { PIN_START, FRAME_PREFIX, LOCKED, NO_TEAM_MODAL, OVERLAY_MARKER } from "./contract";
 import { NODE_FRAME_TEXTURE, NORMALIZED_HOVER as normalized, STATUS_BADGE_PREFIX, STATUS_BADGE_TEXTURE } from "./statusBadge";
@@ -568,6 +569,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
           ...bountyControls,
           ...bountyDetails,
           ...modalControls,
+          ...(editing ? [{ tzgq_codes: codesPage(skin) }] : []),
         ],
       } }],
     },

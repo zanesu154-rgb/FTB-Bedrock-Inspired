@@ -4,7 +4,7 @@ import { returnedView, type AccountView } from "./account/parts";
 import { carried, carry } from "./account/session";
 import { ACCOUNTS } from "./account/api";
 import { deflateSync, strFromU8, strToU8, unzipSync } from "fflate";
-import { GameEditsButton } from "./editor/GameEditsImport";
+import { GameEditsButton, GameEditsLink } from "./editor/GameEditsImport";
 import type { CheckProject } from "./store/gameEdits";
 import { backupAddons, readPackBackup } from "./store/packBackup";
 import { useMissingJournalAssets } from "./editor/useJournalAssets";
@@ -390,6 +390,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
       }} />
       {!demoFrame && <UpdateBanner />}
       {!demoFrame && <MoveBar />}
+      {!demoFrame && <GameEditsFromLink />}
       <ReleaseArtBanner />
       <nav className="mobile-panel-tabs" aria-label={uiText("ui.editorPanels")}>
         <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}><MiddleText>{uiText("ui.projectChapters")}</MiddleText></button>
@@ -2603,6 +2604,10 @@ function useIssues(): Issue[] {
   const config = useEditor(state => state.config);
   const lang = useEditor(state => state.lang);
   return useMemo(() => check(config, lang), [check, config, lang]);
+}
+
+function GameEditsFromLink() {
+  return <GameEditsLink check={useIssueCheck()} />;
 }
 
 function GameEditsMenu() {

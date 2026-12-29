@@ -72,7 +72,8 @@ import { pngSize } from "../editor/nineSlice";
 import { STATUS_BADGE_PREFIX, STATUS_BADGE_SOURCES } from "./statusBadge";
 import { BOUNTY_CAMPAIGN, bountyArtConfig, bountyDetailId, bountyQuest, bountyToastId } from "../schema/bounty";
 import { SEARCH_SCRIPT, searchSource } from "./questSearch";
-import { addEditingTexts, EDIT_DATA_SCRIPT, editArtSource, editDataSource, type ResourceNames } from "./ingameEditing";
+import { codeArt } from "./codesUi";
+import { addEditingTexts, EDIT_DATA_SCRIPT, PACK_WORDS, editArtSource, editDataSource, type ResourceNames } from "./ingameEditing";
 import { addBountyLanguage, bountyBoardAssets, bountySource } from "./bountyUi";
 import { CLIENT_BUILD } from "./loadTemplate";
 import type { ExportIdentity } from "../store/progressMode";
@@ -776,7 +777,9 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   if (!forPreview) putText(files, SEARCH_SCRIPT, searchSource(input.config, details, stillIcons,
     gameLocales.map(locale => parseLang(decode(files.get(`Quests_RP/texts/${locale}.lang`))))));
   if (editing && !forPreview) {
-    putText(files, EDIT_DATA_SCRIPT, editDataSource(input.config, input.lang, input.resourceNames, itemNames) + await editArtSource(artConfig, releaseTextures, files));
+    putText(files, EDIT_DATA_SCRIPT, editDataSource(input.config, input.lang, input.resourceNames, itemNames) + await editArtSource(artConfig, releaseTextures, files) +
+      `export const packId = ${JSON.stringify(input.identity.bpHeader)};\nexport const packName = ${JSON.stringify(input.identity.name.slice(0, 40))};\nexport const packWords = ${JSON.stringify(PACK_WORDS)};\n`);
+    for (const [path, bytes] of codeArt()) put(path, bytes);
     await addEditingTexts(files);
   }
   putText(files, "Quests_BP/manifest.json", `${JSON.stringify(bpManifest(manifestIdentity, mandatory ? packDependencies : [], hasStructures, editing), null, 2)}\n`);
