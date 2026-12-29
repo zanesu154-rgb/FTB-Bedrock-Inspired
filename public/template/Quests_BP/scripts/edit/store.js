@@ -1,6 +1,6 @@
 import { world } from "@minecraft/server";
 import { campaigns, indexCampaignEvents } from "../config/index.js";
-import { buildId } from "../generated/build.js";
+import { bookPrint, questPrints } from "../generated/edit.js";
 import { chapterUnlocked } from "../progress/store.js";
 
 // Changes made to quests in the game, kept in the world. docs/spec/ingame-editor.md
@@ -44,7 +44,7 @@ export const originalOf = quest => originals.get(quest) ?? quest;
 export const editVersion = quest => versions.get(quest) ?? 0;
 export const editOf = quest => patches.get(quest);
 /** Whether a stored change was made on another export of the pack. */
-export const fromOtherBuild = quest => patches.has(quest) && patches.get(quest).build !== buildId;
+export const fromOtherBuild = quest => patches.has(quest) && patches.get(quest).build !== bookPrint;
 
 const settings = quest => ({
   deps: [...quest.deps], depMode: quest.depMode ?? "all", depCount: quest.depMode === "count" ? quest.depCount : undefined,
@@ -68,6 +68,7 @@ export const rewardEditing = reward => reward.type === "item" || reward.type ===
 
 /* ---- from the stored form to a quest ---- */
 function entry(list, saved) {
+  if (saved.gone) return undefined;
   if (saved.type) return copy(saved);
   const own = list.find(other => other.id === saved.id);
   return own && { ...own, ...saved };
@@ -77,8 +78,10 @@ function applyTo(quest, patch) {
   const base = originals.get(quest);
   for (const field of SIMPLE) {
     const saved = patch?.[field]?.map(item => entry(base[field], item)).filter(Boolean);
+    // What a newer pack added comes last.
+    if (saved && patch.base) saved.push(...copy(base[field].filter(own => !patch[field].some(item => item.id === own.id))));
     // A new pack may have dropped every goal the change was built on.
-    quest[field] = saved?.length || patch?.[field]?.length === 0 ? saved : base[field];
+    quest[field] = saved?.length || saved && patch[field].every(item => item.gone) ? saved : base[field];
   }
   for (const field of PLAIN) {
     const value = patch && Object.hasOwn(patch, field) ? patch[field] : base[field];
@@ -184,6 +187,9 @@ function freshId(taken) {
   return id;
 }
 
+/** Entries of the pack that were taken out, so that they differ from entries which a newer pack adds. */
+const withGone = (stored, base) => [...stored, ...base.filter(own => !stored.some(item => item.id === own.id)).map(({ id }) => ({ id, gone: true }))];
+
 const withoutCount = ({ count: _count, id: _id, ...rest }) => rest;
 
 function storedGoals(quest, goals) {
@@ -229,23 +235,30 @@ function storedRewards(quest, rewards) {
 }
 
 /** Only what differs from the pack. Undefined when nothing does. */
-function toPatch(quest, draft) {
+function toPatch(campaign, quest, draft, locale) {
   const base = originalOf(quest);
-  const patch = { v: 1, build: buildId };
-  if (draft.title !== undefined) patch.title = draft.title.trim();
-  if (draft.about !== undefined) patch.about = draft.about;
+  // The web editor sees by the print whether the quest was changed there as well.
+  const patch = { v: 1, build: bookPrint, base: questPrints[campaign.id]?.[quest.id] ?? "" };
+  const before = patches.get(quest), fixed = Object.keys(patch).length;
+  for (const field of ["title", "about"]) {
+    if (draft[field] === undefined) continue;
+    patch[field] = field === "title" ? draft.title.trim() : draft.about;
+    // The language somebody wrote it in, whoever saves the next change.
+    const written = before?.[field] === patch[field] ? before[field + "In"] : locale;
+    if (written) patch[field + "In"] = written;
+  }
   const untouched = (stored, list) => stored.length === list.length && stored.every((item, index) => item.id === list[index].id && Object.keys(item).length === 1);
   const conditions = storedGoals(quest, draft.conditions);
-  if (!untouched(conditions, base.conditions)) patch.conditions = conditions;
+  if (!untouched(conditions, base.conditions)) patch.conditions = withGone(conditions, base.conditions);
   const rewards = storedRewards(quest, draft.rewards);
-  if (!untouched(rewards, base.rewards)) patch.rewards = rewards;
+  if (!untouched(rewards, base.rewards)) patch.rewards = withGone(rewards, base.rewards);
   const was = settings(base), now = settings({ ...draft, optional: !!draft.optional, autoClaim: !!draft.autoClaim });
   // The three belong together: how many of which quests.
   if (!same([was.deps, was.depMode, was.depCount], [now.deps, now.depMode, now.depCount])) {
     Object.assign(patch, { deps: now.deps, depMode: now.depMode, ...(now.depMode === "count" ? { depCount: now.depCount } : {}) });
   }
   for (const field of ["optional", "repeatable", "autoClaim"]) if (!same(was[field], now[field])) patch[field] = now[field];
-  return Object.keys(patch).length > 2 ? patch : undefined;
+  return Object.keys(patch).length > fixed ? patch : undefined;
 }
 
 /* ---- checks ---- */
@@ -333,11 +346,11 @@ function store(campaign, quest, patch) {
 }
 
 /** Saves a draft made at `version`. Returns the problems, or nothing when it is in the world. */
-export function storeDraft(campaign, quest, draft, version, known) {
+export function storeDraft(campaign, quest, draft, version, known, locale) {
   if (version !== editVersion(quest)) return [{ code: "stale" }];
   const problems = draftProblems(campaign, quest, draft, known);
   if (problems.length) return problems;
-  const patch = toPatch(quest, draft);
+  const patch = toPatch(campaign, quest, draft, locale);
   if (patch && byteLength(JSON.stringify(patch)) > MAX_BYTES) return [{ code: "too_big" }];
   store(campaign, quest, patch);
   return [];

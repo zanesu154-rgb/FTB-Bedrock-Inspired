@@ -4,6 +4,8 @@ import { returnedView, type AccountView } from "./account/parts";
 import { carried, carry } from "./account/session";
 import { ACCOUNTS } from "./account/api";
 import { deflateSync, strFromU8, strToU8, unzipSync } from "fflate";
+import { GameEditsButton } from "./editor/GameEditsImport";
+import type { CheckProject } from "./store/gameEdits";
 import { backupAddons, readPackBackup } from "./store/packBackup";
 import { useMissingJournalAssets } from "./editor/useJournalAssets";
 import { journalColor, JOURNAL_FRAME } from "./export/journal";
@@ -85,7 +87,7 @@ import { useComparison } from "./editor/useComparison";
 import { DEFAULT_SIMULATION, computeGuiLayout } from "./editor/guiLayout";
 import { pageEdges } from "./schema/edges";
 import { firstSafeCenter } from "./editor/safeArea";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FeedbackDialog, SiteLinkButtons, SponsorDialog, useSponsorMenu } from "./site/SiteExtras";
 import { Modal } from "./ui/Modal";
 import JSZip from "jszip";
@@ -712,7 +714,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setSourceLocale(state.siteLocale); setCommunityTab(false); setCreating(true); }}>{uiText("ui.startFromATemplate")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void transfer(state.duplicate()).catch(error => window.alert(errorMessage(error))); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
-          <div className="menu-group"><Backup epoch={epoch} />{ACCOUNTS && (demoFrame ? <button type="button" data-tour="account-entry">{dictionaryText("account.menu")}</button> : <AccountMenu open={setAccountView} />)}</div>
+          <div className="menu-group"><Backup epoch={epoch} />{state.config.ingameEditing && !demoFrame && <GameEditsMenu />}{ACCOUNTS && (demoFrame ? <button type="button" data-tour="account-entry">{dictionaryText("account.menu")}</button> : <AccountMenu open={setAccountView} />)}</div>
           <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /><StationManagerButton className="tree-btn" /></div>
           <div className="menu-group">
             <BookItemPanel />
@@ -2597,9 +2599,19 @@ function errorMessage(error: unknown) {
 }
 
 function useIssues(): Issue[] {
+  const check = useIssueCheck();
+  const config = useEditor(state => state.config);
+  const lang = useEditor(state => state.lang);
+  return useMemo(() => check(config, lang), [check, config, lang]);
+}
+
+function GameEditsMenu() {
+  return <GameEditsButton check={useIssueCheck()} />;
+}
+
+/** The project check with everything else the editor knows, for the open project or a changed copy of it. */
+function useIssueCheck(): CheckProject {
   const siteLocale = useEditor(state => state.siteLocale);
-  const config = useEditor((state) => state.config);
-  const lang = useEditor((state) => state.lang);
   const progressModeLocked = useEditor((state) => state.progressModeLocked);
   const lockedModes = useEditor((state) => state.lockedModes);
   const skinId = useEditor((state) => state.skinId);
@@ -2615,8 +2627,8 @@ function useIssues(): Issue[] {
   const release = useReleaseArt();
   const artFailed = useReleaseArtProblem();
   const missingJournalAssets = useMissingJournalAssets(skinId);
-  return useMemo(() => validate(config, { missingJournalAssets, missingIconSeverity: "warning", siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
-    [config, siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed, missingJournalAssets]);
+  return useCallback((config, lang) => validate(config, { missingJournalAssets, missingIconSeverity: "warning", siteLocale, lang, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)), progressModeLocked, lockedModes, soundFiles: new Map(Object.entries(soundFiles)), backgrounds: new Map(Object.entries(backgroundFiles)), timeIcons: releaseArtTimeIcons(release, artFailed) }),
+    [siteLocale, itemNames, importedResources, removedResourceIds, uploadedIconIds, bookTarget, edgeWidth, skinId, iconUrls, progressModeLocked, lockedModes, backgroundFiles, soundFiles, release, artFailed, missingJournalAssets]);
 }
 
 function releaseArtTimeIcons(release: ReturnType<typeof useReleaseArt>, artFailed: boolean) {

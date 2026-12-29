@@ -61,7 +61,7 @@ function setup({ level = 1, bag = [] as string[], conditions = [{ id: "g", type:
   const { campaigns, indexCampaignEvents } = loadRuntime<Any>("config/index.js", ["campaigns", "indexCampaignEvents"],
     { config: { schemaVersion: 2, campaigns: [{ id: "book", titleKey: "t", progressMode: "solo", chapters: [{ id: "ch", order: 1 }], quests }] } });
   const edits = loadRuntime<Any>("edit/store.js", ["MAX_ABOUT", "MAX_ENTRIES", "byteLength", "storeDraft", "draftOf", "dropEdit", "loadEdits", "editVersion", "editOf", "goalEditing", "goalFields", "originalOf", "rewardEditing"],
-    { world, campaigns, indexCampaignEvents, buildId: "b", ...store });
+    { world, campaigns, indexCampaignEvents, bookPrint: "b", questPrints: { book: { a: "p1" } }, ...store });
   const ids = { item: ["stone", "bread", "iron_ingot", "raw_iron", "iron_block"], block: ["stone", "iron_block"], entity: ["zombie", "llama", "player"] };
   const types = (list: string[]) => ({ getAll: () => list.map(id => ({ id: "minecraft:" + id })), get: (id: string) => list.includes(id.slice(10)) ? { id, localizationKey: "name " + id.slice(10) } : undefined });
   const dependencies = { world, system, campaigns, ...store, ...edits, BlockTypes: types(ids.block), ItemTypes: types(ids.item), EntityTypes: types(ids.entity),

@@ -1,3 +1,4 @@
+import { applyEdits, type GameEdit, type LinkQuests } from "./gameEdits";
 import { remapGroups, revealIds, REVEAL_LIMIT, withGroups } from "../schema/reveal";
 import { remapLinks } from "../schema/questLinks";
 import Dexie from "dexie";
@@ -270,6 +271,8 @@ type EditorState = {
   restoreProject: (text: string, fresh?: boolean) => Promise<void>;
   setEmbedBackup: (enabled: boolean) => void;
   /** The backup that goes into an exported add-on (docs/spec/pack-backup.md §2). */
+  /** Quests changed in the game, as one step (docs/spec/ingame-editor.md). */
+  mergeGameEdits: (edits: readonly GameEdit[]) => void;
   packBackup: (identity: ExportIdentity | null, pictures: boolean) => Promise<string>;
   readUploads: () => Promise<Map<string, Uint8Array>>;
   downloadCorrupt: () => void;
@@ -2042,6 +2045,11 @@ export const useEditor = create<EditorState>((set, get) => {
       else next.embedBackup = false;
       commit(next, lang);
     },
+    mergeGameEdits(edits) {
+      const state = get();
+      const { config, lang } = applyEdits(state.config, state.lang, edits, linkQuests);
+      commit(config, removeUnusedText({ ...state, lang }, config));
+    },
     async packBackup(identity, pictures): Promise<string> {
       const state = get();
       if (!state.projectId) throw Error(message(state.siteLocale, "ui.noProjectIsOpen"));
@@ -2573,6 +2581,8 @@ function updateDependency(state: Pick<EditorState, "config" | "campaignId">, fro
   }
   return result;
 }
+
+export const linkQuests: LinkQuests = (config, campaignId, from, to, add) => updateDependency({ config, campaignId }, from, to, add);
 
 function followNewQuests(state: EditorState, ids: string[]) {
   return [...new Set([
