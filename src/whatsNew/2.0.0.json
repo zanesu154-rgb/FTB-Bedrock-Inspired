@@ -1,0 +1,62 @@
+{
+  "version": "2.0.0",
+  "date": "2026-12-29",
+  "items": {
+    "zh_CN": [
+      "可以在游戏里直接改任务了。在导出窗口打开「游戏内编辑」，更新世界里的任务包，管理员打开一个任务点「编辑」，保存后马上生效。需要 26.50 或更高版本。",
+      "能改名称、描述、目标、奖励、前置和任务选项。物品、方块和生物可以从背包里选、在世界里点选，或按名字搜索。少数种类的目标和奖励，以及新建任务，仍在网页里做。",
+      "改完在编辑窗口点「带回编辑器」：电脑导出世界，手机给二维码截图。再到网站主菜单点「导入游戏内修改」，勾选后合并。",
+      "已完成的任务保持完成，已领的奖励不会重发。",
+      "这个功能给自己测试用，默认关闭。发布任务包时请关掉，玩家的版本要求不变。"
+    ],
+    "en_US": [
+      "You can now change quests inside the game. Turn on In-game editing in the export window and update the pack in your world. Administrators can then open a quest, choose Edit and save, and players get the change at once. Needs Minecraft 26.50 or newer.",
+      "Change names, descriptions, goals, rewards, prerequisites and quest settings. Choose items, blocks and mobs from your inventory, by pointing at them in the world, or by name. New quests and some kinds of goals and rewards still need the website.",
+      "When you are done, choose Back to the editor in the edit window. Export the world on a computer, or take screenshots of the QR codes on a phone. Then choose Import in-game changes in the main menu of the website and merge what you want.",
+      "Finished quests stay finished, and claimed rewards are not given again.",
+      "This is meant for your own tests and is off by default. Turn it off before you publish a pack, and players need no newer game version than before."
+    ],
+    "ja_JP": [
+      "ゲーム内でクエストを直接変更できるようになりました。エクスポート画面で「ゲーム内編集」をオンにして、ワールドのパックを更新してください。管理者がクエストを開いて「編集」を押し、保存するとすぐに反映されます。バージョン 26.50 以降が必要です。",
+      "名前、説明、目標、報酬、前提クエスト、クエスト設定を変更できます。アイテム、ブロック、モブは、持ち物から選ぶ、ワールドで指定する、名前で探す、のどれでも選べます。クエストの新規作成と一部の種類の目標や報酬は、これまでどおりサイトで編集します。",
+      "終わったら編集画面で「エディターに戻す」を選びます。パソコンではワールドをエクスポートし、スマホでは QR コードをスクリーンショットに撮ります。サイトのメインメニューの「ゲーム内の変更を取り込む」で、必要なものを選んで反映できます。",
+      "完了したクエストは完了のままで、受け取った報酬がもう一度配られることはありません。",
+      "自分のテスト用の機能で、標準ではオフです。パックを公開するときはオフにしてください。プレイヤーに必要なバージョンは変わりません。"
+    ],
+    "ko_KR": [
+      "이제 게임 안에서 퀘스트를 바로 바꿀 수 있습니다. 내보내기 창에서 '게임 내 편집'을 켜고 월드의 팩을 업데이트하세요. 관리자가 퀘스트를 열어 '편집'을 누르고 저장하면 바로 적용됩니다. 26.50 이상이 필요합니다.",
+      "이름, 설명, 목표, 보상, 선행 퀘스트, 퀘스트 설정을 바꿀 수 있습니다. 아이템, 블록, 몹은 인벤토리에서 고르거나 월드에서 직접 가리키거나 이름으로 찾을 수 있습니다. 새 퀘스트 만들기와 일부 종류의 목표와 보상은 계속 웹사이트에서 편집합니다.",
+      "끝나면 편집 창에서 '편집기로 가져가기'를 누르세요. 컴퓨터에서는 월드를 내보내고, 휴대폰에서는 QR 코드를 스크린샷으로 찍습니다. 그런 다음 웹사이트 메인 메뉴의 '게임 내 변경 가져오기'에서 원하는 것을 골라 병합하세요.",
+      "완료한 퀘스트는 완료 상태로 남고, 이미 받은 보상은 다시 지급되지 않습니다.",
+      "직접 테스트할 때 쓰는 기능이며 기본으로 꺼져 있습니다. 팩을 공개할 때는 끄세요. 플레이어에게 필요한 버전은 그대로입니다."
+    ],
+    "vi_VN": [
+      "Giờ đây bạn có thể sửa nhiệm vụ ngay trong trò chơi. Bật “Chỉnh sửa trong trò chơi” trong cửa sổ xuất rồi cập nhật gói trong thế giới. Quản trị viên mở một nhiệm vụ, chọn “Sửa” và lưu, thay đổi có hiệu lực ngay. Cần phiên bản 26.50 trở lên.",
+      "Bạn có thể đổi tên, mô tả, mục tiêu, phần thưởng, nhiệm vụ cần làm trước và tùy chọn. Vật phẩm, khối và sinh vật có thể chọn từ túi đồ, chỉ vào trong thế giới hoặc tìm theo tên. Việc tạo nhiệm vụ mới và một số loại mục tiêu, phần thưởng vẫn làm trên trang web.",
+      "Khi xong, chọn “Mang về trình chỉnh sửa” trong cửa sổ sửa. Trên máy tính, xuất thế giới; trên điện thoại, chụp màn hình các mã QR. Sau đó chọn “Nhập thay đổi trong trò chơi” trong menu chính của trang web và gộp những gì bạn muốn.",
+      "Nhiệm vụ đã hoàn thành vẫn giữ nguyên, và phần thưởng đã nhận không được phát lại.",
+      "Tính năng này để bạn tự thử nghiệm và mặc định tắt. Hãy tắt trước khi phát hành gói; phiên bản trò chơi mà người chơi cần không thay đổi."
+    ],
+    "ru_RU": [
+      "Теперь задания можно менять прямо в игре. Включите «Редактирование в игре» в окне экспорта и обновите набор в своём мире. Администратор открывает задание, нажимает «Изменить» и сохраняет, и игроки сразу видят изменения. Нужна версия 26.50 или новее.",
+      "Можно менять названия, описания, цели, награды, предшествующие задания и настройки. Предметы, блоки и мобов можно выбрать из инвентаря, указать в мире или найти по названию. Новые задания и некоторые виды целей и наград по-прежнему редактируются на сайте.",
+      "Когда закончите, выберите «Вернуть в редактор» в окне редактирования. На компьютере экспортируйте мир, на телефоне сделайте снимки QR-кодов. Затем выберите «Импорт изменений из игры» в главном меню сайта и перенесите то, что нужно.",
+      "Выполненные задания остаются выполненными, а полученные награды не выдаются снова.",
+      "Функция предназначена для ваших проверок и по умолчанию отключена. Отключите её перед публикацией набора: требования к версии игры для игроков не изменятся."
+    ],
+    "fr_FR": [
+      "Vous pouvez désormais modifier les quêtes dans le jeu. Activez Modification dans le jeu dans la fenêtre d’export et mettez à jour le pack de votre monde. Un administrateur ouvre une quête, choisit Modifier et enregistre : les joueurs en profitent aussitôt. Nécessite la version 26.50 ou plus récente.",
+      "Modifiez les noms, descriptions, objectifs, récompenses, quêtes préalables et réglages. Choisissez objets, blocs et créatures dans votre inventaire, en les visant dans le monde ou par leur nom. Les nouvelles quêtes et certains types d’objectifs et de récompenses se font toujours sur le site.",
+      "Une fois terminé, choisissez Retour à l’éditeur dans la fenêtre de modification. Exportez le monde sur ordinateur, ou faites des captures des codes QR sur téléphone. Choisissez ensuite Importer les modifications du jeu dans le menu principal du site et fusionnez ce que vous voulez.",
+      "Les quêtes terminées le restent, et les récompenses déjà reçues ne sont pas données à nouveau.",
+      "Cette fonction est prévue pour vos propres tests et désactivée par défaut. Désactivez-la avant de publier un pack : la version du jeu requise pour les joueurs ne change pas."
+    ],
+    "pt_BR": [
+      "Agora você pode alterar missões dentro do jogo. Ligue Edição no jogo na janela de exportação e atualize o pacote no seu mundo. Um administrador abre uma missão, escolhe Editar e salva, e os jogadores recebem a mudança na hora. Requer a versão 26.50 ou mais recente.",
+      "Altere nomes, descrições, objetivos, recompensas, missões anteriores e opções. Escolha itens, blocos e criaturas do inventário, apontando para eles no mundo ou pelo nome. Missões novas e alguns tipos de objetivos e recompensas ainda são feitos no site.",
+      "Quando terminar, escolha Levar ao editor na janela de edição. No computador, exporte o mundo; no celular, capture a tela dos códigos QR. Depois escolha Importar alterações do jogo no menu principal do site e mescle o que quiser.",
+      "Missões concluídas continuam concluídas, e recompensas já recebidas não são entregues de novo.",
+      "O recurso serve para os seus próprios testes e vem desligado. Desligue antes de publicar um pacote; a versão do jogo exigida dos jogadores não muda."
+    ]
+  }
+}
