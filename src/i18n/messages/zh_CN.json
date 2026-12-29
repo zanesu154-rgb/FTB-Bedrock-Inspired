@@ -2820,5 +2820,6 @@
   "ui.game.codes": "已读到 {count} 张里的 {n} 张。",
   "ui.game.codesMissing": "还缺第 {list} 张，可以接着选。",
   "ui.game.codeBroken": "这几张二维码合不起来。请在游戏里重新打开二维码，再截一次图。",
-  "ui.game.otherCodes": "这些改动来自「{name}」，不是现在打开的项目。请先打开那个项目，或者在存有它的设备上选截图。"
+  "ui.game.otherCodes": "这些改动来自「{name}」，不是现在打开的项目。请先打开那个项目，或者在存有它的设备上选截图。",
+  "error.checkChestUi.noType": "{p0} 没有写控件类型，游戏不会显示它"
 }
