@@ -51,6 +51,8 @@ export function checkControlTree(name: string, parent: UiControl, fail: (reason:
   }
   for (const [key, child] of entries) {
     const childName = name + "/" + key;
+    // The game drops a control without a type, with everything in it. After "@" comes a control that has one.
+    if (child.type === undefined && !key.includes("@")) fail(uiText("error.checkChestUi.noType", { p0: childName }));
     for (const axis of [0, 1]) {
       const size = parent.size?.[axis] ?? (parent.type === "label" ? "default" : undefined);
       if (typeof size !== "string" || !/(?:%(?:c|sm)\b|default)/.test(size)) continue;
@@ -114,7 +116,10 @@ export function checkChestUi(files: Map<string, Uint8Array>, layouts?: LayoutInd
     if (control && typeof control === "object") checkControlTree(key, control as UiControl, fail, control => checkTile(control, path));
   }
   if (hud) {
-    try { parseUi(hud, hudPath); }
+    try {
+      const failHud = (message: string) => errors.push(`${hudPath}：${message}`);
+      for (const [key, control] of Object.entries(parseUi(hud, hudPath))) if (control && typeof control === "object") checkControlTree(key, control as UiControl, failHud);
+    }
     catch (error) { errors.push(uiText("error.checkChestUi.16", { p0: hudPath, p1: String(error) })); }
   }
   const routes = doc.small_chest_screen?.modifications?.[0]?.value;

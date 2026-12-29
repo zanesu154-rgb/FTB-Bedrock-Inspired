@@ -2820,5 +2820,6 @@
   "ui.game.codes": "{n} de {count} códigos lidos.",
   "ui.game.codesMissing": "Faltam os códigos: {list}. Você pode selecioná-los agora.",
   "ui.game.codeBroken": "Estes códigos não combinam entre si. Abra os códigos QR no jogo de novo e faça novas capturas.",
-  "ui.game.otherCodes": "Estas alterações vêm de \"{name}\", não do projeto aberto agora. Abra esse projeto primeiro ou selecione as capturas no dispositivo que o tem."
+  "ui.game.otherCodes": "Estas alterações vêm de \"{name}\", não do projeto aberto agora. Abra esse projeto primeiro ou selecione as capturas no dispositivo que o tem.",
+  "error.checkChestUi.noType": "{p0} não tem tipo de controle, então o jogo não o mostraria"
 }

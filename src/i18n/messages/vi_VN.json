@@ -2820,5 +2820,6 @@
   "ui.game.codes": "Đã đọc {n} trong {count} mã.",
   "ui.game.codesMissing": "Còn thiếu mã: {list}. Bạn có thể chọn tiếp.",
   "ui.game.codeBroken": "Các mã này không khớp nhau. Hãy mở lại mã QR trong trò chơi và chụp lại.",
-  "ui.game.otherCodes": "Các thay đổi này thuộc \"{name}\", không phải dự án đang mở. Hãy mở dự án đó trước, hoặc chọn ảnh trên thiết bị có dự án."
+  "ui.game.otherCodes": "Các thay đổi này thuộc \"{name}\", không phải dự án đang mở. Hãy mở dự án đó trước, hoặc chọn ảnh trên thiết bị có dự án.",
+  "error.checkChestUi.noType": "{p0} thiếu loại điều khiển nên trò chơi sẽ không hiển thị"
 }

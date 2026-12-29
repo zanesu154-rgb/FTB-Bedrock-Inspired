@@ -40,7 +40,7 @@ export function codesPage(skin: SkinId): UiControl {
     ...slotText(CODE_SLOTS.rows + row, { ...place(MARGIN + shift, 8 + row * ROW, WIDTH + PITCH, 10, shift ? 1 : 2), color: [1, 1, 1], shadow: false, text_alignment: "left" }), localize: false,
   } }))).flat();
   return {
-    ...gate("|qr_page|", 0, {}), ...fullScreenOverlay(skin), layer: 900,
+    ...gate("|qr_page|", 0, { type: "collection_panel", collection_name: collection }), ...fullScreenOverlay(skin), layer: 900,
     controls: [
       { code_shield: overlayShield(skin) },
       { code_page: { type: "collection_panel", collection_name: collection, anchor_from: "center", anchor_to: "center", size: [...PAGE], layer: 10, controls: [

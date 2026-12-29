@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { checkControlTree } from "../../src/export/checkChestUi";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { EDITED_CONTENT, editedDetail } from "../../src/export/editedUi";
 import { DEFAULT_TOOLTIP_VIEWPORT } from "../../src/export/detailUi";
@@ -26,6 +27,13 @@ const layers = (control: UiControl, wanted: RegExp, sum = 0, name = ""): number[
   return [...(control.type === "image" && wanted.test(name) ? [layer] : []),
     ...(control.controls ?? []).flatMap(group => Object.entries(group).flatMap(([key, child]) => layers(child as UiControl, wanted, layer, name + "/" + key)))];
 };
+
+it("refuses a control without a type, which the game would drop", () => {
+  const problems: string[] = [];
+  checkControlTree("root", { type: "panel", controls: [{ good: { type: "image" } }, { "copy@common.empty_panel": {} }, { bad: { controls: [{ inner: { type: "label" } }] } }] }, reason => problems.push(reason));
+  expect(problems).toHaveLength(1);
+  expect(problems[0]).toContain("root/bad");
+});
 
 it("keeps the badges of a changed quest over the pictures", () => {
   const groups = Object.assign({}, ...editedDetail(200, DEFAULT_TOOLTIP_VIEWPORT, 160, { day: true, night: true })) as Record<string, UiControl>;

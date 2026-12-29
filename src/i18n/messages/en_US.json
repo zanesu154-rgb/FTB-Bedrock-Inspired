@@ -2820,5 +2820,6 @@
   "ui.game.codes": "{n} of {count} codes read.",
   "ui.game.codesMissing": "Still missing: {list}. You can pick them now.",
   "ui.game.codeBroken": "These codes do not fit together. Open the QR codes in the game again and take new screenshots.",
-  "ui.game.otherCodes": "These changes come from \"{name}\", not from the project that is open now. Open that project first, or pick the screenshots on the device that has it."
+  "ui.game.otherCodes": "These changes come from \"{name}\", not from the project that is open now. Open that project first, or pick the screenshots on the device that has it.",
+  "error.checkChestUi.noType": "{p0} has no control type, so the game would not show it"
 }
