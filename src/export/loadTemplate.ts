@@ -20,7 +20,8 @@ export async function loadTemplate(expectedBuild = CLIENT_BUILD, journal = true)
   const response = await fetch(publicUrl("template/manifest.json"), { cache: "no-cache" });
   if (!response.ok) throw new Error(uiText("error.loadTemplate.79"));
   const list = await response.json() as string[];
-  const assets = list.filter(file => !file.startsWith(journalRoot) || (journal && journalInputs.has(file)));
+  // Guide books have scripts of their own (docs/spec/guide-book.md).
+  const assets = list.filter(file => !file.startsWith("Guide_BP/") && (!file.startsWith(journalRoot) || (journal && journalInputs.has(file))));
   return new Map(await Promise.all(assets.map(async (file) => [file, await fetchAsset(`template/${file}`)] as const)));
 }
 

@@ -1,4 +1,7 @@
 [
+  "Guide_BP/scripts/main.js",
+  "Guide_BP/scripts/place.js",
+  "Guide_BP/scripts/read.js",
   "Quests_BP/scripts/admin/commands.js",
   "Quests_BP/scripts/admin/form.js",
   "Quests_BP/scripts/admin/index.js",

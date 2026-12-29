@@ -1031,7 +1031,7 @@ export async function withPackFile(pack: PackResult, path: string, text: string)
   return { ...pack, files, bytes: await zipBytes(files) };
 }
 
-async function zipBytes(files: Map<string, Uint8Array>): Promise<Uint8Array> {
+export async function zipBytes(files: Map<string, Uint8Array>): Promise<Uint8Array> {
   const zip = new JSZip();
   for (const path of [...files.keys()].sort()) {
     zip.file(path, files.get(path)!, { date: ZIP_EPOCH, compression: "DEFLATE", compressionOptions: { level: 9 } });

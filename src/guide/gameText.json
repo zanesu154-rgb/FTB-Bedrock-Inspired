@@ -1,0 +1,58 @@
+{
+  "zh_CN": {
+    "contents": "目录",
+    "entries": "条目",
+    "progress": "阅读进度",
+    "category_progress": "本类进度",
+    "space": "请留一个物品栏空位，再打开这本书。"
+  },
+  "en_US": {
+    "contents": "Contents",
+    "entries": "Entries",
+    "progress": "Read",
+    "category_progress": "Read here",
+    "space": "Leave one inventory slot empty to open the book."
+  },
+  "ja_JP": {
+    "contents": "目次",
+    "entries": "項目",
+    "progress": "読んだ項目",
+    "category_progress": "この章で読んだ項目",
+    "space": "本を開くには、インベントリを1枠空けてください。"
+  },
+  "ko_KR": {
+    "contents": "목차",
+    "entries": "항목",
+    "progress": "읽은 항목",
+    "category_progress": "여기서 읽은 항목",
+    "space": "책을 열려면 소지품 한 칸을 비워 두세요."
+  },
+  "vi_VN": {
+    "contents": "Mục lục",
+    "entries": "Các mục",
+    "progress": "Đã đọc",
+    "category_progress": "Đã đọc ở đây",
+    "space": "Hãy để trống một ô trong túi đồ để mở sách."
+  },
+  "ru_RU": {
+    "contents": "Содержание",
+    "entries": "Статьи",
+    "progress": "Прочитано",
+    "category_progress": "В разделе",
+    "space": "Чтобы открыть книгу, оставьте одну ячейку инвентаря свободной."
+  },
+  "fr_FR": {
+    "contents": "Sommaire",
+    "entries": "Articles",
+    "progress": "Lus",
+    "category_progress": "Lus ici",
+    "space": "Laissez un emplacement libre dans votre inventaire pour ouvrir le livre."
+  },
+  "pt_BR": {
+    "contents": "Sumário",
+    "entries": "Artigos",
+    "progress": "Lidos",
+    "category_progress": "Lidos aqui",
+    "space": "Deixe um espaço livre no inventário para abrir o livro."
+  }
+}
