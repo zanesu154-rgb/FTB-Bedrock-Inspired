@@ -2917,5 +2917,6 @@
   "ui.guide.structure.turn": "90° 돌리기",
   "validation.guide.structure": "항목 {id}에 블록이 없는 입체 그림이 있습니다",
   "validation.guide.heavy": "책의 입체 그림이 블록 {count}개를 그립니다. {max}개를 넘으면 책이 느리게 열릴 수 있습니다",
-  "ui.guide.structure.scale": "블록 크기"
+  "ui.guide.structure.scale": "블록 크기",
+  "ui.guide.structure.joins": "울타리와 담장은 아이템 아이콘 모양으로 나오며 옆 블록과 이어지지 않습니다."
 }

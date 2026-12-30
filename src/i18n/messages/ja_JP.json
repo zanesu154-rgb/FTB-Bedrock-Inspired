@@ -2917,5 +2917,6 @@
   "ui.guide.structure.turn": "90° 回す",
   "validation.guide.structure": "項目 {id} に、ブロックのない立体図があります",
   "validation.guide.heavy": "立体図で描くブロックは全部で {count} 個です。{max} 個を超えると、本を開くのが遅くなることがあります",
-  "ui.guide.structure.scale": "ブロックの大きさ"
+  "ui.guide.structure.scale": "ブロックの大きさ",
+  "ui.guide.structure.joins": "フェンスと塀はアイテムのアイコンのまま表示され、隣のブロックとはつながりません。"
 }

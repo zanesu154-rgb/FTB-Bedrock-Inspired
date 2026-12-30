@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { GUIDE_LIMITS } from "../../guide/schema";
-import { cellOf, painted, replaced, resized, turned, withLayer, withoutLayer, type Structure } from "../../guide/structure";
+import { cellOf, joins, painted, replaced, resized, turned, withLayer, withoutLayer, type Structure } from "../../guide/structure";
 import { uiText as dictionaryText } from "../../i18n/messages";
 import { MiddleSelect } from "../../ui/MiddleSelect";
 import { uiText } from "../../ui/siteLanguage";
@@ -46,6 +46,7 @@ export function StructureEditor({ part, onChange }: { part: Structure; onChange:
     </div>
     {brush && <div className="guide-structure-row"><span>{name(brush)}</span>
       {part.blockIds.includes(brush) && <button type="button" className="ghost" onClick={() => pick("other")}>{uiText("ui.guide.structure.replace")}</button>}</div>}
+    {brush && joins(brush) && <small className="field-hint" data-structure-joins>{uiText("ui.guide.structure.joins")}</small>}
     <div className="guide-structure-row">
       <button type="button" className="ghost" disabled={!layer} aria-label={uiText("ui.guide.structure.lower")} title={uiText("ui.guide.structure.lower")} onClick={() => setLayer(layer - 1)}>↓</button>
       <output data-structure-layer>{dictionaryText("ui.guide.structure.layer", { n: layer + 1, all: height })}</output>

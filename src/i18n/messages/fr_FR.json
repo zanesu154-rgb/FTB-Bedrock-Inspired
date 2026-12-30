@@ -2917,5 +2917,6 @@
   "ui.guide.structure.turn": "Tourner de 90°",
   "validation.guide.structure": "Un schéma de l’article {id} n’a encore aucun bloc",
   "validation.guide.heavy": "Les schémas du livre dessinent {count} blocs. Au-delà de {max}, le livre peut s’ouvrir lentement",
-  "ui.guide.structure.scale": "Taille des blocs"
+  "ui.guide.structure.scale": "Taille des blocs",
+  "ui.guide.structure.joins": "Les barrières et les murets gardent l’aspect de leur icône et ne se relient pas aux blocs voisins."
 }

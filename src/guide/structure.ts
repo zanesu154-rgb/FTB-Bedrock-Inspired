@@ -11,6 +11,8 @@ export type StructureSize = Structure["size"];
 const solid = new Set(blocks.solid), shaped = new Set(blocks.shaped);
 /** Blocks whose icon is flat cannot stand in a picture. Those of add-ons are not known, so the author decides. */
 export const canStand = (id: string) => !id.startsWith("minecraft:") || solid.has(id.slice(10)) || shaped.has(id.slice(10));
+/** In the world these join their neighbours. Their icon is always a short piece. */
+export const joins = (id: string) => /^minecraft:.*(_fence|_wall)$/.test(id);
 const hides = (id: string | undefined) => !!id && id.startsWith("minecraft:") && solid.has(id.slice(10));
 
 /** Steps between two blocks for an icon of size 1, measured in the game. */
@@ -23,7 +25,8 @@ export const cellOf = ([width, , depth]: StructureSize, x: number, y: number, z:
 const placesOf = ([width, height, depth]: StructureSize) => Array.from({ length: width * height * depth }, (_, i) =>
   ({ i, x: i % width, z: Math.floor(i / width) % depth, y: Math.floor(i / width / depth) }));
 
-export type StructureView = { size: number; width: number; height: number; cells: { block: number; x: number; y: number }[] };
+export type StructureView = { size: number; width: number; height: number; cells: { block: number; x: number; y: number;
+  /** Counted from the back, where the icons need layers. */ depth?: number }[] };
 /**
  * Where every icon stands, from back to front, and how large it is. Empty space around the blocks is left out,
  * and so is a block behind three whole ones. Without blocks it has the size of the empty space.
@@ -40,9 +43,11 @@ export function structureView({ size, blockIds, cells, iconSize = GUIDE_LIMITS.i
   const icon = Math.max(1, Math.floor(Math.min(iconSize, STRUCTURE_ROOM.width / wide, STRUCTURE_ROOM.height / high)));
   const exact = (value: number) => Math.round(value * 100) / 100;
   const seen = filled.filter(({ x, y, z }) => !(hides(id(x + 1, y, z)) && hides(id(x, y + 1, z)) && hides(id(x, y, z + 1))));
+  // The game draws flat icons after all solid ones of the same layer. Only blocks of add-ons can be flat, or missing.
+  const layered = blockIds.some(id => !id.startsWith("minecraft:")), back = Math.min(...seen.map(({ x, y, z }) => x + y + z));
   return { size: exact(icon * OVERLAP), width: exact(wide * icon), height: Math.ceil(high * icon),
     cells: seen.sort((a, b) => a.x + a.y + a.z - b.x - b.y - b.z).map(place => ({ block: cells[place.i] - 1,
-      x: exact((across(place) - left + halfWide) * icon - icon * OVERLAP / 2), y: exact((down(place) - top + halfHigh) * icon - icon * OVERLAP / 2) })) };
+      x: exact((across(place) - left + halfWide) * icon - icon * OVERLAP / 2), y: exact((down(place) - top + halfHigh) * icon - icon * OVERLAP / 2), ...(layered ? { depth: place.x + place.y + place.z - back } : {}) })) };
 }
 
 /** The size of its icons in whole pixels. */

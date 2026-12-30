@@ -2917,5 +2917,6 @@
   "ui.guide.structure.turn": "Xoay 90°",
   "validation.guide.structure": "Mục {id} có hình khối chưa đặt khối nào",
   "validation.guide.heavy": "Các hình khối trong sách vẽ {count} khối. Quá {max} khối thì sách có thể mở chậm",
-  "ui.guide.structure.scale": "Cỡ khối"
+  "ui.guide.structure.scale": "Cỡ khối",
+  "ui.guide.structure.joins": "Hàng rào và tường hiện theo biểu tượng vật phẩm, không nối với khối bên cạnh."
 }

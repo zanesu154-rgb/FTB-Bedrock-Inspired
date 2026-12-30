@@ -2917,5 +2917,6 @@
   "ui.guide.structure.turn": "Повернуть на 90°",
   "validation.guide.structure": "В статье {id} есть схема без блоков",
   "validation.guide.heavy": "Схемы в книге рисуют блоков: {count}. Если больше {max}, книга может открываться медленно",
-  "ui.guide.structure.scale": "Размер блоков"
+  "ui.guide.structure.scale": "Размер блоков",
+  "ui.guide.structure.joins": "Заборы и стены выглядят как значок предмета и не соединяются с соседними блоками."
 }

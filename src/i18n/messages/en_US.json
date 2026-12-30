@@ -2917,5 +2917,6 @@
   "ui.guide.structure.turn": "Turn 90°",
   "validation.guide.structure": "A block picture in entry {id} has no blocks yet",
   "validation.guide.heavy": "The block pictures of the book draw {count} blocks. Above {max} the book may open slowly",
-  "ui.guide.structure.scale": "Block size"
+  "ui.guide.structure.scale": "Block size",
+  "ui.guide.structure.joins": "Fences and walls look like their item icon here. They do not join the blocks beside them."
 }

@@ -34,7 +34,10 @@ describe("block pictures", () => {
     expect(structureView(full(3, "minecraft:glass")).cells).toHaveLength(27);
     expect(structureView(full(3, "other:block")).cells).toHaveLength(27);
     const one = painted(newStructure(), [13], "minecraft:stone");
-    expect(structureView(one)).toEqual({ ...structureView(full(1)), cells: structureView(full(1)).cells });
+    expect(structureView(one)).toEqual(structureView(full(1)));
+    // Flat icons of add-ons are drawn over the whole layer, so every step to the front has its own.
+    expect(structureView(build([3, 1, 1], ["minecraft:stone", "other:gone"], [1, 2, 1])).cells.map(cell => cell.depth)).toEqual([0, 1, 2]);
+    expect(structureView(full(2)).cells.some(cell => "depth" in cell)).toBe(false);
     // A block that is never seen needs no slot.
     const hidden = painted(full(3), [0], "minecraft:dirt");
     expect(structureItems(hidden).ids).toEqual(["minecraft:stone"]);

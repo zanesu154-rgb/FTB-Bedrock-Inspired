@@ -2917,5 +2917,6 @@
   "ui.guide.structure.turn": "Girar 90°",
   "validation.guide.structure": "Uma figura do artigo {id} ainda não tem blocos",
   "validation.guide.heavy": "As figuras do livro desenham {count} blocos. Acima de {max}, o livro pode abrir devagar",
-  "ui.guide.structure.scale": "Tamanho dos blocos"
+  "ui.guide.structure.scale": "Tamanho dos blocos",
+  "ui.guide.structure.joins": "Cercas e muros aparecem como o ícone do item e não se ligam aos blocos vizinhos."
 }
