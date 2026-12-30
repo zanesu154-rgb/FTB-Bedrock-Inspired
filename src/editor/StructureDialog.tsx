@@ -130,7 +130,7 @@ export function StructureList({ owner }: { owner: StructureOwner }) {
     save(list);
   };
   const text = (key?: string) => key ? resolveProjectText(lang, locale, key).value : "";
-  return <div className="recipe-list" data-structure-list>
+  return <div className="structure-list">
     {parts.map((part, i) => <div key={i} className="recipe-row" data-structure-row={i}>
       <button type="button" className="recipe-open" onClick={() => setOpen(i)}>
         <span className="recipe-row-art"><StructureArt part={{ ...part, iconSize: undefined }} room={{ width: 32, height: 32 }} /></span>
