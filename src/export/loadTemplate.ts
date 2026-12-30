@@ -22,7 +22,7 @@ export async function loadTemplate(expectedBuild = CLIENT_BUILD, journal = true)
 
 /** What buildGuidePack takes from the template. */
 export const loadGuideTemplate = () => loadFiles(CLIENT_BUILD, file => file.startsWith("Guide_BP/") || file === "Quests_BP/pack_icon.png" ||
-  file.startsWith(journalRoot + "pat_") || /\/quest_book_view\.(?:entity\.|geo\.)?json$/.test(file));
+  file.startsWith(journalRoot + "pat_back") || /\/quest_book_view\.(?:entity\.|geo\.)?json$/.test(file));
 
 async function loadFiles(expectedBuild: string, wanted: (file: string) => boolean) {
   await verifyBuild(expectedBuild);

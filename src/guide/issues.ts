@@ -1,10 +1,9 @@
 import { message } from "../i18n/messages";
 import { isProjectLocale, projectLabels, type SiteLocale } from "../i18n/registry";
-import { textWidth } from "../export/tooltipText";
 import type { LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import type { Issue } from "../schema/validate";
-import { GUIDE_BOOK, guideLines, onlyCategory, pageFit } from "./layout";
+import { GUIDE_BOOK, guideLines, guideTextWidth, onlyCategory, pageFit } from "./layout";
 import { guideProblems, type Guide } from "./schema";
 
 type Place = NonNullable<NonNullable<Issue["loc"]>["guide"]>;
@@ -40,7 +39,7 @@ export function guideIssues(guide: Guide, lang: LangPack, site: SiteLocale): Iss
     const lists = [...!only && guide.contents.style === "list" ? guide.categories.map(item => [item, "category"] as const) : [],
       ...guide.categories.flatMap(category => category.contents.style === "list" ? guide.entries.filter(entry => entry.categoryId === category.id).map(item => [item, "entry"] as const) : [])];
     for (const [{ id, titleKey }, kind] of lists) {
-      if (own(locale, [titleKey]) && textWidth(text(locale, titleKey)) > GUIDE_BOOK.listName) warn("name", { name: text(locale, titleKey), language }, { kind, id });
+      if (own(locale, [titleKey]) && guideTextWidth(text(locale, titleKey)) > GUIDE_BOOK.listName) warn("name", { name: text(locale, titleKey), language }, { kind, id });
     }
   }
   return issues;

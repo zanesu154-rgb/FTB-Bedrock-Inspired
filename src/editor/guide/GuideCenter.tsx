@@ -15,13 +15,14 @@ const THUMB = 0.3;
 export function GuideCenter({ guide }: { guide: Guide }) {
   const { lang, locale, setLocale } = useEditor();
   const view = useGuideView(), place = validPlace(guide, view.place);
-  const stage = useRef<HTMLDivElement>(null), [scale, setScale] = useState(1);
+  const stage = useRef<HTMLDivElement>(null), [{ scale, left, top }, setView] = useState({ scale: 1, left: 0, top: 0 });
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
       const fit = Math.min(width / GUIDE_BOOK.width, height / GUIDE_BOOK.height, 4);
-      // Whole pixels of the screen keep the font even.
-      const step = Math.max(2, Math.round(devicePixelRatio));
-      setScale(fit >= 1 ? Math.floor(fit * step) / step : Math.max(fit, 0.5));
+      // Every pixel of the book takes the same whole number of pixels of the screen, or lines would differ in thickness.
+      const size = Math.max(1, Math.floor(fit * devicePixelRatio)) / devicePixelRatio;
+      const whole = (space: number) => Math.max(0, Math.floor(space / 2 * devicePixelRatio) / devicePixelRatio);
+      setView({ scale: size, left: whole(width - GUIDE_BOOK.width * size), top: whole(height - GUIDE_BOOK.height * size) });
     });
     observer.observe(stage.current!);
     return () => observer.disconnect();
@@ -36,7 +37,7 @@ export function GuideCenter({ guide }: { guide: Guide }) {
       </MiddleSelect></label>
     </div>
     <div className="guide-stage" ref={stage}>
-      <div style={{ width: GUIDE_BOOK.width * scale, height: GUIDE_BOOK.height * scale }}>
+      <div style={{ width: GUIDE_BOOK.width * scale, height: GUIDE_BOOK.height * scale, margin: `${top}px 0 0 ${left}px` }}>
         <div style={{ transform: `scale(${scale})`, transformOrigin: "0 0" }}><GuideSpread guide={guide} lang={lang} locale={locale} place={place} live /></div>
       </div>
     </div>

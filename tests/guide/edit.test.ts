@@ -77,6 +77,10 @@ describe("guide changes", () => {
   it("breaks and cuts a word that is longer than a line or a page", () => {
     expect(guideLines("a " + "h".repeat(50)).map(line => line.length)).toEqual([1, 21, 21, 8]);
     expect(guideLines("generator generator generator")).toEqual(["generator generator", "generator"]);
+    expect(guideLines("iiii".repeat(16))).toHaveLength(2);
+    expect(guideLines("机".repeat(15) + "。机")).toEqual(["机".repeat(14), "机。机"]);
+    expect(guideLines("§l" + "机".repeat(16) + "§r机")).toEqual(["§l" + "机".repeat(15), "§l机§r机"]);
+    expect(guideLines("a\n\nb")).toEqual(["a", "", "b"]);
     const word = "h".repeat(500), draft = withPage([{ zh_CN: word }]);
     const { guide: next, lang } = moveOverflow(draft, "wire", 0, "zh_CN");
     expect(pagesOf(next)).toHaveLength(2);
