@@ -1,10 +1,10 @@
-import { textWidth, wrapTooltipText } from "../export/tooltipText";
+import glyphs from "./glyphs.json";
 import type { LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import { GUIDE_LIMITS, iconRows, type Guide, type GuideContents, type GuidePart } from "./schema";
 
 /** The open book in GUI pixels, as src/guide/ui.ts draws it. The preview and the checks measure with it. */
-export const GUIDE_BOOK = { width: 320, height: 224, cover: 208, left: 22, right: 172, top: 16, page: 126,
+export const GUIDE_BOOK = { width: 320, height: 224, cover: 207, left: 22, right: 172, top: 16, page: 126,
   /** What fits on a page above the arrows. */
   room: 158,
   /** The name of the entry above its first page. */
@@ -12,7 +12,51 @@ export const GUIDE_BOOK = { width: 320, height: 224, cover: 208, left: 22, right
 /** A larger name than this stands on two lines, in the normal size. */
 export const GUIDE_WIDE_TITLE = GUIDE_BOOK.page / 1.5;
 
-export const guideLines = (text: string, width: number = GUIDE_BOOK.page) => text ? wrapTooltipText(text, width + 4, false, true).split("\n") : [];
+/** Letters that are not 6 pixels wide with the gap behind them, in the font of the game (src/fonts/macsMinecraft-Regular.woff2). */
+const widths = new Map(Object.entries(glyphs).flatMap(([width, ranges]) => (ranges as (number | number[])[])
+  .flatMap(range => typeof range === "number" ? [range] : Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[0] + i)).map(code => [code, Number(width)] as const)));
+const charWidth = (char: string) => char === " " || char === "\t" ? 4 : widths.get(char.codePointAt(0)!) ?? (/[\u0021-\u052f\u1e00-\u1eff]/.test(char) ? 6 : 8);
+/** In GUI pixels, measured in the game: Chinese, Japanese and Korean letters take 8. */
+export const guideTextWidth = (text: string) => [...text.replace(/§./gu, "")].reduce((width, char) => width + charWidth(char), 0);
+
+const closes = /[。，、！？；：）」』】》〉’”….,!?;:)\]}%]/, opens = /[（「『【《〈‘“([{]/;
+const eastern = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
+/** Like the text field of a browser: between words and beside Chinese letters, but not before a mark that closes. */
+const breaks = (before: string, after: string) => !/\s/.test(after) && (/\s/.test(before) || !closes.test(after) && !opens.test(before) &&
+  (eastern.test(before) || eastern.test(after) || before === "-" && /\p{L}/u.test(after)));
+
+/** The lines of a text. The pack holds these breaks, so the editor and the game show the same ones. */
+export function guideLines(text: string, width: number = GUIDE_BOOK.page) {
+  return text ? text.split(/\r\n|\n|\r/).flatMap(paragraph => {
+    const chars: { char: string; codes: string }[] = [];
+    let codes = "";
+    for (const piece of paragraph.match(/§.|./gsu) ?? []) {
+      if (piece.length > 1 && piece[0] === "§") codes += piece;
+      else { chars.push({ char: piece, codes }); codes = ""; }
+    }
+    const lines: string[] = [];
+    let start = 0, style = "";
+    do {
+      let end = start, used = 0;
+      // Spaces at the end of a line may hang over the edge.
+      while (end < chars.length && (used + charWidth(chars[end].char) <= width || /\s/.test(chars[end].char))) used += charWidth(chars[end++].char);
+      if (end < chars.length) {
+        let cut = end;
+        while (cut > start && !breaks(chars[cut - 1].char, chars[cut].char)) cut--;
+        if (cut > start) end = cut;
+        else if (end === start) end++;
+      }
+      const line = chars.slice(start, end);
+      const last = end === chars.length;
+      let shown = style + line.map(({ char, codes: own }) => own + char).join("");
+      if (!last) shown = shown.trimEnd();
+      lines.push(last ? shown + codes : shown);
+      for (const [code] of line.map(item => item.codes).join("").matchAll(/§./gu)) style = /§r/i.test(code) ? "" : style.replace(code, "") + code;
+      start = end;
+    } while (start < chars.length);
+    return lines;
+  }) : [];
+}
 
 type Entry = Guide["entries"][number];
 const textOf = (lang: LangPack, locale: string, key: string) => resolveProjectText(lang, locale, key).value;
@@ -51,7 +95,7 @@ export const contentsSpreads = (pages: number) => pages > 1 ? 1 + Math.floor(pag
 
 /** Languages in which the game draws the name on two lines instead of large. */
 export const wideTitle = (lang: LangPack, locales: readonly string[], key: string) =>
-  locales.some(locale => textWidth(textOf(lang, locale, key)) > GUIDE_WIDE_TITLE);
+  locales.some(locale => guideTextWidth(textOf(lang, locale, key)) > GUIDE_WIDE_TITLE);
 
 const ends = /[。！？；.!?;]["'”’」』）)]*\s*$/;
 const closing = /[\s。，、！？；：）」』】》〉’”.,!?;:)\]}'"%-]/;

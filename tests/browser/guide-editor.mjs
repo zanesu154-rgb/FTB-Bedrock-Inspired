@@ -62,6 +62,13 @@ try {
   await write(book.locator('[data-guide-page="0"] > .guide-text').first(), long);
   assert.equal(await book.locator(".guide-reading[data-over]").count(), 1);
   assert.match(await page.locator(".issue-count").innerText(), /警告/);
+  // The field, the page and the pack break lines at the same places.
+  assert.deepEqual(await book.locator('[data-guide-page="0"] > .guide-text').first().evaluate(async (text, letters) => {
+    await document.fonts.ready;
+    const context = document.createElement("canvas").getContext("2d");
+    context.font = '80px "Guide Latin", "Guide CJK"';
+    return letters.map(letter => Math.round(context.measureText(letter).width) / 10);
+  }, ["a", "i", "l", "t", "@", " ", "机", "。"]), [6, 2, 3, 4, 7, 4, 8, 8]);
   await shot("over");
   while (await book.locator(".guide-move").count()) await book.locator(".guide-move").first().click();
   await page.locator(".guide-strip > button").first().click();
@@ -99,11 +106,27 @@ try {
   // Contents with rows of the author's choice.
   await tree.locator(".tree-entry").first().click();
   await settings.locator(".guide-rows select").first().selectOption("1");
-  assert.deepEqual(await book.locator(".guide-names > div").evaluateAll(rows => rows.map(row => row.children.length)), [1, 1]);
+  // The plus takes the cell behind the last icon.
+  assert.deepEqual(await book.locator(".guide-names > div").evaluateAll(rows => rows.map(row => row.children.length)), [1, 2]);
   // A word without spaces breaks as it does in the field, and the heading can be renamed.
   await write(book.locator(".guide-intro > button"), "h".repeat(260));
   assert.ok(await book.locator(".guide-intro > button > span").count() > 10);
   assert.equal(await book.locator(".guide-cut").count(), 1);
+  for (const text of ["a".repeat(200), "The generator turns water into steam, which turns the wheel (slowly). Self-made parts won't last!",
+    "第1台机器（蒸汽机）需要16个铁锭、4块玻璃和一桶水，放好以后点燃它，等温度升到100℃再接上管道。", "用iron_ingot合成，见「工作台」：每次2个，illustrated till 10%。"]) {
+    await book.locator(".guide-intro > button").click();
+    await book.locator("textarea").fill(text);
+    const rows = await book.locator("textarea").evaluate(field => field.scrollHeight / 20);
+    await page.locator(".guide-stage").click({ position: { x: 3, y: 3 } });
+    assert.equal(await book.locator(".guide-intro > button > span").count(), rows, text);
+  }
+  await write(book.locator(".guide-intro > button"), "h".repeat(260));
+  // Writing the heading leaves everything below it where it is.
+  const rule = book.locator(".guide-names > hr"), ruleTop = (await rule.boundingBox()).y;
+  await book.locator(".guide-heading").click();
+  await book.locator("textarea").waitFor();
+  assert.equal((await rule.boundingBox()).y, ruleTop);
+  await page.keyboard.press("Escape");
   await write(book.locator(".guide-heading"), "章节", "Enter");
   assert.equal(await book.locator(".guide-heading").innerText(), "章节");
   await shot("home");
@@ -169,7 +192,7 @@ try {
   await phone.setViewportSize({ width: 360, height: 400 });
   await phone.waitForTimeout(400);
   assert.equal(await width(), full);
-  assert.equal(await phone.locator("#tree-panel").isVisible(), false);
+  assert.equal(await phone.locator("#tree-panel").isVisible(), true);
   await snap("writing");
   await small.locator("textarea").fill("发电机");
   await phone.keyboard.press("Enter");

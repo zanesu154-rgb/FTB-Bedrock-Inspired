@@ -1,10 +1,12 @@
+/* The font of the game at its own size: a Latin letter is as wide as the game draws it, a Chinese one takes 8 pixels. */
+@font-face { font-family: "Guide Latin"; src: url("../../fonts/macsMinecraft-Regular.woff2") format("woff2"); font-display: block; unicode-range: U+0020-007E, U+00A0-052F, U+1E00-1EFF, U+2010-2027; }
+@font-face { font-family: "Guide CJK"; src: url("../../fonts/unifont-16.0.04.woff2") format("woff2"); font-display: block; }
 .guide-center { min-width: 0; }
-.guide-stage { flex: 1; min-height: 180px; display: grid; place-items: center; overflow: hidden; background: var(--input); }
-.guide-book { position: relative; color: #3d2912; font: 8px/10px var(--game-font); text-align: left; }
+.guide-stage { flex: 1; min-height: 180px; overflow: hidden; background: var(--input); }
+.guide-book { position: relative; color: #3d2912; --game-font: "Guide Latin", "Guide CJK"; font: 8px/10px var(--game-font); text-align: left; }
 .shell .guide-book :is(button, textarea) { min-width: 0; min-height: 0; margin: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; letter-spacing: 0; }
 .shell .guide-book button { padding: 0; text-align: inherit; }
-.guide-cover { position: absolute; inset: 0 0 auto; border: 4px solid #6b4423; border-radius: 4px; background:
-  linear-gradient(90deg, transparent 47%, #c9ab78 49.2%, #a98850 50%, #c9ab78 50.8%, transparent 53%), #eedfba; box-shadow: inset 0 0 0 1px #c5a873; }
+.guide-cover { position: absolute; top: 0; left: 0; width: 320px; height: 207px; max-width: none; image-rendering: pixelated; }
 .guide-page { position: absolute; }
 .guide-page hr { margin: 0; border: 0; height: 1px; background: #c4aa7a; }
 .guide-title { position: relative; height: 28px; text-align: center; }
@@ -18,18 +20,17 @@
 .guide-text > span { display: block; min-height: 10px; white-space: pre; }
 .guide-text > .guide-empty { color: #a08a63; white-space: normal; }
 .shell .guide-book .guide-centred { text-align: center; }
-.guide-writing { position: relative; box-shadow: 0 0 0 1px #b8791e; background: #fff6dc; }
-.shell .guide-book .guide-writing textarea { display: block; width: 200%; padding: 0; overflow: hidden; resize: none; outline: 0; font-size: 16px; line-height: 20px;
+.guide-writing { position: relative; z-index: 2; box-shadow: 0 0 0 1px #b8791e; background: #fff6dc; }
+.shell .guide-book .guide-writing textarea { display: block; width: 200%; padding: 0; overflow: hidden; resize: none; outline: 0; font-size: 16px; line-height: 20px; line-break: loose; overflow-wrap: anywhere;
   transform: scale(.5); transform-origin: 0 0; -webkit-user-select: text; user-select: text; }
 .shell .guide-book .guide-writing.guide-centred textarea { text-align: center; }
 .guide-intro { height: 167px; }
 .guide-intro > .guide-text, .guide-intro > .guide-writing { margin-top: 2px; }
 .guide-intro > .guide-text { max-height: 100px; overflow: hidden; }
 .guide-progress { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; justify-content: space-between; height: 22px; color: #825f3b; }
-.guide-progress i { flex: 0 0 100%; height: 5px; border: 1px solid #1c1c1c; background: #4a4a4a; border-radius: 1px; }
+.guide-progress img { display: block; width: 126px; height: 5px; margin-top: 2px; image-rendering: pixelated; }
 .shell .guide-names > .guide-heading { height: 10px; margin: 4px 0; }
 .shell .guide-names > button.guide-heading { overflow: hidden; }
-.shell .guide-names > .guide-writing.guide-heading { height: auto; margin-bottom: 0; }
 .guide-names > hr { margin: 0 2px 5px; }
 .guide-names > div:not(.guide-writing) { display: flex; justify-content: center; }
 .guide-names[data-style="icons"] > div:not(.guide-writing) { height: 26px; }
@@ -45,20 +46,23 @@
 /* Room for the frame of a field at the edge. */
 .guide-reading { box-sizing: content-box; height: 176px; margin: -2px; padding: 2px; overflow: hidden; }
 .guide-reading[data-over]::after { content: ""; position: absolute; inset: 160px 0 0; border-top: 1px dashed #c0301c; background: rgb(200 50 30 / 14%); pointer-events: none; }
-.guide-cut { margin: 1px 0 0; border-top: 1px dashed #c0301c; background: rgb(200 50 30 / 14%); color: #a02615; text-align: center; }
-.shell .guide-book .guide-move { position: absolute; z-index: 1; inset: auto 2px 1px; width: 102px; border-radius: 2px; background: #a02615; color: #fff; line-height: 9px; text-align: center; }
-.shell .guide-book .guide-move[data-side="0"] { margin-left: 24px; }
-.shell .guide-book .guide-plus { display: block; width: 11px; height: 11px; margin: 3px auto 0; position: relative; }
-.shell .guide-book .guide-plus::after { content: ""; position: absolute; inset: -5px -40px; }
+.guide-cut { position: absolute; top: 131px; left: 0; right: 0; margin: 0; border-top: 1px dashed #c0301c; background: rgb(200 50 30 / 14%); color: #a02615; text-align: center; }
+.shell .guide-book .guide-move { position: absolute; z-index: 1; inset: auto 2px 1px; width: 96px; border-radius: 2px; background: #a02615; color: #fff; line-height: 9px; text-align: center; }
+.shell .guide-book .guide-move[data-side="0"] { margin-left: 28px; width: 98px; }
+.shell .guide-book .guide-plus { display: block; width: 11px; height: 11px; margin: 3px 0 0; position: relative; }
+.shell .guide-book .guide-plus::after { content: ""; position: absolute; inset: -5px -14px -5px -6px; }
+.guide-names > .guide-plus { left: 3px; }
+.shell .guide-names[data-style="icons"] .guide-plus { left: 0; margin-inline: auto; }
+.shell .guide-names > div > span > .guide-plus { margin-top: 5px; }
 .guide-plus img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .guide-plus:is(:hover, :focus-visible) { filter: brightness(1.2); }
 .guide-line { display: block; width: 100%; height: 7px; padding: 3px 2px; }
 .shell .guide-book .guide-line { padding: 3px 2px; }
 .guide-arrow { position: absolute; display: grid; place-items: center; }
 .guide-arrow img { image-rendering: pixelated; }
-.guide-prev, .guide-next { width: 30px; height: 21px; top: 178px; }
-.guide-prev { left: 14px; }
-.guide-next { left: 276px; }
+.guide-prev, .guide-next { top: 178px; width: 30px; height: 21px; }
+.guide-prev { left: 20px; }
+.guide-next { left: 270px; }
 .guide-arrow:is(.guide-prev, .guide-next) img { width: 18px; height: 11px; }
 .guide-back { left: 140px; top: 204px; width: 40px; height: 20px; }
 .guide-back img { width: 21px; height: 14px; }
@@ -75,8 +79,7 @@
 .shell[data-phone] .guide-strip:not(:has(> :nth-child(2))) { display: none; }
 .shell[data-phone] .guide-strip > button { min-width: 44px; min-height: 28px; padding: 2px 8px; place-items: center; }
 .shell[data-phone] .guide-strip .guide-thumb { display: none; }
-/* Writing in the book leaves the book, writing in the panel leaves the panel. */
-.shell[data-phone="portrait"]:has(.guide-writing) :is(.guide-strip, .phone-tabs, .bottom-panel),
+/* The keyboard leaves room for the panel or the book. */
 .shell[data-phone][data-keyboard] .guide-center { display: none !important; }
 .guide-thumb { display: block; overflow: hidden; pointer-events: none; }
 .guide-thumb > span { display: block; transform-origin: 0 0; }

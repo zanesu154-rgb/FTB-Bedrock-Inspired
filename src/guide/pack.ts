@@ -9,8 +9,8 @@ import type { SiteLocale } from "../i18n/registry";
 import { renderLang, type LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import gameText from "./gameText.json";
-import { wideTitle } from "./layout";
-import { GUIDE_LIMITS, guideKeys, guideProblems, type Guide } from "./schema";
+import { guideLines, wideTitle } from "./layout";
+import { GUIDE_LIMITS, guideKeys, guideParagraphs, guideProblems, type Guide } from "./schema";
 import { GUIDE_BAR_STEPS, GUIDE_PAGE_ICONS, GUIDE_SLOTS } from "./slots";
 import { buildGuideUi, GUIDE_TEXTURES } from "./ui";
 
@@ -29,9 +29,6 @@ const plain = (width: number, height: number, color: [number, number, number, nu
 function art(template: ReadonlyMap<string, Uint8Array>) {
   const files = new Map<string, Uint8Array>([
     ["line", plain(4, 1, [196, 170, 122])], ["dot", plain(4, 4, [214, 120, 30])], ["highlight", plain(4, 4, [214, 170, 90, 70])],
-    // The crease between the pages.
-    ["fold", encodePNG(Uint8Array.from([[222, 205, 170], [222, 205, 170], [222, 205, 170], [190, 165, 120], [190, 165, 120], [222, 205, 170], [222, 205, 170], [222, 205, 170]]
-      .flatMap((color, i) => rgba([color[0], color[1], color[2], i < 2 || i > 5 ? 90 : 255]))), 8, 1)],
   ]);
   // The book in front of the player is not to be seen.
   files.set("none", plain(1, 1, [0, 0, 0, 0]));
@@ -115,9 +112,10 @@ export async function buildGuidePack(input: GuideInput) {
   for (const locale of gameLocales) {
     const table: Record<string, string> = {};
     for (const [key, text] of Object.entries(gameText[locale as SiteLocale])) table["tzgq.guide." + key] = text;
+    const paragraphs = new Set(guideParagraphs(guide));
     for (const key of guideKeys(guide)) {
       const { value } = resolveProjectText(lang, locale, key);
-      if (value) table[own(key)] = value;
+      if (value) table[own(key)] = paragraphs.has(key) ? guideLines(value).join("\n") : value;
     }
     table["item." + names.bookItem] = table[own(guide.titleKey)];
     put(`Guide_RP/texts/${locale}.lang`, renderLang("", table));

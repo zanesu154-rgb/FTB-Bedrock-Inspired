@@ -114,7 +114,7 @@ function readingPage(side: "left" | "right"): UiControl {
 
 /** The whole window of one book. `id` keeps books of the same world apart. */
 export function buildGuideUi(root: string, title: string): Record<string, unknown> {
-  const leftPage = at(22, 16, 126, "100% - 41px", 2), rightPage = at(172, 16, 126, "100% - 41px", 2);
+  const leftPage = at(22, 16, 126, 167, 3), rightPage = at(172, 16, 126, 167, 3);
   const caption = (tag: string, key: string) => ({ [key]: when(tag, panel(at(0, 0, "100%", 10), [{ text: label(at(0, 0, "100%", 10), { text: "tzgq.guide." + key, color: SOFT }) }])) });
   const intro = panel(at(0, 0, ...full), [
     ...bookTitle(),
@@ -143,17 +143,19 @@ export function buildGuideUi(root: string, title: string): Record<string, unknow
     { list: when("|list|", panel(at(0, 24, "100%", "100% - 24px", 1), Array.from({ length: GUIDE_LIMITS.pageNames }, (_, row) =>
       ({ [`row_${row}`]: listRow(side * GUIDE_PAGE_ICONS + row, row * LIST_ROW) })))) },
   ]);
-  const book: UiControl = panel(at(0, 0, "100%", "100% - 16px"), [
-    // The paper of the vanilla book. It is never packed.
-    { cover: { ...at(0, 0, ...full), type: "image", texture: "textures/ui/book_back" } },
-    { fold: art("fold", at(156, 8, 8, "100% - 16px", 1)) },
+  // The open book and quill, with the places and sizes of its own window (book_screen.json). Its textures are never packed.
+  const vanilla = (name: string, place: UiControl): Group => ({ [name]: { ...place, type: "image", texture: "textures/ui/book_" + name } });
+  const book: UiControl = panel(at(0, 0, "100%", 207), [
+    vanilla("back", at(0, 0, ...full)), vanilla("spine", at(156, 1, 8, 205, 1)),
+    vanilla("pageedge_left", at(7, 7, 153, 191, 1)), vanilla("pageedge_right", at(160, 7, 153, 191, 1)),
+    vanilla("pagecrease_left", at(40, 5, 120, 193, 2)), vanilla("pagecrease_right", at(160, 5, 120, 193, 2)),
     { contents_left: when("|contents|", panel(leftPage, [{ intro: when("|first|", intro) }, { more: when("|more|", names(0)) }])) },
     { contents_right: when("|contents|", panel(rightPage, [{ page: unless("|half|", slots.marker, names(1)) }])) },
     { entry_left: when("|entry|", panel(leftPage, [{ page: readingPage("left") }])) },
     { entry_right: when("|entry|", panel(rightPage, [{ page: readingPage("right") }])) },
-    { prev: when("|prev|", panel(at(14, "100% - 30px", 30, 21, 8), [{ arrow: arrow("prev", slots.prev, at(0, 0, ...full), [18, 11]) }])) },
-    { next: when("|next|", panel(at(276, "100% - 30px", 30, 21, 8), [{ arrow: arrow("next", slots.next, at(0, 0, ...full), [18, 11]) }])) },
-    { "close@common.close_button": { $close_button_offset: [-8, 8], layer: 12 } },
+    { prev: when("|prev|", panel(at(20, 178, 30, 21, 8), [{ arrow: arrow("prev", slots.prev, at(0, 0, ...full), [18, 11]) }])) },
+    { next: when("|next|", panel(at(270, 178, 30, 21, 8), [{ arrow: arrow("next", slots.next, at(0, 0, ...full), [18, 11]) }])) },
+    { "close@common.close_button": { $close_button_offset: [-14, 7], layer: 12 } },
   ]);
   return {
     namespace: "chest",

@@ -1,14 +1,14 @@
 import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent } from "react";
 import { addCategory, addEntry, addPart, addText, changeParts, dropText, moveOverflow, setHeading } from "../../guide/edit";
-import { contentsSpreads, guideLines, GUIDE_BOOK as book, GUIDE_WIDE_TITLE, onlyCategory, pageFit } from "../../guide/layout";
+import { contentsPages, contentsSpreads, guideLines, guideTextWidth, GUIDE_BOOK as book, GUIDE_WIDE_TITLE, onlyCategory, pageFit } from "../../guide/layout";
 import { GUIDE_LIMITS, type Guide, type GuidePart } from "../../guide/schema";
 import gameText from "../../guide/gameText.json";
-import { textWidth } from "../../export/tooltipText";
 import { uiText as dictionaryText } from "../../i18n/messages";
 import type { SiteLocale } from "../../i18n/registry";
 import type { LangPack } from "../../schema/lang";
 import { resolveProjectText } from "../../schema/projectText";
 import { projectLocales, useEditor } from "../../store/editorStore";
+import { publicUrl } from "../../publicUrl";
 import { uiText } from "../../ui/siteLanguage";
 import { openContextMenu } from "../ContextMenu";
 import { EntryPlus } from "../EntryVisuals";
@@ -52,7 +52,7 @@ function WritingField({ own, hint, lines, className = "", onDone }: { own: strin
       if (event.key === "Enter" && !lines) { event.preventDefault(); event.currentTarget.blur(); }
     }}
     onBlur={event => {
-      const text = lines ? event.currentTarget.value : event.currentTarget.value.replace(/\s*\n\s*/g, " ").trim();
+      const text = lines ? event.currentTarget.value.trimEnd() : event.currentTarget.value.replace(/\s*\n\s*/g, " ").trim();
       const { editing, edit } = useGuideView.getState();
       if (text !== own) onDone(text);
       if (editing === useGuideView.getState().editing) edit();
@@ -81,7 +81,7 @@ function Plus({ label, onClick }: { label: string; onClick: (event: MouseEvent<H
 }
 
 function BookTitle({ textKey, ...shared }: Omit<Shared, "guide"> & { textKey: string }) {
-  const wide = Object.keys(shared.lang).some(locale => textWidth(resolveProjectText(shared.lang, locale, textKey).value) > GUIDE_WIDE_TITLE);
+  const wide = Object.keys(shared.lang).some(locale => guideTextWidth(resolveProjectText(shared.lang, locale, textKey).value) > GUIDE_WIDE_TITLE);
   return <div className="guide-title" data-wide={wide || undefined}><Writing {...shared} textKey={textKey} lines={false} hint={uiText("ui.guide.nameHint")} /><hr /></div>;
 }
 
@@ -89,7 +89,7 @@ const box = (side: number): CSSProperties => ({ left: side ? book.right : book.l
 const game = (locale: string, key: keyof typeof gameText.en_US) => (gameText[locale as SiteLocale] ?? gameText.en_US)[key];
 
 function Names({ guide, lang, locale, live, place, page }: Shared & { place: GuidePlace; page: number }) {
-  const { category, contents, kind, pages } = listed(guide, place);
+  const { category, items, contents, kind, pages } = listed(guide, place);
   const { open, edit } = useGuideView();
   const name = (key: string) => resolveProjectText(lang, locale, key).value;
   const standard = game(locale, category ? "entries" : "contents");
@@ -112,17 +112,23 @@ function Names({ guide, lang, locale, live, place, page }: Shared & { place: Gui
     } },
   };
   const choices = place.kind === "home" ? category ? [adding.entry, adding.category] : [adding.category] : [adding.entry];
+  const plus = live && page === Math.max(0, pages.length - 1) && choices.some(item => !item.disabled) && <Plus label={choices.map(item => item.label).join(" / ")} onClick={({ currentTarget }) => {
+    if (choices.length === 1) return choices[0].run();
+    const { left, bottom } = currentTarget.getBoundingClientRect();
+    openContextMenu(left, bottom + 2, choices);
+  }} />;
+  // Among icons the plus takes the next cell: behind the last icon, or in the middle of a new row.
+  const cells = plus && contents.style === "icons" ? contentsPages([...items, undefined], contents)[page] : undefined;
+  const inCell = !!cells?.flat().includes(undefined);
+  const rows: (typeof items[number] | undefined)[][] = (inCell ? cells : pages[page]) ?? [];
   return <div className="guide-page guide-names" data-style={contents.style} style={box(page % 2 ? 0 : 1)}>
     <Writing {...{ lang, locale, live }} textKey={headingKey} className="guide-heading guide-centred" lines={false} hint={standard} standard={standard} onDone={text => save(setHeading({ guide, lang }, category?.id, locale, text))} /><hr />
-    {pages[page]?.map((row, index) => <div key={index}>{row.map(item => {
+    {rows.map((row, index) => <div key={index}>{row.map(item => {
+      if (!item) return <span key="plus">{plus}</span>;
       const inside = <><GuideIcon id={item.icon} />{contents.style === "list" && <span><McText text={name(item.titleKey)} /></span>}</>;
       return live ? <button key={item.id} type="button" title={name(item.titleKey)} aria-label={name(item.titleKey)} onClick={() => open({ kind, id: item.id })}>{inside}</button> : <span key={item.id}>{inside}</span>;
     })}</div>)}
-    {live && page === Math.max(0, pages.length - 1) && choices.some(item => !item.disabled) && <Plus label={choices.map(item => item.label).join(" / ")} onClick={({ currentTarget }) => {
-      if (choices.length === 1) return choices[0].run();
-      const { left, bottom } = currentTarget.getBoundingClientRect();
-      openContextMenu(left, bottom + 2, choices);
-    }} />}
+    {!inCell && plus}
   </div>;
 }
 
@@ -138,7 +144,7 @@ function Contents({ place, ...shared }: Shared & { place: GuidePlace }) {
       <BookTitle {...{ lang, locale, live }} textKey={topic.titleKey} />
       <Writing {...{ lang, locale, live }} textKey={topic.introKey} hint={uiText("ui.guide.introHint")} />
       {over > 0 && <p className="guide-cut">{dictionaryText("ui.guide.over", { n: over })}</p>}
-      <div className="guide-progress"><span>{game(locale, category ? "category_progress" : "progress")}</span><span>0 / {count}</span><i /></div>
+      <div className="guide-progress"><span>{game(locale, category ? "category_progress" : "progress")}</span><span>0 / {count}</span><img src={publicUrl("skin/vanilla/guide_bar.png")} alt="" /></div>
     </div>
     <Names {...shared} place={place} page={0} />
   </>;
@@ -208,7 +214,7 @@ export function GuideSpread({ place, live = false, ...shared }: Omit<Shared, "li
     ? <button type="button" className={"guide-arrow guide-" + kind} aria-label={label} title={label} onClick={() => open(to())}><img src={journalArt("pat_" + kind)} alt="" /></button>
     : <span className={"guide-arrow guide-" + kind}><img src={journalArt("pat_" + kind)} alt="" /></span>;
   return <div className="guide-book" style={{ width: book.width, height: book.height }} data-guide-place={live ? place.kind : undefined}>
-    <div className="guide-cover" style={{ height: book.cover }} />
+    <img className="guide-cover" src={publicUrl("skin/vanilla/guide_book.png")} alt="" draggable={false} />
     {place.kind === "entry" ? <Reading {...shared} live={live} place={place} /> : <Contents {...shared} live={live} place={place} />}
     {place.spread > 0 && arrow("prev", () => ({ ...place, spread: place.spread - 1 }))}
     {place.spread < last && arrow("next", () => ({ ...place, spread: place.spread + 1 }), place.spread === written ? uiText("ui.guide.addPage") : undefined)}
