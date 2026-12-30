@@ -1,9 +1,9 @@
-import { strFromU8 } from "fflate";
+import { strFromU8, Unzlib } from "fflate";
 import { GUIDE_LIMITS } from "./schema";
 import { canStand, cellOf, painted, turned, type Structure, type StructureSize } from "./structure";
 
 /** Reads the files that a structure block exports. Written from the public description of the format. */
-type Tag = number | bigint | string | Tag[] | { [name: string]: Tag };
+type Tag = number | bigint | string | Uint8Array | Tag[] | { [name: string]: Tag };
 type Compound = { [name: string]: Tag };
 
 const DEPTH = 64;
@@ -35,7 +35,10 @@ function readNbt(data: Uint8Array): Tag {
       case 4: return view.getBigInt64(skip(8), true);
       case 5: return view.getFloat32(skip(4), true);
       case 6: return view.getFloat64(skip(8), true);
-      case 7: return list(() => view.getInt8(skip(1)), 1);
+      case 7: {
+        const length = int(), from = skip(length);
+        return data.subarray(from, from + length);
+      }
       case 8: return text();
       case 9: {
         const kind = data[skip(1)];
@@ -60,7 +63,27 @@ function readNbt(data: Uint8Array): Tag {
   return value(10, 0);
 }
 
-const inside = (tag: Tag | undefined, name: string) => tag && typeof tag === "object" && !Array.isArray(tag) && Object.hasOwn(tag, name) ? tag[name] : undefined;
+/** Far more than the largest building that a structure block can save. */
+const UNPACKED_LIMIT = 64 * 1024 * 1024;
+function unpack(data: Uint8Array) {
+  const parts: Uint8Array[] = [];
+  let length = 0, whole = false;
+  const stream = new Unzlib((part, last) => {
+    length += part.length;
+    if (length > UNPACKED_LIMIT) throw Error("structure.damaged");
+    parts.push(part);
+    whole = last;
+  });
+  // In pieces, so that a small file cannot unpack to any size before it is noticed.
+  for (let at = 0; at < data.length; at += 65536) stream.push(data.subarray(at, at + 65536), at + 65536 >= data.length);
+  if (!whole) throw Error("structure.damaged");
+  const all = new Uint8Array(length);
+  let at = 0;
+  for (const part of parts) { all.set(part, at); at += part.length; }
+  return all;
+}
+
+const inside = (tag: Tag | undefined, name: string) => tag && typeof tag === "object" && !Array.isArray(tag) && !(tag instanceof Uint8Array) && Object.hasOwn(tag, name) ? tag[name] : undefined;
 const listOf = (tag: Tag | undefined) => Array.isArray(tag) ? tag : undefined;
 
 /** Blocks that are no item under their own name. */
@@ -90,9 +113,14 @@ export type StructureProblem = { code: "damaged" | "empty" | "size" | "kinds"; s
 
 /** The blocks of a file without the air around them, turned so that most of them look the way their icon does. */
 export function readStructure(data: Uint8Array): ImportedStructure | StructureProblem {
-  let root: Tag;
-  try { root = readNbt(data); } catch { return { code: "damaged" }; }
-  const [width, height, depth] = (listOf(inside(root, "size")) ?? []).map(Number), body = inside(root, "structure");
+  let root: Tag, body: Tag | undefined;
+  try {
+    root = readNbt(data);
+    body = inside(root, "structure");
+    // Since 26.60 the game packs the blocks into a zlib-compressed file of their own.
+    if (body instanceof Uint8Array) body = readNbt(inside(root, "compression") === 1 ? unpack(body) : body);
+  } catch { return { code: "damaged" }; }
+  const [width, height, depth] = (listOf(inside(root, "size")) ?? []).map(Number);
   const indices = listOf(listOf(inside(body, "block_indices"))?.[0]), palette = listOf(inside(inside(inside(body, "palette"), "default"), "block_palette"));
   // A file that only holds an entity.
   if (indices && !indices.length) return { code: "empty" };

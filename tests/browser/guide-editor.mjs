@@ -207,7 +207,7 @@ try {
   await importFile(structureFile([12, 1, 1], [["minecraft:stone"]], () => 0));
   assert.match(await lay.getByRole("alert").innerText(), /12×1×1/);
   assert.equal(await filled(), 3);
-  await importFile(structureFile([4, 3, 4], [["minecraft:air"], ["minecraft:cobblestone"], ["minecraft:oak_log", { pillar_axis: "x" }], ["minecraft:torch"]], (x, y, z) => y === 0 ? 1 : x === 0 && y === 1 ? 2 : x === 3 && z === 3 && y === 1 ? 3 : 0));
+  await importFile(structureFile([4, 3, 4], [["minecraft:air"], ["minecraft:cobblestone"], ["minecraft:oak_log", { pillar_axis: "x" }], ["minecraft:torch"]], (x, y, z) => y === 0 ? 1 : x === 0 && y === 1 ? 2 : x === 3 && z === 3 && y === 1 ? 3 : 0, "2z"));
   await lay.getByText(/没有放进来.*火把/).waitFor();
   await lay.getByText(/仍与原来不同：橡木原木/).waitFor();
   assert.equal(await lay.locator("[data-structure-layer]").innerText(), "第 1 层（共 2 层）");

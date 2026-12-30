@@ -1,1 +1,1 @@
-export function structureFile(size: readonly number[], palette: readonly [string, Record<string, string | number>?][], at: (x: number, y: number, z: number) => number): Uint8Array;
+export function structureFile(size: readonly number[], palette: readonly [string, Record<string, string | number>?][], at: (x: number, y: number, z: number) => number, form?: "1" | "2" | "2z"): Uint8Array;
