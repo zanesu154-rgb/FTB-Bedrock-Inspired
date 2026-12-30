@@ -2884,3 +2884,5 @@
 "default.guideCategory","default","New category","新しいカテゴリ","pending","","","","","新分类","sha256:29a85d63775b9944fb597affbca5138f8582aa8f6f0874179d15fc927ca3959a"
 "default.guideEntry","default","New entry","新しい項目","pending","","","","","新条目","sha256:2afce5533787e833e2eb8eeaf63f9b7e770e9a9edb9b3d5b6ea2001fb5b08e3e"
 "ui.guide.tree","ui","Contents","目次","pending","","","","","目录","sha256:7ca869d55bfddf4c18630f93dd86104683d7662bc9689f2bcce3354d050f04fd"
+"ui.guide.add","ui","Add content","内容を追加","pending","","","","","添加内容","sha256:9bb256ea0871caa0bd3e74777d4248a4f6abaca777184f4bf516bc8c04442e51"
+"ui.guide.heading","ui","Contents heading","目次の見出し","pending","","","","","目录标题","sha256:45f44485abf4ff9aa1f3992c31208184e77cdb0b0ee0c8cbb7b3b36120412ab3"

@@ -7,6 +7,8 @@ export const GUIDE_SLOTS = {
   marker: 0, back: 1, prev: 2, next: 3, title: 4, intro: 5, progress: 6, bar: 7,
   /** A tag for every name that has something unread, one slot for each page. */
   unread: 8,
+  /** The author's own word above the names, with |named|. */
+  heading: 10,
   /** The parts of the two open pages. */
   left: 12, right: 24,
   /** The kind of every part: |0l| text, |0c| centred text, |0r| a line. */

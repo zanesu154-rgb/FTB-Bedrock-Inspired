@@ -19,7 +19,9 @@ export function usePhoneLayout(touch: boolean) {
     const update = () => {
       const field = document.activeElement;
       const editing = field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
-      const visible = Math.min(innerHeight, window.visualViewport?.height ?? innerHeight);
+      // Zooming in makes the visual viewport smaller, but it does not cover any of the page.
+      const view = window.visualViewport;
+      const visible = Math.min(innerHeight, view ? Math.round(view.height * view.scale) : innerHeight);
       // resizes-content can change the orientation media query without a rotation.
       clearTimeout(settle);
       if (width !== innerWidth || innerHeight >= height || !editing && !touch) height = innerHeight;

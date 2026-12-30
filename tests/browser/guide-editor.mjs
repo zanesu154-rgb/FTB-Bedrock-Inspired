@@ -59,25 +59,53 @@ try {
 
   // A long text goes over the edge. One press takes the rest to the next page.
   const long = Array.from({ length: 30 }, (_, i) => `第${i + 1}句说明发电机怎样工作。`).join("");
-  await write(book.locator(".guide-reading > div:not(.guide-title) > button").first(), long);
+  await write(book.locator('[data-guide-page="0"] > .guide-text').first(), long);
   assert.equal(await book.locator(".guide-reading[data-over]").count(), 1);
   assert.match(await page.locator(".issue-count").innerText(), /警告/);
   await shot("over");
-  while (await page.locator(".guide-page-tools .guide-over button").count()) await page.locator(".guide-page-tools .guide-over button").first().click();
-  assert.ok(await page.locator(".guide-strip > button").count() >= 1);
+  while (await book.locator(".guide-move").count()) await book.locator(".guide-move").first().click();
   await page.locator(".guide-strip > button").first().click();
-  await page.locator('[data-guide-tools="0"]').getByRole("button", { name: /分隔线/ }).click();
-  await page.locator('[data-guide-tools="0"]').getByRole("button", { name: /文字/ }).click();
+  assert.equal(await book.locator('[data-guide-page="1"] > .guide-text').count(), 1);
+
+  // The arrow leads to two empty pages. They stay only when something is written there.
+  const spreads = () => page.locator(".guide-strip > button").count();
+  const before = await spreads();
+  await page.locator(".guide-strip > button").last().click();
+  if (await book.locator(".guide-next").count()) {
+    await book.locator(".guide-next").click();
+    assert.equal(await spreads(), before + 1);
+    await book.locator(".guide-prev").click();
+    assert.equal(await spreads(), before);
+    await book.locator(".guide-next").click();
+  }
+  const blank = book.locator("[data-guide-new]").first(), blankPage = await blank.getAttribute("data-guide-new");
+  await blank.click();
+  await page.locator(".guide-stage").click({ position: { x: 3, y: 3 } });
+  assert.equal(await blank.getAttribute("data-guide-new"), blankPage);
+  await write(blank, "最后一页");
+  const add = async kind => {
+    await book.locator(`[data-guide-page="${blankPage}"] .guide-plus`).click();
+    await page.getByRole("menuitem", { name: kind, exact: true }).click();
+  };
+  await add("分隔线");
+  assert.equal(await book.locator(".guide-line").count(), 1);
+  await add("文字");
   await book.locator("textarea").fill("§l注意§r：先接地。");
   await page.locator(".guide-stage").click({ position: { x: 3, y: 3 } });
   await settings.getByRole("button", { name: "居中" }).click();
-  assert.equal(await book.locator(".guide-centred").count(), 1);
+  assert.equal(await book.locator("button.guide-centred").evaluate(text => getComputedStyle(text).textAlign), "center");
   await shot("entry");
 
   // Contents with rows of the author's choice.
   await tree.locator(".tree-entry").first().click();
   await settings.locator(".guide-rows select").first().selectOption("1");
   assert.deepEqual(await book.locator(".guide-names > div").evaluateAll(rows => rows.map(row => row.children.length)), [1, 1]);
+  // A word without spaces breaks as it does in the field, and the heading can be renamed.
+  await write(book.locator(".guide-intro > button"), "h".repeat(260));
+  assert.ok(await book.locator(".guide-intro > button > span").count() > 10);
+  assert.equal(await book.locator(".guide-cut").count(), 1);
+  await write(book.locator(".guide-heading"), "章节", "Enter");
+  assert.equal(await book.locator(".guide-heading").innerText(), "章节");
   await shot("home");
   await book.locator('.guide-names button[title="电力"]').click();
   assert.equal(await book.getAttribute("data-guide-place"), "category");
@@ -116,9 +144,47 @@ try {
   // It is still a guide after a reload, and quests come back with their own project.
   await page.reload();
   await tree.locator(".tree-entry", { hasText: "工业入门" }).waitFor();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await book.waitFor();
-  await shot("phone");
+
+  // A phone keeps the size of the book while and after the keyboard is open.
+  const phone = await (await browser.newContext({ locale: "zh-CN", viewport: { width: 360, height: 740 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })).newPage();
+  phone.setDefaultTimeout(20000);
+  phone.on("pageerror", error => errors.push(error.message));
+  await skipStartupDialogs(phone);
+  await phone.goto(origin + "?guide");
+  await phone.locator('[data-quest="ready"] svg').first().waitFor();
+  await phone.locator(".main-menu > summary").click();
+  await phone.locator('[data-tour="new-project"]').click();
+  await phone.locator("dialog[open] select").first().selectOption("guide");
+  await phone.locator("dialog[open]").getByRole("button", { name: "新建", exact: true }).click();
+  const small = phone.locator("[data-guide-place]");
+  await small.waitFor();
+  const width = async () => Math.round((await small.boundingBox()).width);
+  const full = await width();
+  assert.ok(full >= 320);
+  const snap = async name => { if (process.env.BOARD_SHOTS) await phone.screenshot({ path: `${process.env.BOARD_SHOTS}/guide-phone-${name}.png` }); };
+  await snap("home");
+  await small.locator(".guide-plus").tap();
+  await phone.getByRole("menuitem", { name: "添加条目", exact: true }).tap();
+  await small.locator("textarea").waitFor();
+  await phone.setViewportSize({ width: 360, height: 400 });
+  await phone.waitForTimeout(400);
+  assert.equal(await width(), full);
+  assert.equal(await phone.locator("#tree-panel").isVisible(), false);
+  await snap("writing");
+  await small.locator("textarea").fill("发电机");
+  await phone.keyboard.press("Enter");
+  await phone.setViewportSize({ width: 360, height: 740 });
+  await phone.waitForTimeout(700);
+  assert.equal(await width(), full);
+  await snap("entry");
+  await phone.locator(".phone-tabs button").last().tap();
+  await phone.locator(".guide-settings textarea, .guide-part > button").first().tap();
+  await phone.locator(".guide-settings textarea").first().tap();
+  await phone.setViewportSize({ width: 360, height: 400 });
+  await phone.waitForTimeout(400);
+  assert.equal(await small.isVisible(), false);
+  assert.ok((await phone.locator(".guide-settings textarea").first().boundingBox()).height > 60);
+  await snap("panel");
   assert.deepEqual(errors, []);
   if (process.env.KEEP_GUIDE) await (await import("node:fs/promises")).writeFile(process.env.KEEP_GUIDE, bytes);
 } finally {

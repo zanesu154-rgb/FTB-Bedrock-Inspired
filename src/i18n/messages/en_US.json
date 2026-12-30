@@ -2883,5 +2883,7 @@
   "default.guide": "My guide",
   "default.guideCategory": "New category",
   "default.guideEntry": "New entry",
-  "ui.guide.tree": "Contents"
+  "ui.guide.tree": "Contents",
+  "ui.guide.add": "Add content",
+  "ui.guide.heading": "Contents heading"
 }

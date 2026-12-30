@@ -70,7 +70,8 @@ export function copyOfEntry({ guide, lang }: GuideDraft, id: string) {
 export function copyOfCategory({ guide, lang }: GuideDraft, id: string) {
   lang = cloneLang(lang);
   const index = guide.categories.findIndex(item => item.id === id), source = guide.categories[index], next = fresh(), base = "guide.category." + next;
-  const category = { ...source, id: next, titleKey: copyText(lang, source.titleKey, base + ".title"), introKey: copyText(lang, source.introKey, base + ".intro") };
+  const category = { ...source, id: next, titleKey: copyText(lang, source.titleKey, base + ".title"), introKey: copyText(lang, source.introKey, base + ".intro"),
+    ...(source.headingKey ? { headingKey: copyText(lang, source.headingKey, base + ".heading") } : {}) };
   const entries = guide.entries.filter(entry => entry.categoryId === id).map(entry => copyEntry(lang, entry, next));
   return { guide: { ...guide, categories: spliced(guide.categories, index + 1, 0, category), entries: [...guide.entries, ...entries] }, lang, id: next };
 }
@@ -116,9 +117,33 @@ export function copyPage({ guide, lang }: GuideDraft, id: string, index: number)
 
 export const changeParts = (guide: Guide, id: string, page: number, change: (parts: GuidePart[]) => GuidePart[]) =>
   withPages(guide, id, pages => pages.map((item, index) => index === page ? { parts: change(item.parts) } : item));
+/** At the end of a page. A page that does not exist yet is made, and so is an empty left one before it. */
 export function addPart(guide: Guide, id: string, page: number, kind: GuidePart["kind"]) {
   const part: GuidePart = kind === "text" ? textPart() : { kind };
-  return { guide: changeParts(guide, id, page, parts => [...parts, part]), part };
+  return { part, guide: withPages(guide, id, pages => Array.from({ length: Math.max(pages.length, page + 1) }, (_, index) =>
+    index === page ? { parts: [...pages[index]?.parts ?? [], part] } : pages[index] ?? { parts: [] })) };
+}
+const write = (lang: LangPack, locale: string, key: string, text: string) => ({ ...lang, [locale]: { ...lang[locale], [key]: text } });
+/** A new text appears together with its first words, so an author who writes nothing changes nothing. */
+export function addText({ guide, lang }: GuideDraft, id: string, page: number, locale: string, text: string): GuideDraft {
+  const next = addPart(guide, id, page, "text");
+  return { guide: next.guide, lang: write(lang, locale, next.part.kind === "text" ? next.part.textKey : "", text) };
+}
+/** A text without words in any language goes away, with the last page when it was alone there. The first page stays. */
+export function dropText(guide: Guide, id: string, textKey: string): Guide {
+  return withPages(guide, id, pages => {
+    const next = pages.map(({ parts }) => ({ parts: parts.filter(part => part.kind !== "text" || part.textKey !== textKey) }));
+    while (next.length > 1 && !next[next.length - 1].parts.length) next.pop();
+    return next;
+  });
+}
+/** The word above the names. Empty: the one of the game again. */
+export function setHeading({ guide, lang }: GuideDraft, category: string | undefined, locale: string, text: string): GuideDraft {
+  const topic = category ? guide.categories.find(item => item.id === category)! : guide;
+  const headingKey = topic.headingKey ?? (category ? `guide.category.${category}.heading` : "guide.heading");
+  lang = write(lang, locale, headingKey, text);
+  const used = Object.values(lang).some(strings => strings[headingKey]?.trim());
+  return { lang, guide: category ? patchCategory(guide, category, { headingKey: used ? headingKey : undefined }) : { ...guide, headingKey: used ? headingKey : undefined } };
 }
 
 /** What is still switched on where a text is cut. */

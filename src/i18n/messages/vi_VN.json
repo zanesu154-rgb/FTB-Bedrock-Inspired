@@ -2883,5 +2883,7 @@
   "default.guide": "Sách của tôi",
   "default.guideCategory": "Danh mục mới",
   "default.guideEntry": "Mục mới",
-  "ui.guide.tree": "Mục lục"
+  "ui.guide.tree": "Mục lục",
+  "ui.guide.add": "Thêm nội dung",
+  "ui.guide.heading": "Tiêu đề mục lục"
 }

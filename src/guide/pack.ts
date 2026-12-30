@@ -48,9 +48,10 @@ const kindCode = { text: "l", line: "r" } as const;
 function runtimeData(guide: Guide, lang: LangPack, own: (key: string) => string) {
   const written = (key: string) => gameLocales.some(locale => resolveProjectText(lang, locale, key).value);
   const wide = (key: string) => wideTitle(lang, gameLocales, key) ? { wide: true } : {};
+  const heading = (key?: string) => key && written(key) ? { heading: own(key) } : {};
   return {
-    title: own(guide.titleKey), ...wide(guide.titleKey), ...(written(guide.introKey) ? { intro: own(guide.introKey) } : {}), contents: guide.contents,
-    categories: guide.categories.map(({ id, titleKey, introKey, icon, contents }) => ({ id, title: own(titleKey), ...wide(titleKey), ...(written(introKey) ? { intro: own(introKey) } : {}), icon, contents })),
+    title: own(guide.titleKey), ...wide(guide.titleKey), ...(written(guide.introKey) ? { intro: own(guide.introKey) } : {}), ...heading(guide.headingKey), contents: guide.contents,
+    categories: guide.categories.map(({ id, titleKey, introKey, headingKey, icon, contents }) => ({ id, title: own(titleKey), ...wide(titleKey), ...(written(introKey) ? { intro: own(introKey) } : {}), ...heading(headingKey), icon, contents })),
     entries: guide.entries.map(({ id, categoryId, titleKey, icon, pages }) => ({ id, category: categoryId, title: own(titleKey), ...wide(titleKey), icon,
       // An empty text would be shown as its key.
       pages: pages.map(page => page.parts.flatMap((part): { kind: string; text?: string }[] => part.kind !== "text" ? [{ kind: kindCode[part.kind] }]

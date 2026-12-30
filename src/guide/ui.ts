@@ -132,8 +132,11 @@ export function buildGuideUi(root: string, title: string): Record<string, unknow
   ]);
   /** Names start on the right page. When there are more, the next pages hold them on both sides. */
   const names = (side: number): UiControl => panel(at(0, 0, ...full), [
-    { contents: when("|topics|", panel(at(0, 0, ...full), [{ text: heading("contents") }])) },
-    { entries: when("|entries|", panel(at(0, 0, ...full), [{ text: heading("entries") }])) },
+    { own_heading: when("|named|", panel(at(0, 0, ...full), [{ text: slotLabel(slots.heading, at(0, 4, "100%", 10), { text_alignment: "center" }) }])) },
+    { game_heading: unless("|named|", slots.marker, panel(at(0, 0, ...full), [
+      { contents: when("|topics|", panel(at(0, 0, ...full), [{ text: heading("contents") }])) },
+      { entries: when("|entries|", panel(at(0, 0, ...full), [{ text: heading("entries") }])) },
+    ])) },
     { rule: rule(at(2, 18, "100% - 4px", 1, 1)) },
     { icons: when("|icons|", panel(at(0, 24, "100%", "100% - 24px", 1), Array.from({ length: GUIDE_LIMITS.pageRows }, (_, row) =>
       ({ [`row_${row}`]: iconRow(side * GUIDE_PAGE_ICONS + row * GUIDE_LIMITS.rowIcons, row * ICON_ROW) })))) },

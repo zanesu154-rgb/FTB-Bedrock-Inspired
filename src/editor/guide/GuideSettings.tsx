@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { addPage, changeParts, copyPage, moveOverflow, movePage, patchCategory, patchEntry, removePage, sendEntry } from "../../guide/edit";
+import { addPage, changeParts, copyPage, moveOverflow, movePage, patchCategory, patchEntry, removePage, sendEntry, setHeading } from "../../guide/edit";
 import { onlyCategory, pageFit } from "../../guide/layout";
 import { GUIDE_LIMITS, iconRows, type Guide, type GuideContents, type GuidePart } from "../../guide/schema";
 import { uiText as dictionaryText } from "../../i18n/messages";
@@ -112,6 +112,8 @@ export function GuideSettings({ guide }: { guide: Guide }) {
     {category && <IconChoice id={category.icon} onChange={icon => editGuide(patchCategory(guide, category.id, { icon }))} />}
     <TextField label={uiText("ui.guide.intro")} textKey={topic.introKey} multiline />
     {only && <small className="field-hint">{uiText(category ? "ui.guide.onlyCategory" : "ui.guide.onlyHome")}</small>}
+    <Field key={`${locale}-heading`} label={uiText("ui.guide.heading")} {...projectField(lang, locale, (shown ?? guide).headingKey ?? "heading")}
+      onCommit={text => { const next = setHeading({ guide, lang }, shown?.id, locale, text); editGuide(next.guide, next.lang); }} />
     <ContentsStyle contents={(shown ?? guide).contents} count={count} onChange={contents => editGuide(shown ? patchCategory(guide, shown.id, { contents }) : { ...guide, contents })} />
   </div>;
 }

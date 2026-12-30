@@ -10,25 +10,31 @@
 .guide-title { position: relative; height: 28px; text-align: center; }
 .guide-title > hr { position: absolute; inset: 20px 2px auto; }
 .shell .guide-title .guide-text { font-size: 12px; line-height: 16px; padding-top: 2px; }
-.shell .guide-title .guide-writing { font-size: 12px; line-height: 16px; text-align: center; }
-.shell .guide-title[data-wide] :is(.guide-text, .guide-writing) { font-size: 8px; line-height: 10px; padding: 0; }
+.shell .guide-book .guide-title .guide-writing textarea { font-size: 24px; line-height: 32px; text-align: center; }
+.shell .guide-title[data-wide] .guide-text { font-size: 8px; line-height: 10px; padding: 0; }
+.shell .guide-book .guide-title[data-wide] .guide-writing textarea { font-size: 16px; line-height: 20px; }
 .shell .guide-title[data-wide] .guide-text { display: grid; align-content: center; min-height: 20px; }
 .guide-text { display: block; width: 100%; }
 .guide-text > span { display: block; min-height: 10px; white-space: pre; }
 .guide-text > .guide-empty { color: #a08a63; white-space: normal; }
-.guide-centred { text-align: center; }
-.shell .guide-book .guide-writing { display: block; width: 100%; padding: 0; overflow: hidden; resize: none; outline: 1px solid #b8791e; background: #fff6dc; field-sizing: content; -webkit-user-select: text; user-select: text; }
+.shell .guide-book .guide-centred { text-align: center; }
+.guide-writing { position: relative; box-shadow: 0 0 0 1px #b8791e; background: #fff6dc; }
+.shell .guide-book .guide-writing textarea { display: block; width: 200%; padding: 0; overflow: hidden; resize: none; outline: 0; font-size: 16px; line-height: 20px;
+  transform: scale(.5); transform-origin: 0 0; -webkit-user-select: text; user-select: text; }
+.shell .guide-book .guide-writing.guide-centred textarea { text-align: center; }
 .guide-intro { height: 167px; }
 .guide-intro > .guide-text, .guide-intro > .guide-writing { margin-top: 2px; }
-.guide-intro > .guide-text { max-height: 109px; overflow: hidden; }
+.guide-intro > .guide-text { max-height: 100px; overflow: hidden; }
 .guide-progress { position: absolute; inset: auto 0 0; display: flex; flex-wrap: wrap; justify-content: space-between; height: 22px; color: #825f3b; }
 .guide-progress i { flex: 0 0 100%; height: 5px; border: 1px solid #1c1c1c; background: #4a4a4a; border-radius: 1px; }
-.guide-names > p { margin: 0; padding-top: 4px; height: 18px; text-align: center; }
+.shell .guide-names > .guide-heading { height: 10px; margin: 4px 0; }
+.shell .guide-names > button.guide-heading { overflow: hidden; }
+.shell .guide-names > .guide-writing.guide-heading { height: auto; margin-bottom: 0; }
 .guide-names > hr { margin: 0 2px 5px; }
-.guide-names > div { display: flex; justify-content: center; }
-.guide-names[data-style="icons"] > div { height: 26px; }
-.guide-names[data-style="icons"] > div > * { width: 25px; height: 25px; padding: 2px 3px 3px 2px; }
-.guide-names[data-style="list"] > div > * { display: flex; align-items: center; gap: 5px; width: 100%; height: 14px; padding-left: 4px; white-space: pre; overflow: hidden; }
+.guide-names > div:not(.guide-writing) { display: flex; justify-content: center; }
+.guide-names[data-style="icons"] > div:not(.guide-writing) { height: 26px; }
+.guide-names[data-style="icons"] > div:not(.guide-writing) > * { width: 25px; height: 25px; padding: 2px 3px 3px 2px; }
+.guide-names[data-style="list"] > div:not(.guide-writing) > * { display: flex; align-items: center; gap: 5px; width: 100%; height: 14px; padding-left: 4px; white-space: pre; overflow: hidden; }
 .guide-names .resource-art { width: 20px; height: 20px; font-size: 10px; }
 .guide-names[data-style="list"] .resource-art { width: 8px; height: 8px; font-size: 7px; }
 .guide-names .art-source-marker, .guide-tree .art-source-marker { display: none; }
@@ -36,9 +42,16 @@
   .shell .guide-names button:hover { background: rgb(214 170 90 / 28%); }
   .shell .guide-reading button.guide-text:hover, .shell .guide-title button.guide-text:hover, .shell .guide-intro > button.guide-text:hover { background: rgb(214 170 90 / 18%); }
 }
-.guide-reading { height: 176px; overflow: hidden; }
-.guide-reading[data-over]::after { content: ""; position: absolute; inset: 158px 0 0; border-top: 1px dashed #c0301c; background: rgb(200 50 30 / 14%); pointer-events: none; }
-.guide-reading [data-chosen] { outline: 1px solid #b8791e; }
+/* Room for the frame of a field at the edge. */
+.guide-reading { box-sizing: content-box; height: 176px; margin: -2px; padding: 2px; overflow: hidden; }
+.guide-reading[data-over]::after { content: ""; position: absolute; inset: 160px 0 0; border-top: 1px dashed #c0301c; background: rgb(200 50 30 / 14%); pointer-events: none; }
+.guide-cut { margin: 1px 0 0; border-top: 1px dashed #c0301c; background: rgb(200 50 30 / 14%); color: #a02615; text-align: center; }
+.shell .guide-book .guide-move { position: absolute; z-index: 1; inset: auto 2px 1px; width: 102px; border-radius: 2px; background: #a02615; color: #fff; line-height: 9px; text-align: center; }
+.shell .guide-book .guide-move[data-side="0"] { margin-left: 24px; }
+.shell .guide-book .guide-plus { display: block; width: 11px; height: 11px; margin: 3px auto 0; position: relative; }
+.shell .guide-book .guide-plus::after { content: ""; position: absolute; inset: -5px -40px; }
+.guide-plus img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.guide-plus:is(:hover, :focus-visible) { filter: brightness(1.2); }
 .guide-line { display: block; width: 100%; height: 7px; padding: 3px 2px; }
 .shell .guide-book .guide-line { padding: 3px 2px; }
 .guide-arrow { position: absolute; display: grid; place-items: center; }
@@ -50,15 +63,21 @@
 .guide-back { left: 140px; top: 204px; width: 40px; height: 20px; }
 .guide-back img { width: 21px; height: 14px; }
 
-.guide-page-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; min-height: 48px; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--panel); }
-.guide-page-tools > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
 .guide-over { margin: 0; color: var(--error); font-size: 12px; }
 .shell .guide-over > button { padding: 2px 8px; border: 1px solid currentColor; border-radius: 6px; color: inherit; font-size: 12px; }
-.shell .guide-page-tools .ghost { padding: 4px 8px; }
 .guide-strip { display: flex; flex: none; gap: 8px; padding: 8px 12px; overflow-x: auto; border-top: 1px solid var(--border); background: var(--panel); }
 .shell .guide-strip > button { flex: none; display: grid; justify-items: center; gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--muted); font-size: 11px; }
 .shell .guide-strip > button[aria-current] { border-color: var(--accent); color: var(--text); }
 .shell .guide-strip > button[data-over] { border-color: var(--error); color: var(--error); }
+/* Phones: the book is as wide as the screen, whatever the keyboard does. */
+.shell[data-phone="portrait"] .guide-stage { flex: none; min-height: 0; height: calc(100vw * 224 / 320); max-height: 420px; }
+.shell[data-phone] .guide-strip { padding: 4px 6px; gap: 4px; }
+.shell[data-phone] .guide-strip:not(:has(> :nth-child(2))) { display: none; }
+.shell[data-phone] .guide-strip > button { min-width: 44px; min-height: 28px; padding: 2px 8px; place-items: center; }
+.shell[data-phone] .guide-strip .guide-thumb { display: none; }
+/* Writing in the book leaves the book, writing in the panel leaves the panel. */
+.shell[data-phone="portrait"]:has(.guide-writing) :is(.guide-strip, .phone-tabs, .bottom-panel),
+.shell[data-phone][data-keyboard] .guide-center { display: none !important; }
 .guide-thumb { display: block; overflow: hidden; pointer-events: none; }
 .guide-thumb > span { display: block; transform-origin: 0 0; }
 
