@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent } from "react";
+import { readStructure } from "../../guide/mcstructure";
 import { GUIDE_LIMITS } from "../../guide/schema";
 import { cellOf, joins, painted, replaced, resized, turned, withLayer, withoutLayer, type Structure } from "../../guide/structure";
 import { uiText as dictionaryText } from "../../i18n/messages";
@@ -13,6 +14,7 @@ export function StructureEditor({ part, onChange }: { part: Structure; onChange:
   const [wantedLayer, setLayer] = useState(0), [chosen, setBrush] = useState<string | null | undefined>(), [picking, pick] = useState<"new" | "other">();
   /** What the finger has passed since it went down. It becomes one step to undo. */
   const stroke = useRef<{ places: Set<number>; id?: string }>(undefined), [draft, setDraft] = useState<Structure>();
+  const file = useRef<HTMLInputElement>(null), [notes, setNotes] = useState<{ error?: true; text: string }[]>([]);
   const shown = draft ?? part, [width, height, depth] = part.size, layer = Math.min(wantedLayer, height - 1);
   // Null is the eraser. At first the brush holds the first block of the picture.
   const brush = chosen === undefined ? part.blockIds[0] : chosen ?? undefined;
@@ -38,7 +40,22 @@ export function StructureEditor({ part, onChange }: { part: Structure; onChange:
   };
   const row = (label: string, value: number, change: (size: number) => void) => <label>{label}<MiddleSelect value={value} onChange={event => change(Number(event.target.value))}>
     {Array.from({ length: GUIDE_LIMITS.structureSize }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</MiddleSelect></label>;
+  const load = async (chosen?: File) => {
+    if (!chosen) return;
+    const found = readStructure(new Uint8Array(await chosen.arrayBuffer()));
+    const names = (ids: string[]) => ids.map(name).join(uiText("validation.separator"));
+    if ("code" in found) return setNotes([{ error: true, text: dictionaryText("ui.guide.structure.import." + found.code, { size: found.size?.join("×"), count: found.count, max: found.code === "size" ? GUIDE_LIMITS.structureSize : GUIDE_LIMITS.structureBlocks }) }]);
+    onChange({ ...found.part, ...(part.textKey ? { textKey: part.textKey } : {}) });
+    setLayer(0);
+    setBrush(undefined);
+    setNotes([...found.missing.length ? [{ text: dictionaryText("ui.guide.structure.import.missing", { names: names(found.missing) }) }] : [],
+      ...found.otherwise.length ? [{ text: dictionaryText("ui.guide.structure.import.otherwise", { names: names(found.otherwise) }) }] : []]);
+  };
   return <div className="guide-structure" data-structure-editor>
+    <button type="button" className="recipe-from-list" onClick={() => file.current?.click()}>{uiText("ui.guide.structure.import")}</button>
+    {/* No filter: phones would grey out a kind of file they do not know. */}
+    <input ref={file} type="file" hidden data-structure-file onChange={event => { void load(event.target.files?.[0]); event.target.value = ""; }} />
+    {notes.map(({ error, text }) => <small key={text} role={error ? "alert" : "status"} className={error ? "error" : "field-hint"}>{text}</small>)}
     <div className="guide-palette" role="group" aria-label={uiText("ui.guide.structure.blocks")}>
       {palette.map(id => <button key={id} type="button" data-structure-block={id} aria-pressed={brush === id} aria-label={name(id)} title={name(id)} onClick={() => setBrush(id)}>{art(id)}</button>)}
       <button type="button" data-structure-add disabled={part.blockIds.length >= GUIDE_LIMITS.structureBlocks} aria-label={uiText("ui.guide.structure.pick")} title={uiText("ui.guide.structure.pick")} onClick={() => pick("new")}>+</button>

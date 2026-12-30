@@ -706,7 +706,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const [extra, setExtra] = useState<"sponsor" | "feedback" | null>(null);
   const sponsors = useSponsorMenu();
   const [newName, setNewName] = useState("");
-  const [template, setTemplate] = useState<"blank" | "sample" | "guide">("blank");
+  const [template, setTemplate] = useState<"blank" | "sample" | "guide" | "guideSample">("blank");
   const { guide } = state.config;
   const blocking = issues.filter(issue => issue.severity === "error");
   const warningCount = issues.filter(issue => issue.severity === "warning").length;
@@ -839,9 +839,9 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
         <label className="field">{uiText("ui.projectTemplate")}<MiddleSelect disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value as typeof template)}>
           <option value="blank">{uiText("ui.blank")}</option><option value="sample">{uiText("ui.sampleTemplate")}</option>
           {/* Not announced before v2.1.0 (docs/spec/guide-book.md §9). */}
-          {new URLSearchParams(location.search).has("guide") && <option value="guide">{uiText("ui.guide")}</option>}
+          {new URLSearchParams(location.search).has("guide") && <><option value="guide">{uiText("ui.guide")}</option><option value="guideSample">{uiText("ui.guide.sample")}</option></>}
         </MiddleSelect></label>
-        {!demoFrame && template !== "sample" && <label className="field">{uiText("csv.sourceLocale")}
+        {!demoFrame && template !== "sample" && template !== "guideSample" && <label className="field">{uiText("csv.sourceLocale")}
           <MiddleSelect value={sourceLocale} onChange={event => {
             if (isProjectLocale(event.target.value)) setSourceLocale(event.target.value);
           }}>{siteLanguages.map(({ id, label, notice }) => <option key={id} value={id}>

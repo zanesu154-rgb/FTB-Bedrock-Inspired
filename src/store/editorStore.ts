@@ -40,7 +40,7 @@ import { cloneLang, type LangPack } from "../schema/lang";
 import { EDITOR_SCHEMA_VERSION } from "../schema/limits";
 import { canRecord, readHistory } from "./repairProject";
 import { newGuide } from "../guide/edit";
-import type { Guide } from "../guide/schema";
+import { guideSchema, type Guide } from "../guide/schema";
 import { legacyLayers, loadOrKeep } from "../schema/migrate";
 import { samePageDepEdges, pageEdges } from "../schema/edges";
 import { isAt, linkAt, nodeAt, pageNodes, placeNode, pruneLinks, withLinks, type PageNode } from "../schema/links";
@@ -195,7 +195,7 @@ type EditorState = {
   boot: () => Promise<void>;
   dismissGuide: () => void;
   selectProject: (id: string) => Promise<void>;
-  createProject: (name?: string, template?: "blank" | "sample" | "guide", sourceLocale?: SiteLocale) => Promise<void>;
+  createProject: (name?: string, template?: "blank" | "sample" | "guide" | "guideSample", sourceLocale?: SiteLocale) => Promise<void>;
   duplicate: (id?: string) => Promise<void>;
   removeProject: (id?: string) => Promise<void>;
   undo: () => void;
@@ -284,6 +284,12 @@ type EditorState = {
 };
 
 const packChanges = new WeakMap<HistoryEntry, { before: PackCatalog; after: PackCatalog }>();
+
+/** Loaded only by those who want it. */
+async function guideSample(): Promise<{ guide: Guide; lang: LangPack }> {
+  const { guide, lang } = (await import("../guide/sample.json")).default;
+  return { guide: guideSchema.parse(guide), lang };
+}
 
 // A channel never receives its own messages. Notify other open export dialogs only after commit.
 export const projectUpdates = typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
@@ -1030,8 +1036,8 @@ export const useEditor = create<EditorState>((set, get) => {
       const { siteLocale } = get();
       name ??= defaultText(template === "blank" ? "project" : template, siteLocale);
       const id = crypto.randomUUID();
-      if (template === "guide") {
-        const { guide, lang } = newGuide(defaultLocales(sourceLocale));
+      if (template === "guide" || template === "guideSample") {
+        const { guide, lang } = template === "guideSample" ? await guideSample() : newGuide(defaultLocales(sourceLocale));
         await db.projects.add({ ...rowFrom(id, name, { schemaVersion: 2, campaigns: [], guide }, lang), bookTarget: FULL_TARGET });
         set({ projects: [...get().projects, { id, name, updatedAt: Date.now() }] });
         await get().selectProject(id);

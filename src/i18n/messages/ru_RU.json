@@ -2918,5 +2918,14 @@
   "validation.guide.structure": "В статье {id} есть схема без блоков",
   "validation.guide.heavy": "Схемы в книге рисуют блоков: {count}. Если больше {max}, книга может открываться медленно",
   "ui.guide.structure.scale": "Размер блоков",
-  "ui.guide.structure.joins": "Заборы и стены выглядят как значок предмета и не соединяются с соседними блоками."
+  "ui.guide.structure.joins": "Заборы и стены выглядят как значок предмета и не соединяются с соседними блоками.",
+  "ui.guide.sample": "Пример руководства",
+  "default.guideSample": "Пример руководства",
+  "ui.guide.structure.import": "Импорт файла структуры (.mcstructure)",
+  "ui.guide.structure.import.damaged": "Не удалось прочитать файл. Выберите файл .mcstructure, сохранённый структурным блоком.",
+  "ui.guide.structure.import.empty": "В файле нет блоков, которые можно показать на схеме.",
+  "ui.guide.structure.import.size": "Размер постройки без воздуха вокруг: {size} (ширина, высота, глубина). Сторона не больше {max} блоков. Сохраните её по частям.",
+  "ui.guide.structure.import.kinds": "В постройке видов блоков: {count}, а можно не больше {max}.",
+  "ui.guide.structure.import.missing": "Пропущены, потому что их значки плоские: {names}",
+  "ui.guide.structure.import.otherwise": "Повёрнуто самой подходящей стороной. Эти блоки всё ещё стоят иначе, чем в постройке: {names}"
 }

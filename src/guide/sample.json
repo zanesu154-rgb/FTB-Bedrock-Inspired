@@ -1,0 +1,441 @@
+{
+ "guide": {
+  "titleKey": "guide.sample.title",
+  "introKey": "guide.sample.intro",
+  "contents": {
+   "style": "icons",
+   "rows": [
+    2,
+    1
+   ]
+  },
+  "categories": [
+   {
+    "id": "write",
+    "titleKey": "guide.sample.category_write",
+    "introKey": "guide.sample.category_write_intro",
+    "icon": "minecraft:writable_book",
+    "contents": {
+     "style": "list"
+    }
+   },
+   {
+    "id": "show",
+    "titleKey": "guide.sample.category_show",
+    "introKey": "guide.sample.category_show_intro",
+    "icon": "minecraft:crafting_table",
+    "contents": {
+     "style": "icons"
+    }
+   },
+   {
+    "id": "share",
+    "titleKey": "guide.sample.category_share",
+    "introKey": "guide.sample.category_share_intro",
+    "icon": "minecraft:chest",
+    "contents": {
+     "style": "list"
+    }
+   }
+  ],
+  "entries": [
+   {
+    "id": "texts",
+    "categoryId": "write",
+    "titleKey": "guide.sample.texts",
+    "icon": "minecraft:paper",
+    "pages": [
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text1"
+       },
+       {
+        "kind": "line"
+       },
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text2",
+        "align": "center"
+       },
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text3"
+       }
+      ]
+     },
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text4"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "pages",
+    "categoryId": "write",
+    "titleKey": "guide.sample.pages",
+    "icon": "minecraft:book",
+    "pages": [
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text5"
+       }
+      ]
+     },
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text6"
+       }
+      ]
+     },
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text7"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "contents",
+    "categoryId": "write",
+    "titleKey": "guide.sample.contents",
+    "icon": "minecraft:bookshelf",
+    "pages": [
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text8"
+       }
+      ]
+     },
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text9"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "recipes",
+    "categoryId": "show",
+    "titleKey": "guide.sample.recipes",
+    "icon": "minecraft:iron_pickaxe",
+    "pages": [
+     {
+      "parts": [
+       {
+        "kind": "recipe",
+        "recipe": {
+         "id": "recipe_10",
+         "station": "crafting",
+         "inputs": [
+          {
+           "items": [
+            {
+             "itemId": "minecraft:iron_ingot"
+            }
+           ]
+          },
+          {
+           "items": [
+            {
+             "itemId": "minecraft:iron_ingot"
+            }
+           ]
+          },
+          {
+           "items": [
+            {
+             "itemId": "minecraft:iron_ingot"
+            }
+           ]
+          },
+          null,
+          {
+           "items": [
+            {
+             "itemId": "minecraft:stick"
+            }
+           ]
+          },
+          null,
+          null,
+          {
+           "items": [
+            {
+             "itemId": "minecraft:stick"
+            }
+           ]
+          },
+          null
+         ],
+         "output": {
+          "items": [
+           {
+            "itemId": "minecraft:iron_pickaxe"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text11"
+       }
+      ]
+     },
+     {
+      "parts": [
+       {
+        "kind": "recipe",
+        "recipe": {
+         "id": "recipe_12",
+         "station": "furnace",
+         "inputs": [
+          {
+           "items": [
+            {
+             "itemId": "minecraft:raw_iron"
+            },
+            {
+             "itemId": "minecraft:iron_ore"
+            },
+            {
+             "itemId": "minecraft:deepslate_iron_ore"
+            }
+           ]
+          },
+          {
+           "items": [
+            {
+             "itemId": "minecraft:coal"
+            }
+           ]
+          }
+         ],
+         "output": {
+          "items": [
+           {
+            "itemId": "minecraft:iron_ingot"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text13"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "blocks",
+    "categoryId": "show",
+    "titleKey": "guide.sample.blocks",
+    "icon": "minecraft:brick_block",
+    "pages": [
+     {
+      "parts": [
+       {
+        "kind": "structure",
+        "size": [
+         3,
+         4,
+         3
+        ],
+        "blockIds": [
+         "minecraft:polished_andesite",
+         "minecraft:brick_block",
+         "minecraft:blast_furnace",
+         "minecraft:glass"
+        ],
+        "cells": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         2,
+         2,
+         2,
+         2,
+         0,
+         3,
+         2,
+         2,
+         2,
+         2,
+         4,
+         2,
+         4,
+         0,
+         4,
+         2,
+         4,
+         2,
+         2,
+         2,
+         2,
+         2,
+         0,
+         2,
+         2,
+         2,
+         2
+        ],
+        "textKey": "guide.sample.blast"
+       }
+      ]
+     },
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text14"
+       },
+       {
+        "kind": "line"
+       },
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text15"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "images",
+    "categoryId": "show",
+    "titleKey": "guide.sample.images",
+    "icon": "minecraft:painting",
+    "pages": [
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text16"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "export",
+    "categoryId": "share",
+    "titleKey": "guide.sample.export",
+    "icon": "minecraft:ender_chest",
+    "pages": [
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text17"
+       }
+      ]
+     },
+     {
+      "parts": [
+       {
+        "kind": "text",
+        "textKey": "guide.sample.text18"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "lang": {
+  "zh_CN": {
+   "guide.sample.title": "示例指南",
+   "guide.sample.intro": "这本书既是样例，也是编辑指南的说明。\n\n点右边的图标，看看每种内容怎么做。看完可以直接改成自己的书。",
+   "guide.sample.category_write": "写书",
+   "guide.sample.category_write_intro": "文字、页面和目录。",
+   "guide.sample.category_show": "放图",
+   "guide.sample.category_show_intro": "配方、立体方块图和图片。这一页的目录是贴图式，名称在点住图标时出现。",
+   "guide.sample.category_share": "发布",
+   "guide.sample.category_share_intro": "把书交给玩家。",
+   "guide.sample.text1": "点页面上的字就能改。点绿色加号，可以在下面加文字、分隔线和图。",
+   "guide.sample.text2": "文字可以居中",
+   "guide.sample.text3": "也可以用颜色代码：\n§6金色§r、§2绿色§r、§l粗体§r。",
+   "guide.sample.text4": "一段文字清空，就等于删除它。\n\n内容超出一页时，超出的部分标成红色。点「移到下一页」就能挪走。",
+   "guide.sample.texts": "写文字",
+   "guide.sample.text5": "翻页键在书的下边。翻过最后一页会看到两页空白，在上面写了东西，才会真的加页。",
+   "guide.sample.text6": "书下面的回转箭头回到目录。\n\n一条最多 20 页。",
+   "guide.sample.text7": "这是第 3 页。",
+   "guide.sample.pages": "加页和翻页",
+   "guide.sample.text8": "目录有两种样式，选中首页或分类后，在「属性」里切换。\n\n横式：一行一个，有图标和名称。\n贴图式：只有图标，每行几个由你定。",
+   "guide.sample.text9": "贴图式有两个加号：图标后面的加在这一行，下面的另起一行。",
+   "guide.sample.contents": "目录的样式",
+   "guide.sample.text11": "点住物品可以看名称。",
+   "guide.sample.text13": "一格放几种物品时，它们轮流出现。\n\n配方可以从原版或附属包的列表里选，不用自己摆。",
+   "guide.sample.recipes": "配方",
+   "guide.sample.blast": "高炉的搭法",
+   "guide.sample.text14": "在「属性」里一层一层地放方块，图会一起变。",
+   "guide.sample.text15": "已经在游戏里搭好了？用结构方块导出，再导入 .mcstructure 文件，不用重新摆。",
+   "guide.sample.blocks": "立体方块图",
+   "guide.sample.text16": "截图也可以放进书里：点绿色加号，选「图片」，裁出要用的部分。\n\n宽度和说明在「属性」里改。",
+   "guide.sample.images": "图片",
+   "guide.sample.text17": "点右上角的导出，得到一个 .mcaddon 文件。装进世界以后，玩家第一次进入会收到这本书，也可以用书和纸合成。",
+   "guide.sample.text18": "更新时导出同一个项目，玩家读过的记录还在。\n\n指南可以和任务书放在同一个世界里。",
+   "guide.sample.export": "导出"
+  },
+  "en_US": {
+   "guide.sample.title": "Sample guide",
+   "guide.sample.intro": "This book is a sample, and it also tells you how to make a guide.\n\nChoose an icon on the right. You can turn this book into your own.",
+   "guide.sample.category_write": "Writing",
+   "guide.sample.category_write_intro": "Texts, pages and contents.",
+   "guide.sample.category_show": "Pictures",
+   "guide.sample.category_show_intro": "Recipes, blocks and images. These contents show icons only. Hold one to see its name.",
+   "guide.sample.category_share": "Sharing",
+   "guide.sample.category_share_intro": "Hand the book to your players.",
+   "guide.sample.text1": "Press a text on the page to change it. The green plus adds a text, a line or a picture below.",
+   "guide.sample.text2": "Texts can be centred",
+   "guide.sample.text3": "Colour codes work too:\n§6gold§r, §2green§r, §lbold§r.",
+   "guide.sample.text4": "A text that you empty is deleted.\n\nWhat does not fit on a page is marked in red. One press moves it to the next page.",
+   "guide.sample.texts": "Texts",
+   "guide.sample.text5": "The arrows are at the lower edge of the book. Behind the last page are two empty ones. They stay when you write on them.",
+   "guide.sample.text6": "The bent arrow below the book leads back to the contents.\n\nAn entry has up to 20 pages.",
+   "guide.sample.text7": "This is page 3.",
+   "guide.sample.pages": "Pages",
+   "guide.sample.text8": "Choose the first page or a category, then pick a style in the properties.\n\nList: one name in each row.\nIcons: as many in a row as you like.",
+   "guide.sample.text9": "Among icons there are two plus signs. One adds to the row, the other starts a new row.",
+   "guide.sample.contents": "Contents",
+   "guide.sample.text11": "Hold an item to see its name.",
+   "guide.sample.text13": "Several items in one slot take turns.\n\nPick recipes from the list of the game or an add-on.",
+   "guide.sample.recipes": "Recipes",
+   "guide.sample.blast": "A blast furnace",
+   "guide.sample.text14": "Lay blocks layer by layer in the properties. The picture follows.",
+   "guide.sample.text15": "Built it already? Export it with a structure block and import the .mcstructure file.",
+   "guide.sample.blocks": "Blocks",
+   "guide.sample.text16": "Screenshots work too. Press the green plus, choose the picture and cut out the part you need.\n\nSet its width and words in the properties.",
+   "guide.sample.images": "Images",
+   "guide.sample.text17": "Export the book as an .mcaddon file. Players get it when they first join, or craft it from a book and paper.",
+   "guide.sample.text18": "Update by exporting the same project. What players have read is kept.\n\nA guide and a quest book can share one world.",
+   "guide.sample.export": "Export"
+  }
+ }
+}

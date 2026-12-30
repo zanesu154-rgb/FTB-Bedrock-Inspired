@@ -2918,5 +2918,14 @@
   "validation.guide.structure": "Uma figura do artigo {id} ainda não tem blocos",
   "validation.guide.heavy": "As figuras do livro desenham {count} blocos. Acima de {max}, o livro pode abrir devagar",
   "ui.guide.structure.scale": "Tamanho dos blocos",
-  "ui.guide.structure.joins": "Cercas e muros aparecem como o ícone do item e não se ligam aos blocos vizinhos."
+  "ui.guide.structure.joins": "Cercas e muros aparecem como o ícone do item e não se ligam aos blocos vizinhos.",
+  "ui.guide.sample": "Guia de exemplo",
+  "default.guideSample": "Guia de exemplo",
+  "ui.guide.structure.import": "Importar estrutura (.mcstructure)",
+  "ui.guide.structure.import.damaged": "Não foi possível ler o arquivo. Escolha um .mcstructure exportado com um bloco de estrutura.",
+  "ui.guide.structure.import.empty": "O arquivo não tem blocos que possam entrar na figura.",
+  "ui.guide.structure.import.size": "Sem o ar ao redor, a construção mede {size} (largura, altura, profundidade). Cada lado pode ter até {max} blocos. Exporte em partes.",
+  "ui.guide.structure.import.kinds": "A construção usa {count} tipos de blocos, o máximo é {max}.",
+  "ui.guide.structure.import.missing": "Deixados de fora, pois têm ícone plano: {names}",
+  "ui.guide.structure.import.otherwise": "Girado para o lado que melhor combina. Estes blocos ainda aparecem em posição diferente da original: {names}"
 }

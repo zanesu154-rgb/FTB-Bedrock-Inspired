@@ -19,7 +19,8 @@ const hides = (id: string | undefined) => !!id && id.startsWith("minecraft:") &&
 const STEP = { side: 0.442, down: 0.221, up: 0.541 };
 /** The icon is a little larger than the step, or hairlines would show between the blocks. */
 const OVERLAP = 1.015;
-export const STRUCTURE_ROOM = { width: 142, height: 124 };
+/** The first page of an entry has room for this below the name, with one line of words. */
+export const STRUCTURE_ROOM = { width: 142, height: 111 };
 
 export const cellOf = ([width, , depth]: StructureSize, x: number, y: number, z: number) => x + (z + y * depth) * width;
 const placesOf = ([width, height, depth]: StructureSize) => Array.from({ length: width * height * depth }, (_, i) =>

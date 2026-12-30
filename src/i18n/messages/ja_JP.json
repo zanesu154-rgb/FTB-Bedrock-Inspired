@@ -2918,5 +2918,14 @@
   "validation.guide.structure": "項目 {id} に、ブロックのない立体図があります",
   "validation.guide.heavy": "立体図で描くブロックは全部で {count} 個です。{max} 個を超えると、本を開くのが遅くなることがあります",
   "ui.guide.structure.scale": "ブロックの大きさ",
-  "ui.guide.structure.joins": "フェンスと塀はアイテムのアイコンのまま表示され、隣のブロックとはつながりません。"
+  "ui.guide.structure.joins": "フェンスと塀はアイテムのアイコンのまま表示され、隣のブロックとはつながりません。",
+  "ui.guide.sample": "ガイドのサンプル",
+  "default.guideSample": "ガイドのサンプル",
+  "ui.guide.structure.import": "ストラクチャーファイルを読み込む（mcstructure）",
+  "ui.guide.structure.import.damaged": "このファイルは読み込めません。ストラクチャーブロックで書き出した mcstructure ファイルを選んでください。",
+  "ui.guide.structure.import.empty": "このファイルには図に置けるブロックがありません。",
+  "ui.guide.structure.import.size": "周りの空気を除いた大きさは {size}（幅、高さ、奥行き）です。各辺は最大 {max} ブロックです。ゲーム内で分けて書き出してください。",
+  "ui.guide.structure.import.kinds": "この建物は {count} 種類のブロックを使っています。最大 {max} 種類です。",
+  "ui.guide.structure.import.missing": "アイコンが平面のため省きました：{names}",
+  "ui.guide.structure.import.otherwise": "最も向きが合う面に回しました。次のブロックは向きや上下が元と異なります：{names}"
 }
