@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent } from "react";
-import { addCategory, addEntry, addPart, addText, changeParts, dropText, moveOverflow, setHeading } from "../../guide/edit";
-import { contentsPages, contentsSpreads, guideLines, guideTextWidth, GUIDE_BOOK as book, GUIDE_WIDE_TITLE, onlyCategory, pageFit } from "../../guide/layout";
-import { GUIDE_LIMITS, type Guide, type GuidePart } from "../../guide/schema";
+import { addCategory, addEntry, addPart, addText, changeParts, closeRow, dropText, freeBlocks, growRow, moveOverflow, patchCategory, setHeading } from "../../guide/edit";
+import { contentsSpreads, guideLines, guideTextWidth, GUIDE_BOOK as book, GUIDE_WIDE_TITLE, onlyCategory, pageFit } from "../../guide/layout";
+import { GUIDE_LIMITS, iconRows, isBlock, type Guide, type GuideContents, type GuidePart } from "../../guide/schema";
 import gameText from "../../guide/gameText.json";
 import { uiText as dictionaryText } from "../../i18n/messages";
 import type { SiteLocale } from "../../i18n/registry";
@@ -16,6 +16,7 @@ import { journalArt } from "../JournalCanvas";
 import { McText } from "../mcText";
 import { editorArtwork, useReleaseArt } from "../releaseArt";
 import { ResourceArt } from "../ResourcePicker";
+import { blockKinds, GuideBlockArt, partName } from "./GuideBlocks";
 import { lastSpread, listed, newText, spreadsOf, useGuideView, type GuidePlace } from "./place";
 
 export function GuideIcon({ id }: { id: string }) {
@@ -97,38 +98,40 @@ function Names({ guide, lang, locale, live, place, page }: Shared & { place: Gui
   const { siteLocale, editGuide } = useEditor(), locales = projectLocales(siteLocale, locale);
   const save = (next: { guide: Guide; lang: LangPack }) => editGuide(next.guide, next.lang);
   // The new page is open at once, with its name to be written first.
-  const adding = {
+  const adding = (change: (contents: GuideContents, count: number) => GuideContents) => ({
     entry: { label: uiText("ui.guide.addEntry"), disabled: guide.entries.length >= GUIDE_LIMITS.entries, run: () => {
       const next = addEntry({ guide, lang }, locales, category!.id);
-      save(next);
+      save({ ...next, guide: patchCategory(next.guide, category!.id, { contents: change(contents, items.length) }) });
       open({ kind: "entry", id: next.id });
       edit(next.guide.entries.find(item => item.id === next.id)!.titleKey);
     } },
     category: { label: uiText("ui.guide.addCategory"), disabled: guide.categories.length >= GUIDE_LIMITS.categories, run: () => {
       const next = addCategory({ guide, lang }, locales);
-      save(next);
+      // While there is one category its entries are shown here instead of the categories.
+      save(category ? next : { ...next, guide: { ...next.guide, contents: change(contents, items.length) } });
       open({ kind: "category", id: next.id });
       edit(next.guide.categories.find(item => item.id === next.id)!.titleKey);
     } },
+  });
+  const plus = (change: Parameters<typeof adding>[0], label?: string) => {
+    const { entry, category: topic } = adding(change), choices = place.kind === "home" ? category ? [entry, topic] : [topic] : [entry];
+    return choices.some(item => !item.disabled) && <Plus label={label ?? choices.map(item => item.label).join(" / ")} onClick={({ currentTarget }) => {
+      if (choices.length === 1) return choices[0].run();
+      const { left, bottom } = currentTarget.getBoundingClientRect();
+      openContextMenu(left, bottom + 2, choices);
+    }} />;
   };
-  const choices = place.kind === "home" ? category ? [adding.entry, adding.category] : [adding.category] : [adding.entry];
-  const plus = live && page === Math.max(0, pages.length - 1) && choices.some(item => !item.disabled) && <Plus label={choices.map(item => item.label).join(" / ")} onClick={({ currentTarget }) => {
-    if (choices.length === 1) return choices[0].run();
-    const { left, bottom } = currentTarget.getBoundingClientRect();
-    openContextMenu(left, bottom + 2, choices);
-  }} />;
-  // Among icons the plus takes the next cell: behind the last icon, or in the middle of a new row.
-  const cells = plus && contents.style === "icons" ? contentsPages([...items, undefined], contents)[page] : undefined;
-  const inCell = !!cells?.flat().includes(undefined);
-  const rows: (typeof items[number] | undefined)[][] = (inCell ? cells : pages[page]) ?? [];
+  const rows = pages[page] ?? [], here = live && page === Math.max(0, pages.length - 1);
+  // Among icons one plus stands behind the last icon and one in the middle of a new row.
+  const last = rows.length - 1, wanted = contents.style === "icons" ? contents.rows?.[iconRows(items.length, contents.rows).length - 1] ?? 0 : 0;
+  const room = here && contents.style === "icons" && rows.length > 0 && rows[last].length < Math.max(GUIDE_LIMITS.freeRowIcons, wanted);
   return <div className="guide-page guide-names" data-style={contents.style} style={box(page % 2 ? 0 : 1)}>
     <Writing {...{ lang, locale, live }} textKey={headingKey} className="guide-heading guide-centred" lines={false} hint={standard} standard={standard} onDone={text => save(setHeading({ guide, lang }, category?.id, locale, text))} /><hr />
     {rows.map((row, index) => <div key={index}>{row.map(item => {
-      if (!item) return <span key="plus">{plus}</span>;
       const inside = <><GuideIcon id={item.icon} />{contents.style === "list" && <span><McText text={name(item.titleKey)} /></span>}</>;
       return live ? <button key={item.id} type="button" title={name(item.titleKey)} aria-label={name(item.titleKey)} onClick={() => open({ kind, id: item.id })}>{inside}</button> : <span key={item.id}>{inside}</span>;
-    })}</div>)}
-    {!inCell && plus}
+    })}{room && index === last && <span>{plus(growRow)}</span>}</div>)}
+    {here && plus(closeRow, contents.style === "icons" && items.length ? uiText("ui.guide.newRow") : undefined)}
   </div>;
 }
 
@@ -152,28 +155,32 @@ function Contents({ place, ...shared }: Shared & { place: GuidePlace }) {
 
 function Reading({ place, ...shared }: Shared & { place: GuidePlace }) {
   const { guide, lang, locale, live } = shared;
-  const { editing, choose, edit, open } = useGuideView(), editGuide = useEditor(state => state.editGuide);
+  const { editing, choose, edit, open, openBlock } = useGuideView(), editGuide = useEditor(state => state.editGuide), stations = useEditor(state => state.config.stations);
   const entry = guide.entries.find(item => item.id === place.id)!;
   return <>{[0, 1].map(side => {
     const page = place.spread * 2 + side, made = entry.pages[page];
     if (!made && (!live || page >= GUIDE_LIMITS.pages)) return null;
-    const parts = made?.parts ?? [], { over } = made ? pageFit(entry, page, lang, locale) : { over: 0 };
+    const parts = made?.parts ?? [], { over } = made ? pageFit(entry, page, lang, locale, stations) : { over: 0 };
     const writeNew = () => edit(newText(page));
     const addMenu = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
       const { left, bottom } = currentTarget.getBoundingClientRect();
       openContextMenu(left, bottom + 2, [{ label: uiText("ui.guide.text"), run: writeNew },
+        ...blockKinds.map(kind => ({ label: partName({ kind } as GuidePart), disabled: freeBlocks(parts) < 1, run: () => openBlock({ kind, page }) })),
         { label: uiText("ui.guide.line"), run: () => editGuide(addPart(guide, entry.id, page, "line").guide) }]);
     };
-    const lineMenu = (event: MouseEvent, index: number) => {
+    const partMenu = (event: MouseEvent, index: number) => {
+      const part = parts[index];
       const swap = (to: number) => () => editGuide(changeParts(guide, entry.id, page, list => list.map((item, i) => i === index ? list[to] : i === to ? list[index] : item)));
-      openContextMenu(event.clientX, event.clientY, [{ label: uiText("ui.moveUp"), disabled: !index, run: swap(index - 1) },
+      openContextMenu(event.clientX, event.clientY, [...(isBlock(part) ? [{ label: uiText(part.kind === "image" ? "ui.guide.imageChange" : "ui.edit"), run: () => openBlock({ kind: part.kind, page, index }) }] : []), { label: uiText("ui.moveUp"), disabled: !index, run: swap(index - 1) },
         { label: uiText("ui.moveDown"), disabled: index === parts.length - 1, run: swap(index + 1) },
         { label: uiText("ui.delete"), run: () => { editGuide(changeParts(guide, entry.id, page, list => list.filter((_, i) => i !== index))); choose(); } }]);
     };
     return <div key={page} className="guide-page guide-reading" data-over={over > 0 || undefined} data-guide-page={live ? page : undefined} style={box(side)}>
       {!page && <BookTitle {...{ lang, locale, live }} textKey={entry.titleKey} />}
       {parts.map((item: GuidePart, index) => item.kind === "line"
-        ? live ? <button key={index} type="button" className="guide-line" aria-label={uiText("ui.guide.line")} onClick={event => { choose({ page, index }); lineMenu(event, index); }}><hr /></button> : <span key={index} className="guide-line"><hr /></span>
+        ? live ? <button key={index} type="button" className="guide-line" aria-label={uiText("ui.guide.line")} onClick={event => { choose({ page, index }); partMenu(event, index); }}><hr /></button> : <span key={index} className="guide-line"><hr /></span>
+        : isBlock(item) ? live ? <button key={index} type="button" className="guide-block-press" aria-label={partName(item)} data-guide-block={item.kind} onClick={event => { choose({ page, index }); partMenu(event, index); }}><GuideBlockArt part={item} lang={lang} locale={locale} /></button>
+          : <GuideBlockArt key={index} part={item} lang={lang} locale={locale} />
         : <Writing key={item.textKey} {...{ lang, locale, live }} textKey={item.textKey} className={item.align ? "guide-centred" : ""} hint={uiText("ui.guide.textHint")} onOpen={() => choose({ page, index })}
           onDone={text => {
             const elsewhere = Object.entries(lang).some(([other, strings]) => other !== locale && strings[item.textKey]?.trim());
@@ -191,7 +198,7 @@ function Reading({ place, ...shared }: Shared & { place: GuidePlace }) {
         {!over && parts.length < GUIDE_LIMITS.parts && !parts.some(item => item.kind === "text" && item.textKey === editing) && <Plus label={uiText("ui.guide.add")} onClick={addMenu} />}
       </>)}
       {live && over > 0 && <button type="button" className="guide-move" data-side={side} onClick={() => {
-        const next = moveOverflow({ guide, lang }, entry.id, page, locale);
+        const next = moveOverflow({ guide, lang }, entry.id, page, locale, stations);
         if (next.guide === guide) return;
         editGuide(next.guide, next.lang);
         open({ ...place, spread: Math.floor((page + 1) / 2) });
@@ -217,7 +224,7 @@ export function GuideSpread({ place, live = false, ...shared }: Omit<Shared, "li
     <img className="guide-cover" src={publicUrl("skin/vanilla/guide_book.png")} alt="" draggable={false} />
     {place.kind === "entry" ? <Reading {...shared} live={live} place={place} /> : <Contents {...shared} live={live} place={place} />}
     {place.spread > 0 && arrow("prev", () => ({ ...place, spread: place.spread - 1 }))}
-    {place.spread < last && arrow("next", () => ({ ...place, spread: place.spread + 1 }), place.spread === written ? uiText("ui.guide.addPage") : undefined)}
+    {place.spread < last && arrow("next", () => ({ ...place, spread: place.spread + 1 }), place.spread >= written ? uiText("ui.guide.addPage") : undefined)}
     {place.kind !== "home" && arrow("back", back)}
   </div>;
 }

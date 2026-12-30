@@ -2885,5 +2885,17 @@
   "default.guideEntry": "Novo artigo",
   "ui.guide.tree": "Sumário",
   "ui.guide.add": "Adicionar conteúdo",
-  "ui.guide.heading": "Título do sumário"
+  "ui.guide.heading": "Título do sumário",
+  "ui.guide.image": "Imagem",
+  "ui.guide.imageChange": "Trocar imagem",
+  "ui.guide.imageHint": "Arraste sobre a parte desejada e ajuste pelos cantos. Use dois dedos ou a roda para ampliar.",
+  "ui.guide.caption": "Legenda abaixo da imagem",
+  "ui.guide.captionHint": "Aparece abaixo da receita e pode ficar vazio. O nome do item surge ao apontar ou segurar, então não é preciso listar os materiais.",
+  "ui.guide.newRow": "Adicionar em uma nova fileira",
+  "validation.guide.blocks": "Uma página do artigo {id} tem mais de 4 receitas e imagens",
+  "validation.guide.recipe.station": "Uma receita em “{id}” usa uma estação que não existe mais",
+  "validation.guide.recipe.input": "Falta um material obrigatório em uma receita de “{id}”",
+  "validation.guide.recipe.output": "Uma receita em “{id}” não tem resultado",
+  "validation.guide.recipe.ways": "Uma receita em “{id}” tem {count} modos, o máximo é {max}",
+  "validation.guide.recipe.items": "Um espaço de uma receita em “{id}” tem {count} itens, o máximo é {max}"
 }

@@ -3,7 +3,8 @@ import type { SiteLocale } from "../i18n/registry";
 import { cloneLang, type LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import { cutAt, GUIDE_BOOK, pageFit } from "./layout";
-import { GUIDE_LIMITS, type Guide, type GuidePart } from "./schema";
+import type { Stations } from "../schema/recipe";
+import { GUIDE_LIMITS, iconRows, isBlock, type Guide, type GuideContents, type GuidePart } from "./schema";
 
 /** Changes of a guide. They return the new book, and its texts when these change too. */
 export type GuideDraft = { guide: Guide; lang: LangPack };
@@ -56,7 +57,9 @@ function copyText(lang: LangPack, from: string, to: string) {
   for (const strings of Object.values(lang)) if (strings[from]) strings[to] = strings[from];
   return to;
 }
-const copyParts = (lang: LangPack, parts: GuidePart[]) => parts.map(part => part.kind === "text" ? { ...part, textKey: copyText(lang, part.textKey, "guide.text." + fresh()) } : { ...part });
+/** Every text gets a key of its own, also those inside a recipe. */
+const copyParts = (lang: LangPack, parts: GuidePart[]) => JSON.parse(JSON.stringify(parts), (key, value) =>
+  key === "textKey" ? copyText(lang, value, "guide.text." + fresh()) : value) as GuidePart[];
 function copyEntry(lang: LangPack, entry: Entry, categoryId = entry.categoryId): Entry {
   const id = fresh();
   return { ...entry, id, categoryId, titleKey: copyText(lang, entry.titleKey, `guide.entry.${id}.title`), pages: entry.pages.map(page => ({ parts: copyParts(lang, page.parts) })) };
@@ -118,10 +121,31 @@ export function copyPage({ guide, lang }: GuideDraft, id: string, index: number)
 export const changeParts = (guide: Guide, id: string, page: number, change: (parts: GuidePart[]) => GuidePart[]) =>
   withPages(guide, id, pages => pages.map((item, index) => index === page ? { parts: change(item.parts) } : item));
 /** At the end of a page. A page that does not exist yet is made, and so is an empty left one before it. */
-export function addPart(guide: Guide, id: string, page: number, kind: GuidePart["kind"]) {
+export const addParts = (guide: Guide, id: string, page: number, ...parts: GuidePart[]) => withPages(guide, id, pages =>
+  Array.from({ length: Math.max(pages.length, page + 1) }, (_, index) => index === page ? { parts: [...pages[index]?.parts ?? [], ...parts] } : pages[index] ?? { parts: [] }));
+export function addPart(guide: Guide, id: string, page: number, kind: "text" | "line") {
   const part: GuidePart = kind === "text" ? textPart() : { kind };
-  return { part, guide: withPages(guide, id, pages => Array.from({ length: Math.max(pages.length, page + 1) }, (_, index) =>
-    index === page ? { parts: [...pages[index]?.parts ?? [], part] } : pages[index] ?? { parts: [] })) };
+  return { part, guide: addParts(guide, id, page, part) };
+}
+/** How many more recipes and pictures a page can hold. */
+export const freeBlocks = (parts: readonly GuidePart[]) => Math.min(GUIDE_LIMITS.blocks - parts.filter(isBlock).length, GUIDE_LIMITS.parts - parts.length);
+
+/** Ends the last row of icons where it is now, so the next name starts a new one. */
+export const closeRow = (contents: GuideContents, count: number): GuideContents =>
+  contents.style === "icons" && count ? { style: "icons", rows: withRow(contents.rows, iconRows(count, contents.rows)) } : contents;
+/** Room for one more icon in the last row, when the row was as long as the author wanted. */
+export function growRow(contents: GuideContents, count: number): GuideContents {
+  if (contents.style !== "icons" || !contents.rows || !count) return contents;
+  const shown = iconRows(count, contents.rows), last = shown.length - 1;
+  return contents.rows[last] === shown[last] && shown[last] < GUIDE_LIMITS.rowIcons ? { style: "icons", rows: withRow(contents.rows, [...shown.slice(0, -1), shown[last] + 1]) } : contents;
+}
+const withRow = (rows: readonly number[] = [], shown: readonly number[]) => [...shown, ...rows.slice(shown.length)];
+/** The words below a picture. */
+export function setCaption({ guide, lang }: GuideDraft, id: string, page: number, index: number, locale: string, text: string): GuideDraft {
+  const part = guide.entries.find(entry => entry.id === id)!.pages[page].parts[index];
+  if (part.kind !== "image") return { guide, lang };
+  const textKey = part.textKey ?? "guide.text." + fresh();
+  return { lang: write(lang, locale, textKey, text), guide: changeParts(guide, id, page, parts => parts.map(item => item === part ? { ...part, textKey } : item)) };
 }
 const write = (lang: LangPack, locale: string, key: string, text: string) => ({ ...lang, [locale]: { ...lang[locale], [key]: text } });
 /** A new text appears together with its first words, so an author who writes nothing changes nothing. */
@@ -161,10 +185,10 @@ function halves(text: string, at: number): [string, string] {
  * Takes what does not fit in this language to the top of the next page. A text that is too long on its own is cut in two:
  * where the page ends in this language, and at about the same share of it in the others.
  */
-export function moveOverflow({ guide, lang }: GuideDraft, id: string, page: number, locale: string): GuideDraft {
+export function moveOverflow({ guide, lang }: GuideDraft, id: string, page: number, locale: string, stations?: Stations): GuideDraft {
   const entry = guide.entries.find(item => item.id === id)!, { parts } = entry.pages[page];
-  const { from } = pageFit(entry, page, lang, locale);
-  if (from === undefined) return { guide, lang };
+  const { from } = pageFit(entry, page, lang, locale, stations);
+  if (from === undefined || !from && page && parts[0].kind !== "text") return { guide, lang };
   let kept = parts.slice(0, from), moved = parts.slice(from);
   const [first] = moved;
   if (!from && first.kind === "text") {
@@ -182,7 +206,7 @@ export function moveOverflow({ guide, lang }: GuideDraft, id: string, page: numb
     moved = [{ ...rest, ...(first.align ? { align: first.align } : {}) }, ...moved.slice(1)];
   }
   const next = entry.pages[page + 1];
-  const joins = next && next.parts.length + moved.length <= GUIDE_LIMITS.parts;
+  const joins = next && next.parts.length + moved.length <= GUIDE_LIMITS.parts && freeBlocks(next.parts) >= moved.filter(isBlock).length;
   if (!joins && entry.pages.length >= GUIDE_LIMITS.pages) return { guide, lang };
   // A new page starts with an empty text, which would only be in the way.
   const empty = (part: GuidePart) => part.kind === "text" && !resolveProjectText(lang, locale, part.textKey).value;

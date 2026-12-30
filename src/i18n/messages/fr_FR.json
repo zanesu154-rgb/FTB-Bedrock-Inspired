@@ -2885,5 +2885,17 @@
   "default.guideEntry": "Nouvel article",
   "ui.guide.tree": "Sommaire",
   "ui.guide.add": "Ajouter du contenu",
-  "ui.guide.heading": "Titre du sommaire"
+  "ui.guide.heading": "Titre du sommaire",
+  "ui.guide.image": "Image",
+  "ui.guide.imageChange": "Changer l’image",
+  "ui.guide.imageHint": "Tracez la partie voulue, puis ajustez-la par ses coins. Pincez ou utilisez la molette pour agrandir.",
+  "ui.guide.caption": "Légende sous l’image",
+  "ui.guide.captionHint": "Affiché sous la recette, peut rester vide. Le nom d’un objet apparaît quand on le pointe ou le maintient, inutile de lister les matériaux.",
+  "ui.guide.newRow": "Ajouter dans une nouvelle rangée",
+  "validation.guide.blocks": "Une page de l’article {id} a plus de 4 recettes et images",
+  "validation.guide.recipe.station": "Une recette de « {id} » utilise un poste qui n’existe plus",
+  "validation.guide.recipe.input": "Il manque un matériau à une recette de « {id} »",
+  "validation.guide.recipe.output": "Une recette de « {id} » n’a pas de résultat",
+  "validation.guide.recipe.ways": "Une recette de « {id} » a {count} façons, {max} au maximum",
+  "validation.guide.recipe.items": "Une case d’une recette de « {id} » contient {count} objets, {max} au maximum"
 }

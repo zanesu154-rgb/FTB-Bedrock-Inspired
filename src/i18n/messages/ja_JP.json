@@ -2885,5 +2885,17 @@
   "default.guideEntry": "新しい項目",
   "ui.guide.tree": "目次",
   "ui.guide.add": "内容を追加",
-  "ui.guide.heading": "目次の見出し"
+  "ui.guide.heading": "目次の見出し",
+  "ui.guide.image": "画像",
+  "ui.guide.imageChange": "画像を変更",
+  "ui.guide.imageHint": "使う部分をドラッグで囲み、四隅で調整します。ピンチやホイールで拡大できます。",
+  "ui.guide.caption": "画像の下の説明",
+  "ui.guide.captionHint": "レシピの下に表示します。空でもかまいません。アイテムを指すか長押しすると名前が出るので、材料の一覧は不要です。",
+  "ui.guide.newRow": "新しい行に追加",
+  "validation.guide.blocks": "項目 {id} に、レシピと画像が 4 個を超えるページがあります",
+  "validation.guide.recipe.station": "「{id}」のレシピが使う作業台はもうありません",
+  "validation.guide.recipe.input": "「{id}」に必要な材料が足りないレシピがあります",
+  "validation.guide.recipe.output": "「{id}」に完成品のないレシピがあります",
+  "validation.guide.recipe.ways": "「{id}」のレシピに作り方が {count} 通りあります（最大 {max}）",
+  "validation.guide.recipe.items": "「{id}」のレシピの 1 マスに {count} 種類のアイテムがあります（最大 {max}）"
 }

@@ -732,7 +732,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void transfer(state.duplicate()).catch(error => window.alert(errorMessage(error))); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
           <div className="menu-group"><Backup epoch={epoch} />{!demoFrame && !guide && <GameEditsMenu />}{ACCOUNTS && (demoFrame ? <button type="button" data-tour="account-entry">{dictionaryText("account.menu")}</button> : <AccountMenu open={setAccountView} />)}</div>
-          <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} />{!guide && <StationManagerButton className="tree-btn" />}</div>
+          <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /><StationManagerButton className="tree-btn" /></div>
           <div className="menu-group">
             {!guide && <BookItemPanel />}
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("ui.exportAddOn")}</button>

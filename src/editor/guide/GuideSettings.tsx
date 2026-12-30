@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { addPage, changeParts, copyPage, moveOverflow, movePage, patchCategory, patchEntry, removePage, sendEntry, setHeading } from "../../guide/edit";
+import { addPage, changeParts, copyPage, moveOverflow, movePage, patchCategory, patchEntry, removePage, sendEntry, setCaption, setHeading } from "../../guide/edit";
 import { onlyCategory, pageFit } from "../../guide/layout";
-import { GUIDE_LIMITS, iconRows, type Guide, type GuideContents, type GuidePart } from "../../guide/schema";
+import { GUIDE_LIMITS, iconRows, isBlock, type Guide, type GuideBlock, type GuideContents, type GuidePart } from "../../guide/schema";
 import { uiText as dictionaryText } from "../../i18n/messages";
 import { catalogLocale } from "../../i18n/registry";
 import { resolveProjectText } from "../../schema/projectText";
@@ -14,6 +14,8 @@ import { useReleaseArt } from "../releaseArt";
 import { describeResource } from "../resourceCatalog";
 import { ResourcePicker } from "../ResourcePicker";
 import { useResourceNames } from "../useResourceNames";
+import { useCellName } from "../RecipePicture";
+import { partName } from "./GuideBlocks";
 import { GuideIcon } from "./GuideSpread";
 import { useGuideView, validPlace } from "./place";
 
@@ -53,11 +55,30 @@ function ContentsStyle({ contents, count, onChange }: { contents: GuideContents;
   </fieldset>;
 }
 
+const plain = (text: string) => stripFormatting(text).replace(/\s+/g, " ").trim();
+function BlockName({ part }: { part: GuideBlock }) {
+  const { lang, locale } = useEditor(), cellName = useCellName();
+  const about = part.kind === "image" ? part.textKey && plain(resolveProjectText(lang, locale, part.textKey).value) : part.recipe.output && cellName(part.recipe.output);
+  return <>{partName(part)}{about && " · " + about}</>;
+}
+
+/** How large a picture stands on the page. The shape is that of the file. */
+function PictureWidth({ part, onChange }: { part: Extract<GuidePart, { kind: "image" }>; onChange: (size: { width: number; height: number }) => void }) {
+  const [moved, setWidth] = useState<number>(), width = moved ?? part.width, size = useEditor(state => state.backgroundSizes[part.assetId]) ?? [part.width, part.height];
+  const shape = size[1] / size[0], done = () => {
+    if (width !== part.width) onChange({ width, height: Math.min(GUIDE_LIMITS.imageHeight, Math.max(1, Math.round(width * shape))) });
+    setWidth(undefined);
+  };
+  return <label className="field">{uiText("ui.width")} {width}
+    <input type="range" min={8} max={Math.max(8, Math.min(GUIDE_LIMITS.imageWidth, Math.floor(GUIDE_LIMITS.imageHeight / shape)))} value={width}
+      onChange={event => setWidth(Number(event.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} /></label>;
+}
+
 function PageCard({ guide, id, page }: { guide: Guide; id: string; page: number }) {
-  const { lang, locale, editGuide } = useEditor();
-  const { part: chosen, choose, open } = useGuideView();
+  const { lang, locale, editGuide, config: { stations } } = useEditor();
+  const { part: chosen, choose, open, openBlock } = useGuideView();
   const entry = guide.entries.find(item => item.id === id)!, { parts } = entry.pages[page], count = entry.pages.length;
-  const fit = pageFit(entry, page, lang, locale), full = count >= GUIDE_LIMITS.pages;
+  const fit = pageFit(entry, page, lang, locale, stations), full = count >= GUIDE_LIMITS.pages;
   const show = (target: number) => open({ kind: "entry", id, spread: Math.floor(target / 2) });
   const change = (next: (parts: GuidePart[]) => GuidePart[]) => editGuide(changeParts(guide, id, page, next));
   const swap = (from: number, to: number) => { change(list => list.map((item, i) => i === from ? list[to] : i === to ? list[from] : item)); choose({ page, index: to }); };
@@ -71,20 +92,28 @@ function PageCard({ guide, id, page }: { guide: Guide; id: string; page: number 
       <button type="button" className="ghost" disabled={count === 1 && !parts.length} onClick={() => { editGuide(removePage(guide, id, page)); choose(); }}>{uiText("ui.delete")}</button>
     </header>
     {parts.map((item, index) => <div key={index} className="guide-part" data-chosen={current === item || undefined} data-over={fit.from !== undefined && index >= fit.from || undefined}>
-      <button type="button" aria-pressed={current === item} onClick={() => choose({ page, index })}>{item.kind === "line" ? "— " + uiText("ui.guide.line")
-        : stripFormatting(resolveProjectText(lang, locale, item.textKey).value).replace(/\s+/g, " ").trim() || uiText("ui.guide.textHint")}</button>
+      <button type="button" aria-pressed={current === item} onClick={() => choose({ page, index })}>{item.kind === "line" ? "— " + partName(item)
+        : isBlock(item) ? <BlockName part={item} /> : plain(resolveProjectText(lang, locale, item.textKey).value) || uiText("ui.guide.textHint")}</button>
       <button type="button" className="ghost" disabled={!index} aria-label={uiText("ui.moveUp")} title={uiText("ui.moveUp")} onClick={() => swap(index, index - 1)}>↑</button>
       <button type="button" className="ghost" disabled={index === parts.length - 1} aria-label={uiText("ui.moveDown")} title={uiText("ui.moveDown")} onClick={() => swap(index, index + 1)}>↓</button>
       <button type="button" className="ghost" aria-label={uiText("ui.delete")} title={uiText("ui.delete")} onClick={() => { change(list => list.filter((_, i) => i !== index)); choose(); }}>✕</button>
     </div>)}
     {fit.over > 0 && <p className="guide-over" role="status">{dictionaryText("ui.guide.over", { n: fit.over })} <button type="button" className="ghost" onClick={() => {
-      const next = moveOverflow({ guide, lang }, id, page, locale);
+      const next = moveOverflow({ guide, lang }, id, page, locale, stations);
       if (next.guide !== guide) { editGuide(next.guide, next.lang); show(page + 1); }
     }}>{uiText("ui.guide.moveOver")}</button></p>}
     {current?.kind === "text" && <div className="guide-chosen">
       <TextField label={uiText("ui.guide.text")} textKey={current.textKey} multiline />
       <div className="segments">{([undefined, "center"] as const).map(align => <button key={align ?? "left"} type="button" aria-pressed={current.align === align}
         onClick={() => change(list => list.map(item => item === current ? { kind: "text", textKey: current.textKey, ...(align ? { align } : {}) } : item))}>{uiText(align ? "ui.guide.centred" : "ui.guide.left")}</button>)}</div>
+    </div>}
+    {current && isBlock(current) && <div className="guide-chosen">
+      <button type="button" className="ghost" onClick={() => openBlock({ kind: current.kind, page, index: chosen!.index })}>{uiText(current.kind === "image" ? "ui.guide.imageChange" : "ui.edit")}</button>
+      {current.kind === "image" && <>
+        <PictureWidth key={current.assetId} part={current} onChange={size => change(list => list.map(item => item === current ? { ...current, ...size } : item))} />
+        <Field key={`${locale}-${current.assetId}`} label={uiText("ui.guide.caption")} multiline {...projectField(lang, locale, current.textKey ?? "")}
+          onCommit={text => { const next = setCaption({ guide, lang }, id, page, chosen!.index, locale, text); editGuide(next.guide, next.lang); }} />
+      </>}
     </div>}
   </section>;
 }

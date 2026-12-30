@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { contentsPages, contentsSpreads, onlyCategory } from "../../guide/layout";
-import { GUIDE_LIMITS, type Guide } from "../../guide/schema";
+import { GUIDE_LIMITS, type Guide, type GuideBlock } from "../../guide/schema";
 import type { Issue } from "../../schema/validate";
 
 export type GuidePlace = { kind: "home" | "category" | "entry"; id?: string; spread: number };
@@ -10,13 +10,17 @@ type Spot = { page: number; index: number };
 
 /** Where the author is in the guide. It is not saved. */
 export const useGuideView = create<{ place: GuidePlace; part?: Spot; editing?: string;
+  /** The recipe or picture whose window is open. Without an index a new one is made. */
+  block?: { kind: GuideBlock["kind"]; page: number; index?: number };
+  openBlock: (block?: { kind: GuideBlock["kind"]; page: number; index?: number }) => void;
   open: (place: Omit<GuidePlace, "spread"> & { spread?: number }, part?: Spot) => void;
   choose: (part?: Spot) => void; edit: (key?: string) => void;
 }>(set => ({
   place: { kind: "home", spread: 0 },
-  open: ({ kind, id, spread = 0 }, part) => set({ place: { kind, id, spread }, part, editing: undefined }),
+  open: ({ kind, id, spread = 0 }, part) => set({ place: { kind, id, spread }, part, editing: undefined, block: undefined }),
   choose: part => set({ part }),
   edit: editing => set({ editing }),
+  openBlock: block => set({ block }),
 }));
 
 /** The names that a contents page lists, and how the author wants them shown. */
@@ -30,12 +34,10 @@ export function listed(guide: Guide, place: GuidePlace) {
 export const spreadsOf = (guide: Guide, place: GuidePlace) => place.kind === "entry"
   ? Math.ceil(guide.entries.find(entry => entry.id === place.id)!.pages.length / 2) : contentsSpreads(listed(guide, place).pages.length);
 
-/** Behind the last written pages of an entry are two empty ones. They exist as soon as something stands on them. */
+/** An entry can always be turned on to two more pages, up to the limit. They exist as soon as something stands on them. */
 export function lastSpread(guide: Guide, place: GuidePlace) {
-  const last = spreadsOf(guide, place) - 1;
-  if (place.kind !== "entry") return last;
-  const { length } = guide.entries.find(entry => entry.id === place.id)!.pages;
-  return length % 2 || length >= GUIDE_LIMITS.pages ? last : last + 1;
+  const count = spreadsOf(guide, place);
+  return place.kind === "entry" ? Math.min(count, Math.ceil(GUIDE_LIMITS.pages / 2) - 1) : count - 1;
 }
 
 /** A place that undo or another project took away leads to the first page. */

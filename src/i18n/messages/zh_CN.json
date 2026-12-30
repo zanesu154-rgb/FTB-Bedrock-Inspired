@@ -2885,5 +2885,17 @@
   "default.guideEntry": "新条目",
   "ui.guide.tree": "目录",
   "ui.guide.add": "添加内容",
-  "ui.guide.heading": "目录标题"
+  "ui.guide.heading": "目录标题",
+  "ui.guide.image": "图片",
+  "ui.guide.imageChange": "更换图片",
+  "ui.guide.imageHint": "拖出要用的部分，拖四角可以调整。双指或滚轮放大后能看清边缘。",
+  "ui.guide.caption": "图下的说明",
+  "ui.guide.captionHint": "显示在配方图下面，可以留空。玩家指着或点住物品时会看到名称，不用另外列材料。",
+  "ui.guide.newRow": "在新的一行添加",
+  "validation.guide.blocks": "条目 {id} 有一页放了超过 4 个配方和图片",
+  "validation.guide.recipe.station": "「{id}」里有配方使用的工作台已不存在",
+  "validation.guide.recipe.input": "「{id}」里有配方缺少必需的材料",
+  "validation.guide.recipe.output": "「{id}」里有配方没有产物",
+  "validation.guide.recipe.ways": "「{id}」里有配方写了 {count} 种合成方式，最多 {max} 种",
+  "validation.guide.recipe.items": "「{id}」里有配方的一格放了 {count} 种物品，最多 {max} 种"
 }

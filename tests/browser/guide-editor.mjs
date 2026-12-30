@@ -14,7 +14,7 @@ try {
   page.setDefaultTimeout(20000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.route("**/editor-art/index.json", route => route.fulfill({ json: { blocks: [], items: [] } }));
+  if (!process.env.REAL_ART) await page.route("**/editor-art/index.json", route => route.fulfill({ json: { blocks: [], items: [] } }));
   await skipStartupDialogs(page);
   const origin = `http://127.0.0.1:${server.httpServer.address().port}${base}`;
   await page.goto(origin);
@@ -103,11 +103,66 @@ try {
   assert.equal(await book.locator("button.guide-centred").evaluate(text => getComputedStyle(text).textAlign), "center");
   await shot("entry");
 
+  // Recipes and pictures, on two new pages.
+  await book.locator(".guide-next").click();
+  const fresh = await book.locator("[data-guide-new]").first().getAttribute("data-guide-new"), spot = book.locator(`[data-guide-page="${fresh}"]`);
+  const menu = async (target, name) => { await target.click(); await page.getByRole("menuitem", { name, exact: true }).click(); };
+  await menu(spot.locator(".guide-plus"), "配方");
+  const recipes = page.locator("[data-recipe-dialog]"), list = page.getByRole("dialog", { name: "从原版或附属包选择" });
+  const choose = async (word, id) => {
+    await recipes.locator("[data-recipe-list]").click();
+    await list.locator("[data-recipe-search]").fill(word);
+    await list.locator(`[data-recipe-source="${id}"]`).click();
+    await list.waitFor({ state: "detached" });
+  };
+  await choose("铁镐", "minecraft:iron_pickaxe");
+  await recipes.locator("[data-recipe-add]").click();
+  await choose("迅捷药水", "minecraft:potion@swiftness");
+  await page.getByRole("dialog").last().getByRole("button", { name: "确认", exact: true }).click();
+  assert.deepEqual(await spot.locator(".guide-block").evaluateAll(blocks => blocks.map(block => [block.offsetWidth, block.offsetHeight])), [[142, 71], [142, 77]]);
+  assert.match(await spot.innerText(), /酿造台/);
+  const other = book.locator(`[data-guide-page="${Number(fresh) + 1}"]`);
+  await menu(other.locator(".guide-plus"), "图片");
+  const pixels = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 300, height: 200 }), context = canvas.getContext("2d");
+    context.fillStyle = "#3b7a57"; context.fillRect(0, 0, 300, 200); context.fillStyle = "#e0b040"; context.fillRect(40, 60, 120, 80);
+    return canvas.toDataURL().split(",")[1];
+  });
+  const crop = page.locator("dialog[open]", { has: page.locator("[data-station-crop]") });
+  await crop.locator("input[type=file]").setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: Buffer.from(pixels, "base64") });
+  await crop.getByRole("button", { name: "使用这部分" }).click();
+  const image = other.locator('[data-guide-block="image"] img');
+  await image.waitFor();
+  assert.deepEqual(await image.evaluate(img => [img.offsetWidth, img.offsetHeight, img.naturalWidth]), [126, 84, 300]);
+  const caption = settings.locator(".guide-chosen textarea");
+  await caption.fill("发电机的位置");
+  await caption.blur();
+  assert.equal(await other.locator(".guide-block-caption").innerText(), "发电机的位置");
+  await settings.locator('.guide-chosen input[type="range"]').focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowLeft");
+  assert.deepEqual(await image.evaluate(img => [img.offsetWidth, img.offsetHeight]), [120, 80]);
+  await shot("blocks");
+  await menu(spot.locator("[data-guide-block]").first(), "下移");
+  assert.match(await spot.locator("[data-guide-block]").first().innerText(), /酿造台/);
+  await page.keyboard.press("Control+z");
+  // The arrow stays on the cover until the book is as long as it can be.
+  assert.equal(await book.locator(".guide-next").count(), 1);
+  const edge = await book.evaluate(cover => { const arrow = cover.querySelector(".guide-next img").getBoundingClientRect(), whole = cover.getBoundingClientRect(); return (arrow.bottom - whole.top) / whole.width * 320; });
+  assert.ok(edge > 206 && edge < 210, edge);
+
   // Contents with rows of the author's choice.
   await tree.locator(".tree-entry").first().click();
   await settings.locator(".guide-rows select").first().selectOption("1");
   // The plus takes the cell behind the last icon.
   assert.deepEqual(await book.locator(".guide-names > div").evaluateAll(rows => rows.map(row => row.children.length)), [1, 2]);
+  // The other plus starts a new row.
+  await book.locator(".guide-names > .guide-plus").click();
+  await page.keyboard.press("Escape");
+  await book.locator('[data-guide-text]').first().waitFor();
+  await tree.locator(".tree-entry").first().click();
+  assert.deepEqual(await book.locator(".guide-names > div").evaluateAll(rows => rows.map(row => row.children.length)), [1, 1, 2]);
+  await shot("rows");
+  await page.keyboard.press("Control+z");
   // A word without spaces breaks as it does in the field, and the heading can be renamed.
   await write(book.locator(".guide-intro > button"), "h".repeat(260));
   assert.ok(await book.locator(".guide-intro > button > span").count() > 10);
@@ -156,6 +211,7 @@ try {
   assert.ok(Object.keys(files).every(path => /^Guide_[BR]P\//.test(path)));
   assert.match(Buffer.from(files["Guide_RP/texts/zh_CN.lang"]).toString(), /=工业入门/);
   assert.ok(files["Guide_BP/btb_project.json"]);
+  assert.deepEqual(Object.keys(files).filter(path => /tzgq_guide\/.+\/.+/.test(path)).map(path => path.split("/").at(-1).replace(/img_\w+/, "img")).sort(), ["brewing_narrow.png", "crafting.png", "img.png"]);
   await dialog.getByText(/已导出/).waitFor();
   await dialog.getByRole("button", { name: "取消", exact: true }).click();
   await page.keyboard.press("Control+o");

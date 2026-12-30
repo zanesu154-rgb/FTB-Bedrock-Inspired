@@ -51,7 +51,7 @@ describe("guide packs", () => {
     expect(ru).toMatchObject({ "tzgq.ga1b2c3d4.g.title": "title", "tzgq.guide.contents": "Содержание" });
     const data = JSON.parse(text(files, "Guide_BP/scripts/generated/guide.js").replace(/^export const guide = |;\s*$/g, ""));
     expect(data.categories[1]).toEqual({ id: "power", title: "tzgq.ga1b2c3d4.g.power", icon: "minecraft:redstone", contents: { style: "icons" } });
-    expect(data.entries[1].pages).toEqual([[{ kind: "l", text: "tzgq.ga1b2c3d4.g.a" }]]);
+    expect(data.entries[1].pages).toEqual([{ tags: "|0l0|", texts: [[GUIDE_SLOTS.left, "tzgq.ga1b2c3d4.g.a"]], items: [] }]);
   });
 
   it("keeps the window the same size however long the book is", async () => {

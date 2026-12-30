@@ -2,10 +2,13 @@
 import { ItemStack, system, world } from "@minecraft/server";
 import { bookItem, bookId, buttonItem, starterBook, viewEntity, viewTitle } from "./generated/window.js";
 import { home, placeOf, render } from "./place.js";
+import { itemStack } from "./items.js";
 import { loadRead, saveRead } from "./read.js";
 
 const RECEIVED = `tzgq:g:${bookId}:given`;
 const FALLBACK_ICON = "minecraft:book";
+/** Ticks until the next item of a recipe that has several. */
+const TURN = 20;
 const views = new Map();
 /** Kept until the player leaves: the book opens where it was closed. */
 const places = new Map();
@@ -44,6 +47,7 @@ function show(view) {
   const next = render(view.place, view.read);
   for (let slot = 0; slot < container.size; slot++) {
     const text = next.text[slot], icon = next.icons[slot], now = container.getItem(slot);
+    if (next.items[slot]) continue;
     if (text === undefined && icon === undefined) {
       if (now) container.setItem(slot);
       continue;
@@ -61,6 +65,16 @@ function show(view) {
   }
   view.icons = next.icons;
   view.shown = next;
+  view.age = 0;
+  showItems(view, true);
+}
+
+/** The items of recipes. All slots of a page change at the same moment. */
+function showItems({ container, shown, age }, all) {
+  const turn = Math.floor(age / TURN);
+  for (const [slot, turns] of Object.entries(shown.items)) {
+    if (all || turns.length > 1) container.setItem(Number(slot), itemStack(turns[turn % turns.length]));
+  }
 }
 
 function go(view, place) {
@@ -82,6 +96,7 @@ function poll(view) {
     clearButtons(player);
     return go(view, shown.press[slot]);
   }
+  if (++view.age % TURN === 0) showItems(view, false);
 }
 
 function target(player) {

@@ -21,7 +21,7 @@ import { stripFormatting } from "../mcText";
 export function GuideExportDialog({ guide, issues, backup, explain, onClose }: {
   guide: Guide; issues: Issue[]; backup: ReactNode; explain: (error: unknown) => string; onClose: () => void;
 }) {
-  const state = useEditor(), { lang, locale, grantStarterBook, config } = state;
+  const state = useEditor(), { lang, locale, grantStarterBook, config, backgroundFiles } = state, { stations } = config;
   const name = stripFormatting(resolveProjectText(lang, locale, guide.titleKey).value).trim() || state.name;
   const identity = useMemo(() => ({ ...(state.identity ?? newIdentity(name)), name }), [state.identity, name]);
   const published = state.progressModeLocked ? state.identity ?? undefined : undefined;
@@ -31,11 +31,11 @@ export function GuideExportDialog({ guide, issues, backup, explain, onClose }: {
   const template = useRef<ReturnType<typeof loadGuideTemplate>>(undefined);
   const build = async (version = identity.version) => {
     template.current ??= loadGuideTemplate();
-    try { return await buildGuidePack({ guide, lang, identity: { ...identity, version }, template: await template.current, starterBook: grantStarterBook }); }
+    try { return await buildGuidePack({ guide, lang, identity: { ...identity, version }, template: await template.current, starterBook: grantStarterBook, stations, backgrounds: new Map(Object.entries(backgroundFiles)) }); }
     catch (error) { template.current = undefined; throw error; }
   };
   // The content decides whether the same version may be exported again.
-  const key = useMemo(() => ({}), [guide, lang, identity, grantStarterBook]);
+  const key = useMemo(() => ({}), [guide, lang, identity, grantStarterBook, stations, backgroundFiles]);
   const { calculating, value: hash } = useDebouncedPreview(key, true, async () => exportContentHash((await build()).files));
   const version = manual ?? nextPackVersion(identity.version, !!published, !!published?.contentHash && published.contentHash === hash).join(".");
   const versionError = exportVersion(version, published, hash).error;

@@ -44,7 +44,7 @@ import { BUTTON_WARN, EDGE_BUDGET, NODE_BUDGET } from "./limits";
 import { containerSlots, sidebarEntries } from "../export/layout";
 import { resolveBackground, backgroundReferences, canonicalBytes, backgroundFileError, backgroundTotalError } from "../export/background";
 import { toolWarnings } from "./useOnBlock";
-import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type Quest, type QuestConfig } from "./quest";
+import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type Quest, type QuestConfig, type Recipe } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { contentBox, STATION_INPUT_LIMIT, STATION_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, STATION_TANK_LIMIT, recipeImages, recipeOwners, stationImages } from "./station";
 import { missingCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeCells, recipeTextKeys, recipeWays, withoutRecipes } from "./recipe";
@@ -131,7 +131,14 @@ function translationIssues(config: QuestConfig, { lang, siteLocale = "zh_CN" }: 
 }
 
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
-  if (config.guide) return [...guideIssues(config.guide, ctx.lang, ctx.siteLocale ?? "zh_CN"), ...translationIssues(config, ctx)];
+  if (config.guide) {
+    const { guide } = config, site = ctx.siteLocale ?? "zh_CN";
+    return [...guideIssues(guide, ctx.lang, site, config.stations), ...guide.entries.flatMap(entry => entry.pages.flatMap(({ parts }, page) => {
+      const recipes = parts.flatMap(part => part.kind === "recipe" ? part.recipe : []);
+      const id = resolveProjectText(ctx.lang, site, entry.titleKey).value || entry.id;
+      return recipeIssues(config, ctx, recipes, id, "validation.guide.recipe.", () => ({ guide: { kind: "entry" as const, id: entry.id, page } }));
+    })), ...stationIssues(config, ctx, site), ...backgroundIssues(config, ctx.backgrounds, site, false, false), ...translationIssues(config, ctx)];
+  }
   const issues = validateProject(config, ctx);
   if (ctx.skin.id === "journal") {
     for (const campaign of config.campaigns) for (const chapter of campaign.chapters) for (const page of chapter.pages) {
@@ -529,28 +536,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       }
       if ((quest.recipes?.length ?? 0) > RECIPE_LIMIT) push({ severity: "error", code: "recipe.limit",
         message: message(site, "validation.recipe.limit", { id: quest.id, count: quest.recipes!.length, max: RECIPE_LIMIT }), loc: { ...qloc, field: "recipes" } });
-      for (const [index, recipe] of quest.recipes?.entries() ?? []) {
-        const loc = { ...qloc, field: `recipes.${index}` };
-        const n = index + 1;
-        if (recipe.station === "custom" && !config.stations?.some(station => station.id === recipe.stationId)) {
-          push({ severity: "error", code: "recipe.station", message: message(site, "validation.recipe.station", { id: quest.id, n }), loc });
-          continue;
-        }
-        const missing = missingCells(recipe, config.stations);
-        if (missing.some(slot => slot !== "output")) push({ severity: "error", code: "recipe.input", message: message(site, "validation.recipe.input", { id: quest.id, n }), loc });
-        if (missing.includes("output")) push({ severity: "error", code: "recipe.output", message: message(site, "validation.recipe.output", { id: quest.id, n }), loc });
-        const ways = recipeWays(recipe).length;
-        if (ways > RECIPE_WAY_LIMIT) push({ severity: "error", code: "recipe.ways",
-          message: message(site, "validation.recipe.ways", { id: quest.id, n, count: ways, max: RECIPE_WAY_LIMIT }), loc });
-        for (const cell of recipeCells(recipe)) {
-          if (cell.items.length > RECIPE_CELL_LIMIT) push({ severity: "error", code: "recipe.items",
-            message: message(site, "validation.recipe.items", { id: quest.id, n, count: cell.items.length, max: RECIPE_CELL_LIMIT }), loc });
-          const { itemId } = cell.items[0];
-          // The result is only drawn, so it needs no name.
-          if (cell !== recipe.output && !recipe.moreOutputs?.includes(cell) && !cell.textKey && !detailName(itemId, "item", ctx.itemNames)) push({ severity: "warning", code: "detail.name",
-            message: message(site, "validation.questP0HasNoDisplayNameForP1", { p0: quest.id, p1: itemId }), loc });
-        }
-      }
+      recipeIssues(config, ctx, quest.recipes ?? [], quest.id, "validation.recipe.", index => ({ ...qloc, field: `recipes.${index}` })).forEach(push);
       for (const id of dupes((quest.recipes ?? []).map(recipe => recipe.id))) {
         push({ severity: "error", code: "id.duplicate", message: message(site, "validation.recipe.duplicate", { id }), loc: qloc });
       }
@@ -1236,6 +1222,32 @@ function referencedKeys(config: QuestConfig, lang: LangPack): string[] {
   return [...new Set(keys)];
 }
 
+/** `owner` names the quest or the entry of a guide in the messages. */
+function recipeIssues(config: QuestConfig, ctx: ValidateContext, recipes: readonly Recipe[], owner: string, prefix: string, locOf: (index: number) => Issue["loc"]): Issue[] {
+  const site = ctx.siteLocale ?? "zh_CN", issues: Issue[] = [];
+  for (const [index, recipe] of recipes.entries()) {
+    const loc = locOf(index), n = index + 1;
+    const wrong = (code: string, args: Record<string, unknown> = {}) => issues.push({ severity: "error", code: "recipe." + code, message: message(site, prefix + code, { id: owner, n, ...args }), loc });
+    if (recipe.station === "custom" && !config.stations?.some(station => station.id === recipe.stationId)) {
+      wrong("station");
+      continue;
+    }
+    const missing = missingCells(recipe, config.stations);
+    if (missing.some(slot => slot !== "output")) wrong("input");
+    if (missing.includes("output")) wrong("output");
+    const ways = recipeWays(recipe).length;
+    if (ways > RECIPE_WAY_LIMIT) wrong("ways", { count: ways, max: RECIPE_WAY_LIMIT });
+    for (const cell of recipeCells(recipe)) {
+      if (cell.items.length > RECIPE_CELL_LIMIT) wrong("items", { count: cell.items.length, max: RECIPE_CELL_LIMIT });
+      const { itemId } = cell.items[0];
+      // The result is only drawn, so it needs no name. In a guide the game names all items by itself.
+      if (!config.guide && cell !== recipe.output && !recipe.moreOutputs?.includes(cell) && !cell.textKey && !detailName(itemId, "item", ctx.itemNames)) issues.push({ severity: "warning", code: "detail.name",
+        message: message(site, "validation.questP0HasNoDisplayNameForP1", { p0: owner, p1: itemId }), loc });
+    }
+  }
+  return issues;
+}
+
 /** The station window keeps to these limits, so only a file edited by hand breaks them. */
 function stationIssues(config: QuestConfig, ctx: ValidateContext, site: SiteLocale): Issue[] {
   const stations = config.stations ?? [];
@@ -1288,7 +1300,10 @@ function backgroundIssues(config: QuestConfig, files: ReadonlyMap<string, Uint8A
   for (const station of config.stations ?? []) for (const assetId of stationImages(station)) {
     check({ assetId }, { field: "stations" }, message(site, "ui.station.label", { name: station.id }));
   }
-  for (const owner of recipeOwners(config)) for (const assetId of recipeImages(owner)) check({ assetId }, { questId: owner.id, field: "recipes" }, owner.id);
+  for (const owner of recipeOwners(config)) for (const assetId of recipeImages(owner)) check({ assetId }, config.guide ? { guide: { kind: "entry", id: owner.id } } : { questId: owner.id, field: "recipes" }, owner.id);
+  for (const entry of config.guide?.entries ?? []) for (const [page, { parts }] of entry.pages.entries()) for (const part of parts) {
+    if (part.kind === "image") check(part, { guide: { kind: "entry", id: entry.id, page } }, entry.id);
+  }
   let total = 0;
   let crossing = "";
   for (const [file, labels] of counted) {

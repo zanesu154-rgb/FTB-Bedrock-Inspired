@@ -2885,5 +2885,17 @@
   "default.guideEntry": "새 항목",
   "ui.guide.tree": "목차",
   "ui.guide.add": "내용 추가",
-  "ui.guide.heading": "목차 제목"
+  "ui.guide.heading": "목차 제목",
+  "ui.guide.image": "그림",
+  "ui.guide.imageChange": "그림 바꾸기",
+  "ui.guide.imageHint": "쓸 부분을 끌어서 고르고 모서리로 조절하세요. 두 손가락이나 휠로 확대할 수 있습니다.",
+  "ui.guide.caption": "그림 아래 설명",
+  "ui.guide.captionHint": "조합법 아래에 표시되며 비워도 됩니다. 아이템을 가리키거나 누르고 있으면 이름이 보이므로 재료 목록은 필요 없습니다.",
+  "ui.guide.newRow": "새 줄에 추가",
+  "validation.guide.blocks": "항목 {id}에 조합법과 그림이 4개를 넘는 쪽이 있습니다",
+  "validation.guide.recipe.station": "“{id}”의 조합법이 사용하는 작업대가 더 이상 없습니다",
+  "validation.guide.recipe.input": "“{id}”에 필요한 재료가 빠진 조합법이 있습니다",
+  "validation.guide.recipe.output": "“{id}”에 결과물이 없는 조합법이 있습니다",
+  "validation.guide.recipe.ways": "“{id}”의 조합법에 방법이 {count}가지 있습니다(최대 {max})",
+  "validation.guide.recipe.items": "“{id}”의 조합법 한 칸에 아이템이 {count}종 있습니다(최대 {max})"
 }

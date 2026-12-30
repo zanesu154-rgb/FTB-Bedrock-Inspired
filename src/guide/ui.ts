@@ -1,7 +1,11 @@
 import { gate, tooltipContents, unless } from "../export/detailUi";
 import type { UiBinding, UiControl } from "../export/jsonUi";
 import { GUIDE_BAR_STEPS, GUIDE_PAGE_ICONS, GUIDE_SLOTS as slots } from "./slots";
+import { BLOCK_SPACE, BLOCK_WIDTH, type BlockHolder, type BlockLook } from "./blocks";
+import { fluidTexture, FRONT } from "./pictures";
+import { GUIDE_BOOK } from "./layout";
 import { GUIDE_LIMITS } from "./schema";
+import { layoutSlots } from "../schema/recipe";
 
 type Pair = NonNullable<UiControl["size"]>;
 type Group = Record<string, UiControl>;
@@ -90,30 +94,89 @@ const bookTitle = (): Group[] => [
   { wide_title: when("|wide|", panel(at(0, 0, "100%", 20, 1), [{ text: slotLabel(slots.title, { anchor_from: "center", anchor_to: "center", size: ["100%", "default"], layer: 0 }, { text_alignment: "center" }) }])) },
 ];
 
-function part(index: number, slot: number): UiControl {
-  const text = (align: string): UiControl => panel(at(0, 0, "100%", "100%cm"), [{ text: slotLabel(slot, at(0, 0, "100%", "default"), { text_alignment: align }) }]);
-  const kind = (code: string, control: UiControl) => gate(`|${index}${code}|`, slots.kinds, control);
-  return panel(at(0, 0, "100%", "100%cm"), [
-    { left: kind("l", text("left")) }, { centred: kind("c", text("center")) },
-    { line: kind("r", panel(at(0, 0, "100%", 7), [{ rule: rule(at(2, 3, "100% - 4px", 1)) }])) },
+/** A page is wider than its texts, because the picture of a recipe may need more room. */
+const MARGIN = (BLOCK_WIDTH - GUIDE_BOOK.page) / 2;
+const row = (height: number | string, controls: Group[] = []): UiControl => ({ ...at(0, 0, "100%", height), type: "panel", controls });
+const words = (slot: number, align: string, more: UiControl = {}): UiControl =>
+  panel(at(0, 0, "100%", "100%cm"), [{ text: slotLabel(slot, at(MARGIN, 0, GUIDE_BOOK.page, "default"), { text_alignment: align, ...more }) }]);
+const kinds: Record<string, (slot: number) => UiControl> = {
+  l: slot => words(slot, "left"), c: slot => words(slot, "center"),
+  r: () => row(7, [{ rule: rule(at(MARGIN + 2, 3, GUIDE_BOOK.page - 4, 1)) }]),
+};
+
+/** Nothing in a tooltip stops at the edge of the page. */
+const unclipped = (control: UiControl): UiControl => ({ ...control, allow_clipping: false,
+  ...(control.controls ? { controls: control.controls.map(group => Object.fromEntries(Object.entries(group).map(([name, child]) => [name, unclipped(child)]))) } : {}) });
+/** An item as the game draws it, with its number. A finger or the pointer on it shows its name; nothing can be taken out. */
+function item(slot: number, x: number, y: number, size: number): UiControl {
+  const filled: UiBinding[] = [details, { ...hover, binding_condition: "always" }, { binding_type: "view", source_property_name: "(not (#hover_text = ''))", target_property_name: "#visible" }];
+  return panel(at(x, y, size, size, 4), [
+    { "item@common.item_renderer": { ...at(0, 0, size, size, 1), $item_collection_name: collection, collection_index: slot } },
+    { count: { type: "label", text: "#inventory_stack_count", anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [1, 1], layer: 12, color: [1, 1, 1], shadow: true,
+      collection_index: slot, bindings: [{ binding_type: "collection", binding_collection_name: collection, binding_name: "#inventory_stack_count" }] } },
+    { touch: { ...at(0, 0, size, size, 14), type: "button", collection_index: slot, bindings: [details], consume_hover_events: true, button_mappings: [],
+      // The button shows and hides "name" itself. A condition on it would keep it open all the time, so that stands one level below.
+      hover_control: "name", pressed_control: "name", controls: [{ name: panel(at(0, 0, ...full), [
+        { filled: { ...panel(at(0, 0, ...full), [{ glow: glow() }, { tip: unclipped(nameTip(slot)) }]), collection_index: slot, bindings: filled } },
+      ]) }] } },
   ]);
 }
-function readingPage(side: "left" | "right"): UiControl {
-  const first = side === "left" ? 0 : GUIDE_LIMITS.parts;
-  return panel({ ...at(0, 0, ...full), clips_children: true }, [{ parts: {
+function drawing(look: BlockLook, first: number, folder: string): UiControl {
+  const { width, height, scale } = look, whole = at((BLOCK_WIDTH - width) / 2, 0, width, height), exact = (value: number) => Math.round(value * scale * 100) / 100;
+  const image = (name: string, place: UiControl): UiControl => ({ ...place, type: "image", texture: folder + name, keep_ratio: false });
+  if (look.kind === "image") return image(look.assetId, whole);
+  const { layout } = look, small = (x: number, y: number, w: number, h: number, layer: number) => at(exact(x), exact(y), exact(w), exact(h), layer);
+  return panel(whole, [
+    { station: image(layout.art, at(0, 0, ...full)) },
+    ...look.fluids.flatMap((fluid, i): Group[] => {
+      const tank = layout.tanks![i];
+      return fluid ? [{ [`fluid_${i}`]: image(fluidTexture(fluid), small(tank.x, tank.y, tank.width, tank.height, 1)) }] : [];
+    }),
+    ...(look.front ? [{ front: image(layout.art + FRONT, at(0, 0, ...full, 2)) }] : []),
+    ...look.hints.map(({ assetId, at: [x, y] }, i) => ({ [`hint_${i}`]: image(assetId, small(x, y, 16, 16, 3)) })),
+    ...layoutSlots(layout).flatMap(([, places], cell) => places.map(([x, y], i) => ({ [`item_${cell}_${i}`]: item(first + 2 + cell, exact(x), exact(y), exact(16)) }))),
+  ]);
+}
+/** Where a page can have a recipe or a picture. It has one control for every look that the book needs here. */
+const holderUi = ({ side, spot, looks, first }: BlockHolder, folder: string): UiControl => panel(at(0, 0, "100%", "100%cm"), looks.map((look, i) => ({
+  [`look_${i}`]: gate(blockTag(side, spot, i), slots.kinds, panel(at(0, 0, "100%", "100%cm"), [{ rows: { ...at(0, 0, "100%", "100%c"), type: "stack_panel", orientation: "vertical", controls: [
+    { above: row(BLOCK_SPACE.top) },
+    ...(look.kind === "recipe" ? [{ title: words(first, "center") }] : []),
+    { picture: row(look.height, [{ drawing: drawing(look, first, folder) }]) },
+    ...(look.caption ? [{ between: row(BLOCK_SPACE.words) }, { caption: words(first + 1, "center", { color: SOFT }) }] : []),
+    { below: row(BLOCK_SPACE.bottom) },
+  ] } }])),
+})));
+
+/** Texts and lines, in the group before the first block, between two blocks or after the last one. `index` counts from the left page on. */
+export type GuidePiece = { index: number; code: string; group: number };
+export const pieceTag = ({ index, code, group }: GuidePiece) => `|${index}${code}${group}|`;
+export const blockTag = (side: number, spot: number, look: number) => `|v${side}${spot}:${look}|`;
+export type GuidePages = { pieces: GuidePiece[]; holders: BlockHolder[]; /** Textures of recipes and pictures. */ folder: string };
+
+/** Only what stands somewhere in the book is made. */
+function readingPage(side: 0 | 1, { pieces, holders, folder }: GuidePages): UiControl {
+  const own = pieces.filter(({ index }) => Math.floor(index / GUIDE_LIMITS.parts) === side), blocks = holders.filter(holder => holder.side === side);
+  const texts = (group: number): Group[] => {
+    const here = own.filter(piece => piece.group === group), indexes = [...new Set(here.map(piece => piece.index))].sort((a, b) => a - b);
+    return indexes.map(index => ({ [`part_${group}_${index}`]: panel(at(0, 0, "100%", "100%cm"), here.filter(piece => piece.index === index).map(piece => ({
+      [piece.code]: gate(pieceTag(piece), slots.kinds, kinds[piece.code]((side ? slots.right : slots.left) + index % GUIDE_LIMITS.parts)) }))) }));
+  };
+  return panel({ ...at(-MARGIN, 0, BLOCK_WIDTH, "100%"), clips_children: true }, [{ parts: {
     ...at(0, 0, "100%", "100%c"), type: "stack_panel", orientation: "vertical", controls: [
       // The name of the entry stands on its first page only.
-      ...(side === "left" ? [{ heading: panel(at(0, 0, "100%", "100%cm"), [{ first: when("|first|", panel(at(0, 0, "100%", 28), [
+      ...(side ? [] : [{ heading: panel(at(0, 0, "100%", "100%cm"), [{ first: when("|first|", row(28, [{ title: panel(at(MARGIN, 0, GUIDE_BOOK.page, 28), [
         ...bookTitle(),
         { rule: rule(at(2, 20, "100% - 4px", 1)) },
-      ])) }]) }] : []),
-      ...Array.from({ length: GUIDE_LIMITS.parts }, (_, i) => ({ [`part_${i}`]: part(first + i, slots[side] + i) })),
+      ]) }])) }]) }]),
+      ...texts(0),
+      ...blocks.flatMap(holder => [{ [`block_${holder.spot}`]: holderUi(holder, folder) }, ...texts(holder.spot + 1)]),
     ],
   } }]);
 }
 
-/** The whole window of one book. `id` keeps books of the same world apart. */
-export function buildGuideUi(root: string, title: string): Record<string, unknown> {
+/** The whole window of one book. `root` and `title` keep books of the same world apart. */
+export function buildGuideUi(root: string, title: string, pages: GuidePages): Record<string, unknown> {
   const leftPage = at(22, 16, 126, 167, 3), rightPage = at(172, 16, 126, 167, 3);
   const caption = (tag: string, key: string) => ({ [key]: when(tag, panel(at(0, 0, "100%", 10), [{ text: label(at(0, 0, "100%", 10), { text: "tzgq.guide." + key, color: SOFT }) }])) });
   const intro = panel(at(0, 0, ...full), [
@@ -151,10 +214,10 @@ export function buildGuideUi(root: string, title: string): Record<string, unknow
     vanilla("pagecrease_left", at(40, 5, 120, 193, 2)), vanilla("pagecrease_right", at(160, 5, 120, 193, 2)),
     { contents_left: when("|contents|", panel(leftPage, [{ intro: when("|first|", intro) }, { more: when("|more|", names(0)) }])) },
     { contents_right: when("|contents|", panel(rightPage, [{ page: unless("|half|", slots.marker, names(1)) }])) },
-    { entry_left: when("|entry|", panel(leftPage, [{ page: readingPage("left") }])) },
-    { entry_right: when("|entry|", panel(rightPage, [{ page: readingPage("right") }])) },
-    { prev: when("|prev|", panel(at(20, 178, 30, 21, 8), [{ arrow: arrow("prev", slots.prev, at(0, 0, ...full), [18, 11]) }])) },
-    { next: when("|next|", panel(at(270, 178, 30, 21, 8), [{ arrow: arrow("next", slots.next, at(0, 0, ...full), [18, 11]) }])) },
+    { entry_left: when("|entry|", panel(leftPage, [{ page: readingPage(0, pages) }])) },
+    { entry_right: when("|entry|", panel(rightPage, [{ page: readingPage(1, pages) }])) },
+    { prev: when("|prev|", panel(at(13, 192, 30, 21, 8), [{ arrow: arrow("prev", slots.prev, at(0, 0, ...full), [18, 11]) }])) },
+    { next: when("|next|", panel(at(277, 192, 30, 21, 8), [{ arrow: arrow("next", slots.next, at(0, 0, ...full), [18, 11]) }])) },
     { "close@common.close_button": { $close_button_offset: [-14, 7], layer: 12 } },
   ]);
   return {

@@ -7,13 +7,14 @@ export type CroppedImage = { bytes: Uint8Array; width: number; height: number };
 type Rect = { x: number; y: number; width: number; height: number };
 
 /** The size on the page, in units: as asked, unless it does not fit. */
-function fit(crop: Rect, wanted: number) {
-  const width = Math.max(1, Math.min(STATION_SIZE[0], Math.floor(STATION_SIZE[1] * crop.width / crop.height), Math.round(wanted)));
-  return { width, height: Math.max(1, Math.min(STATION_SIZE[1], Math.round(width * crop.height / crop.width))) };
+function fit(crop: Rect, wanted: number, [widest, highest]: readonly [number, number]) {
+  const width = Math.max(1, Math.min(widest, Math.floor(highest * crop.width / crop.height), Math.round(wanted)));
+  return { width, height: Math.max(1, Math.min(highest, Math.round(width * crop.height / crop.width))) };
 }
 
 /** Picks a picture, such as a screenshot, and cuts out the part to show. */
-export function StationImageDialog({ onClose, onDone }: { onClose: () => void; onDone: (image: CroppedImage) => void }) {
+export function StationImageDialog({ onClose, onDone, limit = STATION_SIZE, hint = "ui.station.crop.hint" }: { onClose: () => void; onDone: (image: CroppedImage) => void;
+  /** The largest size on the page. */ limit?: readonly [number, number]; hint?: string }) {
   const file = useRef<HTMLInputElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [picture, setPicture] = useState<{ image: HTMLImageElement; url: string }>();
@@ -145,7 +146,7 @@ export function StationImageDialog({ onClose, onDone }: { onClose: () => void; o
     if (drag.current?.pointer === event.pointerId) drag.current = undefined;
   };
   const asked = wanted.trim() ? Number(wanted) : crop?.width ?? 1;
-  const size = crop && fit(crop, Number.isFinite(asked) && asked > 0 ? asked : 1);
+  const size = crop && fit(crop, Number.isFinite(asked) && asked > 0 ? asked : 1, limit);
   const submit = async () => {
     if (!picture || !crop || !size) return file.current?.click();
     setBusy(true);
@@ -166,7 +167,7 @@ export function StationImageDialog({ onClose, onDone }: { onClose: () => void; o
     <div className="recipe-dialog" data-station-crop>
       <input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={event => { void load(event.target.files?.[0]); event.target.value = ""; }} />
       <button type="button" className="recipe-from-list" onClick={() => file.current?.click()}>{uiText("ui.station.crop.choose")}</button>
-      <small className="field-hint">{uiText("ui.station.crop.hint")}</small>
+      <small className="field-hint">{uiText(hint)}</small>
       {picture && crop && size && <>
         <div className="station-row" role="group" aria-label={uiText("ui.station.crop.zoom")}>
           <button type="button" data-crop-zoom="out" disabled={zoom <= 1} aria-label={uiText("ui.station.crop.zoomOut")} title={uiText("ui.station.crop.zoomOut")} onClick={() => zoomStep(1 / 1.6)}>−</button>
@@ -186,8 +187,8 @@ export function StationImageDialog({ onClose, onDone }: { onClose: () => void; o
             const [near, long] = field === "x" || field === "width" ? ["x", "width"] as const : ["y", "height"] as const;
             setCrop(field === near ? { ...crop, [near]: Math.max(0, Math.min(natural[long] - crop[long], value)) } : { ...crop, [long]: Math.max(1, Math.min(natural[long] - crop[near], value)) });
           }} /></label>)}</div>
-        <label className="field">{uiText("ui.station.crop.width").replace("{max}", String(STATION_SIZE[0]))}
-          <input type="number" inputMode="numeric" min={1} max={STATION_SIZE[0]} data-crop-width value={wanted} placeholder={String(size.width)} onChange={event => setWanted(event.target.value)} />
+        <label className="field">{uiText("ui.station.crop.width").replace("{max}", String(limit[0]))}
+          <input type="number" inputMode="numeric" min={1} max={limit[0]} data-crop-width value={wanted} placeholder={String(size.width)} onChange={event => setWanted(event.target.value)} />
           <small className="field-hint" data-crop-size>{uiText("ui.station.crop.size").replace("{width}", String(size.width)).replace("{height}", String(size.height))}</small></label>
       </>}
       {error && <small role="alert" className="error">{error}</small>}

@@ -155,13 +155,13 @@ export function LayeredPicture({ width, height, scale = 1, layers }: { width: nu
   return <canvas ref={canvas} className="recipe-art" data-recipe-canvas="" width={width * DETAIL} height={height * DETAIL} style={{ width: width * scale, height: height * scale }} />;
 }
 
-/** A recipe to look at, for the journal. */
-export function RecipeCanvas({ recipe }: { recipe: Recipe }) {
+/** A recipe to look at, for the journal and for guides. */
+export function RecipeCanvas({ recipe, layout: own }: { recipe: Recipe; /** Where the station is drawn differently. */ layout?: StationLayout }) {
   const describe = useItemDescription();
   const release = useReleaseArt();
   const animate = useEditor(state => state.animateIconSequences);
   const { config, backgroundUrls } = useEditor();
-  const layout = layoutOf(recipe, config.stations);
+  const layout = own ?? layoutOf(recipe, config.stations);
   const { size } = layout;
   const items = layoutSlots(layout).flatMap(([slot, places]) => {
     const cell = cellAt(recipe, slot);

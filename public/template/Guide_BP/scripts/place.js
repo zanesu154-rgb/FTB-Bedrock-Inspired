@@ -1,6 +1,6 @@
 // Where the reader is in the book, and what the slots of the window hold there. docs/spec/guide-book.md
 import { guide } from "./generated/guide.js";
-import { slots, barSteps, freeRowIcons, pageIcons, pageNames, pageRows, partsPerPage, rowIcons } from "./generated/window.js";
+import { slots, barSteps, freeRowIcons, pageIcons, pageNames, pageRows, rowIcons } from "./generated/window.js";
 
 const byId = new Map(guide.entries.map(entry => [entry.id, entry]));
 const entriesOf = category => guide.entries.filter(entry => entry.category === category.id);
@@ -105,18 +105,19 @@ function entryPage(out, place) {
   const more = (place.spread + 1) * 2 < entry.pages.length;
   out.text[slots.marker] = `|entry|back|${place.spread ? "prev|" : "first|"}${more ? "next|" : ""}${entry.wide ? "wide|" : ""}`;
   out.text[slots.title] = key(entry.title);
-  let kinds = "";
-  pages.forEach((parts, side) => parts.forEach((part, index) => {
-    if (part.text) out.text[(side ? slots.right : slots.left) + index] = key(part.text);
-    kinds += `|${side * partsPerPage + index}${part.kind}|`;
-  }));
-  out.text[slots.kinds] = kinds || "|";
+  let tags = "";
+  for (const page of pages) {
+    tags += page.tags;
+    for (const [slot, text] of page.texts) out.text[slot] = key(text);
+    for (const [slot, turns] of page.items) out.items[slot] = turns;
+  }
+  out.text[slots.kinds] = tags || "|";
   turn(out, place, place.spread + (more ? 1 : 0));
 }
 
-/** `text` and `icons` by slot, and where pressing a slot leads. */
+/** `text` and `icons` by slot, the `items` that take turns in a slot of a recipe, and where pressing a slot leads. */
 export function render(place, read) {
-  const out = { text: {}, icons: {}, press: {} };
+  const out = { text: {}, icons: {}, items: {}, press: {} };
   if (place.kind === "entry") entryPage(out, place);
   else contentsPage(out, place, read);
   if (place.kind !== "home") out.press[slots.back] = backFrom(place);

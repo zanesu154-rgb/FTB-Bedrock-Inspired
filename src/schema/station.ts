@@ -1,3 +1,4 @@
+import { guideParts } from "../guide/schema";
 import type { Bounty, Quest, QuestConfig, Recipe, RecipeCell, RecipeFluid, Station, StationPart, StationSlot, StationTank } from "./quest";
 
 /** Machine pages of the author's own (docs/spec/custom-stations.md). */
@@ -104,23 +105,31 @@ export function moveCells(recipe: Recipe, stationId: string, { inputs, outputs, 
 }
 
 type WithRecipes = Pick<Quest, "recipes">;
-/** Changes the recipes of all quests and bounties. */
+/** Changes the recipes of all quests, bounties and pages of a guide. */
 export function mapRecipes(config: QuestConfig, change: (recipe: Recipe) => Recipe): QuestConfig {
   const edit = <T extends WithRecipes>(owner: T): T => {
     const recipes = owner.recipes?.map(change);
     return !recipes || recipes.every((recipe, i) => recipe === owner.recipes![i]) ? owner : { ...owner, recipes };
   };
+  const { guide } = config;
   return {
-    ...config, campaigns: config.campaigns.map(campaign => ({ ...campaign, quests: campaign.quests.map(edit) })),
+    ...config, ...(guide ? { guide: { ...guide, entries: guide.entries.map(entry => ({ ...entry, pages: entry.pages.map(page => ({
+      parts: page.parts.map(part => part.kind === "recipe" ? { ...part, recipe: change(part.recipe) } : part) })) })) } } : {}), campaigns: config.campaigns.map(campaign => ({ ...campaign, quests: campaign.quests.map(edit) })),
     ...(config.bounties ? { bounties: config.bounties.map(board => ({ ...board,
       pools: board.pools.map(pool => ({ ...pool, bounties: pool.bounties.map(edit) })) })) } : {}),
   };
 }
 
-export const recipeOwners = (config: QuestConfig): (Quest | Bounty)[] => [...config.campaigns.flatMap(campaign => campaign.quests),
-  ...(config.bounties ?? []).flatMap(board => board.pools.flatMap(pool => pool.bounties))];
+type RecipeOwner = WithRecipes & Pick<Quest | Bounty, "id" | "titleKey">;
+export const recipeOwners = (config: QuestConfig): RecipeOwner[] => [...config.campaigns.flatMap(campaign => campaign.quests),
+  ...(config.bounties ?? []).flatMap(board => board.pools.flatMap(pool => pool.bounties)),
+  ...(config.guide?.entries ?? []).map(({ id, titleKey, pages }) => ({ id, titleKey, recipes: pages.flatMap(page => page.parts.flatMap(part => part.kind === "recipe" ? part.recipe : [])) }))];
 
-/** The quests and bounties that show recipes at a station. */
-export function stationUsers(config: QuestConfig, stationId: string): (Quest | Bounty)[] {
+/** Pictures that stand on the pages of a guide. */
+export const guideImages = (config: Pick<QuestConfig, "guide">) =>
+  config.guide ? guideParts(config.guide).flatMap(part => part.kind === "image" ? part.assetId : []) : [];
+
+/** The quests, bounties and guide entries that show recipes at a station. */
+export function stationUsers(config: QuestConfig, stationId: string): RecipeOwner[] {
   return recipeOwners(config).filter(({ recipes }) => recipes?.some(recipe => recipe.station === "custom" && recipe.stationId === stationId));
 }

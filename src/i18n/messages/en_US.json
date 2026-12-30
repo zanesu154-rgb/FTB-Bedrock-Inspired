@@ -2885,5 +2885,17 @@
   "default.guideEntry": "New entry",
   "ui.guide.tree": "Contents",
   "ui.guide.add": "Add content",
-  "ui.guide.heading": "Contents heading"
+  "ui.guide.heading": "Contents heading",
+  "ui.guide.image": "Picture",
+  "ui.guide.imageChange": "Change picture",
+  "ui.guide.imageHint": "Drag over the part you want, and drag its corners to adjust. Pinch or scroll to zoom in on the edges.",
+  "ui.guide.caption": "Words below the picture",
+  "ui.guide.captionHint": "Shown below the recipe, and may stay empty. Players see the name of an item by pointing at it or holding it, so materials need no list.",
+  "ui.guide.newRow": "Add in a new row",
+  "validation.guide.blocks": "A page of entry {id} has more than 4 recipes and pictures",
+  "validation.guide.recipe.station": "A recipe in “{id}” uses a station that no longer exists",
+  "validation.guide.recipe.input": "A recipe in “{id}” lacks a required material",
+  "validation.guide.recipe.output": "A recipe in “{id}” has no result",
+  "validation.guide.recipe.ways": "A recipe in “{id}” has {count} ways to craft it, at most {max} are allowed",
+  "validation.guide.recipe.items": "A slot of a recipe in “{id}” holds {count} items, at most {max} are allowed"
 }

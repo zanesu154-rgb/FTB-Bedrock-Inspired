@@ -2,14 +2,15 @@ import { message } from "../i18n/messages";
 import { isProjectLocale, projectLabels, type SiteLocale } from "../i18n/registry";
 import type { LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
+import type { Stations } from "../schema/recipe";
 import type { Issue } from "../schema/validate";
 import { GUIDE_BOOK, guideLines, guideTextWidth, onlyCategory, pageFit } from "./layout";
-import { guideProblems, type Guide } from "./schema";
+import { guideProblems, partKeys, type Guide } from "./schema";
 
 type Place = NonNullable<NonNullable<Issue["loc"]>["guide"]>;
 
 /** Everything the editor tells about a guide, except missing translations. */
-export function guideIssues(guide: Guide, lang: LangPack, site: SiteLocale): Issue[] {
+export function guideIssues(guide: Guide, lang: LangPack, site: SiteLocale, stations?: Stations): Issue[] {
   const text = (locale: string, key: string) => resolveProjectText(lang, locale, key).value;
   const languages = Object.keys(lang).filter(isProjectLocale).filter(locale => Object.values(lang[locale]).some(value => value.trim()));
   const placeOf = (key?: string): Place => {
@@ -32,8 +33,9 @@ export function guideIssues(guide: Guide, lang: LangPack, site: SiteLocale): Iss
       if (over > 0 && own(locale, [topic.introKey])) warn("intro", { name: text(site, topic.titleKey), language, over }, place);
     }
     for (const entry of guide.entries) entry.pages.forEach(({ parts }, page) => {
-      const { over } = pageFit(entry, page, lang, locale);
-      if (over && own(locale, parts.flatMap(part => part.kind === "text" ? [part.textKey] : []))) warn("page", { name: text(site, entry.titleKey), page: page + 1, language, over }, { kind: "entry", id: entry.id, page });
+      const { over } = pageFit(entry, page, lang, locale, stations), keys = parts.flatMap(partKeys);
+      // Pages without words of the author are as long in every language, apart from the name of the station.
+      if (over && (keys.length ? own(locale, keys) : locale === languages[0])) warn("page", { name: text(site, entry.titleKey), page: page + 1, language, over }, { kind: "entry", id: entry.id, page });
     });
     // Names of a list have one line.
     const lists = [...!only && guide.contents.style === "list" ? guide.categories.map(item => [item, "category"] as const) : [],
