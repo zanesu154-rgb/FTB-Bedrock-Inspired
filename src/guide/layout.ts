@@ -12,7 +12,7 @@ export const GUIDE_BOOK = { width: 320, height: 224, cover: 208, left: 22, right
 /** A larger name than this stands on two lines, in the normal size. */
 export const GUIDE_WIDE_TITLE = GUIDE_BOOK.page / 1.5;
 
-export const guideLines = (text: string, width: number = GUIDE_BOOK.page) => text ? wrapTooltipText(text, width + 4).split("\n") : [];
+export const guideLines = (text: string, width: number = GUIDE_BOOK.page) => text ? wrapTooltipText(text, width + 4, false, true).split("\n") : [];
 
 type Entry = Guide["entries"][number];
 const textOf = (lang: LangPack, locale: string, key: string) => resolveProjectText(lang, locale, key).value;
@@ -56,18 +56,26 @@ export const wideTitle = (lang: LangPack, locales: readonly string[], key: strin
 const ends = /[。！？；.!?;]["'”’」』）)]*\s*$/;
 const closing = /[\s。，、！？；：）」』】》〉’”.,!?;:)\]}'"%-]/;
 const wide = /[\u2e80-\u9fff\uac00-\ud7af\uff00-\uffef]/;
-/** Not inside a word or a colour code, and not before a punctuation mark. */
-const canCut = (text: string, i: number) => text[i - 1] !== "§" && !/^§.$/.test(text.slice(i - 2, i)) &&
+/** Not inside a colour code or an emoji. */
+const inOnePiece = (text: string, i: number) => text[i - 1] !== "§" && !/^§.$/.test(text.slice(i - 2, i)) && !/[\udc00-\udfff]/.test(text[i]);
+/** Not inside a word either, and not before a punctuation mark. */
+const canCut = (text: string, i: number) => inOnePiece(text, i) &&
   (/\s/.test(text[i]) || !closing.test(text[i]) && (/\s/.test(text[i - 1]) || wide.test(text[i - 1]) || wide.test(text[i])));
 /** The longest beginning of a text that takes no more than `lines`. Ends with a sentence when that costs little. */
 export function cutAt(text: string, lines: number) {
-  const spots = Array.from({ length: Math.max(0, text.length - 1) }, (_, i) => i + 1).filter(i => canCut(text, i));
-  let low = 0, high = spots.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (guideLines(text.slice(0, spots[middle]).trimEnd()).length <= lines) low = middle + 1;
-    else high = middle;
-  }
+  const all = Array.from({ length: Math.max(0, text.length - 1) }, (_, i) => i + 1);
+  const fitting = (spots: number[]) => {
+    let low = 0, high = spots.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (guideLines(text.slice(0, spots[middle]).trimEnd()).length <= lines) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  let spots = all.filter(i => canCut(text, i)), low = fitting(spots);
+  // One word that fills more than the page.
+  if (!low) { spots = all.filter(i => inOnePiece(text, i)); low = fitting(spots); }
   if (!low) return 0;
   const last = spots[low - 1];
   const sentence = spots.slice(0, low).filter(i => ends.test(text.slice(0, i)) || text[i - 1] === "\n").at(-1);

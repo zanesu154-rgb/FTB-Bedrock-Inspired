@@ -2883,5 +2883,7 @@
   "default.guide": "我的指南",
   "default.guideCategory": "新分类",
   "default.guideEntry": "新条目",
-  "ui.guide.tree": "目录"
+  "ui.guide.tree": "目录",
+  "ui.guide.add": "添加内容",
+  "ui.guide.heading": "目录标题"
 }

@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { addCategory, addEntry, addPart, changeParts, copyOfCategory, moveEntry, moveOverflow, newGuide, removeCategory, sendEntry } from "../../src/guide/edit";
+import { addCategory, addEntry, addPart, addText, changeParts, copyOfCategory, dropText, moveEntry, moveOverflow, newGuide, removeCategory, sendEntry, setHeading } from "../../src/guide/edit";
 import { guideIssues } from "../../src/guide/issues";
 import { contentsPages, cutAt, GUIDE_BOOK, guideLines, pageFit, wideTitle } from "../../src/guide/layout";
 import { guideKeys, guideSchema, type Guide } from "../../src/guide/schema";
@@ -72,6 +72,32 @@ describe("guide changes", () => {
     expect(lang.en_US[first] + " " + lang.en_US[second]).toBe(en);
     expect(pageFit(next.entries.find(entry => entry.id === "wire")!, 0, lang, "zh_CN").over).toBe(0);
     expect(() => guideSchema.parse(next)).not.toThrow();
+  });
+
+  it("breaks and cuts a word that is longer than a line or a page", () => {
+    expect(guideLines("a " + "h".repeat(50)).map(line => line.length)).toEqual([1, 21, 21, 8]);
+    expect(guideLines("generator generator generator")).toEqual(["generator generator", "generator"]);
+    const word = "h".repeat(500), draft = withPage([{ zh_CN: word }]);
+    const { guide: next, lang } = moveOverflow(draft, "wire", 0, "zh_CN");
+    expect(pagesOf(next)).toHaveLength(2);
+    expect(pagesOf(next).map(page => page.parts[0].kind === "text" ? lang.zh_CN[page.parts[0].textKey] : "").join("")).toBe(word);
+  });
+
+  it("makes a page with its first text and takes it away with the last", () => {
+    const draft = { guide: sampleGuide(), lang: sampleTexts() }, count = pagesOf(draft.guide).length;
+    const { guide: next, lang } = addText(draft, "wire", count + 1, "en_US", "words");
+    expect(pagesOf(next).map(page => page.parts.length).slice(count)).toEqual([0, 1]);
+    const [part] = pagesOf(next).at(-1)!.parts, key = part.kind === "text" ? part.textKey : "";
+    expect(lang.en_US[key]).toBe("words");
+    expect(pagesOf(dropText(next, "wire", key))).toEqual(pagesOf(draft.guide));
+  });
+
+  it("names the contents, and goes back to the word of the game", () => {
+    const named = setHeading({ guide: sampleGuide(), lang: sampleTexts() }, "start", "en_US", "Machines");
+    const key = named.guide.categories[0].headingKey!;
+    expect(guideKeys(named.guide)).toContain(key);
+    expect(copyOfCategory(named, "start").guide.categories[1].headingKey).not.toBe(key);
+    expect(setHeading(named, "start", "en_US", "").guide.categories[0].headingKey).toBeUndefined();
   });
 
   it("copies texts, moves entries between categories and removes a category with its entries", () => {

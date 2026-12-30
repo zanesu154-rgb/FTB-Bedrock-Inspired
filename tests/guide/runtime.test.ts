@@ -190,6 +190,17 @@ describe("the book in the game", () => {
     expect(long.shown()[slots.marker]).toMatch(/^\|entry\|.*\|wide\|$/);
   });
 
+  it("shows the author's own word above the names", async () => {
+    const guide = sampleGuide();
+    guide.headingKey = "g.heading";
+    const named = await run(guide, { en_US: { ...sampleTexts().en_US, "g.heading": "Chapters" } }), reader = named.join("p");
+    named.tick();
+    expect(named.shown()[slots.marker]).toContain("|named|");
+    expect(named.shown()[slots.heading]).toBe(T("heading"));
+    named.press(reader, slots.names + 25);
+    expect(named.shown()[slots.marker]).not.toContain("|named|");
+  });
+
   it("lists the entries on the first page when there is one category", async () => {
     const guide = sampleGuide();
     guide.categories.pop(); guide.entries.pop();

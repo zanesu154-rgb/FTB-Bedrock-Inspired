@@ -18,12 +18,14 @@ const part = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("line") }).strict(),
 ]);
 const page = z.object({ parts: z.array(part).max(GUIDE_LIMITS.parts) }).strict();
-const category = z.object({ id: configId, titleKey: langKey, introKey: langKey, icon: itemId, contents }).strict();
+const category = z.object({ id: configId, titleKey: langKey, introKey: langKey, headingKey: langKey.optional(), icon: itemId, contents }).strict();
 const entry = z.object({ id: configId, categoryId: configId, titleKey: langKey, icon: itemId,
   pages: z.array(page).min(1).max(GUIDE_LIMITS.pages) }).strict();
 
 export const guideSchema = z.object({
-  titleKey: langKey, introKey: langKey, contents,
+  titleKey: langKey, introKey: langKey,
+  /** Above the names of the contents. Without it the game writes its own word there. */
+  headingKey: langKey.optional(), contents,
   categories: z.array(category).max(GUIDE_LIMITS.categories),
   entries: z.array(entry).max(GUIDE_LIMITS.entries),
 }).strict();
@@ -46,7 +48,7 @@ export function iconRows(count: number, rows: readonly number[] = []) {
 }
 
 export function guideKeys(guide: Guide) {
-  return [...new Set([guide.titleKey, guide.introKey, ...guide.categories.flatMap(entry => [entry.titleKey, entry.introKey]),
+  return [...new Set([...[guide, ...guide.categories].flatMap(({ titleKey, introKey, headingKey }) => [titleKey, introKey, ...headingKey ? [headingKey] : []]),
     ...guide.entries.flatMap(entry => [entry.titleKey, ...entry.pages.flatMap(page => page.parts.flatMap(item => item.kind === "text" ? [item.textKey] : []))])])];
 }
 

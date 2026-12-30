@@ -63,10 +63,14 @@ const key = text => "§r%" + text;
 
 function contentsPage(out, place, read) {
   const { category, pages } = listOf(place), { spread } = place;
-  const contents = (category ?? guide).contents;
+  const { contents, heading } = category ?? guide;
   const last = spreadOf(pages.length - 1);
   out.text[slots.marker] = `|contents|${spread ? "more" : "first"}|${contents.style}|${category ? "entries" : "topics"}|${place.kind}|` +
     (place.kind === "home" ? "" : "back|") + (spread ? "prev|" : "") + (spread < last ? "next|" : "") + (pages[spread * 2] ? "" : "half|");
+  if (heading) {
+    out.text[slots.marker] += "named|";
+    out.text[slots.heading] = key(heading);
+  }
   if (!spread) {
     const topic = place.kind === "category" ? category : guide;
     const count = progress(place.kind === "category" ? entriesOf(category) : guide.entries, read);

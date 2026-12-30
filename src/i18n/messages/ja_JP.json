@@ -2883,5 +2883,7 @@
   "default.guide": "マイガイド",
   "default.guideCategory": "新しいカテゴリ",
   "default.guideEntry": "新しい項目",
-  "ui.guide.tree": "目次"
+  "ui.guide.tree": "目次",
+  "ui.guide.add": "内容を追加",
+  "ui.guide.heading": "目次の見出し"
 }

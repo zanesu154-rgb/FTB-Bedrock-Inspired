@@ -23,17 +23,21 @@ function groupParts(text: string, limit: number) {
     index % 2 && textWidth(piece) <= limit ? [piece] : piece.match(parts) ?? []);
 }
 
-function wrapParagraph(text: string, limit: number, keepGroups = false) {
+function wrapParagraph(text: string, limit: number, keepGroups = false, breakWords = false) {
   const lines: string[] = [];
   let line = "", width = 0, gap = "", style = "";
-  for (const part of keepGroups ? groupParts(text, limit) : text.match(parts) ?? []) {
+  const pieces = keepGroups ? groupParts(text, limit) : text.match(parts) ?? [];
+  // A word that is longer than a line starts on a line of its own and goes on in the next.
+  const all = pieces.flatMap(part => breakWords && textWidth(part) > limit
+    ? part.match(/§.|./gu)!.map((piece, i) => ({ piece, start: !i })) : [{ piece: part, start: false }]);
+  for (const { piece: part, start } of all) {
     if (/^[ \t]+$/.test(part)) {
       gap += part;
       continue;
     }
     const advance = textWidth(part);
     const space = textWidth(gap);
-    if (width && advance && width + space + advance > limit) {
+    if (width && (start || advance && width + space + advance > limit)) {
       lines.push(line);
       line = style;
       width = 0;
@@ -51,6 +55,6 @@ function wrapParagraph(text: string, limit: number, keepGroups = false) {
 }
 
 /** Wrap localized tooltip text without changing the source description or splitting quantities. */
-export function wrapTooltipText(text: string, columnWidth: number, keepGroups = false) {
-  return text.split(/\r\n|\n|\r/).map(line => wrapParagraph(line, Math.max(8, columnWidth - 4), keepGroups)).join("\n");
+export function wrapTooltipText(text: string, columnWidth: number, keepGroups = false, breakWords = false) {
+  return text.split(/\r\n|\n|\r/).map(line => wrapParagraph(line, Math.max(8, columnWidth - 4), keepGroups, breakWords)).join("\n");
 }

@@ -2883,5 +2883,7 @@
   "default.guide": "Meu guia",
   "default.guideCategory": "Nova categoria",
   "default.guideEntry": "Novo artigo",
-  "ui.guide.tree": "Sumário"
+  "ui.guide.tree": "Sumário",
+  "ui.guide.add": "Adicionar conteúdo",
+  "ui.guide.heading": "Título do sumário"
 }

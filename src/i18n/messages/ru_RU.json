@@ -2883,5 +2883,7 @@
   "default.guide": "Моё руководство",
   "default.guideCategory": "Новый раздел",
   "default.guideEntry": "Новая статья",
-  "ui.guide.tree": "Содержание"
+  "ui.guide.tree": "Содержание",
+  "ui.guide.add": "Добавить",
+  "ui.guide.heading": "Заголовок содержания"
 }

@@ -2883,5 +2883,7 @@
   "default.guide": "내 가이드",
   "default.guideCategory": "새 분류",
   "default.guideEntry": "새 항목",
-  "ui.guide.tree": "목차"
+  "ui.guide.tree": "목차",
+  "ui.guide.add": "내용 추가",
+  "ui.guide.heading": "목차 제목"
 }
