@@ -63,7 +63,7 @@ function pagesOf(guide: Guide, lang: LangPack, stations: Stations, own: (key: st
           texts.set(`${key}.${kind}`, line(kind));
           data.texts.push([slot, own(`${key}.${kind}`)]);
         }
-        for (const [i, { items }] of cells.entries()) if (items.some(Boolean)) data.items.push([holder.first + 2 + i, items.map(item => {
+        for (const [i, items] of cells.entries()) if (items.some(Boolean)) data.items.push([holder.first + 2 + i, items.map(item => {
           if (!item) return null;
           const { textKey, ...rest } = item;
           if (item.potion) texts.set(`potion.${item.id.split(":")[1]}.${item.potion}`, locale => potionOf({ itemId: item.id, potion: item.potion }, locale));

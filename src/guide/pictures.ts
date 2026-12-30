@@ -20,6 +20,7 @@ export function guidePictures(holders: readonly BlockHolder[], template: Readonl
   };
   for (const look of holders.flatMap(holder => holder.looks)) {
     if (look.kind === "image") { own(look.assetId); continue; }
+    if (look.kind === "structure") continue;
     const { layout, fluids, front, hints } = look, { custom, art } = layout;
     if (!custom) files.set(art, drawn(art));
     else {

@@ -143,7 +143,7 @@ const withRow = (rows: readonly number[] = [], shown: readonly number[]) => [...
 /** The words below a picture. */
 export function setCaption({ guide, lang }: GuideDraft, id: string, page: number, index: number, locale: string, text: string): GuideDraft {
   const part = guide.entries.find(entry => entry.id === id)!.pages[page].parts[index];
-  if (part.kind !== "image") return { guide, lang };
+  if (part.kind !== "image" && part.kind !== "structure") return { guide, lang };
   const textKey = part.textKey ?? "guide.text." + fresh();
   return { lang: write(lang, locale, textKey, text), guide: changeParts(guide, id, page, parts => parts.map(item => item === part ? { ...part, textKey } : item)) };
 }

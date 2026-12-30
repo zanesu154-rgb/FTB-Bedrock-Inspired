@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent } from "react";
-import { addCategory, addEntry, addPart, addText, changeParts, closeRow, dropText, freeBlocks, growRow, moveOverflow, patchCategory, setHeading } from "../../guide/edit";
+import { addCategory, addEntry, addPart, addParts, addText, changeParts, closeRow, dropText, freeBlocks, growRow, moveOverflow, patchCategory, setHeading } from "../../guide/edit";
 import { contentsSpreads, guideLines, guideTextWidth, GUIDE_BOOK as book, GUIDE_WIDE_TITLE, onlyCategory, pageFit } from "../../guide/layout";
 import { GUIDE_LIMITS, iconRows, isBlock, type Guide, type GuideContents, type GuidePart } from "../../guide/schema";
 import gameText from "../../guide/gameText.json";
@@ -16,7 +16,8 @@ import { journalArt } from "../JournalCanvas";
 import { McText } from "../mcText";
 import { editorArtwork, useReleaseArt } from "../releaseArt";
 import { ResourceArt } from "../ResourcePicker";
-import { blockKinds, GuideBlockArt, partName } from "./GuideBlocks";
+import { newStructure } from "../../guide/structure";
+import { blockKinds, GuideBlockArt, partName, showSettings } from "./GuideBlocks";
 import { lastSpread, listed, newText, spreadsOf, useGuideView, type GuidePlace } from "./place";
 
 export function GuideIcon({ id }: { id: string }) {
@@ -165,13 +166,18 @@ function Reading({ place, ...shared }: Shared & { place: GuidePlace }) {
     const addMenu = ({ currentTarget }: MouseEvent<HTMLButtonElement>) => {
       const { left, bottom } = currentTarget.getBoundingClientRect();
       openContextMenu(left, bottom + 2, [{ label: uiText("ui.guide.text"), run: writeNew },
-        ...blockKinds.map(kind => ({ label: partName({ kind } as GuidePart), disabled: freeBlocks(parts) < 1, run: () => openBlock({ kind, page }) })),
+        ...blockKinds.map(kind => ({ label: partName({ kind } as GuidePart), disabled: freeBlocks(parts) < 1, run: () => {
+          if (kind !== "structure") return openBlock({ kind, page });
+          editGuide(addParts(guide, entry.id, page, newStructure()));
+          choose({ page, index: parts.length });
+          showSettings();
+        } })),
         { label: uiText("ui.guide.line"), run: () => editGuide(addPart(guide, entry.id, page, "line").guide) }]);
     };
     const partMenu = (event: MouseEvent, index: number) => {
       const part = parts[index];
       const swap = (to: number) => () => editGuide(changeParts(guide, entry.id, page, list => list.map((item, i) => i === index ? list[to] : i === to ? list[index] : item)));
-      openContextMenu(event.clientX, event.clientY, [...(isBlock(part) ? [{ label: uiText(part.kind === "image" ? "ui.guide.imageChange" : "ui.edit"), run: () => openBlock({ kind: part.kind, page, index }) }] : []), { label: uiText("ui.moveUp"), disabled: !index, run: swap(index - 1) },
+      openContextMenu(event.clientX, event.clientY, [...(isBlock(part) ? [{ label: uiText(part.kind === "image" ? "ui.guide.imageChange" : "ui.edit"), run: () => part.kind === "structure" ? showSettings() : openBlock({ kind: part.kind, page, index }) }] : []), { label: uiText("ui.moveUp"), disabled: !index, run: swap(index - 1) },
         { label: uiText("ui.moveDown"), disabled: index === parts.length - 1, run: swap(index + 1) },
         { label: uiText("ui.delete"), run: () => { editGuide(changeParts(guide, entry.id, page, list => list.filter((_, i) => i !== index))); choose(); } }]);
     };

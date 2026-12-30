@@ -120,3 +120,17 @@
 .guide-chosen { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .guide-chosen label:has(> [type="range"]) { display: grid; gap: 4px; }
 .guide-chosen [type="range"] { width: 100%; }
+.guide-block-empty { display: grid; place-items: center; height: 100%; border: 1px dashed #c4aa7a; color: #a08a63; text-align: center; }
+.guide-structure { display: grid; gap: 10px; }
+.guide-palette, .guide-structure-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.guide-structure-row label { display: flex; align-items: center; gap: 4px; }
+.guide-structure-row > output { min-width: 84px; text-align: center; }
+.guide-palette > button { min-width: 40px; height: 40px; padding: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--input); }
+.guide-palette > button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.guide-structure .resource-art { width: 100%; height: 100%; }
+.guide-palette .resource-art { width: 30px; height: 30px; }
+/* A finger that paints does not scroll the panel. */
+.guide-structure-grid { display: grid; justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+.shell .guide-structure-grid > button { min-width: 0; min-height: 0; aspect-ratio: 1; margin: 0 0 -1px -1px; padding: 2px; border: 1px solid var(--border); border-radius: 0; background: var(--input); touch-action: none; }
+.guide-structure-grid > button[data-below] > * { opacity: .28; }
+.guide-structure-grid img { pointer-events: none; }

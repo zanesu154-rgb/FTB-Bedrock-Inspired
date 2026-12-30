@@ -2,6 +2,7 @@ import { useState } from "react";
 import { addPage, changeParts, copyPage, moveOverflow, movePage, patchCategory, patchEntry, removePage, sendEntry, setCaption, setHeading } from "../../guide/edit";
 import { onlyCategory, pageFit } from "../../guide/layout";
 import { GUIDE_LIMITS, iconRows, isBlock, type Guide, type GuideBlock, type GuideContents, type GuidePart } from "../../guide/schema";
+import { structureIcon, type Structure } from "../../guide/structure";
 import { uiText as dictionaryText } from "../../i18n/messages";
 import { catalogLocale } from "../../i18n/registry";
 import { resolveProjectText } from "../../schema/projectText";
@@ -17,6 +18,7 @@ import { useResourceNames } from "../useResourceNames";
 import { useCellName } from "../RecipePicture";
 import { partName } from "./GuideBlocks";
 import { GuideIcon } from "./GuideSpread";
+import { StructureEditor } from "./StructureEditor";
 import { useGuideView, validPlace } from "./place";
 
 function TextField({ label, textKey, multiline }: { label: string; textKey: string; multiline?: boolean }) {
@@ -58,20 +60,28 @@ function ContentsStyle({ contents, count, onChange }: { contents: GuideContents;
 const plain = (text: string) => stripFormatting(text).replace(/\s+/g, " ").trim();
 function BlockName({ part }: { part: GuideBlock }) {
   const { lang, locale } = useEditor(), cellName = useCellName();
-  const about = part.kind === "image" ? part.textKey && plain(resolveProjectText(lang, locale, part.textKey).value) : part.recipe.output && cellName(part.recipe.output);
+  const about = part.kind !== "recipe" ? part.textKey && plain(resolveProjectText(lang, locale, part.textKey).value) : part.recipe.output && cellName(part.recipe.output);
   return <>{partName(part)}{about && " · " + about}</>;
 }
 
+/** Moving it is one step to undo. */
+function Slider({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+  const [moved, move] = useState<number>(), done = () => {
+    if (moved !== undefined && moved !== value) onChange(moved);
+    move(undefined);
+  };
+  return <label className="field">{label} {moved ?? value}<input type="range" min={min} max={max} value={moved ?? value} onChange={event => move(Number(event.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} /></label>;
+}
 /** How large a picture stands on the page. The shape is that of the file. */
 function PictureWidth({ part, onChange }: { part: Extract<GuidePart, { kind: "image" }>; onChange: (size: { width: number; height: number }) => void }) {
-  const [moved, setWidth] = useState<number>(), width = moved ?? part.width, size = useEditor(state => state.backgroundSizes[part.assetId]) ?? [part.width, part.height];
-  const shape = size[1] / size[0], done = () => {
-    if (width !== part.width) onChange({ width, height: Math.min(GUIDE_LIMITS.imageHeight, Math.max(1, Math.round(width * shape))) });
-    setWidth(undefined);
-  };
-  return <label className="field">{uiText("ui.width")} {width}
-    <input type="range" min={8} max={Math.max(8, Math.min(GUIDE_LIMITS.imageWidth, Math.floor(GUIDE_LIMITS.imageHeight / shape)))} value={width}
-      onChange={event => setWidth(Number(event.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} /></label>;
+  const size = useEditor(state => state.backgroundSizes[part.assetId]) ?? [part.width, part.height], shape = size[1] / size[0];
+  return <Slider label={uiText("ui.width")} value={part.width} min={8} max={Math.max(8, Math.min(GUIDE_LIMITS.imageWidth, Math.floor(GUIDE_LIMITS.imageHeight / shape)))}
+    onChange={width => onChange({ width, height: Math.min(GUIDE_LIMITS.imageHeight, Math.max(1, Math.round(width * shape))) })} />;
+}
+/** Smaller blocks, down from the size that just fits the page. */
+function StructureScale({ part, onChange }: { part: Structure; onChange: (part: Structure) => void }) {
+  const { iconSize, ...whole } = part, [least] = GUIDE_LIMITS.iconSizes, most = structureIcon(whole);
+  return most > least && <Slider label={uiText("ui.guide.structure.scale")} value={Math.min(most, iconSize ?? most)} min={least} max={most} onChange={value => onChange(value < most ? { ...whole, iconSize: value } : whole)} />;
 }
 
 function PageCard({ guide, id, page }: { guide: Guide; id: string; page: number }) {
@@ -108,12 +118,12 @@ function PageCard({ guide, id, page }: { guide: Guide; id: string; page: number 
         onClick={() => change(list => list.map(item => item === current ? { kind: "text", textKey: current.textKey, ...(align ? { align } : {}) } : item))}>{uiText(align ? "ui.guide.centred" : "ui.guide.left")}</button>)}</div>
     </div>}
     {current && isBlock(current) && <div className="guide-chosen">
-      <button type="button" className="ghost" onClick={() => openBlock({ kind: current.kind, page, index: chosen!.index })}>{uiText(current.kind === "image" ? "ui.guide.imageChange" : "ui.edit")}</button>
-      {current.kind === "image" && <>
-        <PictureWidth key={current.assetId} part={current} onChange={size => change(list => list.map(item => item === current ? { ...current, ...size } : item))} />
-        <Field key={`${locale}-${current.assetId}`} label={uiText("ui.guide.caption")} multiline {...projectField(lang, locale, current.textKey ?? "")}
-          onCommit={text => { const next = setCaption({ guide, lang }, id, page, chosen!.index, locale, text); editGuide(next.guide, next.lang); }} />
-      </>}
+      {current.kind !== "structure" && <button type="button" className="ghost" onClick={() => openBlock({ kind: current.kind, page, index: chosen!.index })}>{uiText(current.kind === "image" ? "ui.guide.imageChange" : "ui.edit")}</button>}
+      {current.kind === "image" && <PictureWidth key={current.assetId} part={current} onChange={size => change(list => list.map(item => item === current ? { ...current, ...size } : item))} />}
+      {current.kind === "structure" && <StructureEditor key={`${id}-${page}-${chosen!.index}`} part={current} onChange={next => change(list => list.map(item => item === current ? next : item))} />}
+      {current.kind === "structure" && <StructureScale part={current} onChange={next => change(list => list.map(item => item === current ? next : item))} />}
+      {current.kind !== "recipe" && <Field key={`${locale}-${page}-${chosen!.index}`} label={uiText("ui.guide.caption")} multiline {...projectField(lang, locale, current.textKey ?? "")}
+        onCommit={text => { const next = setCaption({ guide, lang }, id, page, chosen!.index, locale, text); editGuide(next.guide, next.lang); }} />}
     </div>}
   </section>;
 }
