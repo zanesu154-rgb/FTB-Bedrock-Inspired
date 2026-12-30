@@ -39,6 +39,3 @@ for name, box in [("back", (0, 0, 320, 207)), ("spine", (156, 1, 8, 205)), ("pag
     book.alpha_composite(part("book_" + name, *box[2:]), box[:2])
 book.save(OUT + "guide_book.png", optimize=True)
 part("experiencebarempty", 126, 5).save(OUT + "guide_bar.png", optimize=True)
-for side in ("left", "right"):
-    for face in ("default", "hover"):
-        open(f"{OUT}book_page{side}_{face}.png", "wb").write(read(f"book_page{side}_{face}", "png"))

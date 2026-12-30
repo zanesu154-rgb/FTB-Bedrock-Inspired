@@ -32,10 +32,10 @@ function art(template: ReadonlyMap<string, Uint8Array>) {
   ]);
   // The book in front of the player is not to be seen.
   files.set("none", plain(1, 1, [0, 0, 0, 0]));
-  for (const state of ["", "_hover", "_pressed"]) {
-    const path = `Quests_RP/textures/tzgq/journal/pat_back${state}.png`, bytes = template.get(path);
+  for (const arrow of ["prev", "next", "back"]) for (const state of ["", "_hover", "_pressed"]) {
+    const path = `Quests_RP/textures/tzgq/journal/pat_${arrow}${state}.png`, bytes = template.get(path);
     if (!bytes) throw Error(path);
-    files.set("back" + state, bytes);
+    files.set(arrow + state, bytes);
   }
   return files;
 }

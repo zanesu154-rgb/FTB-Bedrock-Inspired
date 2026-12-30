@@ -47,23 +47,23 @@
 .guide-reading { box-sizing: content-box; height: 176px; margin: -2px; padding: 2px; overflow: hidden; }
 .guide-reading[data-over]::after { content: ""; position: absolute; inset: 160px 0 0; border-top: 1px dashed #c0301c; background: rgb(200 50 30 / 14%); pointer-events: none; }
 .guide-cut { position: absolute; top: 131px; left: 0; right: 0; margin: 0; border-top: 1px dashed #c0301c; background: rgb(200 50 30 / 14%); color: #a02615; text-align: center; }
-.shell .guide-book .guide-move { position: absolute; z-index: 1; inset: auto 2px 1px; width: 102px; border-radius: 2px; background: #a02615; color: #fff; line-height: 9px; text-align: center; }
-.shell .guide-book .guide-move[data-side="0"] { margin-left: 24px; }
+.shell .guide-book .guide-move { position: absolute; z-index: 1; inset: auto 2px 1px; width: 96px; border-radius: 2px; background: #a02615; color: #fff; line-height: 9px; text-align: center; }
+.shell .guide-book .guide-move[data-side="0"] { margin-left: 28px; width: 98px; }
 .shell .guide-book .guide-plus { display: block; width: 11px; height: 11px; margin: 3px 0 0; position: relative; }
 .shell .guide-book .guide-plus::after { content: ""; position: absolute; inset: -5px -14px -5px -6px; }
 .guide-names > .guide-plus { left: 3px; }
+.shell .guide-names[data-style="icons"] .guide-plus { left: 0; margin-inline: auto; }
+.shell .guide-names > div > span > .guide-plus { margin-top: 5px; }
 .guide-plus img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .guide-plus:is(:hover, :focus-visible) { filter: brightness(1.2); }
 .guide-line { display: block; width: 100%; height: 7px; padding: 3px 2px; }
 .shell .guide-book .guide-line { padding: 3px 2px; }
 .guide-arrow { position: absolute; display: grid; place-items: center; }
 .guide-arrow img { image-rendering: pixelated; }
-.guide-prev, .guide-next { top: 174px; width: 24px; height: 24px; }
-.guide-prev { left: 7px; }
-.guide-next { left: 289px; }
-.guide-arrow > [data-face="hover"], button.guide-arrow:is(:hover, :focus-visible) > [data-face="default"] { display: none; }
-button.guide-arrow:is(:hover, :focus-visible) > [data-face="hover"] { display: block; }
-.shell .guide-prev::after, .shell .guide-next::after { content: ""; position: absolute; inset: -8px; }
+.guide-prev, .guide-next { top: 178px; width: 30px; height: 21px; }
+.guide-prev { left: 20px; }
+.guide-next { left: 270px; }
+.guide-arrow:is(.guide-prev, .guide-next) img { width: 18px; height: 11px; }
 .guide-back { left: 140px; top: 204px; width: 40px; height: 20px; }
 .guide-back img { width: 21px; height: 14px; }
 

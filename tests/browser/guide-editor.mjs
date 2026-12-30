@@ -106,7 +106,8 @@ try {
   // Contents with rows of the author's choice.
   await tree.locator(".tree-entry").first().click();
   await settings.locator(".guide-rows select").first().selectOption("1");
-  assert.deepEqual(await book.locator(".guide-names > div").evaluateAll(rows => rows.map(row => row.children.length)), [1, 1]);
+  // The plus takes the cell behind the last icon.
+  assert.deepEqual(await book.locator(".guide-names > div").evaluateAll(rows => rows.map(row => row.children.length)), [1, 2]);
   // A word without spaces breaks as it does in the field, and the heading can be renamed.
   await write(book.locator(".guide-intro > button"), "h".repeat(260));
   assert.ok(await book.locator(".guide-intro > button > span").count() > 10);

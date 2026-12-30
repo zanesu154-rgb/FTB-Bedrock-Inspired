@@ -28,11 +28,11 @@ const press = (slot: number, place: UiControl, more: UiControl): UiControl => ({
   ...more,
 });
 /** An arrow with its three faces. The space around it can be pressed too. */
-function arrow(faces: [string, string, string], slot: number, place: UiControl, size: Pair): UiControl {
-  const face = (index: number): UiControl => ({ type: "image", texture: faces[index], anchor_from: "center", anchor_to: "center", size });
+function arrow(name: string, slot: number, place: UiControl, size: Pair): UiControl {
+  const face = (state: string): UiControl => art(name + state, { anchor_from: "center", anchor_to: "center", size });
   return panel(place, [{ press: press(slot, at(0, 0, ...full, 5), {
     default_control: "default", hover_control: "hover", pressed_control: "pressed",
-    controls: [{ default: face(0) }, { hover: face(1) }, { pressed: face(2) }],
+    controls: [{ default: face("") }, { hover: face("_hover") }, { pressed: face("_pressed") }],
   }) }]);
 }
 const dot = (index: number, place: UiControl): UiControl => gate(`|n${index}|`, slots.unread + Math.floor(index / GUIDE_PAGE_ICONS), art("dot", place));
@@ -145,7 +145,6 @@ export function buildGuideUi(root: string, title: string): Record<string, unknow
   ]);
   // The open book and quill, with the places and sizes of its own window (book_screen.json). Its textures are never packed.
   const vanilla = (name: string, place: UiControl): Group => ({ [name]: { ...place, type: "image", texture: "textures/ui/book_" + name } });
-  const turn = (side: string): [string, string, string] => ["default", "hover", "pressed"].map(state => `textures/ui/book_page${side}_${state}`) as [string, string, string];
   const book: UiControl = panel(at(0, 0, "100%", 207), [
     vanilla("back", at(0, 0, ...full)), vanilla("spine", at(156, 1, 8, 205, 1)),
     vanilla("pageedge_left", at(7, 7, 153, 191, 1)), vanilla("pageedge_right", at(160, 7, 153, 191, 1)),
@@ -154,8 +153,8 @@ export function buildGuideUi(root: string, title: string): Record<string, unknow
     { contents_right: when("|contents|", panel(rightPage, [{ page: unless("|half|", slots.marker, names(1)) }])) },
     { entry_left: when("|entry|", panel(leftPage, [{ page: readingPage("left") }])) },
     { entry_right: when("|entry|", panel(rightPage, [{ page: readingPage("right") }])) },
-    { prev: when("|prev|", panel(at(7, 174, 24, 24, 8), [{ arrow: arrow(turn("left"), slots.prev, at(0, 0, ...full), [24, 24]) }])) },
-    { next: when("|next|", panel(at(289, 174, 24, 24, 8), [{ arrow: arrow(turn("right"), slots.next, at(0, 0, ...full), [24, 24]) }])) },
+    { prev: when("|prev|", panel(at(20, 178, 30, 21, 8), [{ arrow: arrow("prev", slots.prev, at(0, 0, ...full), [18, 11]) }])) },
+    { next: when("|next|", panel(at(270, 178, 30, 21, 8), [{ arrow: arrow("next", slots.next, at(0, 0, ...full), [18, 11]) }])) },
     { "close@common.close_button": { $close_button_offset: [-14, 7], layer: 12 } },
   ]);
   return {
@@ -168,7 +167,7 @@ export function buildGuideUi(root: string, title: string): Record<string, unknow
       controls: [{ data: panel({ anchor_from: "center", anchor_to: "center", size: [320, 224], max_size: full }, [
         { book },
         { back: when("|back|", { ...panel({ anchor_from: "bottom_middle", anchor_to: "bottom_middle", offset: [0, 0], size: [40, 20], layer: 9 },
-          [{ arrow: arrow(["", "_hover", "_pressed"].map(state => GUIDE_TEXTURES + "back" + state) as [string, string, string], slots.back, at(0, 0, ...full), [21, 14]) }]) }) },
+          [{ arrow: arrow("back", slots.back, at(0, 0, ...full), [21, 14]) }]) }) },
       ]) }],
     },
   };
