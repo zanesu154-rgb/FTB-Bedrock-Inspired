@@ -1,4 +1,4 @@
-import type { Guide } from "../guide/schema";
+import { partKeys, type Guide } from "../guide/schema";
 import type { LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import type { QuestConfig, Reward } from "../schema/quest";
@@ -7,7 +7,7 @@ import { recipeTextKeys } from "../schema/recipe";
 export type CaptionParts = {
   type: "ui.packName" | "ui.campaign" | "ui.group" | "ui.chapter" | "ui.page" | "ui.quest" | "ui.bounty" | "ui.recipe.station" | "ui.guide" | "ui.guide.category" | "ui.guide.entry";
   name: string;
-  field: "ui.packName" | "ui.title" | "ui.description" | "ui.conditions" | "ui.rewards" | "ui.recipes" | "ui.toast.title" | "ui.guide.intro" | "ui.guide.heading" | "ui.guide.text";
+  field: "ui.packName" | "ui.title" | "ui.description" | "ui.conditions" | "ui.rewards" | "ui.recipes" | "ui.guide.image" | "ui.toast.title" | "ui.guide.intro" | "ui.guide.heading" | "ui.guide.text";
 };
 
 function titled(lang: LangPack, locale: string, titleKey: string, id: string) {
@@ -29,8 +29,10 @@ function guideCaption(guide: Guide, lang: LangPack, locale: string, key: string)
   for (const entry of guide.entries) {
     const name = titled(lang, locale, entry.titleKey, entry.id);
     if (entry.titleKey === key) return { type: "ui.guide.entry", name, field: "ui.title" };
-    const page = entry.pages.findIndex(({ parts }) => parts.some(part => part.kind === "text" && part.textKey === key));
-    if (page >= 0) return { type: "ui.guide.entry", name: entry.pages.length > 1 ? `${name} ${page + 1}` : name, field: "ui.guide.text" };
+    for (const [page, { parts }] of entry.pages.entries()) {
+      const part = parts.find(item => partKeys(item).includes(key));
+      if (part) return { type: "ui.guide.entry", name: entry.pages.length > 1 ? `${name} ${page + 1}` : name, field: part.kind === "recipe" ? "ui.recipes" : part.kind === "image" ? "ui.guide.image" : "ui.guide.text" };
+    }
   }
 }
 

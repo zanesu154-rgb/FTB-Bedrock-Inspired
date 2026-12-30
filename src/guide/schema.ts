@@ -1,12 +1,14 @@
 import { z } from "zod";
 import { isConfigId, isLangKey, isResourceId } from "../schema/ids";
+import { recipeTextKeys } from "../schema/recipe";
+import { recipe } from "../schema/recipeShape";
 
 /** A book to read, without quests (docs/spec/guide-book.md). */
 const configId = z.string().refine(isConfigId);
 const langKey = z.string().refine(isLangKey);
 const itemId = z.string().refine(isResourceId);
 
-export const GUIDE_LIMITS = { categories: 32, entries: 200, pages: 20, parts: 12, rowIcons: 5, freeRowIcons: 4, pageRows: 5, pageNames: 9 } as const;
+export const GUIDE_LIMITS = { categories: 32, entries: 200, pages: 20, parts: 12, blocks: 4, imageWidth: 126, imageHeight: 140, rowIcons: 5, freeRowIcons: 4, pageRows: 5, pageNames: 9 } as const;
 
 /** `rows`: how many icons each row holds. Rows that are not listed hold four. */
 const contents = z.discriminatedUnion("style", [
@@ -16,6 +18,10 @@ const contents = z.discriminatedUnion("style", [
 const part = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), textKey: langKey, align: z.literal("center").optional() }).strict(),
   z.object({ kind: z.literal("line") }).strict(),
+  z.object({ kind: z.literal("recipe"), recipe }).strict(),
+  /** A picture of the author's, stored with the project's background images. The size is that on the page. */
+  z.object({ kind: z.literal("image"), assetId: configId, width: z.number().int().min(1).max(GUIDE_LIMITS.imageWidth),
+    height: z.number().int().min(1).max(GUIDE_LIMITS.imageHeight), textKey: langKey.optional() }).strict(),
 ]);
 const page = z.object({ parts: z.array(part).max(GUIDE_LIMITS.parts) }).strict();
 const category = z.object({ id: configId, titleKey: langKey, introKey: langKey, headingKey: langKey.optional(), icon: itemId, contents }).strict();
@@ -33,8 +39,12 @@ export const guideSchema = z.object({
 export type Guide = z.infer<typeof guideSchema>;
 export type GuideContents = z.infer<typeof contents>;
 export type GuidePart = z.infer<typeof part>;
+/** What has a size of its own. A page holds only a few, because each needs its own place in the window. */
+export type GuideBlock = Extract<GuidePart, { kind: "recipe" | "image" }>;
+export const isBlock = (item: GuidePart): item is GuideBlock => item.kind === "recipe" || item.kind === "image";
+export const guideParts = (guide: Guide) => guide.entries.flatMap(entry => entry.pages.flatMap(page => page.parts));
 
-export type GuideProblem = { code: "categories" | "entries" | "duplicate" | "category" | "text"; id?: string };
+export type GuideProblem = { code: "categories" | "entries" | "duplicate" | "category" | "text" | "blocks"; id?: string };
 
 /** How many icons each row holds: first as the author wants it, then four each. */
 export function iconRows(count: number, rows: readonly number[] = []) {
@@ -47,15 +57,17 @@ export function iconRows(count: number, rows: readonly number[] = []) {
   return result;
 }
 
+/** The author's words of a part. */
+export const partKeys = (item: GuidePart) => item.kind === "recipe" ? recipeTextKeys({ recipes: [item.recipe] }) : item.kind !== "line" && item.textKey ? [item.textKey] : [];
 export function guideKeys(guide: Guide) {
   return [...new Set([...[guide, ...guide.categories].flatMap(({ titleKey, introKey, headingKey }) => [titleKey, introKey, ...headingKey ? [headingKey] : []]),
-    ...guide.entries.flatMap(entry => [entry.titleKey, ...entry.pages.flatMap(page => page.parts.flatMap(item => item.kind === "text" ? [item.textKey] : []))])])];
+    ...guide.entries.flatMap(entry => [entry.titleKey, ...entry.pages.flatMap(page => page.parts.flatMap(partKeys))])])];
 }
 
 /** The texts of more than one line. */
 export function guideParagraphs(guide: Guide) {
   return [guide.introKey, ...guide.categories.map(entry => entry.introKey),
-    ...guide.entries.flatMap(entry => entry.pages.flatMap(page => page.parts.flatMap(item => item.kind === "text" ? [item.textKey] : [])))];
+    ...guideParts(guide).flatMap(item => item.kind === "recipe" ? [] : partKeys(item))];
 }
 
 /** What stops the export. `written` says whether a text exists in any language. */
@@ -72,6 +84,7 @@ export function guideProblems(guide: Guide, written: (key: string) => boolean): 
   }
   const known = new Set(guide.categories.map(entry => entry.id));
   for (const entry of guide.entries) if (!known.has(entry.categoryId)) problems.push({ code: "category", id: entry.id });
+  for (const entry of guide.entries) if (entry.pages.some(page => page.parts.filter(isBlock).length > GUIDE_LIMITS.blocks)) problems.push({ code: "blocks", id: entry.id });
   // An intro may stay empty, a name may not.
   for (const key of [guide.titleKey, ...guide.categories.map(entry => entry.titleKey), ...guide.entries.map(entry => entry.titleKey)]) {
     if (!written(key)) problems.push({ code: "text", id: key });

@@ -2885,5 +2885,17 @@
   "default.guideEntry": "Mục mới",
   "ui.guide.tree": "Mục lục",
   "ui.guide.add": "Thêm nội dung",
-  "ui.guide.heading": "Tiêu đề mục lục"
+  "ui.guide.heading": "Tiêu đề mục lục",
+  "ui.guide.image": "Hình ảnh",
+  "ui.guide.imageChange": "Đổi hình",
+  "ui.guide.imageHint": "Kéo để chọn phần cần dùng, kéo các góc để chỉnh. Chụm hai ngón hoặc cuộn để phóng to.",
+  "ui.guide.caption": "Chú thích dưới hình",
+  "ui.guide.captionHint": "Hiện dưới công thức, có thể để trống. Người chơi trỏ hoặc giữ vào vật phẩm sẽ thấy tên nên không cần liệt kê nguyên liệu.",
+  "ui.guide.newRow": "Thêm ở hàng mới",
+  "validation.guide.blocks": "Mục {id} có trang chứa hơn 4 công thức và hình",
+  "validation.guide.recipe.station": "Một công thức trong “{id}” dùng bàn chế tạo không còn tồn tại",
+  "validation.guide.recipe.input": "Một công thức trong “{id}” thiếu nguyên liệu bắt buộc",
+  "validation.guide.recipe.output": "Một công thức trong “{id}” không có thành phẩm",
+  "validation.guide.recipe.ways": "Một công thức trong “{id}” có {count} cách chế tạo, tối đa {max}",
+  "validation.guide.recipe.items": "Một ô công thức trong “{id}” chứa {count} vật phẩm, tối đa {max}"
 }

@@ -17,7 +17,7 @@ type Entry = { key: string; heading: string; ways: Way[] };
 const PAGE = 60;
 
 /** Recipes of the game and of imported packs, one row per result. Items the quest asks for come first. */
-export function RecipeSourceDialog({ quest, onPick, onClose }: { quest: Quest; onPick: (recipes: SourceRecipe[]) => void; onClose: () => void }) {
+export function RecipeSourceDialog({ quest, onPick, onClose }: { quest: Pick<Quest, "conditions">; onPick: (recipes: SourceRecipe[]) => void; onClose: () => void }) {
   const { packCatalog, locale, siteLocale } = useEditor();
   const describe = useItemDescription();
   const [vanilla, setVanilla] = useState<string[]>();

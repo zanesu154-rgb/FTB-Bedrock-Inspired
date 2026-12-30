@@ -23,8 +23,10 @@ import { useFitScale } from "./useFitScale";
 import { ResourceArt, ResourcePicker } from "./ResourcePicker";
 
 export type SaveRecipes = (recipes: Recipe[], strings: LangPack) => void;
-/** What the recipe window edits: a quest or a bounty. New texts go under the namespace. */
-export type RecipeOwner = { quest: Quest; namespace: string; save: SaveRecipes };
+/** What the recipe window edits: a quest, a bounty or the page of a guide. New texts go under the namespace. */
+export type RecipeOwner = { quest: Pick<Quest, "id" | "recipes" | "conditions">; namespace: string; save: SaveRecipes;
+  /** A page of a guide: how many recipes fit. The items there tell their names themselves, so materials are not listed. */
+  guide?: { limit: number } };
 
 export function useQuestRecipes(quest: Quest): RecipeOwner {
   const { campaignId, setRecipes } = useEditor();
@@ -51,15 +53,16 @@ export function useFluidTexts() {
 }
 
 /** All recipes of one quest. Nothing is saved until it is confirmed, so the whole edit is one step to undo. */
-export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose }: { owner: RecipeOwner; start: number | "new"; onClose: () => void }) {
+export function RecipeDialog({ owner: { quest, namespace, save, guide }, start, onClose }: { owner: RecipeOwner; start: number | "new"; onClose: () => void }) {
   const { lang, locale, config: { stations }, backgroundUrls, saveBackground } = useEditor();
+  const limit = guide?.limit ?? RECIPE_LIMIT;
   const stationName = useStationName();
   const fluidTexts = useFluidTexts();
   const cellName = useCellName();
   const describe = useItemDescription();
   const [recipes, setRecipes] = useState<Recipe[]>(() => {
     const current = quest.recipes ?? [];
-    return !current.length || start === "new" && current.length < RECIPE_LIMIT ? [...current, blankRecipe(newId())] : current;
+    return !current.length || start === "new" && current.length < limit ? [...current, blankRecipe(newId())] : current;
   });
   const [index, setIndex] = useState(start === "new" ? recipes.length - 1 : Math.min(start, recipes.length - 1));
   const [selected, select] = useState<CellSlot>();
@@ -130,6 +133,8 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
   const { place: boardPlace, scale } = useFitScale(layout.size[0]);
   const cell = selected === undefined || !recipe ? null : cellAt(shown, selected);
   const text = recipe.textKey && (names[recipe.textKey] ?? resolveProjectText(lang, locale, recipe.textKey).value);
+  const below = (own?: string) => guide ? own || fluidTexts(shown, names).join(uiText("validation.separator"))
+    : recipeMaterialsText(shown, locale as SiteLocale, entry => cellName(entry, names), own, fluidTexts(shown, names));
   const slotLabel = (slot: CellSlot) => typeof slot === "number" ? uiText("ui.recipe.input").replace("{n}", String(slot + 1))
     : slot === "output" ? uiText("ui.recipe.output") : uiText("ui.recipe.moreOutput").replace("{n}", String(Number(slot.slice(6)) + 1));
   const press = (slot: CellSlot) => {
@@ -195,7 +200,7 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
       <div className="recipe-tabs">
         {recipes.map((entry, i) => <button key={entry.id} type="button" aria-pressed={i === index} onClick={() => open(i)}>
           {uiText("ui.recipe.number").replace("{n}", String(i + 1))}</button>)}
-        {recipes.length < RECIPE_LIMIT && <button type="button" data-recipe-add aria-label={uiText("ui.recipe.add")} title={uiText("ui.recipe.add")} onClick={add}>+</button>}
+        {recipes.length < limit && <button type="button" data-recipe-add aria-label={uiText("ui.recipe.add")} title={uiText("ui.recipe.add")} onClick={add}>+</button>}
         <span className="recipe-tab-actions">
           {recipes.length > 1 && <>
             <button type="button" className="ghost" disabled={!index} aria-label={uiText("ui.moveUp")} title={uiText("ui.moveUp")} onClick={() => move(-1)}>←</button>
@@ -237,18 +242,18 @@ export function RecipeDialog({ owner: { quest, namespace, save }, start, onClose
             {entry ? <CellArt cell={entry} frames={frames} /> : null}
           </button>}
         </RecipePicture>
-        <p className="recipe-materials">{recipeMaterialsText(shown, locale, entry => cellName(entry, names), text, fluidTexts(shown, names))}</p>
+        <p className="recipe-materials">{below(text)}</p>
       </div>
       {error && <small role="alert" className="error">{error}</small>}
       <label className="field">{uiText("ui.recipe.text")}
         <input data-recipe-text key={recipe.id} value={recipe.textKey ? names[recipe.textKey] ?? lang[locale]?.[recipe.textKey] ?? "" : ""}
-          placeholder={recipe.textKey && names[recipe.textKey] === undefined && text || recipeMaterialsText(shown, locale, entry => cellName(entry, names), undefined, fluidTexts(shown, names))}
+          placeholder={recipe.textKey && names[recipe.textKey] === undefined && text || below()}
           onChange={event => {
             const textKey = recipe.textKey ?? newKey();
             setNames({ ...names, [textKey]: event.target.value });
             if (!recipe.textKey) change({ ...recipe, textKey });
           }} />
-        <small className="field-hint">{uiText("ui.recipe.textHint")}</small></label>
+        <small className="field-hint">{uiText(guide ? "ui.guide.captionHint" : "ui.recipe.textHint")}</small></label>
       <div className="recipe-ways" role="group" aria-label={uiText("ui.recipe.ways")}>
         {ways.length > 1 && <>
           <span>{uiText("ui.recipe.ways")}</span>

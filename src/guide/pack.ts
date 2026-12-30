@@ -8,13 +8,17 @@ import type { UiControl } from "../export/jsonUi";
 import type { SiteLocale } from "../i18n/registry";
 import { renderLang, type LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
+import type { Stations } from "../schema/recipe";
 import gameText from "./gameText.json";
+import { blockWords, placeBlocks, potionOf, type BlockItem } from "./blocks";
 import { guideLines, wideTitle } from "./layout";
-import { GUIDE_LIMITS, guideKeys, guideParagraphs, guideProblems, type Guide } from "./schema";
+import { guidePictures } from "./pictures";
+import { GUIDE_LIMITS, guideKeys, guideParagraphs, guideProblems, isBlock, type Guide } from "./schema";
 import { GUIDE_BAR_STEPS, GUIDE_PAGE_ICONS, GUIDE_SLOTS } from "./slots";
-import { buildGuideUi, GUIDE_TEXTURES } from "./ui";
+import { blockTag, buildGuideUi, GUIDE_TEXTURES, pieceTag, type GuidePiece } from "./ui";
 
-export type GuideInput = { guide: Guide; lang: LangPack; identity: ExportIdentity; template: ReadonlyMap<string, Uint8Array>; starterBook?: boolean };
+export type GuideInput = { guide: Guide; lang: LangPack; identity: ExportIdentity; template: ReadonlyMap<string, Uint8Array>; starterBook?: boolean;
+  stations?: Stations; /** Pictures of the author's. */ backgrounds?: ReadonlyMap<string, Uint8Array> };
 
 /** Everything of a book that the world sees carries this, so several books and a quest book can be in one world. */
 export const guideId = (identity: Pick<ExportIdentity, "bpHeader">) => identity.bpHeader.replaceAll("-", "").slice(0, 8).toLowerCase();
@@ -40,19 +44,56 @@ function art(template: ReadonlyMap<string, Uint8Array>) {
   return files;
 }
 
-const kindCode = { text: "l", line: "r" } as const;
+type PageData = { tags: string; texts: [slot: number, key: string][]; items: [slot: number, turns: BlockItem[]][] };
 
-function runtimeData(guide: Guide, lang: LangPack, own: (key: string) => string) {
+/** What the script fills in for every page, what the window needs for them, and the texts that belong to recipes and pictures. */
+function pagesOf(guide: Guide, lang: LangPack, stations: Stations, own: (key: string) => string) {
+  const written = (key: string) => gameLocales.some(locale => resolveProjectText(lang, locale, key).value);
+  const { holders, placed } = placeBlocks(guide, stations, part => gameLocales.some(locale => blockWords(part, lang, locale, stations).caption.length), GUIDE_SLOTS.end);
+  const pieces = new Map<string, GuidePiece>(), texts = new Map<string, (locale: string) => string>();
+  const pages = guide.entries.map((entry, number) => entry.pages.map(({ parts }, page): PageData => {
+    const data: PageData = { tags: "", texts: [], items: [] }, side = page % 2;
+    let group = 0, count = 0;
+    for (const part of parts) {
+      if (isBlock(part)) {
+        const { spot, look, cells } = placed.get(part)!, holder = holders.find(item => item.side === side && item.spot === spot)!;
+        const key = `block.${number}.${page}.${spot}`, line = (kind: "title" | "caption") => (locale: string) => blockWords(part, lang, locale, stations)[kind].join("\n");
+        for (const [kind, slot] of [["title", holder.first], ["caption", holder.first + 1]] as const) {
+          if (kind === "title" ? part.kind !== "recipe" : !holder.looks[look].caption) continue;
+          texts.set(`${key}.${kind}`, line(kind));
+          data.texts.push([slot, own(`${key}.${kind}`)]);
+        }
+        for (const [i, { items }] of cells.entries()) if (items.some(Boolean)) data.items.push([holder.first + 2 + i, items.map(item => {
+          if (!item) return null;
+          const { textKey, ...rest } = item;
+          if (item.potion) texts.set(`potion.${item.id.split(":")[1]}.${item.potion}`, locale => potionOf({ itemId: item.id, potion: item.potion }, locale));
+          return { ...rest, ...(textKey && written(textKey) ? { name: own(textKey) } : {}), ...(item.potion ? { bottle: own(`potion.${item.id.split(":")[1]}.${item.potion}`) } : {}) };
+        })]);
+        data.tags += blockTag(side, spot, look);
+        group = spot + 1;
+        continue;
+      }
+      // An empty text would be shown as its key.
+      if (part.kind === "text" && !written(part.textKey)) continue;
+      const piece: GuidePiece = { index: side * GUIDE_LIMITS.parts + count, code: part.kind === "line" ? "r" : part.align ? "c" : "l", group };
+      if (part.kind === "text") data.texts.push([(side ? GUIDE_SLOTS.right : GUIDE_SLOTS.left) + count, own(part.textKey)]);
+      pieces.set(pieceTag(piece), piece);
+      data.tags += pieceTag(piece);
+      count++;
+    }
+    return data;
+  }));
+  return { pages, texts, holders, pieces: [...pieces.values()] };
+}
+
+function runtimeData(guide: Guide, lang: LangPack, own: (key: string) => string, pages: PageData[][]) {
   const written = (key: string) => gameLocales.some(locale => resolveProjectText(lang, locale, key).value);
   const wide = (key: string) => wideTitle(lang, gameLocales, key) ? { wide: true } : {};
   const heading = (key?: string) => key && written(key) ? { heading: own(key) } : {};
   return {
     title: own(guide.titleKey), ...wide(guide.titleKey), ...(written(guide.introKey) ? { intro: own(guide.introKey) } : {}), ...heading(guide.headingKey), contents: guide.contents,
     categories: guide.categories.map(({ id, titleKey, introKey, headingKey, icon, contents }) => ({ id, title: own(titleKey), ...wide(titleKey), ...(written(introKey) ? { intro: own(introKey) } : {}), ...heading(headingKey), icon, contents })),
-    entries: guide.entries.map(({ id, categoryId, titleKey, icon, pages }) => ({ id, category: categoryId, title: own(titleKey), ...wide(titleKey), icon,
-      // An empty text would be shown as its key.
-      pages: pages.map(page => page.parts.flatMap((part): { kind: string; text?: string }[] => part.kind !== "text" ? [{ kind: kindCode[part.kind] }]
-        : written(part.textKey) ? [{ kind: part.align ? "c" : kindCode.text, text: own(part.textKey) }] : [])) })),
+    entries: guide.entries.map(({ id, categoryId, titleKey, icon }, i) => ({ id, category: categoryId, title: own(titleKey), ...wide(titleKey), icon, pages: pages[i] })),
   };
 }
 
@@ -68,13 +109,14 @@ function manifests({ identity }: GuideInput) {
 }
 
 export async function buildGuidePack(input: GuideInput) {
-  const { guide, lang, identity, template } = input;
+  const { guide, lang, identity, template, stations, backgrounds = new Map() } = input;
   const problems = guideProblems(guide, key => gameLocales.some(locale => resolveProjectText(lang, locale, key).value));
   if (problems.length) throw Error(problems.map(({ code, id }) => id ? `${code}: ${id}` : code).join("\n"));
   const id = guideId(identity), root = "tzgq_guide_" + id;
   // All packs of a world share one table of texts. Two books may use the same keys, above all a copy of a project.
   const own = (key: string) => `tzgq.g${id}.${key}`;
   const names = { bookItem: "tzgq:guide_" + id, buttonItem: "tzgq:guide_button_" + id, viewEntity: "tzgq:guide_view_" + id };
+  const { pages, texts, holders, pieces } = pagesOf(guide, lang, stations, own);
   const files = new Map<string, Uint8Array>();
   const put = (path: string, text: string) => files.set(path, new TextEncoder().encode(text));
 
@@ -82,9 +124,9 @@ export async function buildGuidePack(input: GuideInput) {
   put("Guide_BP/manifest.json", json(bp));
   put("Guide_RP/manifest.json", json(rp));
   for (const [path, bytes] of template) if (path.startsWith("Guide_BP/")) files.set(path, bytes);
-  put("Guide_BP/scripts/generated/guide.js", `export const guide = ${JSON.stringify(runtimeData(guide, lang, own))};\n`);
+  put("Guide_BP/scripts/generated/guide.js", `export const guide = ${JSON.stringify(runtimeData(guide, lang, own, pages))};\n`);
   put("Guide_BP/scripts/generated/window.js", Object.entries({ bookId: id, ...names, viewTitle: guideTitle(id), starterBook: input.starterBook !== false,
-    slots: GUIDE_SLOTS, barSteps: GUIDE_BAR_STEPS, partsPerPage: GUIDE_LIMITS.parts, pageIcons: GUIDE_PAGE_ICONS, pageNames: GUIDE_LIMITS.pageNames, pageRows: GUIDE_LIMITS.pageRows, rowIcons: GUIDE_LIMITS.rowIcons, freeRowIcons: GUIDE_LIMITS.freeRowIcons,
+    slots: GUIDE_SLOTS, barSteps: GUIDE_BAR_STEPS, pageIcons: GUIDE_PAGE_ICONS, pageNames: GUIDE_LIMITS.pageNames, pageRows: GUIDE_LIMITS.pageRows, rowIcons: GUIDE_LIMITS.rowIcons, freeRowIcons: GUIDE_LIMITS.freeRowIcons,
   }).map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`).join(""));
 
   const texture = "tzgq_guide_" + id;
@@ -103,10 +145,13 @@ export async function buildGuidePack(input: GuideInput) {
   put("Guide_RP/entity/view.entity.json", rename("Quests_RP/entity/quest_book_view.entity.json"));
   put("Guide_RP/models/entity/view.geo.json", rename("Quests_RP/models/entity/quest_book_view.geo.json"));
 
-  const ui = buildGuideUi(root, guideTitle(id));
+  // Two books can have different pictures under one name.
+  const folder = `${GUIDE_TEXTURES}${id}/`;
+  const ui = buildGuideUi(root, guideTitle(id), { pieces, holders, folder });
   put("Guide_RP/ui/chest_screen.json", JSON.stringify(ui));
   put("Guide_RP/ui/_ui_defs.json", json({ ui_defs: ["ui/chest_screen.json"] }));
   for (const [name, bytes] of art(template)) files.set(`Guide_RP/${GUIDE_TEXTURES}${name}.png`, bytes);
+  for (const [name, bytes] of guidePictures(holders, template, backgrounds)) files.set(`Guide_RP/${folder}${name}.png`, bytes);
 
   put("Guide_RP/texts/languages.json", json(gameLocales));
   for (const locale of gameLocales) {
@@ -117,6 +162,8 @@ export async function buildGuidePack(input: GuideInput) {
       const { value } = resolveProjectText(lang, locale, key);
       if (value) table[own(key)] = paragraphs.has(key) ? guideLines(value).join("\n") : value;
     }
+    // Without a text the game would show the key.
+    for (const [key, text] of texts) table[own(key)] = text(locale) || "\u00a7r";
     table["item." + names.bookItem] = table[own(guide.titleKey)];
     put(`Guide_RP/texts/${locale}.lang`, renderLang("", table));
   }

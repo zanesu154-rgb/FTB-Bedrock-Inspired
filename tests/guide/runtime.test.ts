@@ -1,59 +1,13 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { buildGuidePack } from "../../src/guide/pack";
 import { GUIDE_SLOTS as slots } from "../../src/guide/slots";
-import type { LangPack } from "../../src/schema/lang";
-import type { Guide } from "../../src/guide/schema";
-import { loadTemplate } from "../helpers";
-import { guideIdentity, sampleGuide, sampleTexts } from "./sample";
+import { ItemStack, run } from "./run";
+import { sampleGuide, sampleTexts } from "./sample";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 const BUTTON = "tzgq:guide_button_a1b2c3d4", BOOK = "tzgq:guide_a1b2c3d4", VIEW = "tzgq:guide_view_a1b2c3d4";
 /** What a slot holds for a text of the sample. */
 const T = (key: string) => "§r%tzgq.ga1b2c3d4.g." + key;
-class ItemStack {
-  nameTag?: string;
-  constructor(public typeId: string, public amount = 1) { if (typeId.startsWith("other:")) throw Error("unknown item"); }
-}
-
-/** Runs the scripts of a real pack. */
-async function run(guide: Guide = sampleGuide(), lang: LangPack = sampleTexts()) {
-  const { files } = await buildGuidePack({ guide, lang, identity: guideIdentity("d4"), template: loadTemplate() });
-  const code = (path: string) => new TextDecoder().decode(files.get("Guide_BP/scripts/" + path)).replace(/^import .*;$/gm, "").replace(/^export /gm, "");
-  const handlers: Record<string, (event: Any) => void> = {}, players: Any[] = [], entities: Any[] = [];
-  let tick = () => {};
-  const container = (size: number) => {
-    const items: (ItemStack | undefined)[] = Array(size).fill(undefined);
-    return { size, items, getItem: (i: number) => items[i], setItem: vi.fn((i: number, item?: ItemStack) => { items[i] = item; }), clearAll: () => items.fill(undefined),
-      addItem: (item: ItemStack) => { items[items.indexOf(undefined)] = item; }, get emptySlotsCount() { return items.filter(item => !item).length; } };
-  };
-  const events = new Proxy({}, { get: (_, name: string) => ({ subscribe: (job: Any) => { handlers[name] = job; } }) });
-  const world = { getAllPlayers: () => players, afterEvents: events, beforeEvents: events };
-  const system = { runInterval: (job: () => void) => { tick = job; }, run: (job: () => void) => job() };
-  const dimension = { id: "overworld", isChunkLoaded: () => true, spawnItem: vi.fn(), spawnEntity: (typeId: string, location: Any) => {
-    const box = container(500), entity: Any = { typeId, location, dimension, id: "e" + entities.length, isValid: true, nameTag: "", addTag: vi.fn(), box,
-      getComponent: () => ({ container: box }), teleport: vi.fn(), remove() { this.isValid = false; } };
-    entities.push(entity);
-    return entity;
-  } };
-  const start = new Function("ItemStack", "system", "world", `${code("generated/guide.js")}${code("generated/window.js")}${code("place.js")}{}\n${code("read.js").replace("const name =", "const pieceName =").replaceAll("name(piece", "pieceName(piece")}\n${code("main.js")}\nreturn { render, placeOf, contentsPages, barTag, loadRead, saveRead };`);
-  const api = start(ItemStack, system, world);
-  const join = (id: string, saved = new Map<string, unknown>()) => {
-    const bag = container(9), cursor = { item: undefined, clear: vi.fn() };
-    const player: Any = { id, isValid: true, selectedSlotIndex: 0, dimension, location: { x: 0, y: 0, z: 0 }, saved, bag, sendMessage: vi.fn(),
-      getComponent: (name: string) => name.includes("cursor") ? cursor : { container: bag }, getHeadLocation: () => ({ x: 0, y: 1, z: 0 }), getViewDirection: () => ({ x: 1, y: 0, z: 0 }),
-      getBlockFromViewDirection: () => undefined, getDynamicProperty: (key: string) => saved.get(key),
-      setDynamicProperty: (key: string, value: unknown) => { if (value === undefined) saved.delete(key); else saved.set(key, value); } };
-    players.push(player);
-    handlers.playerSpawn({ player, initialSpawn: true });
-    return player;
-  };
-  const box = () => entities.at(-1)!.box;
-  return { ...api, handlers, players, entities, join, box, tick: () => tick(),
-    shown: () => box().items.map((item: ItemStack | undefined) => item?.nameTag ?? item?.typeId),
-    /** The game moves the item of a pressed button to the player. */
-    press(player: Any, slot: number) { player.bag.addItem(box().items[slot]); box().items[slot] = undefined; tick(); } };
-}
 
 describe("the book in the game", () => {
   let game: Any, player: Any;
@@ -88,7 +42,7 @@ describe("the book in the game", () => {
     let shown = game.shown();
     expect(shown[slots.marker]).toBe("|entry|back|first|next|");
     expect(shown.slice(slots.left, slots.left + 3)).toEqual([T("a"), undefined, T("b")]);
-    expect([shown[slots.right], shown[slots.kinds]]).toEqual([T("c"), "|0l||1r||2l||12l|"]);
+    expect([shown[slots.right], shown[slots.kinds]]).toEqual([T("c"), "|0l0||1r0||2l0||12l0|"]);
     expect(shown[slots.names + 25]).toBeUndefined();
     game.press(player, slots.next);
     shown = game.shown();

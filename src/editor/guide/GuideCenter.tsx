@@ -6,6 +6,7 @@ import { uiText as dictionaryText } from "../../i18n/messages";
 import { useEditor } from "../../store/editorStore";
 import { MiddleSelect } from "../../ui/MiddleSelect";
 import { uiText } from "../../ui/siteLanguage";
+import { GuideBlockDialog } from "./GuideBlocks";
 import { GuideSpread } from "./GuideSpread";
 import { spreadsOf, useGuideView, validPlace } from "./place";
 
@@ -13,7 +14,7 @@ const THUMB = 0.3;
 
 /** The open book and all its spreads. */
 export function GuideCenter({ guide }: { guide: Guide }) {
-  const { lang, locale, setLocale } = useEditor();
+  const { lang, locale, setLocale, config: { stations } } = useEditor();
   const view = useGuideView(), place = validPlace(guide, view.place);
   const stage = useRef<HTMLDivElement>(null), [{ scale, left, top }, setView] = useState({ scale: 1, left: 0, top: 0 });
   useLayoutEffect(() => {
@@ -44,7 +45,7 @@ export function GuideCenter({ guide }: { guide: Guide }) {
     <nav className="guide-strip" aria-label={uiText("ui.guide.pages")}>
       {Array.from({ length: spreads }, (_, spread) => {
         const first = spread * 2 + 1, both = entry && (first < entry.pages.length || first > entry.pages.length);
-        const over = entry && [first - 1, first].some(page => entry.pages[page] && pageFit(entry, page, lang, locale).over);
+        const over = entry && [first - 1, first].some(page => entry.pages[page] && pageFit(entry, page, lang, locale, stations).over);
         const label = entry && !both ? String(first) : `${first}–${first + 1}`;
         return <button key={spread} type="button" aria-current={spread === place.spread || undefined} data-over={over || undefined} aria-label={dictionaryText("ui.guide.pageN", { n: label })} onClick={() => view.open({ ...place, spread })}>
           <span className="guide-thumb" style={{ width: GUIDE_BOOK.width * THUMB, height: GUIDE_BOOK.cover * THUMB }} aria-hidden="true"><span style={{ transform: `scale(${THUMB})` }}><GuideSpread guide={guide} lang={lang} locale={locale} place={{ ...place, spread }} /></span></span>
@@ -52,5 +53,6 @@ export function GuideCenter({ guide }: { guide: Guide }) {
         </button>;
       })}
     </nav>
+    <GuideBlockDialog guide={guide} />
   </main>;
 }

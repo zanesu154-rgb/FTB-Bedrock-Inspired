@@ -2885,5 +2885,17 @@
   "default.guideEntry": "Новая статья",
   "ui.guide.tree": "Содержание",
   "ui.guide.add": "Добавить",
-  "ui.guide.heading": "Заголовок содержания"
+  "ui.guide.heading": "Заголовок содержания",
+  "ui.guide.image": "Картинка",
+  "ui.guide.imageChange": "Заменить картинку",
+  "ui.guide.imageHint": "Выделите нужную часть и поправьте её за углы. Приближать можно двумя пальцами или колёсиком.",
+  "ui.guide.caption": "Подпись под картинкой",
+  "ui.guide.captionHint": "Видно под рецептом, можно не заполнять. Название предмета появляется при наведении или удержании, поэтому список материалов не нужен.",
+  "ui.guide.newRow": "Добавить в новый ряд",
+  "validation.guide.blocks": "В статье {id} есть страница, где больше 4 рецептов и картинок",
+  "validation.guide.recipe.station": "Рецепт в «{id}» использует станок, которого больше нет",
+  "validation.guide.recipe.input": "В рецепте в «{id}» не хватает нужного материала",
+  "validation.guide.recipe.output": "У рецепта в «{id}» нет результата",
+  "validation.guide.recipe.ways": "У рецепта в «{id}» способов: {count}, а можно не больше {max}",
+  "validation.guide.recipe.items": "В ячейке рецепта в «{id}» предметов: {count}, а можно не больше {max}"
 }

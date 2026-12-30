@@ -26,7 +26,7 @@ const pagesOf = (book: Guide) => book.entries.find(entry => entry.id === "wire")
 
 describe("guide layout", () => {
   it("measures with the numbers of the exported window", () => {
-    const ui = JSON.stringify(buildGuideUi("root", "title"));
+    const ui = JSON.stringify(buildGuideUi("root", "title", { pieces: [], holders: [], folder: "" }));
     expect(ui).toContain(`"offset":[${GUIDE_BOOK.left},${GUIDE_BOOK.top}],"size":[${GUIDE_BOOK.page},`);
     expect(ui).toContain(`"offset":[${GUIDE_BOOK.right},${GUIDE_BOOK.top}],"size":[${GUIDE_BOOK.page},`);
     expect(ui).toContain(`"size":[${GUIDE_BOOK.width},${GUIDE_BOOK.height}]`);

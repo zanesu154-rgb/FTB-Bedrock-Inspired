@@ -3,7 +3,7 @@ import { message } from "../i18n/messages";
 import type { SiteLocale } from "../i18n/registry";
 import { pngSize } from "../editor/nineSlice";
 import { isConfigId, type BackgroundLayer, type BackgroundConfig, type BackgroundFit, type BackgroundScroll, type QuestConfig } from "../schema/quest";
-import { recipeImages, recipeOwners, stationImages } from "../schema/station";
+import { guideImages, recipeImages, recipeOwners, stationImages } from "../schema/station";
 import { isPng } from "../skin/uploads";
 
 export const BG_MAX_EDGE = 1024;
@@ -134,6 +134,7 @@ export function usedBackgroundIds(config: QuestConfig) {
   for (const { layer } of backgroundReferences(config)) ids.add(layer.assetId);
   for (const station of config.stations ?? []) for (const id of stationImages(station)) ids.add(id);
   for (const owner of recipeOwners(config)) for (const id of recipeImages(owner)) ids.add(id);
+  for (const id of guideImages(config)) ids.add(id);
   return [...ids];
 }
 
