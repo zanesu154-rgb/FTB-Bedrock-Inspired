@@ -15,18 +15,17 @@ import { McText } from "../mcText";
 import { RecipeDialog } from "../RecipeDialog";
 import { LayeredPicture, RecipeCanvas, useItemDescription } from "../RecipePicture";
 import { StationImageDialog, type CroppedImage } from "../StationImageDialog";
+import { gameIcon } from "./gameIcon";
 import { useGuideView, validPlace } from "./place";
 
 const Words = ({ lines }: { lines: string[] }) => <>{lines.map((line, index) => <span key={index} className="guide-block-line">{line ? <McText text={line} /> : "\u00a0"}</span>)}</>;
 
 const plainCube = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path d="M32 1 60 15 32 29 4 15Z" fill="#c9c4b8"/><path d="M4 15 32 29V63L4 49Z" fill="#a19c90"/><path d="M60 15 32 29V63L60 49Z" fill="#7b776d"/></svg>');
-/** The icons of the site show a cube a little smaller than those of the game. */
-const SITE_CUBE = 0.442 / 0.4375;
 function StructureArt({ part }: { part: Structure }) {
-  const describe = useItemDescription(), { size, width, height, cells } = structureView(part), side = size * SITE_CUBE, edge = (side - size) / 2;
+  const describe = useItemDescription(), { size, width, height, cells } = structureView(part);
   if (!cells.length) return <span className="guide-block-empty">{uiText("ui.guide.structure.empty")}</span>;
   const icons = part.blockIds.map(id => describe(id).icon || plainCube);
-  return <LayeredPicture width={width} height={height} layers={cells.map(({ block, x, y }) => ({ url: icons[block], x: x - edge, y: y - edge, width: side, height: side }))} />;
+  return <LayeredPicture width={width} height={height} layers={cells.map(({ block, x, y }) => ({ url: icons[block], ...gameIcon(part.blockIds[block], x, y, size) }))} />;
 }
 
 /** A recipe or a picture with the words above and below it, as high as the checks count it. */

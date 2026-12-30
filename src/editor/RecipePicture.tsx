@@ -119,7 +119,8 @@ function picture(url: string) {
 const DETAIL = 4;
 export type PictureLayer = { url: string; x: number; y: number; width: number; height: number; crop?: { x: number; size: number };
   /** Clockwise quarter turns. Width and height are those of the turned picture. */
-  turn?: 1 | 2 | 3 };
+  turn?: 1 | 2 | 3;
+  /** Left and right change places. */ mirror?: boolean };
 
 /**
  * Several textures painted into one bitmap. As separate images the browser rounds each to whole screen pixels by
@@ -137,7 +138,7 @@ export function LayeredPicture({ width, height, scale = 1, layers }: { width: nu
       context.imageSmoothingEnabled = false;
       context.clearRect(0, 0, context.canvas.width, context.canvas.height);
       images.forEach((image, i) => {
-        const { x, y, width, height, crop, turn } = parts[i];
+        const { x, y, width, height, crop, turn, mirror } = parts[i];
         const place = [x * DETAIL, y * DETAIL, width * DETAIL, height * DETAIL] as const;
         if (image && turn) {
           const [w, h] = turn % 2 ? [place[3], place[2]] : [place[2], place[3]];
@@ -145,6 +146,12 @@ export function LayeredPicture({ width, height, scale = 1, layers }: { width: nu
           context.translate(place[0] + place[2] / 2, place[1] + place[3] / 2);
           context.rotate(turn * Math.PI / 2);
           context.drawImage(image, -w / 2, -h / 2, w, h);
+          context.restore();
+        } else if (image && mirror) {
+          context.save();
+          context.translate(place[0] * 2 + place[2], 0);
+          context.scale(-1, 1);
+          context.drawImage(image, ...place);
           context.restore();
         } else if (image && crop) context.drawImage(image, crop.x, 0, crop.size, crop.size, ...place);
         else if (image) context.drawImage(image, ...place);

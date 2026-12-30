@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { gameIcon } from "../../src/editor/guide/gameIcon";
 import { buildGuidePack } from "../../src/guide/pack";
 import { guideSchema, type Guide, type GuidePart } from "../../src/guide/schema";
 import { GUIDE_SLOTS as slots } from "../../src/guide/slots";
@@ -52,6 +53,14 @@ describe("block pictures", () => {
     expect(["stone", "oak_stairs", "glass", "chest", "snow"].map(id => canStand("minecraft:" + id))).toEqual(Array(5).fill(true));
     expect(["oak_door", "wooden_door", "torch", "iron_bars", "diamond", "redstone", "rail"].map(id => canStand("minecraft:" + id))).toEqual(Array(7).fill(false));
     expect(canStand("other:machine")).toBe(true);
+  });
+
+  it("is shown by the editor as the game draws it", () => {
+    const cube = gameIcon("minecraft:stone", 0, 0, 100), chest = gameIcon("minecraft:trapped_chest", 0, 0, 100);
+    expect([cube.x, cube.width].map(value => Math.round(value * 10) / 10)).toEqual([-0.5, 101]);
+    // The chest of the site is 50 by 55 of 64 pixels, that of the game 0.95 by 0.93 of a cube.
+    expect([chest.width * 49.4 / 56, chest.height * 54.6 / 62].map(value => Math.round(value / cube.width * 100))).toEqual([95, 93]);
+    expect(["oak_fence", "cobblestone_wall", "bamboo_fence_gate", "oak_stairs", "stone"].map(id => !!gameIcon("minecraft:" + id, 0, 0, 1).mirror)).toEqual([true, true, true, false, false]);
   });
 
   it("is painted, turned and changed layer by layer", () => {
