@@ -19,6 +19,20 @@ describe("structure files", () => {
     expect([missing, otherwise]).toEqual([["minecraft:wooden_door"], []]);
   });
 
+  it("reads the files of 26.50 and 26.60", () => {
+    const made = (form: "1" | "2" | "2z") => structureFile([3, 2, 2], [["minecraft:stone"], ["minecraft:furnace", { "minecraft:cardinal_direction": "east" }]], (x, y, z) => x === 2 && !y && z ? 1 : y && x ? -1 : 0, form);
+    const old = read(made("1"));
+    expect(old.part.blockIds).toEqual(["minecraft:stone", "minecraft:furnace"]);
+    expect(read(made("2"))).toEqual(old);
+    expect(read(made("2z"))).toEqual(old);
+    expect(made("2z").length).toBeLessThan(made("2").length);
+    for (const form of ["2", "2z"] as const) for (let length = 0; length < made(form).length - 30; length += 5) expect(readStructure(made(form).subarray(0, length))).toEqual({ code: "damaged" });
+    // A damaged pack inside a whole file.
+    const broken = made("2z").slice(), at = broken.length - 60;
+    broken.fill(255, at - 40, at);
+    expect(readStructure(broken)).toEqual({ code: "damaged" });
+  });
+
   it("turns the building so that blocks look the way of their icons", () => {
     // Two furnaces look north, one looks west. A quarter turn brings the two to the lower right.
     const { part, otherwise } = read(file([3, 1, 2], [["minecraft:air"], ["minecraft:furnace", { "minecraft:cardinal_direction": "north" }], ["minecraft:lit_smoker", { "minecraft:cardinal_direction": "west" }]],
