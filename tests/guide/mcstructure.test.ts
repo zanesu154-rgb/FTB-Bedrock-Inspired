@@ -42,6 +42,9 @@ describe("structure files", () => {
     // The icon of stairs rises to the west.
     const stairs = (value: number) => read(file([1, 1, 1], [["minecraft:oak_stairs", { weirdo_direction: value, upside_down_bit: 0 }]], () => 0)).otherwise;
     expect([0, 1, 2, 3].map(stairs)).toEqual([[], [], [], []]);
+    // A gate looks the same from both sides, and its icon runs to the lower right.
+    const gate = (way: string) => read(file([2, 1, 1], [["minecraft:chest", { "minecraft:cardinal_direction": "east" }], ["minecraft:bamboo_fence_gate", { "minecraft:cardinal_direction": way }]], x => x)).otherwise;
+    expect(["north", "south", "east", "west"].map(gate)).toEqual([[], [], ["minecraft:bamboo_fence_gate"], ["minecraft:bamboo_fence_gate"]]);
     const two = read(file([2, 1, 1], [["minecraft:oak_stairs", { weirdo_direction: 1 }], ["minecraft:oak_stairs", { weirdo_direction: 2 }]], x => x));
     expect([two.part.size, two.otherwise]).toEqual([[2, 1, 1], ["minecraft:oak_stairs"]]);
     expect(read(file([1, 1, 1], [["minecraft:oak_log", { pillar_axis: "x" }]], () => 0)).otherwise).toEqual(["minecraft:oak_log"]);

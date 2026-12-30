@@ -98,12 +98,15 @@ const AIR = new Set(["minecraft:air", "minecraft:structure_void", "minecraft:lig
 const COMPASS = ["north", "east", "south", "west"];
 type States = Tag | undefined;
 /** Where a block looks, as a quarter turn from north, and where its icon looks: to the lower right, and stairs rise to the upper left. */
-function facing(id: string, states: States): { now: number; icon: number } | undefined {
+function facing(id: string, states: States): { now: number; icon: number; /** The opposite way looks the same. */ both?: boolean } | undefined {
   const cardinal = inside(states, "minecraft:cardinal_direction"), number = inside(states, "facing_direction"), named = inside(states, "minecraft:facing_direction"), stairs = inside(states, "weirdo_direction");
   if (id.endsWith("_stairs")) return typeof stairs === "number" ? { now: [1, 3, 2, 0][stairs], icon: 3 } : undefined;
   const now = typeof cardinal === "string" ? COMPASS.indexOf(cardinal) : typeof named === "string" ? COMPASS.indexOf(named) : typeof number === "number" ? [-1, -1, 0, 2, 3, 1][number] ?? -1 : -1;
+  // The icon of a gate runs to the lower right, so it is passed from the lower left.
+  if (id.endsWith("fence_gate")) return now >= 0 ? { now, icon: 0, both: true } : undefined;
   return now >= 0 ? { now, icon: 1 } : undefined;
 }
+const fitsIcon = ({ now, icon, both }: { now: number; icon: number; both?: boolean }, turns: number) => (now + turns - icon + 4) % (both ? 2 : 4) === 0;
 /** Lies, hangs or fills its place in a way that the icon does not show. */
 const laidOtherwise = (name: string, states: States) => ["x", "z"].includes(String(inside(states, "pillar_axis"))) || inside(states, "minecraft:vertical_half") === "top" ||
   inside(states, "upside_down_bit") === 1 || inside(states, "top_slot_bit") === 1 || /_double_(slab|cut_copper)/.test(name);
@@ -150,12 +153,12 @@ export function readStructure(data: Uint8Array): ImportedStructure | StructurePr
   for (const id of ids) part = painted(part, blocks.filter(block => kinds[block.kind].id === id).map(({ x, y, z }) => cellOf(size, x - left, y - low, z - back)), id);
 
   const looks = kinds.map(({ id, states }) => facing(id, states));
-  const fits = (turns: number) => blocks.filter(({ kind }) => { const look = looks[kind]; return look && (look.now + turns) % 4 === look.icon; }).length;
+  const fits = (turns: number) => blocks.filter(({ kind }) => { const look = looks[kind]; return look && fitsIcon(look, turns); }).length;
   const turns = [0, 1, 2, 3].reduce((best, next) => fits(next) > fits(best) ? next : best);
   for (let i = 0; i < turns; i++) part = turned(part);
   const otherwise = new Set(blocks.flatMap(({ kind }) => {
     const { id, name, states } = kinds[kind], look = looks[kind];
-    return laidOtherwise(name, states) || look && (look.now + turns) % 4 !== look.icon ? [id] : [];
+    return laidOtherwise(name, states) || look && !fitsIcon(look, turns) ? [id] : [];
   }));
   return { part, missing: [...missing], otherwise: [...otherwise] };
 }
