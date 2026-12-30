@@ -838,8 +838,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
         <label className="field">{uiText("ui.projectName")}<input data-tour="create-name" value={newName} onChange={event => setNewName(event.target.value)} /></label>
         <label className="field">{uiText("ui.projectTemplate")}<MiddleSelect disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value as typeof template)}>
           <option value="blank">{uiText("ui.blank")}</option><option value="sample">{uiText("ui.sampleTemplate")}</option>
-          {/* Not announced before v2.1.0 (docs/spec/guide-book.md §9). */}
-          {new URLSearchParams(location.search).has("guide") && <><option value="guide">{uiText("ui.guide")}</option><option value="guideSample">{uiText("ui.guide.sample")}</option></>}
+          <option value="guide">{uiText("ui.guide")}</option><option value="guideSample">{uiText("ui.guide.sample")}</option>
         </MiddleSelect></label>
         {!demoFrame && template !== "sample" && template !== "guideSample" && <label className="field">{uiText("csv.sourceLocale")}
           <MiddleSelect value={sourceLocale} onChange={event => {

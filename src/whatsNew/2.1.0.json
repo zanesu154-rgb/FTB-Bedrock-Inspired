@@ -1,0 +1,62 @@
+{
+  "version": "2.1.0",
+  "date": "2026-12-30",
+  "items": {
+    "zh_CN": [
+      "可以做指南了：把说明写成一本翻页的书，导出成单独的附加包，和任务书可以放在同一个世界。新建项目时在模板里选「指南」，或从「示例指南」开始。",
+      "页面里可以放文字、配方、图片和立体方块图。直接在书上写，绿色加号加内容，翻过最后一页就能加页。",
+      "配方里是真的物品，点住可以看名称，附属包的物品也能显示。",
+      "立体方块图一层一层地放，也可以导入用结构方块导出的 .mcstructure 文件，最大 9×9×9。",
+      "用「日志」皮肤导出过的附加包请重新导出一次，返回箭头换了新的图。"
+    ],
+    "en_US": [
+      "You can now make guides: a book with pages that explains your world or add-on. It is exported as its own add-on and can share a world with a quest book. Create a new project and choose Guide, or start from the Sample guide.",
+      "Pages hold texts, recipes, images and 3D block pictures. Write right in the book, add things with the green plus, and turn past the last page to add more.",
+      "Recipes show real items. Hold one to see its name. Items from add-ons work too.",
+      "Build block pictures layer by layer, or import an .mcstructure file exported with a structure block, up to 9×9×9.",
+      "If you exported a pack with the Journal skin, please export it again. Its back arrow has a new picture."
+    ],
+    "ja_JP": [
+      "ガイドを作れるようになりました。説明をページのある本にまとめ、独立したアドオンとして書き出せます。クエストブックと同じワールドで使えます。新規プロジェクトのテンプレートで「ガイド」か「ガイドのサンプル」を選んでください。",
+      "ページには文章、レシピ、画像、ブロックの立体図を置けます。本に直接書き、緑のプラスで追加します。最後のページの先へめくるとページが増えます。",
+      "レシピには本物のアイテムが並び、長押しすると名前が出ます。アドオンのアイテムも表示できます。",
+      "立体図は 1 段ずつ作るほか、ストラクチャーブロックで書き出した mcstructure ファイルも読み込めます。最大 9×9×9 です。",
+      "「日誌」スキンで書き出したアドオンは、もう一度書き出してください。戻る矢印の絵が新しくなりました。"
+    ],
+    "ko_KR": [
+      "이제 가이드를 만들 수 있습니다. 설명을 책으로 엮어 별도의 애드온으로 내보내며, 퀘스트 북과 같은 월드에서 쓸 수 있습니다. 새 프로젝트의 템플릿에서 '가이드'나 '예시 가이드'를 고르세요.",
+      "페이지에는 글, 조합법, 그림, 블록 입체 그림을 넣을 수 있습니다. 책에 바로 쓰고, 초록색 더하기로 내용을 추가하고, 마지막 쪽 다음으로 넘기면 쪽이 늘어납니다.",
+      "조합법에는 실제 아이템이 나오며 누르고 있으면 이름이 보입니다. 애드온 아이템도 표시됩니다.",
+      "입체 그림은 한 층씩 만들거나 구조물 블록으로 내보낸 .mcstructure 파일을 가져올 수 있습니다. 최대 9×9×9입니다.",
+      "일지 스킨으로 내보낸 팩은 다시 내보내세요. 뒤로 가기 화살표 그림이 새로 바뀌었습니다."
+    ],
+    "vi_VN": [
+      "Giờ đây bạn có thể làm sách hướng dẫn: một cuốn sách nhiều trang, xuất thành tiện ích riêng và dùng chung thế giới với sách nhiệm vụ. Khi tạo dự án mới, chọn mẫu hướng dẫn hoặc “Sách mẫu”.",
+      "Trang sách chứa văn bản, công thức, hình ảnh và hình khối. Viết ngay trong sách, thêm nội dung bằng dấu cộng xanh, lật qua trang cuối để thêm trang.",
+      "Công thức hiện vật phẩm thật. Giữ vào vật phẩm để xem tên. Vật phẩm từ tiện ích khác cũng hiện được.",
+      "Xếp hình khối theo từng lớp, hoặc nhập tệp .mcstructure xuất từ khối công trình, tối đa 9×9×9.",
+      "Nếu bạn đã xuất gói với giao diện Nhật ký, hãy xuất lại. Mũi tên quay lại đã có hình mới."
+    ],
+    "ru_RU": [
+      "Теперь можно делать руководства: книгу со страницами, которая экспортируется отдельным дополнением и уживается в одном мире с книгой заданий. Создайте новый проект и выберите руководство или «Пример руководства».",
+      "На страницах помещаются тексты, рецепты, картинки и объёмные схемы из блоков. Пишите прямо в книге, добавляйте содержимое зелёным плюсом, а чтобы добавить страницы, листайте дальше последней.",
+      "В рецептах показаны настоящие предметы. Удерживайте предмет, чтобы увидеть название. Предметы из дополнений тоже видны.",
+      "Схемы собираются слой за слоем или импортируются из файла .mcstructure, сохранённого структурным блоком. Размер до 9×9×9.",
+      "Если вы экспортировали набор с оформлением «Журнал», экспортируйте его ещё раз: у стрелки возврата новый рисунок."
+    ],
+    "fr_FR": [
+      "Vous pouvez désormais créer des guides : un livre à plusieurs pages, exporté comme add-on séparé, qui peut partager un monde avec un livre de quêtes. Créez un projet et choisissez le guide ou l’exemple de guide.",
+      "Les pages accueillent textes, recettes, images et schémas en blocs. Écrivez directement dans le livre, ajoutez du contenu avec le plus vert et tournez après la dernière page pour en ajouter.",
+      "Les recettes montrent de vrais objets. Maintenez un objet pour voir son nom. Ceux des add-ons fonctionnent aussi.",
+      "Construisez les schémas couche par couche ou importez un fichier .mcstructure exporté avec un bloc de structure, jusqu’à 9×9×9.",
+      "Si vous avez exporté un pack avec l’apparence Journal, exportez-le à nouveau : sa flèche de retour a un nouveau dessin."
+    ],
+    "pt_BR": [
+      "Agora você pode criar guias: um livro com páginas, exportado como um complemento separado, que pode dividir o mundo com um livro de missões. Crie um projeto e escolha o guia ou o guia de exemplo.",
+      "As páginas aceitam textos, receitas, imagens e figuras de blocos em 3D. Escreva direto no livro, adicione conteúdo com o mais verde e passe da última página para criar outras.",
+      "As receitas mostram itens de verdade. Segure um item para ver o nome. Itens de complementos também aparecem.",
+      "Monte as figuras camada por camada ou importe um arquivo .mcstructure exportado com um bloco de estrutura, de até 9×9×9.",
+      "Se você exportou um pacote com a aparência Diário, exporte de novo: a seta de voltar tem um desenho novo."
+    ]
+  }
+}
