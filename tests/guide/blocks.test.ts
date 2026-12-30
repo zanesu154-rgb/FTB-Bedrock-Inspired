@@ -78,6 +78,18 @@ describe("recipes and pictures in a guide", () => {
     expect([...plain.files.keys()].some(path => path.startsWith(folder))).toBe(false);
   });
 
+  it("leaves the names of items closed until a button opens them", async () => {
+    const { files } = await buildGuidePack({ guide, lang: sampleTexts(), identity: guideIdentity("d4"), template: loadTemplate(), stations: [press], backgrounds });
+    const faces: Any[] = [], look = (control: Any) => {
+      if (!control || typeof control !== "object") return;
+      if (control.type === "button") faces.push(...control.controls.flatMap(Object.values));
+      Object.values(control).forEach(look);
+    };
+    look(JSON.parse(new TextDecoder().decode(files.get("Guide_RP/ui/chest_screen.json"))));
+    expect(faces.length).toBeGreaterThan(30);
+    expect(faces.filter(face => face.bindings || face.collection_index !== undefined)).toEqual([]);
+  });
+
   it("measures them, and shares the looks of one place", () => {
     const lang = sampleTexts();
     expect(blockHeight(made(pickaxe) as Any, lang, "en_US", undefined)).toBe(3 + 10 + 54 + 4);

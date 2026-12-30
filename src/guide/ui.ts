@@ -115,7 +115,10 @@ function item(slot: number, x: number, y: number, size: number): UiControl {
     { count: { type: "label", text: "#inventory_stack_count", anchor_from: "bottom_right", anchor_to: "bottom_right", offset: [1, 1], layer: 12, color: [1, 1, 1], shadow: true,
       collection_index: slot, bindings: [{ binding_type: "collection", binding_collection_name: collection, binding_name: "#inventory_stack_count" }] } },
     { touch: { ...at(0, 0, size, size, 14), type: "button", collection_index: slot, bindings: [details], consume_hover_events: true, button_mappings: [],
-      hover_control: "name", pressed_control: "name", controls: [{ name: { ...panel(at(0, 0, ...full), [{ glow: glow() }, { tip: unclipped(nameTip(slot)) }]), collection_index: slot, bindings: filled } }] } },
+      // The button shows and hides "name" itself. A condition on it would keep it open all the time, so that stands one level below.
+      hover_control: "name", pressed_control: "name", controls: [{ name: panel(at(0, 0, ...full), [
+        { filled: { ...panel(at(0, 0, ...full), [{ glow: glow() }, { tip: unclipped(nameTip(slot)) }]), collection_index: slot, bindings: filled } },
+      ]) }] } },
   ]);
 }
 function drawing(look: BlockLook, first: number, folder: string): UiControl {

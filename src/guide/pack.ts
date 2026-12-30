@@ -182,6 +182,10 @@ export function checkGuideFiles(files: ReadonlyMap<string, Uint8Array>, ui: Reco
   for (const [key, control] of Object.entries(ui)) if (control && typeof control === "object" && key !== "small_chest_screen") {
     checkControlTree(key, control as UiControl, reason => errors.push(reason), child => {
       if (child.texture?.startsWith(GUIDE_TEXTURES) && !files.has(`Guide_RP/${child.texture}.png`)) errors.push(`${key}: ${child.texture}`);
+      // A button shows and hides its faces itself. With a condition of its own a face would always be seen.
+      if (child.type === "button") for (const [name, face] of (child.controls ?? []).flatMap(group => Object.entries(group))) {
+        if (face.bindings?.some(binding => binding.target_property_name === "#visible")) errors.push(`${key}: button/${name}`);
+      }
     });
   }
   return errors;
