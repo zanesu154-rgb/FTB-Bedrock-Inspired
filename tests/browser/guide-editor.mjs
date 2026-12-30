@@ -150,6 +150,57 @@ try {
   const edge = await book.evaluate(cover => { const arrow = cover.querySelector(".guide-next img").getBoundingClientRect(), whole = cover.getBoundingClientRect(); return (arrow.bottom - whole.top) / whole.width * 320; });
   assert.ok(edge > 206 && edge < 210, edge);
 
+  // Blocks, laid layer by layer beside the book.
+  await book.locator(".guide-next").click();
+  const blockPage = book.locator(`[data-guide-page="${Number(fresh) + 2}"]`), lay = settings.locator("[data-structure-editor]");
+  await menu(blockPage.locator(".guide-plus"), "立体方块图");
+  await lay.waitFor();
+  const pickBlock = async id => {
+    await lay.locator("[data-structure-add]").click();
+    await dialog.locator('[data-tour="resource-search"]').fill(id);
+    await page.keyboard.press("Enter");
+    await dialog.waitFor({ state: "detached" });
+  };
+  await pickBlock("minecraft:stone_bricks");
+  const place = i => lay.locator("[data-structure-cell]").nth(i);
+  const drag = async (...path) => {
+    for (const [step, i] of path.entries()) {
+      const { x, y, width, height } = await place(i).boundingBox();
+      await page.mouse.move(x + width / 2, y + height / 2, { steps: 3 });
+      if (!step) await page.mouse.down();
+    }
+    await page.mouse.up();
+  };
+  const filled = () => lay.locator("[data-structure-cell]:not([data-below]) > *").count();
+  await drag(0, 1, 2, 5, 8, 7, 6, 3);
+  assert.equal(await filled(), 8);
+  await place(4).click();
+  await place(4).click();
+  assert.equal(await filled(), 8);
+  await lay.getByRole("button", { name: "复制这一层", exact: true }).click();
+  assert.equal(await lay.locator("[data-structure-layer]").innerText(), "第 2 层（共 4 层）");
+  assert.equal(await filled(), 8);
+  await pickBlock("minecraft:furnace");
+  await place(5).click();
+  await lay.locator("[data-structure-eraser]").click();
+  await place(7).click();
+  assert.equal(await filled(), 7);
+  // Flat icons are not offered.
+  await lay.locator("[data-structure-add]").click();
+  await dialog.locator('[data-tour="resource-search"]').fill("minecraft:wooden_door");
+  await page.keyboard.press("Enter");
+  assert.equal(await dialog.count(), 1);
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await lay.getByRole("button", { name: "上一层", exact: true }).click();
+  await pickBlock("minecraft:oak_slab");
+  await drag(0, 1, 2);
+  assert.equal(await lay.locator("[data-structure-cell][data-below]").count(), 4);
+  assert.equal(await blockPage.locator('[data-guide-block="structure"] canvas').count(), 1);
+  await shot("structure");
+  await page.keyboard.press("Control+z");
+  assert.equal(await filled(), 0);
+  await page.keyboard.press("Control+Shift+z");
+
   // Contents with rows of the author's choice.
   await tree.locator(".tree-entry").first().click();
   await settings.locator(".guide-rows select").first().selectOption("1");
@@ -264,6 +315,18 @@ try {
   assert.equal(await small.isVisible(), false);
   assert.ok((await phone.locator(".guide-settings textarea").first().boundingBox()).height > 60);
   await snap("panel");
+  await phone.setViewportSize({ width: 360, height: 740 });
+  await phone.waitForTimeout(700);
+  await small.locator('[data-guide-page="0"] .guide-plus').tap();
+  await phone.getByRole("menuitem", { name: "立体方块图", exact: true }).tap();
+  const lay2 = phone.locator("[data-structure-editor]");
+  await lay2.locator("[data-structure-cell]").nth(4).tap();
+  await phone.locator('dialog[open] [data-tour="resource-search"]').fill("minecraft:glass");
+  await phone.keyboard.press("Enter");
+  await lay2.locator("[data-structure-cell]").nth(4).tap();
+  assert.equal(await lay2.locator("[data-structure-cell] > *").count(), 1);
+  await lay2.locator(".guide-structure-grid").scrollIntoViewIfNeeded();
+  await snap("structure");
   assert.deepEqual(errors, []);
   if (process.env.KEEP_GUIDE) await (await import("node:fs/promises")).writeFile(process.env.KEEP_GUIDE, bytes);
 } finally {

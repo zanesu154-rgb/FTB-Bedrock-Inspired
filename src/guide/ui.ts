@@ -125,6 +125,10 @@ function drawing(look: BlockLook, first: number, folder: string): UiControl {
   const { width, height, scale } = look, whole = at((BLOCK_WIDTH - width) / 2, 0, width, height), exact = (value: number) => Math.round(value * scale * 100) / 100;
   const image = (name: string, place: UiControl): UiControl => ({ ...place, type: "image", texture: folder + name, keep_ratio: false });
   if (look.kind === "image") return image(look.assetId, whole);
+  if (look.kind === "structure") {
+    const { size, cells } = look.view;
+    return panel(whole, cells.map(({ block, x, y, depth = 0 }, i) => ({ [`block_${i}@common.item_renderer`]: { ...at(x, y, size, size, 1 + depth), $item_collection_name: collection, collection_index: first + 2 + block } })));
+  }
   const { layout } = look, small = (x: number, y: number, w: number, h: number, layer: number) => at(exact(x), exact(y), exact(w), exact(h), layer);
   return panel(whole, [
     { station: image(layout.art, at(0, 0, ...full)) },

@@ -5,9 +5,10 @@ import type { LangPack } from "../schema/lang";
 import { potionName } from "../schema/potions";
 import { resolveProjectText } from "../schema/projectText";
 import type { Recipe, RecipeCell } from "../schema/quest";
-import { cellAt, layoutOf, layoutSlots, recipeFluids, slotCarousel, itemKey, itemOf, stationLayouts, type CellSlot, type StationLayout, type Stations } from "../schema/recipe";
+import { cellAt, layoutOf, layoutSlots, recipeFluids, slotCarousel, itemKey, itemOf, stationLayouts, type StationLayout, type Stations } from "../schema/recipe";
 import { tankOverlay } from "../schema/station";
 import { guideLines } from "./lines";
+import { structureItems, structureView, type StructureView } from "./structure";
 import { isBlock, type Guide, type GuideBlock } from "./schema";
 
 /** Pictures may reach into the margins of a page. Texts keep to its 126. */
@@ -22,6 +23,10 @@ export const guideLayout = (recipe: Recipe, stations: Stations) => recipe.statio
 /** Only large stations of the author's own are drawn smaller. */
 export function blockSize(part: GuideBlock, stations: Stations) {
   if (part.kind === "image") return { width: part.width, height: part.height, scale: 1 };
+  if (part.kind === "structure") {
+    const { width, height } = structureView(part);
+    return { width, height, scale: 1 };
+  }
   const [width, height] = guideLayout(part.recipe, stations).size, scale = Math.min(1, BLOCK_WIDTH / width);
   return { width: width * scale, height: Math.ceil(height * scale), scale };
 }
@@ -29,7 +34,7 @@ export function blockSize(part: GuideBlock, stations: Stations) {
 /** The words above and below a block, line by line. Materials are not listed: the items tell their names themselves. */
 export function blockWords(part: GuideBlock, lang: LangPack, locale: string, stations: Stations) {
   const text = (key?: string) => key ? resolveProjectText(lang, locale, key).value.trim() : "";
-  if (part.kind === "image") return { title: [], caption: guideLines(text(part.textKey)) };
+  if (part.kind !== "recipe") return { title: [], caption: guideLines(text(part.textKey)) };
   const { recipe } = part, site = projectLocale(locale), custom = stations?.find(station => station.id === recipe.stationId);
   const name = (cell: RecipeCell) => text(cell.textKey) || cell.items[0].potion && potionOf(cell.items[0], locale) || "";
   const fluids = recipeFluids(recipe, stations).map(fluid => fluidText(fluid, site, text(fluid.textKey))).filter(Boolean);
@@ -44,20 +49,21 @@ export function blockHeight(part: GuideBlock, lang: LangPack, locale: string, st
 }
 
 /** What is drawn for a block. Blocks that look the same share one control. Items and words come from slots. */
-export type BlockLook = { caption: boolean; width: number; height: number; scale: number } & ({ kind: "image"; assetId: string } | {
+export type BlockLook = { caption: boolean; width: number; height: number; scale: number } & ({ kind: "image"; assetId: string } | { kind: "structure"; view: StructureView } | {
   kind: "recipe"; layout: StationLayout; fluids: (string | null)[]; front: boolean;
   /** Pictures for places that stay empty. */
   hints: { assetId: string; at: readonly [number, number] }[];
 });
 /** An item in a place of a recipe. Several take turns, and null is an empty turn. */
 export type BlockItem = { id: string; count?: number; potion?: string; textKey?: string } | null;
-export type PlacedBlock = { part: GuideBlock; side: 0 | 1; spot: number; look: number; cells: { slot: CellSlot; items: BlockItem[] }[] };
+export type PlacedBlock = { part: GuideBlock; side: 0 | 1; spot: number; look: number; /** What stands in the slots of the block, one after another. */ cells: BlockItem[][] };
 /** One place for a block on the left or right page: the looks it can take, and its slots. */
 export type BlockHolder = { side: 0 | 1; spot: number; looks: BlockLook[]; cells: number; first: number };
 
 function lookOf(part: GuideBlock, stations: Stations, caption: boolean): BlockLook {
   const size = blockSize(part, stations);
   if (part.kind === "image") return { kind: "image", assetId: part.assetId, caption, ...size };
+  if (part.kind === "structure") return { kind: "structure", view: structureItems(part).view, caption, ...size };
   const { recipe } = part, layout = guideLayout(recipe, stations);
   const fluids = (layout.tanks ?? []).map((_, i) => recipe.fluids?.[i]?.picture ?? null);
   return { kind: "recipe", layout, caption, fluids, front: fluids.some(Boolean) && !!layout.custom && tankOverlay(layout.custom).length > 0,
@@ -67,15 +73,19 @@ function lookOf(part: GuideBlock, stations: Stations, caption: boolean): BlockLo
     }), ...size };
 }
 
-function cellsOf({ recipe }: Extract<GuideBlock, { kind: "recipe" }>, stations: Stations) {
+function cellsOf(part: GuideBlock, stations: Stations): BlockItem[][] {
+  // Every block takes one slot, however often it is drawn.
+  if (part.kind === "structure") return structureItems(part).ids.map(id => [{ id }]);
+  if (part.kind === "image") return [];
+  const { recipe } = part;
   return layoutSlots(guideLayout(recipe, stations)).map(([slot]) => {
     const cell = cellAt(recipe, slot);
     const keys = slotCarousel(recipe, slot)?.ids ?? (cell ? [itemKey(cell.items[0])] : []);
-    return { slot, items: keys.map((key): BlockItem => {
+    return keys.map((key): BlockItem => {
       if (!key) return null;
       const { itemId, potion } = itemOf(key);
       return { id: itemId, ...(cell?.count ? { count: cell.count } : {}), ...(potion ? { potion } : {}), ...(cell?.textKey ? { textKey: cell.textKey } : {}) };
-    }) };
+    });
   });
 }
 
@@ -90,7 +100,7 @@ export function placeBlocks(guide: Guide, stations: Stations, captioned: (part: 
       const look = lookOf(part, stations, captioned(part)), key = JSON.stringify(look);
       let index = holder.looks.findIndex(entry => JSON.stringify(entry) === key);
       if (index < 0) index = holder.looks.push(look) - 1;
-      const cells = part.kind === "recipe" ? cellsOf(part, stations) : [];
+      const cells = cellsOf(part, stations);
       holder.cells = Math.max(holder.cells, cells.length);
       placed.set(part, { part, side, spot, look: index, cells });
     }

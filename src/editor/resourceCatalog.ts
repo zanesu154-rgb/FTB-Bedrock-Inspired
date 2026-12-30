@@ -1,3 +1,4 @@
+import { canStand } from "../guide/structure";
 import type { ItemFamily } from "../skin/itemFamilies";
 import catalog from "./officialCatalog.generated.json";
 import { isTechnicalItem, type OfficialCatalog } from "./officialCatalog";
@@ -23,7 +24,7 @@ export type ResourceTarget = {
   selectionLimit?: number;
   tame?: boolean;
   breed?: boolean;
-  restriction?: "nearby_block" | "nearby_energy" | "place_block" | "interact_entity";
+  restriction?: "nearby_block" | "nearby_energy" | "place_block" | "interact_entity" | "guide_block";
 };
 export const resourceLabels = { item: "ui.item", entity: "ui.entity", dimension: "ui.dimension", biome: "ui.biome" };
 const types = { item: "item", entity: "kill", dimension: "reach_dimension", biome: "reach_biome" };
@@ -69,6 +70,7 @@ export function allowedTarget(restriction: ResourceTarget["restriction"], id: st
   const resource = imported[id];
   // Machines come from UtilityCraft and the packs that extend it.
   if (restriction === "nearby_energy" && (vanilla || !resource)) return id.startsWith("utilitycraft:");
+  if (restriction === "guide_block" && vanilla) return canStand(id);
   if (resource?.kind === "block" || resource?.placeable) return true;
   return vanilla && (restriction === "nearby_block" || !unplaceable.has(short)) && (release?.catalog?.items[id]?.block ?? official.items[id]?.block ?? false);
 }

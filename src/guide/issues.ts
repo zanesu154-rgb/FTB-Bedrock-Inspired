@@ -5,7 +5,8 @@ import { resolveProjectText } from "../schema/projectText";
 import type { Stations } from "../schema/recipe";
 import type { Issue } from "../schema/validate";
 import { GUIDE_BOOK, guideLines, guideTextWidth, onlyCategory, pageFit } from "./layout";
-import { guideProblems, partKeys, type Guide } from "./schema";
+import { GUIDE_LIMITS, guideParts, guideProblems, partKeys, type Guide } from "./schema";
+import { structureView } from "./structure";
 
 type Place = NonNullable<NonNullable<Issue["loc"]>["guide"]>;
 
@@ -23,6 +24,8 @@ export function guideIssues(guide: Guide, lang: LangPack, site: SiteLocale, stat
   const warn = (code: string, args: Record<string, unknown>, place: Place) =>
     issues.push({ severity: "warning", code: "guide." + code, message: message(site, "validation.guide." + code, args), loc: { guide: place } });
 
+  const icons = guideParts(guide).reduce((sum, part) => sum + (part.kind === "structure" ? structureView(part).cells.length : 0), 0);
+  if (icons > GUIDE_LIMITS.structureIcons) warn("heavy", { count: icons, max: GUIDE_LIMITS.structureIcons }, { kind: "home" });
   const only = onlyCategory(guide);
   // Without a text of its own a language shows another one, which has its own warning.
   const own = (locale: string, keys: string[]) => keys.some(key => lang[locale][key]?.trim());
