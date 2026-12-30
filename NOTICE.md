@@ -46,8 +46,8 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
    - 更正：从 v1.7.0 起到 2026-12-26 一直没有注明这一来源，早期文档还误写为自绘。特此更正，并向舷窗任务团队致歉。在此期间导出的「日志」皮肤附加包没有带许可文件，请重新导出，或在发布页注明来源。
    - 「日志」版式的设计思路同样受舷窗任务启发；代码为本项目自行编写。
 7. **帕秋莉手册（Patchouli）**
-   - 更正：从 v1.7.0 到 v2.0.0，「日志」皮肤的返回箭头 `pat_back` 与 Patchouli 书本贴图里的返回箭头几乎相同，当时没有注明来源。Patchouli 由 Vazkii 等人制作，采用 CC BY-NC-SA 3.0 协议（https://github.com/VazkiiMods/Patchouli ）。特此更正并致歉。
-   - 2026-12-29 起换成站长画的回转箭头，箭头尖由本项目重画。
+   - 更正：从 v1.7.0 到 v2.0.0，仓库和网站文件里的返回箭头 `pat_back` 与 Patchouli 书本贴图里的返回箭头几乎相同，当时没有注明来源。任何界面和导出的附加包都没有用过它。Patchouli 由 Vazkii 等人制作，采用 CC BY-NC-SA 3.0 协议（https://github.com/VazkiiMods/Patchouli ）。特此更正并致歉。
+   - 2026-12-29 起换成站长画的回转箭头，箭头尖由本项目重画，用在指南里。
 
 ### 关于导出的 `.mcaddon`
 
@@ -89,8 +89,8 @@ The project author provided the original WUPO `sounds/challenge.ogg` for chapter
    - Correction: from v1.7.0 until 2026-12-26 this source was not credited, and early documents wrongly described the art as hand-drawn for this project. We correct this here and apologise to the Porthole Quest team. Journal skin packs exported during that time do not contain the license file; please export them again, or credit the source on the download page.
    - The Journal layout was also inspired by Porthole Quest. Its code was written for this project.
 7. **Patchouli**
-   - Correction: from v1.7.0 to v2.0.0, the back arrow of the Journal skin (`pat_back`) was nearly the same as the one in Patchouli's book texture, without credit. Patchouli is by Vazkii and contributors, licensed under CC BY-NC-SA 3.0 (https://github.com/VazkiiMods/Patchouli). We correct this here and apologise.
-   - Since 2026-12-29 it is a U-turn arrow drawn by the site owner, with an arrowhead redrawn for this project.
+   - Correction: from v1.7.0 to v2.0.0, a back arrow in the files of the repository and the website (`pat_back`) was nearly the same as the one in Patchouli's book texture, without credit. No screen and no exported add-on used it. Patchouli is by Vazkii and contributors, licensed under CC BY-NC-SA 3.0 (https://github.com/VazkiiMods/Patchouli). We correct this here and apologise.
+   - Since 2026-12-29 it is a U-turn arrow drawn by the site owner, with an arrowhead redrawn for this project, and used in guides.
 
 ### 识别二维码 / Reading QR codes
 
