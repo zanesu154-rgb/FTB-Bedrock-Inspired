@@ -4,6 +4,7 @@ import { unzipSync } from "fflate";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
 import { skipStartupDialogs } from "./helpers/startup.mjs";
+import { structureFile } from "../structure-fixture.mjs";
 
 // The editor of guide books (docs/spec/guide-book.md §4).
 const { base } = await resolveConfig({}, "build");
@@ -201,6 +202,19 @@ try {
   assert.equal(await filled(), 0);
   await page.keyboard.press("Control+Shift+z");
 
+  // A building from the game takes the place of the blocks.
+  const importFile = buffer => lay.locator("[data-structure-file]").setInputFiles({ name: "house.mcstructure", mimeType: "application/octet-stream", buffer: Buffer.from(buffer) });
+  await importFile(structureFile([12, 1, 1], [["minecraft:stone"]], () => 0));
+  assert.match(await lay.getByRole("alert").innerText(), /12×1×1/);
+  assert.equal(await filled(), 3);
+  await importFile(structureFile([4, 3, 4], [["minecraft:air"], ["minecraft:cobblestone"], ["minecraft:oak_log", { pillar_axis: "x" }], ["minecraft:torch"]], (x, y, z) => y === 0 ? 1 : x === 0 && y === 1 ? 2 : x === 3 && z === 3 && y === 1 ? 3 : 0));
+  await lay.getByText(/没有放进来.*火把/).waitFor();
+  await lay.getByText(/仍与原来不同：橡木原木/).waitFor();
+  assert.equal(await lay.locator("[data-structure-layer]").innerText(), "第 1 层（共 2 层）");
+  assert.equal(await filled(), 16);
+  await shot("import");
+  await page.keyboard.press("Control+z");
+
   // Contents with rows of the author's choice.
   await tree.locator(".tree-entry").first().click();
   await settings.locator(".guide-rows select").first().selectOption("1");
@@ -327,6 +341,22 @@ try {
   assert.equal(await lay2.locator("[data-structure-cell] > *").count(), 1);
   await lay2.locator(".guide-structure-grid").scrollIntoViewIfNeeded();
   await snap("structure");
+  // Lying down the book stands beside the panel.
+  await phone.setViewportSize({ width: 740, height: 360 });
+  await phone.waitForTimeout(700);
+  await snap("landscape");
+  await phone.setViewportSize({ width: 360, height: 740 });
+
+  // The sample explains the editor.
+  await phone.locator(".main-menu > summary").click();
+  await phone.locator('[data-tour="new-project"]').click();
+  await phone.locator("dialog[open] select").first().selectOption("guideSample");
+  await phone.locator("dialog[open]").getByRole("button", { name: "新建", exact: true }).click();
+  await small.locator('button[title="放图"]').tap();
+  await small.locator('button[title="立体方块图"]').tap();
+  assert.equal(await small.locator('[data-guide-block="structure"] canvas').count(), 1);
+  assert.equal(await phone.locator(".issue-dot").innerText(), "✓");
+  await snap("sample");
   assert.deepEqual(errors, []);
   if (process.env.KEEP_GUIDE) await (await import("node:fs/promises")).writeFile(process.env.KEEP_GUIDE, bytes);
 } finally {

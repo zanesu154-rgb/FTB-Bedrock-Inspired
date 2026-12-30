@@ -2918,5 +2918,14 @@
   "validation.guide.structure": "Mục {id} có hình khối chưa đặt khối nào",
   "validation.guide.heavy": "Các hình khối trong sách vẽ {count} khối. Quá {max} khối thì sách có thể mở chậm",
   "ui.guide.structure.scale": "Cỡ khối",
-  "ui.guide.structure.joins": "Hàng rào và tường hiện theo biểu tượng vật phẩm, không nối với khối bên cạnh."
+  "ui.guide.structure.joins": "Hàng rào và tường hiện theo biểu tượng vật phẩm, không nối với khối bên cạnh.",
+  "ui.guide.sample": "Sách mẫu",
+  "default.guideSample": "Sách mẫu",
+  "ui.guide.structure.import": "Nhập tệp công trình (.mcstructure)",
+  "ui.guide.structure.import.damaged": "Không đọc được tệp này. Hãy chọn tệp .mcstructure xuất từ khối công trình.",
+  "ui.guide.structure.import.empty": "Tệp này không có khối nào đặt được vào hình.",
+  "ui.guide.structure.import.size": "Không tính không khí xung quanh, công trình có kích thước {size} (rộng, cao, sâu). Mỗi cạnh tối đa {max} khối. Hãy xuất thành nhiều phần.",
+  "ui.guide.structure.import.kinds": "Công trình dùng {count} loại khối, tối đa {max}.",
+  "ui.guide.structure.import.missing": "Đã bỏ qua vì biểu tượng phẳng: {names}",
+  "ui.guide.structure.import.otherwise": "Đã xoay về phía khớp nhất. Các khối này vẫn khác hướng so với bản gốc: {names}"
 }

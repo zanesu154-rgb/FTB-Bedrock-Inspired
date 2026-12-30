@@ -2918,5 +2918,14 @@
   "validation.guide.structure": "A block picture in entry {id} has no blocks yet",
   "validation.guide.heavy": "The block pictures of the book draw {count} blocks. Above {max} the book may open slowly",
   "ui.guide.structure.scale": "Block size",
-  "ui.guide.structure.joins": "Fences and walls look like their item icon here. They do not join the blocks beside them."
+  "ui.guide.structure.joins": "Fences and walls look like their item icon here. They do not join the blocks beside them.",
+  "ui.guide.sample": "Sample guide",
+  "default.guideSample": "Sample guide",
+  "ui.guide.structure.import": "Import a structure file (.mcstructure)",
+  "ui.guide.structure.import.damaged": "This file cannot be read. Choose an .mcstructure file exported with a structure block.",
+  "ui.guide.structure.import.empty": "This file has no blocks that can stand in a picture.",
+  "ui.guide.structure.import.size": "Without the air around it this building measures {size} (width, height, depth). Each side can have {max} blocks at most. Export it in several pieces.",
+  "ui.guide.structure.import.kinds": "This building uses {count} kinds of blocks, at most {max} are allowed.",
+  "ui.guide.structure.import.missing": "Left out, because their icons are flat: {names}",
+  "ui.guide.structure.import.otherwise": "Turned to the side that fits best. These blocks still look another way than in your building: {names}"
 }

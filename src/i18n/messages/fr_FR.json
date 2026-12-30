@@ -2918,5 +2918,14 @@
   "validation.guide.structure": "Un schéma de l’article {id} n’a encore aucun bloc",
   "validation.guide.heavy": "Les schémas du livre dessinent {count} blocs. Au-delà de {max}, le livre peut s’ouvrir lentement",
   "ui.guide.structure.scale": "Taille des blocs",
-  "ui.guide.structure.joins": "Les barrières et les murets gardent l’aspect de leur icône et ne se relient pas aux blocs voisins."
+  "ui.guide.structure.joins": "Les barrières et les murets gardent l’aspect de leur icône et ne se relient pas aux blocs voisins.",
+  "ui.guide.sample": "Exemple de guide",
+  "default.guideSample": "Exemple de guide",
+  "ui.guide.structure.import": "Importer une structure (.mcstructure)",
+  "ui.guide.structure.import.damaged": "Ce fichier est illisible. Choisissez un fichier .mcstructure exporté avec un bloc de structure.",
+  "ui.guide.structure.import.empty": "Ce fichier ne contient aucun bloc à placer dans le schéma.",
+  "ui.guide.structure.import.size": "Sans l’air autour, la construction mesure {size} (largeur, hauteur, profondeur). Chaque côté est limité à {max} blocs. Exportez-la en plusieurs parties.",
+  "ui.guide.structure.import.kinds": "Cette construction utilise {count} types de blocs, {max} au maximum.",
+  "ui.guide.structure.import.missing": "Omis, car leur icône est plate : {names}",
+  "ui.guide.structure.import.otherwise": "Tourné du côté qui convient le mieux. Ces blocs restent orientés autrement que dans l’original : {names}"
 }

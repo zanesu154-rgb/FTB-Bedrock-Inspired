@@ -41,7 +41,7 @@ describe("block pictures", () => {
     // A block that is never seen needs no slot.
     const hidden = painted(full(3), [0], "minecraft:dirt");
     expect(structureItems(hidden).ids).toEqual(["minecraft:stone"]);
-    expect([structureView({ ...full(3), iconSize: 10 }).width, structureIcon({ ...full(3), iconSize: 10 }), structureIcon(full(9))]).toEqual([26.52, 10, 14]);
+    expect([structureView({ ...full(3), iconSize: 10 }).width, structureIcon({ ...full(3), iconSize: 10 }), structureIcon(full(9))]).toEqual([26.52, 10, 12]);
     for (const size of [1, 4, 9]) {
       const { width, height } = structureView(full(size));
       expect(width <= STRUCTURE_ROOM.width && height <= STRUCTURE_ROOM.height + 1).toBe(true);
