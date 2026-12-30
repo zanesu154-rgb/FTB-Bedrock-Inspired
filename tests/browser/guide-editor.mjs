@@ -27,12 +27,6 @@ try {
     await page.locator('[data-tour="new-project"]').click();
   };
 
-  // Not offered before the release.
-  await create();
-  assert.equal(await dialog.locator('option[value="guide"]').count(), 0);
-  await dialog.getByRole("button", { name: "取消", exact: true }).click();
-  await page.goto(origin + "?guide");
-  await page.locator('[data-quest="ready"] svg').first().waitFor();
   await create();
   await dialog.locator("select").first().selectOption("guide");
   await dialog.getByRole("button", { name: "新建", exact: true }).click();
@@ -294,7 +288,7 @@ try {
   phone.setDefaultTimeout(20000);
   phone.on("pageerror", error => errors.push(error.message));
   await skipStartupDialogs(phone);
-  await phone.goto(origin + "?guide");
+  await phone.goto(origin);
   await phone.locator('[data-quest="ready"] svg').first().waitFor();
   await phone.locator(".main-menu > summary").click();
   await phone.locator('[data-tour="new-project"]').click();
