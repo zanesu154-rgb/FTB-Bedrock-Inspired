@@ -2927,5 +2927,21 @@
   "ui.guide.structure.import.size": "周りの空気を除いた大きさは {size}（幅、高さ、奥行き）です。各辺は最大 {max} ブロックです。ゲーム内で分けて書き出してください。",
   "ui.guide.structure.import.kinds": "この建物は {count} 種類のブロックを使っています。最大 {max} 種類です。",
   "ui.guide.structure.import.missing": "アイコンが平面のため省きました：{names}",
-  "ui.guide.structure.import.otherwise": "最も向きが合う面に回しました。次のブロックは向きや上下が元と異なります：{names}"
+  "ui.guide.structure.import.otherwise": "最も向きが合う面に回しました。次のブロックは向きや上下が元と異なります：{names}",
+  "ui.structures.short": "立体図",
+  "ui.structures.add": "立体ブロック図を追加",
+  "ui.structures.edit": "立体ブロック図を編集",
+  "ui.structures.number": "立体図 {n}",
+  "ui.structures.displayOnly": "クエスト内に表示するだけで、プレイヤーが建てたかどうかは確認しません。",
+  "ui.structures.titleHint": "図の上に表示されます。空欄でもかまいません。",
+  "ui.structures.textHint": "空欄にするとブロックと個数を自動で並べます。表示は2行までです。",
+  "ui.structures.sizeHint": "自動の大きさならスクロールせずに見られます。大きくすると、下へスクロールが必要になることがあります。",
+  "ui.structures.auto": "自動の大きさに戻す",
+  "ui.structures.full": "レシピと立体図は合わせて {max} 個までです。",
+  "validation.structures.limit": "クエスト {id} のレシピと立体図は合わせて {count} 個です。上限は {max} 個です。",
+  "validation.structures.kinds": "クエスト {id} の立体図は合わせて {count} 種類のブロックを使っています。上限は {max} 種類です。",
+  "validation.structures.empty": "クエスト {id} の {n} 番目の立体図にブロックがありません。",
+  "validation.structures.heavy": "クエスト {id} の立体図は {count} 個のブロックを描きます。{max} 個を超えるため、詳細を開くのが遅くなることがあります。",
+  "validation.structures.slots": "。立体ブロック図を表示するクエストがあるため、スロットを {slots} 個多く使います",
+  "ui.structures.empty": "下でブロックを置いてください"
 }

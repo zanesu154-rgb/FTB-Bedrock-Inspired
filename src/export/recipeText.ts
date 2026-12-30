@@ -3,6 +3,8 @@ import type { SiteLocale } from "../i18n/registry";
 import type { Recipe, RecipeCell, RecipeFluid } from "../schema/quest";
 import { isBuiltinFluid } from "../schema/station";
 import { recipeMaterials } from "../schema/recipe";
+import { structureMaterials } from "../schema/questStructures";
+import type { QuestStructure } from "../schema/structureShape";
 import { wrapTooltipText } from "./tooltipText";
 
 /** Width of a recipe beside the description: the widest station picture is 152. */
@@ -26,18 +28,24 @@ export function fluidText({ picture, amount }: RecipeFluid, locale: SiteLocale, 
   return name && amount ? `${name} ${amount} mB` : name;
 }
 
+/** Whole parts in two lines. What does not fit is cut, ending in "…". */
+function twoLines(parts: string[], glue: string) {
+  const width = RECIPE_WIDTH / MATERIAL_SCALE;
+  let shown = parts.length;
+  const text = () => parts.slice(0, shown).join(glue).trimEnd() + (shown < parts.length ? "…" : "");
+  while (shown > 1 && wrapTooltipText(text(), width).split("\n").length > MATERIAL_LINES) shown--;
+  return text();
+}
+const oneText = (own: string) => twoLines([...own.trim().replace(/\s*[\r\n]+\s*/g, " ")], "");
+
+/** The line under a block picture: the author's own text, or the blocks and their numbers. */
+export const structureText = (part: QuestStructure, locale: SiteLocale, name: (id: string) => string, own?: string) => own?.trim() ? oneText(own)
+  : twoLines(structureMaterials(part).map(({ id, count }) => `${name(id)} ×${count}`), message(locale, "validation.separator"));
+
 /** The line under the picture: the author's own text, or the materials. What does not fit in two lines is cut, ending in "…". */
 export function recipeMaterialsText(recipe: Recipe, locale: SiteLocale, name: CellName, own?: string, fluids: string[] = []) {
   const separator = message(locale, "validation.separator");
-  const width = RECIPE_WIDTH / MATERIAL_SCALE;
-  const fits = (text: string) => wrapTooltipText(text, width).split("\n").length <= MATERIAL_LINES;
-  const fit = (parts: string[], glue: string) => {
-    let shown = parts.length;
-    const text = () => parts.slice(0, shown).join(glue).trimEnd() + (shown < parts.length ? "…" : "");
-    while (shown > 1 && !fits(text())) shown--;
-    return text();
-  };
-  if (own?.trim()) return fit([...own.trim().replace(/\s*[\r\n]+\s*/g, " ")], "");
-  return fit([...recipeMaterials(recipe).map(({ cell, count, varies }) =>
+  if (own?.trim()) return oneText(own);
+  return twoLines([...recipeMaterials(recipe).map(({ cell, count, varies }) =>
     `${varies ? message(locale, "ui.recipe.orSimilar", { item: name(cell) }) : name(cell)} ×${count}`), ...fluids], separator);
 }

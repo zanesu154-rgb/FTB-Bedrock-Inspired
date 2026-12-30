@@ -192,11 +192,11 @@ export function recipeMaterials(recipe: Recipe) {
   return [...merged.values()];
 }
 
-/** Recipes only show items, so their addons are not something a chapter or pack needs. */
+/** Recipes and block pictures only show items, so their addons are not something a chapter or pack needs. */
 export function withoutRecipes(config: QuestConfig): QuestConfig {
-  if (!config.stations && !config.campaigns.some(campaign => campaign.quests.some(quest => quest.recipes)) &&
-    !config.bounties?.some(board => board.pools.some(pool => pool.bounties.some(offer => offer.recipes)))) return config;
-  const strip = <T extends { recipes?: unknown }>({ recipes: _recipes, ...rest }: T) => rest;
+  if (!config.stations && !config.campaigns.some(campaign => campaign.quests.some(quest => quest.recipes || quest.structures)) &&
+    !config.bounties?.some(board => board.pools.some(pool => pool.bounties.some(offer => offer.recipes || offer.structures)))) return config;
+  const strip = <T extends { recipes?: unknown; structures?: unknown }>({ recipes: _recipes, structures: _structures, ...rest }: T) => rest;
   const { stations: _stations, ...others } = config;
   return {
     ...others,

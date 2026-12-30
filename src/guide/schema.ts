@@ -2,13 +2,14 @@ import { z } from "zod";
 import { isConfigId, isLangKey, isResourceId } from "../schema/ids";
 import { recipeTextKeys } from "../schema/recipe";
 import { recipe } from "../schema/recipeShape";
+import { cellsFit, STRUCTURE_LIMITS, structureFields } from "../schema/structureShape";
 
 /** A book to read, without quests (docs/spec/guide-book.md). */
 const configId = z.string().refine(isConfigId);
 const langKey = z.string().refine(isLangKey);
 const itemId = z.string().refine(isResourceId);
 
-export const GUIDE_LIMITS = { categories: 32, entries: 200, pages: 20, parts: 12, blocks: 4, imageWidth: 126, imageHeight: 140, structureSize: 9, structureBlocks: 24, structureIcons: 1500, iconSizes: [6, 32], rowIcons: 5, freeRowIcons: 4, pageRows: 5, pageNames: 9 } as const;
+export const GUIDE_LIMITS = { categories: 32, entries: 200, pages: 20, parts: 12, blocks: 4, imageWidth: 126, imageHeight: 140, structureSize: STRUCTURE_LIMITS.size, structureBlocks: STRUCTURE_LIMITS.blocks, structureIcons: STRUCTURE_LIMITS.icons, iconSizes: STRUCTURE_LIMITS.iconSizes, rowIcons: 5, freeRowIcons: 4, pageRows: 5, pageNames: 9 } as const;
 
 /** `rows`: how many icons each row holds. Rows that are not listed hold four. */
 const contents = z.discriminatedUnion("style", [
@@ -23,15 +24,10 @@ const part = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("image"), assetId: configId, width: z.number().int().min(1).max(GUIDE_LIMITS.imageWidth),
     height: z.number().int().min(1).max(GUIDE_LIMITS.imageHeight), textKey: langKey.optional() }).strict(),
 ]);
-const edge = z.number().int().min(1).max(GUIDE_LIMITS.structureSize);
-/** Blocks drawn from the icons of the game (src/guide/structure.ts). `size`: along x, up, along z. */
-const structure = z.object({ kind: z.literal("structure"), size: z.tuple([edge, edge, edge]), blockIds: z.array(itemId).max(GUIDE_LIMITS.structureBlocks),
-  cells: z.array(z.number().int().min(0).max(GUIDE_LIMITS.structureBlocks)),
-  /** Largest size of an icon. Without it a picture is as large as the page allows. */
-  iconSize: z.number().int().min(GUIDE_LIMITS.iconSizes[0]).max(GUIDE_LIMITS.iconSizes[1]).optional(), textKey: langKey.optional() }).strict();
+/** Blocks drawn from the icons of the game (src/guide/structure.ts). */
+const structure = z.object({ kind: z.literal("structure"), ...structureFields }).strict();
 const checkedPart = z.union([part, structure]).superRefine((value, ctx) => {
-  if (value.kind === "structure" && (value.cells.length !== value.size[0] * value.size[1] * value.size[2] || value.cells.some(cell => cell > value.blockIds.length)))
-    ctx.addIssue({ code: "custom", path: ["cells"], message: "cells" });
+  if (value.kind === "structure" && !cellsFit(value)) ctx.addIssue({ code: "custom", path: ["cells"], message: "cells" });
 });
 const page = z.object({ parts: z.array(checkedPart).max(GUIDE_LIMITS.parts) }).strict();
 const category = z.object({ id: configId, titleKey: langKey, introKey: langKey, headingKey: langKey.optional(), icon: itemId, contents }).strict();

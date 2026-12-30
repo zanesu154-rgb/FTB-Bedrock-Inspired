@@ -55,6 +55,7 @@ import { cardBoard } from "./bountyCards";
 import { signAssets, signBoard } from "./bountySigns";
 import { isBuiltinFluid, tankOverlay, type StationLayer } from "../schema/station";
 import { FRONT, fluidTexture, imageTexture } from "./recipeUi";
+import { hasBlockPictures, shownBlocks } from "../schema/questStructures";
 import { cellAt, type CellSlot, layoutOf, questSlotCarousels, withoutRecipes } from "../schema/recipe";
 import { exclusiveGroups } from "../schema/exclusive";
 import { hasLinks, linkedNode, pageNodes } from "../schema/links";
@@ -246,6 +247,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const journal = input.skin.id === "journal";
   const cards = cardBoard(input.skin.id) && !!input.config.bounties?.length;
   const signs = cards ? "cards" : signBoard(input.skin.id) && !!input.config.bounties?.length;
+  const pictures = hasBlockPictures(input.config);
   const related = relatedSetups(input.config, input.lang);
   const skipPages = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.skipWhenEmpty)));
   const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
@@ -294,6 +296,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
         if (output.includes("@exclusive")) output = exclusiveScript(output, exclusive);
         if (output.includes("@links")) output = linkScript(output, links);
         if (output.includes("@related")) output = relatedScript(output, related.length > 0);
+        if (output.includes("@blocks")) output = blockScript(output, pictures);
         if (output.includes("@tame") || output.includes("@breed")) output = tameScript(output, tame, breed);
         if (output.includes("@tools")) output = toolScript(output, tools);
         if (output.includes("@edit")) output = editScript(output, editing);
@@ -348,6 +351,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_BP/scripts/generated/build.js", `export const buildId = ${JSON.stringify(input.buildId ?? CLIENT_BUILD)};\n`);
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined, requirements, bountyRequirements, input.lang));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
+  if (pictures) {
+    const lists = artConfig.campaigns.flatMap(campaign => campaign.quests.flatMap(quest => quest.structures ? [[`${campaign.id}/${quest.id}`, shownBlocks(quest)]] : []));
+    putText(files, "Quests_BP/scripts/generated/blocks.js", `export const blockSlot = ${built.pages[0].blockSlot};\nexport const blocks = ${JSON.stringify(Object.fromEntries(lists))};\n`);
+  }
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
   const enTemplate = decode(input.template.get("Quests_RP/texts/en_US.lang"));
   const zhTemplate = decode(input.template.get("Quests_RP/texts/zh_CN.lang"));
@@ -1131,6 +1138,12 @@ export function linkScript(source: string, links: boolean) {
 // Quests that list related quests in their details (docs/spec/related-quests.md).
 export function relatedScript(source: string, related: boolean) {
   return source.replace(/^\/\/ @related-begin\n([\s\S]*?)^\/\/ @related-end\n/gm, related ? "$1" : "");
+}
+
+// Quests with block pictures (docs/spec/quest-structures.md).
+export function blockScript(source: string, pictures: boolean) {
+  return source.replace(/^\/\/ @blocks-begin\n([\s\S]*?)^\/\/ @blocks-end\n/gm, pictures ? "$1" : "")
+    .replace(/\/\*@blocks\*\/(.*?)\/\*@end\*\//g, pictures ? "$1" : "");
 }
 
 // Remove optional tool arguments and handlers completely for legacy exports.

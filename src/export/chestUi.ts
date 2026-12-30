@@ -5,6 +5,7 @@ import { recipeContentName, recipeDetailContent } from "./recipeUi";
 import { relatedControls, relatedStart } from "./relatedUi";
 import { RECIPE_WIDTH } from "./recipeText";
 import type { Stations } from "../schema/recipe";
+import { hasPictures } from "../schema/questStructures";
 import { journalDetails } from "./journalDetailUi";
 import { boardRowsName, journalUi, journalFlowPages, type JournalLines } from "./journalUi";
 import { pageHeadingKey, pageHintKey } from "./pageTitles";
@@ -451,7 +452,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons, { rivals, closable, related: !!related, editing }),
   })));
   const firstDetailPage = pages.find(page => page.details?.length);
-  const beside = journal ? [] : pages.flatMap(page => page.details ?? []).flatMap(({ quest, related }) => related && !quest.recipes ? [related] : []);
+  const beside = journal ? [] : pages.flatMap(page => page.details ?? []).flatMap(({ quest, related }) => related && !hasPictures(quest) ? [related] : []);
+  const blocksAt = modalStart - detailSlots + (pages[0]?.blockSlot ?? 0);
   const relatedSlot = relatedStart(modalStart - detailSlots, detailSlots);
   const sharedDetail = !journal && firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport, beside.length ? relatedSlot : undefined, editing, timeIcons);
   const detailControls = sharedDetail ? [
@@ -484,8 +486,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollContents: Record<string, UiControl> = {};
   if (!journal) {
     const offers = boards.flatMap(board => board.pools.flatMap(pool => pool.bounties)).map(offer => ({ id: bountyDetailId(offer.id), quest: bountyQuest(offer), related: undefined }));
-    for (const { id, quest, related } of [...pages.flatMap(page => page.details ?? []), ...offers]) if (quest.recipes) {
-      scrollContents[recipeContentName(id)] = recipeDetailContent(quest, id, { stations, textures: releaseTextures, strips: iconStrips, animations: usedAnims },
+    for (const { id, quest, related } of [...pages.flatMap(page => page.details ?? []), ...offers]) if (hasPictures(quest)) {
+      scrollContents[recipeContentName(id)] = recipeDetailContent(quest, id, { blocksAt, stations, textures: releaseTextures, strips: iconStrips, animations: usedAnims },
         related && relatedControls(relatedSlot, related, RECIPE_WIDTH, "dark"), editing ? modalStart - detailSlots : undefined);
     }
     if (editing) scrollContents[EDITED_CONTENT] = editedAboutContent(modalStart - detailSlots);

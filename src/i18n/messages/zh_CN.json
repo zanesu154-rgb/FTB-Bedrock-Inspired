@@ -2927,5 +2927,21 @@
   "ui.guide.structure.import.size": "这个建筑去掉四周的空气后是 {size}（宽、高、深），每边最多 {max} 格。请在游戏里分成几块导出。",
   "ui.guide.structure.import.kinds": "这个建筑用了 {count} 种方块，最多 {max} 种。",
   "ui.guide.structure.import.missing": "没有放进来（图标是平面的）：{names}",
-  "ui.guide.structure.import.otherwise": "已转到朝向最合的一面。这些方块在图里的朝向或上下仍与原来不同：{names}"
+  "ui.guide.structure.import.otherwise": "已转到朝向最合的一面。这些方块在图里的朝向或上下仍与原来不同：{names}",
+  "ui.structures.short": "方块图",
+  "ui.structures.add": "添加立体方块图",
+  "ui.structures.edit": "编辑立体方块图",
+  "ui.structures.number": "方块图 {n}",
+  "ui.structures.displayOnly": "只在任务里展示，不检查玩家有没有搭好。",
+  "ui.structures.titleHint": "显示在图的上面，可以留空。",
+  "ui.structures.textHint": "留空时自动列出方块和数量。最多显示两行。",
+  "ui.structures.sizeHint": "自动大小刚好不用滚动。调大后，玩家可能要往下滚动才能看全。",
+  "ui.structures.auto": "恢复自动大小",
+  "ui.structures.full": "配方和方块图合计最多 {max} 个。",
+  "validation.structures.limit": "任务 {id} 的配方和方块图合计 {count} 个，最多 {max} 个。",
+  "validation.structures.kinds": "任务 {id} 的方块图合计用了 {count} 种方块，最多 {max} 种。",
+  "validation.structures.empty": "任务 {id} 的第 {n} 张方块图还没有放方块。",
+  "validation.structures.heavy": "任务 {id} 的方块图要画 {count} 个方块，超过 {max} 个，打开详情可能会变慢。",
+  "validation.structures.slots": "。书中有任务显示立体方块图，因此多占了 {slots} 个槽位",
+  "ui.structures.empty": "先在下面放方块"
 }

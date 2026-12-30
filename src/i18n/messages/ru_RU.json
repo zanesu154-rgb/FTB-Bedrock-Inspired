@@ -2927,5 +2927,21 @@
   "ui.guide.structure.import.size": "Размер постройки без воздуха вокруг: {size} (ширина, высота, глубина). Сторона не больше {max} блоков. Сохраните её по частям.",
   "ui.guide.structure.import.kinds": "В постройке видов блоков: {count}, а можно не больше {max}.",
   "ui.guide.structure.import.missing": "Пропущены, потому что их значки плоские: {names}",
-  "ui.guide.structure.import.otherwise": "Повёрнуто самой подходящей стороной. Эти блоки всё ещё стоят иначе, чем в постройке: {names}"
+  "ui.guide.structure.import.otherwise": "Повёрнуто самой подходящей стороной. Эти блоки всё ещё стоят иначе, чем в постройке: {names}",
+  "ui.structures.short": "Блоки",
+  "ui.structures.add": "Добавить рисунок из блоков",
+  "ui.structures.edit": "Изменить рисунки из блоков",
+  "ui.structures.number": "Рисунок {n}",
+  "ui.structures.displayOnly": "Только показывается в задании. Построил ли игрок, не проверяется.",
+  "ui.structures.titleHint": "Показывается над рисунком. Можно оставить пустым.",
+  "ui.structures.textHint": "Если пусто, перечисляются блоки и их количество. Показывается не больше двух строк.",
+  "ui.structures.sizeHint": "При автоматическом размере прокрутка не нужна. Если увеличить, игрокам, возможно, придётся прокручивать.",
+  "ui.structures.auto": "Автоматический размер",
+  "ui.structures.full": "Рецептов и рисунков из блоков вместе не больше {max}.",
+  "validation.structures.limit": "В задании {id} рецептов и рисунков из блоков вместе {count}. Предел: {max}.",
+  "validation.structures.kinds": "Рисунки задания {id} используют вместе {count} видов блоков. Предел: {max}.",
+  "validation.structures.empty": "В рисунке {n} задания {id} нет блоков.",
+  "validation.structures.heavy": "Рисунки задания {id} состоят из {count} блоков, это больше {max}. Подробности могут открываться медленно.",
+  "validation.structures.slots": " В книге есть задание с рисунками из блоков, на это уходит ещё {slots} слотов.",
+  "ui.structures.empty": "Разместите блоки ниже"
 }

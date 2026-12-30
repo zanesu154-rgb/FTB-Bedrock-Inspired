@@ -10,6 +10,7 @@ import { z } from "zod";
 import { isConfigId, isLangKey, isResourceId } from "./ids";
 import { guideSchema } from "../guide/schema";
 import { recipe, recipeStations } from "./recipeShape";
+import { questStructure } from "./structureShape";
 import { bookItemSchema } from "./bookItem";
 import { COLOR, EDGE_COLORS, TEXT_COLORS } from "../skin/colors";
 export { isConfigId, isLangKey, isResourceId } from "./ids";
@@ -334,6 +335,8 @@ const recipes = z.preprocess(value => {
     entry?.station === "blast_furnace" || entry?.station === "smoker" ? { ...entry, station: "furnace" } : entry);
   return list.length ? list : undefined;
 }, z.array(recipe).min(1).optional());
+/** Block pictures beside the description (docs/spec/quest-structures.md). */
+const structures = z.array(questStructure).min(1).optional();
 
 const quest = z
   .object({
@@ -499,6 +502,7 @@ const questV2 = quest.extend({
   /** Quests of a campaign sharing this id: only one of them can be completed (docs/spec/exclusive-quests.md). */
   exclusiveGroup: configId.optional(),
   recipes,
+  structures,
 })
   .superRefine((value, ctx) => {
     if ((value.depMode === "count") !== (value.depCount !== undefined)) {
@@ -524,6 +528,7 @@ const bountySchema = z.object({
   /** The lines of its two toasts (docs/spec/bounty-toast.md). */
   toast: toastText.optional(), failToast: toastText.optional(),
   recipes,
+  structures,
   /** The bounty can only be drawn once this quest is complete. */
   requires: z.object({ questId: configId }).strict().optional(),
 }).strict();

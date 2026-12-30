@@ -1,3 +1,5 @@
+import { hasPictures, shownBlocks } from "../schema/questStructures";
+import { useBlockLayer } from "./StructureArt";
 import "./journalRewardDialog.css";
 import { RELATED_FLAGS, relatedRows, relatedSetup, relatedSlotTexts } from "../schema/related";
 import { JOURNAL_BAR, JOURNAL_BAR_TEXTURE, journalBarCode } from "../export/journalBar";
@@ -621,7 +623,7 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     campaignId: campaign.id, campaignTitleKey: campaign.titleKey, chapterId: chapter.id, chapterTitleKey: chapter.titleKey,
     chapterTitles: Object.fromEntries(campaign.chapters.map(entry => [entry.id, entry.titleKey])), edges: [],
     groupTitles: Object.fromEntries((campaign.chapterGroups ?? []).map(group => [group.id, group.titleKey])),
-    details: undefined, detailStart: undefined, detailSlots: undefined,
+    details: undefined, detailStart: undefined, detailSlots: undefined, blockSlot: undefined,
   } : undefined;
   const page = editPage ?? artifactPage;
   const activeDetail = !bountyOpen && !chapterLocked && detail && campaign?.quests.find((quest) => quest.id === detail && (skinId === "journal" || quest.chapterId === state.chapterId || linkAt(quest, state.chapterId, state.pageId)));
@@ -1076,10 +1078,12 @@ export function PackagePreview({ onSkippedPages, resetSimulation, liveOnly, proo
     const relatedShown = detailEntry && !bountyDetail ? relatedOf(detailEntry.quest) : [];
     if (detailEntry?.quest.related && page.detailSlots) {
       const idle = !confirmBatch && !lotteryPreview && choicePreview === null;
-      relatedSlotTexts(relatedShown, campaign.id, idle, !!detailEntry.quest.recipes?.length).forEach((data, index) => addData(relatedStart(d, page.detailSlots!) + index, data));
+      relatedSlotTexts(relatedShown, campaign.id, idle, hasPictures(detailEntry.quest)).forEach((data, index) => addData(relatedStart(d, page.detailSlots!) + index, data));
     }
     if (detailEntry) {
       const { quest } = detailEntry;
+      const { blockSlot } = page;
+      if (blockSlot !== undefined) shownBlocks(quest).forEach((id, index) => addData(d + blockSlot + index, id));
       const visual = bountyDetail ? bountyDetail.status === "ready" ? CLAIMABLE : bountyDetail.status === "active" ? ACTIVE : LOCKED : status(quest);
       const rawSim = overrides[`${campaign.id}/${quest.id}`] ?? state.preview;
       const inCooldown = Boolean(quest.repeatable) && rawSim === "cooldown";
@@ -2262,6 +2266,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
       textOverflow: !wraps && control.allow_clipping !== false ? "ellipsis" : undefined,
       ...(about ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: Math.floor(rect.height / (10 * fontScale) + 0.01), overflow: "hidden" } : {}),
     }}>{label && <McText text={label} />}</div>}
+    {name === "structure_art" ? <StructurePictures control={control} scene={scene} /> : null}
     {/^recipe_\d+$/.test(name) ? <RecipePictures control={control} scene={scene} /> : null}
     {canScroll ? <div className="preview-scroll-extent" style={{
       position: "relative", height: scene.full ? Math.max(rect.height, scene.pageSize.height) : scene.pageSize.height, pointerEvents: "none",
@@ -2278,7 +2283,7 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
         </div>;
       })}
       {drawChildren(moving, scene.full ? { ...rect, height: Math.max(rect.height, scene.pageSize.height) } : rect, scene, slot)}
-    </div> : name === "page_layer" && scene.editor ? null : drawChildren(/^recipe_\d+$/.test(name)
+    </div> : name === "structure_art" || name === "page_layer" && scene.editor ? null : drawChildren(/^recipe_\d+$/.test(name)
       ? { ...control, controls: control.controls?.filter(group => !isRecipePicture(group)) } : control, rect, scene, slot)}
     {boardList}
     {name === "graph" && scene.editor && <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "auto" }}>{scene.editor}</div>}
@@ -2315,6 +2320,14 @@ function drawControl(name: string, control: UiControl, parent: Rect, scene: Scen
 const isRecipePicture = (group: Record<string, UiControl>) => Object.entries(group).some(([key, child]) => child.type === "image" && /^(?:picture|item_)/.test(key));
 
 /** The station and its items as one picture; see LayeredPicture. */
+/** Blocks lie in slots, whose data names them here. */
+function StructurePictures({ control, scene }: { control: UiControl; scene: Scene }) {
+  const layer = useBlockLayer();
+  return <LayeredPicture width={Number(control.size?.[0])} height={Number(control.size?.[1])} layers={(control.controls ?? []).flatMap(group => Object.values(group)).flatMap(block => {
+    const id = scene.slots[Number(block.collection_index) - 1]?.data;
+    return id ? [layer(id, Number(block.offset?.[0]), Number(block.offset?.[1]), Number(block.size?.[0]))] : [];
+  })} />;
+}
 function RecipePictures({ control, scene }: { control: UiControl; scene: Scene }) {
   const animate = useEditor(state => state.animateIconSequences);
   const pictures = control.controls?.filter(isRecipePicture).flatMap(group => Object.values(group)) ?? [];

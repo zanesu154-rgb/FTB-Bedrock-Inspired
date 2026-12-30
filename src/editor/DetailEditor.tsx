@@ -10,7 +10,8 @@ import { useEditor } from "../store/editorStore";
 import { uiText } from "../ui/siteLanguage";
 import { Conditions, Rewards } from "./forms/EntryCards";
 import { useEntryActions, type Group } from "./forms/entryActions";
-import { RECIPE_LIMIT } from "../schema/recipe";
+import { hasPictures, PICTURE_LIMIT, pictureCount } from "../schema/questStructures";
+import { StructureDialog, useQuestStructures, type SaveStructures } from "./StructureDialog";
 import { RecipeDialog, useQuestRecipes, type SaveRecipes } from "./RecipeDialog";
 import { FieldIssues } from "./forms/FieldIssues";
 import { relatedSetup } from "../schema/related";
@@ -48,6 +49,7 @@ export type JournalFields = {
   entry: (group: Group, index: number) => ReactNode;
   add: (group: Group) => ReactNode;
   recipe: (index: number) => ReactNode;
+  structure: (index: number) => ReactNode;
   addRecipe: ReactNode;
   /** Opens the related section's settings. */
   related: ReactNode;
@@ -60,6 +62,7 @@ export type DetailTarget = {
   conditionText: (id: string, value: string) => void;
   namespace: string;
   recipes: SaveRecipes;
+  structures: SaveStructures;
   /** Replaces the quest switches in the detail's settings menu. */
   settings?: ReactNode;
 };
@@ -75,6 +78,9 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   const [recipe, setRecipe] = useState<number | "new">();
   const questRecipes = useQuestRecipes(quest);
   const recipeOwner = target ? { quest, namespace: target.namespace, save: target.recipes } : questRecipes;
+  const [structure, setStructure] = useState<number | "new">();
+  const questStructures = useQuestStructures(quest);
+  const structureOwner = target ? { quest, namespace: target.namespace, save: target.structures } : questStructures;
   const release = useReleaseArt();
   const issues = useMemo(() => validate(config, { missingIconSeverity: "warning", siteLocale: state.siteLocale, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)) })
     .filter(issue => issue.loc?.questId === quest.id && (target ? issue.code.startsWith("bounty.") : issue.loc.campaignId === campaignId)),
@@ -228,8 +234,10 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   const content = popoverBody();
 
   const openRecipe = (index: number | "new") => { setPopover(undefined); setRecipe(index); };
-  const hasRecipes = Boolean(quest.recipes);
-  // With recipes the description keeps to the left half (recipeUi.ts).
+  const openStructure = (index: number | "new") => { setPopover(undefined); setStructure(index); };
+  const picturesFull = pictureCount(quest) >= PICTURE_LIMIT, fullNote = uiText("ui.structures.full").replace("{max}", String(PICTURE_LIMIT));
+  const hasRecipes = hasPictures(quest);
+  // With recipes or block pictures the description keeps to the left half (recipeUi.ts).
   const campaign = config.campaigns.find(entry => entry.id === campaignId);
   // Switched on without anything to list, the section is not there: the description keeps the full width.
   const hasRelated = !target && Boolean(quest.related) && Boolean(campaign && relatedSetup(campaign, quest, lang));
@@ -241,9 +249,12 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
       .find(element => element.scrollHeight > element.clientHeight + 1);
     scroller?.scrollBy({ top: deltaY });
   };
-  const addRecipe = (quest.recipes?.length ?? 0) < RECIPE_LIMIT && <button type="button" className="detail-add-recipe" data-detail-add="recipes"
-    aria-label={uiText("ui.recipe.add")} title={uiText("ui.recipe.add")}
-    onClick={() => openRecipe("new")}>{"+ " + uiText("ui.recipes")}</button>;
+  const addRecipe = <><button type="button" className="detail-add-recipe" data-detail-add="recipes" disabled={picturesFull}
+    aria-label={uiText("ui.recipe.add")} title={picturesFull ? fullNote : uiText("ui.recipe.add")}
+    onClick={() => openRecipe("new")}>{"+ " + uiText("ui.recipes")}</button>
+    <button type="button" className="detail-add-recipe" data-detail-add="structures" disabled={picturesFull}
+      aria-label={uiText("ui.structures.add")} title={picturesFull ? fullNote : uiText("ui.structures.add")}
+      onClick={() => openStructure("new")}>{"+ " + uiText("ui.structures.short")}</button></>;
   const describing = editing === "description";
   // Between the scrolling text and the buttons below, where it covers neither.
   const extras = <div className="detail-extras" style={journal ? undefined : { right: 9, top: 192 }}>
@@ -296,6 +307,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
     {journal ? <div ref={layer} className="journal-fields" data-detail-editor={quest.id}>
       {journal({ title: titleField, description: descriptionField, entry: (group, i) => row(group, 0, i), add: group => quest[group].length < DETAIL_LIMIT ? row(group, 0, "add") : null,
         recipe: i => <button type="button" className="detail-hotspot" data-detail-recipe={i} aria-label={uiText("ui.recipe.edit")} title={uiText("ui.recipe.edit")} onClick={() => openRecipe(i)} />,
+        structure: i => <button type="button" className="detail-hotspot" data-detail-structure={i} aria-label={uiText("ui.structures.edit")} title={uiText("ui.structures.edit")} onClick={() => openStructure(i)} />,
         addRecipe: extras,
         related: <button type="button" className="detail-hotspot" data-detail-related="" aria-label={uiText("ui.related.edit")} title={uiText("ui.related.edit")}
           onClick={event => openRelated(event.currentTarget.getBoundingClientRect())} /> })}
@@ -313,15 +325,17 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
       </button>
       {titleField}
       {descriptionField}
-      {hasRecipes && <button type="button" className="detail-hotspot" data-detail-recipe="" aria-label={uiText("ui.recipe.edit")} title={uiText("ui.recipe.edit")}
+      {hasRecipes && <button type="button" className="detail-hotspot" {...(quest.recipes ? { "data-detail-recipe": "" } : { "data-detail-structure": "" })} aria-label={uiText(quest.recipes ? "ui.recipe.edit" : "ui.structures.edit")} title={uiText(quest.recipes ? "ui.recipe.edit" : "ui.structures.edit")}
         style={at(177, DESCRIPTION.y, 158, DESCRIPTION.height)} onWheel={event => scrollDescription(event.deltaY)}
         onClick={event => {
-          // The recipes scroll under this button, so open the one that was pressed.
-          const index = quest.recipes!.findIndex((_, i) => {
-            const rect = document.querySelector(`.package-shell [data-ui-control="recipe_${i}"]`)?.getBoundingClientRect();
+          // The pictures scroll under this button, so open the one that was pressed.
+          const pressed = (name: string, list?: readonly unknown[]) => (list ?? []).findIndex((_, i) => {
+            const rect = document.querySelector(`.package-shell [data-ui-control="${name}_${i}"]`)?.getBoundingClientRect();
             return rect && event.clientY <= rect.bottom;
           });
-          openRecipe(Math.max(0, index));
+          const recipeAt = pressed("recipe", quest.recipes), structureAt = pressed("structure", quest.structures);
+          if (quest.structures && recipeAt < 0) openStructure(structureAt < 0 ? quest.structures.length - 1 : structureAt);
+          else openRecipe(Math.max(0, recipeAt));
         }} />}
       {hasRelated && !hasRecipes && <button type="button" className="detail-hotspot" data-detail-related="" aria-label={uiText("ui.related.edit")} title={uiText("ui.related.edit")}
         style={at(177, DESCRIPTION.y, 158, DESCRIPTION.height)} onWheel={event => scrollDescription(event.deltaY)}
@@ -335,6 +349,7 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
       {content}
     </Popover>, document.body)}
     {actions.dialogs}
+    {structure !== undefined && <StructureDialog owner={structureOwner} start={structure} onClose={() => setStructure(undefined)} />}
     {recipe !== undefined && <RecipeDialog owner={recipeOwner} start={recipe} onClose={() => setRecipe(undefined)} />}
   </FieldIssues.Provider>;
 }

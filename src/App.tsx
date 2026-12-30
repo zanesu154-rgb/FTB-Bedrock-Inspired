@@ -80,6 +80,7 @@ import { Appearance, IconField, IconGrid, IconUpload, ShapePicker, missingIconWa
 import { FieldIssues } from "./editor/forms/FieldIssues";
 import { Conditions, Rewards } from "./editor/forms/EntryCards";
 import { RecipeList, useQuestRecipes } from "./editor/RecipeDialog";
+import { StructureList, useQuestStructures } from "./editor/StructureDialog";
 import { BookItemPanel } from "./editor/BookItemPanel";
 import { ProjectSounds, SoundPicker } from "./editor/SoundPicker";
 import { BookBackgroundCard, ChapterBackgroundCard, PageBackgroundCard } from "./editor/forms/BackgroundCard";
@@ -1793,7 +1794,7 @@ function Inspector({ phone, advanced, issues }: { phone: boolean; advanced: bool
 
 function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar: ReactNode; quest: Quest; campaignId: string; advanced: boolean; onChange: (patch: Partial<Quest>) => void }) {
   const campaign = useEditor(state => state.config.campaigns.find(entry => entry.id === campaignId));
-  const recipeOwner = useQuestRecipes(quest);
+  const recipeOwner = useQuestRecipes(quest), structureOwner = useQuestStructures(quest);
   const drag = useEditor(state => state.dragPreview);
   const position = drag?.kind === "nodes" ? drag.positions[quest.id] ?? quest : quest;
   const locale = useEditor((state) => state.locale);
@@ -1846,6 +1847,7 @@ function QuestForm({ toolbar, quest, campaignId, advanced, onChange }: { toolbar
       <details data-tour="conditions"><SectionSummary label="ui.conditions" value={listSummary(quest.conditions, entry => conditionSummary(entry, summaryContext), siteLocale)} /><Conditions advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details data-tour="rewards"><SectionSummary label="ui.rewards" value={listSummary(quest.rewards, entry => rewardSummary(entry, summaryContext), siteLocale)} /><Rewards advanced={advanced} quest={quest} onChange={onChange} /></details>
       <details data-tour="recipes"><SectionSummary label="ui.recipes" value={quest.recipes?.length ? String(quest.recipes.length) : uiText("ui.none")} /><RecipeList owner={recipeOwner} /></details>
+      <details data-structures=""><SectionSummary label="ui.guide.structure" value={quest.structures?.length ? String(quest.structures.length) : uiText("ui.none")} /><StructureList owner={structureOwner} /></details>
       <details data-tour="appearance"><SectionSummary label="ui.appearance" value={appearance} />
       <Appearance quest={quest} onChange={onChange} />
       {advanced && <label className="field">{uiText("ui.frameSize")}

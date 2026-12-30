@@ -8,6 +8,7 @@ import type { SiteLocale } from "../i18n/registry";
 import { isBuiltinFluid, recipeImages, moveCells, STATION_LIMIT, type SlotMoves } from "../schema/station";
 import { isPotion, potionTypes } from "../schema/potions";
 import { blankRecipe, cellAt, isBlank, recipeFluids, withFluid, itemKey, isOutput, layoutOf, sameStation, type StationRef, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeWays, singleWay, stationLayouts, withCell, withWays, type CellSlot } from "../schema/recipe";
+import { PICTURE_LIMIT, pictureCount } from "../schema/questStructures";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
@@ -24,7 +25,7 @@ import { ResourceArt, ResourcePicker } from "./ResourcePicker";
 
 export type SaveRecipes = (recipes: Recipe[], strings: LangPack) => void;
 /** What the recipe window edits: a quest, a bounty or the page of a guide. New texts go under the namespace. */
-export type RecipeOwner = { quest: Pick<Quest, "id" | "recipes" | "conditions">; namespace: string; save: SaveRecipes;
+export type RecipeOwner = { quest: Pick<Quest, "id" | "recipes" | "structures" | "conditions">; namespace: string; save: SaveRecipes;
   /** A page of a guide: how many recipes fit. The items there tell their names themselves, so materials are not listed. */
   guide?: { limit: number } };
 
@@ -55,7 +56,8 @@ export function useFluidTexts() {
 /** All recipes of one quest. Nothing is saved until it is confirmed, so the whole edit is one step to undo. */
 export function RecipeDialog({ owner: { quest, namespace, save, guide }, start, onClose }: { owner: RecipeOwner; start: number | "new"; onClose: () => void }) {
   const { lang, locale, config: { stations }, backgroundUrls, saveBackground } = useEditor();
-  const limit = guide?.limit ?? RECIPE_LIMIT;
+  // Block pictures share the column with the recipes.
+  const limit = guide?.limit ?? RECIPE_LIMIT - (quest.structures?.length ?? 0);
   const stationName = useStationName();
   const fluidTexts = useFluidTexts();
   const cellName = useCellName();
@@ -320,6 +322,8 @@ export function RecipeDialog({ owner: { quest, namespace, save, guide }, start, 
 /** The recipe list in the properties panel, for quests and bounties. */
 export function RecipeList({ owner }: { owner: RecipeOwner }) {
   const recipes = owner.quest.recipes ?? [];
+  /** Four recipes alone never needed a word about it. */
+  const full = !!owner.quest.structures && pictureCount(owner.quest) >= PICTURE_LIMIT;
   const [open, setOpen] = useState<number | "new">();
   const cellName = useCellName();
   const stationName = useStationName();
@@ -344,7 +348,8 @@ export function RecipeList({ owner }: { owner: RecipeOwner }) {
       <button type="button" className="ghost" disabled={i === recipes.length - 1} aria-label={uiText("ui.moveDown")} title={uiText("ui.moveDown")} onClick={() => move(i, 1)}>↓</button>
       <button type="button" className="ghost" aria-label={uiText("ui.delete")} title={uiText("ui.delete")} onClick={() => save(recipes.filter(entry => entry !== recipe))}>×</button>
     </div>)}
-    {recipes.length < RECIPE_LIMIT && <button type="button" data-recipe-new data-tour="recipe-new" onClick={() => setOpen("new")}>+ {uiText("ui.recipe.add")}</button>}
+    {(recipes.length < RECIPE_LIMIT || full) && <button type="button" data-recipe-new data-tour="recipe-new" disabled={full} onClick={() => setOpen("new")}>+ {uiText("ui.recipe.add")}</button>}
+    {full && <small className="field-hint">{uiText("ui.structures.full").replace("{max}", String(PICTURE_LIMIT))}</small>}
     <StationManagerButton className="ghost" />
     {open !== undefined && <RecipeDialog owner={owner} start={open} onClose={() => setOpen(undefined)} />}
   </div>;

@@ -52,6 +52,8 @@ export function Modal({ tour, title, onClose, busy = false, hideCancel, external
       tabIndex={-1}
       aria-labelledby={titleId}
       onCancel={(event) => {
+        // Leaving the file window without a file is a cancel event too, and it comes up to here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!busy) onClose();
       }}
@@ -61,7 +63,8 @@ export function Modal({ tour, title, onClose, busy = false, hideCancel, external
     >
       <form data-tour={tour} className="modal-panel" aria-busy={busy} onSubmit={(event) => {
         event.preventDefault();
-        if (!busy) onSubmit(event);
+        // React also hands over what a window opened inside this one submits.
+        if (!busy && event.target === event.currentTarget) onSubmit(event);
       }}>
         <h2 className="modal-title" id={titleId}>{title}</h2>
         <div className="modal-body">{children}</div>

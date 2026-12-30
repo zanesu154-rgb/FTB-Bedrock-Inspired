@@ -40,3 +40,17 @@ it("saves recipes with their names in one step, and copies them with texts of th
   expect(state().lang.en_US[key]).toBeUndefined();
   expect(state().lang.en_US[copied]).toBe("Ore");
 });
+
+it("does the same for block pictures", () => {
+  const titleKey = "tzgq.campaign.trail.quest.ready.structure.x";
+  state().setStructures("ready", [{ size: [1, 1, 1], blockIds: ["minecraft:stone"], cells: [1], titleKey }], { en_US: { [titleKey]: "Kiln" } });
+  state().select({ kind: "quest", id: "ready" });
+  state().copyNodes();
+  expect(state().pasteNodes()).toBe(true);
+  const copied = quests().at(-1)!.structures![0].titleKey!;
+  expect(copied).not.toBe(titleKey);
+  state().setStructures("ready", [], {});
+  expect("structures" in quests()[0]).toBe(false);
+  expect(state().lang.en_US[titleKey]).toBeUndefined();
+  expect(state().lang.en_US[copied]).toBe("Kiln");
+});

@@ -33,7 +33,9 @@ import { bountyDetailId, bountyQuest, bountyWood } from "../schema/bounty";
 import { JOURNAL_BOOK } from "./journal";
 import { editedDetail } from "./editedUi";
 import { recipeFluids } from "../schema/recipe";
-import { fluidText, recipeMaterialsText, recipeTitle } from "./recipeText";
+import { fluidText, recipeMaterialsText, recipeTitle, structureText } from "./recipeText";
+import { blockSlotCount, hasPictures } from "../schema/questStructures";
+import { STRUCTURE_LIMITS } from "../schema/structureShape";
 import { COLUMN, DESCRIPTION_WIDTH, recipeContentName } from "./recipeUi";
 import { RELATED_SLOTS } from "../schema/related";
 import { potionName, potionTexture } from "../schema/potions";
@@ -68,15 +70,20 @@ export const EDITED_SLOT = {
 export const EDITED_ABOUT = EDITED_SLOT.about;
 export const DETAIL_EDITED_SLOTS = DETAIL_WIDE_SLOTS + 55;
 
-type Entries = Pick<Quest, "conditions" | "rewards" | "related">;
+type Entries = Pick<Quest, "conditions" | "rewards" | "related" | "structures">;
 const wideEntries = (entry: Pick<Quest, "conditions" | "rewards">) => entry.conditions.length > DETAIL_ROW || entry.rewards.length > DETAIL_ROW;
 /** Slots every detail of this book gets: all pages share one range. */
-export const detailSlotCount = (config: { ingameEditing?: true; campaigns: { quests: Entries[] }[]; bounties?: { pools: { bounties: Pick<Quest, "conditions" | "rewards">[] }[] }[] }) =>
+export const detailSlotCount = (config: { ingameEditing?: true; campaigns: { quests: Entries[] }[]; bounties?: { pools: { bounties: Pick<Quest, "conditions" | "rewards" | "structures">[] }[] }[] }) =>
   (config.ingameEditing ? DETAIL_EDITED_SLOTS : config.campaigns.some(campaign => campaign.quests.some(wideEntries)) ||
   config.bounties?.some(board => board.pools.some(pool => pool.bounties.some(wideEntries))) ? DETAIL_WIDE_SLOTS : DETAIL_SLOTS) +
-  // The rows of the related section come last (relatedUi.ts).
+  // Then the blocks of block pictures. The rows of the related section come last (relatedUi.ts).
+  blockSlotCount(config) +
   (config.campaigns.some(campaign => campaign.quests.some(quest => quest.related)) ? RELATED_SLOTS : 0);
-export const DETAIL_SLOT_COUNTS = [DETAIL_SLOTS, DETAIL_WIDE_SLOTS, DETAIL_EDITED_SLOTS].flatMap(count => [count, count + RELATED_SLOTS]);
+/** Whether some book can have this many. */
+export const isDetailSlotCount = (slots: number) => [DETAIL_SLOTS, DETAIL_WIDE_SLOTS, DETAIL_EDITED_SLOTS].some(count => [0, RELATED_SLOTS].some(related => {
+  const blocks = slots - count - related;
+  return Number.isInteger(blocks) && blocks >= 0 && blocks <= STRUCTURE_LIMITS.blocks;
+}));
 export const DESCRIPTION_LIMIT = 1000;
 export const CHEST_UI_WARNING_BYTES = 1024 * 1024;
 export const DETAIL_PANEL_MARKER = "|panel:01|";
@@ -918,7 +925,7 @@ export function sharedDetailLayers(d: number, skin: SkinId, viewport: TooltipVie
 }
 
 export function questDetailUi(quest: Quest, id: string, d: number, language?: LangPack, releaseTextures?: ReadonlyMap<string, string>, skin: SkinId = "prototype", viewport: TooltipViewport = DEFAULT_TOOLTIP_VIEWPORT, iconStrips?: IconStripRegistry, usedAnims?: UsedFlipAnimations, includeShared = true, timeIcons?: { day: boolean; night: boolean }, routes?: { rivals?: Quest[]; closable?: boolean; related?: boolean; editing?: boolean }): UiControl {
-  const columns = quest.recipes || routes?.related;
+  const pictures = hasPictures(quest), columns = pictures || routes?.related;
   const prefix = `tzgq.detail.${id}`;
   const shared = includeShared ? sharedDetailControls(d, skin, viewport) : undefined;
   const headerTags: Record<string, UiControl>[] = [];
@@ -944,7 +951,7 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
   // What an administrator changed in the game hides the exported part and shows one of the whole book (editedUi.ts).
   const own = (part: string, controls: Record<string, UiControl>[]): Record<string, UiControl>[] => !routes?.editing ? controls
     : [{ [`own_${part}`]: unless(`|${part}|`, d + 4, { ...box(0, 0, "100%", "100%"), type: "collection_panel", collection_name: collection, controls }) }];
-  const about = (control: UiControl) => routes?.editing && !quest.recipes ? unless("|about", d + 4, control) : control;
+  const about = (control: UiControl) => routes?.editing && !pictures ? unless("|about", d + 4, control) : control;
   return detailLayer(detailMarker(id), skin, [
     ...(shared?.underlay ?? []),
     ...own("heads", [
@@ -967,14 +974,14 @@ export function questDetailUi(quest: Quest, id: string, d: number, language?: La
         }],
       }) },
     ] : []),
-    // The line between goals and rewards goes on between the description and the recipes or related quests.
+    // The line between goals and rewards goes on between the description and the pictures or related quests.
     ...(columns ? [{ recipe_divider: {
       ...box(175, 102, 1, 93), type: "image", texture: skin === "blueprint" ? blueprintTexture("line") : skin === "btb" ? "textures/tzgq/detail_divider" : OVERLAY_TEXTURE,
       alpha: skin === "blueprint" ? 1 : skin === "btb" ? 0.25 : 0.28, layer: 1, keep_ratio: false,
     } }] : []),
     // Beside related quests the text keeps to the left; the scroll bar takes 7 units.
-    { description_scroll: about(detailScroll(9, quest.recipes || !routes?.related ? 332 : DESCRIPTION_WIDTH + 7,
-      quest.recipes ? recipeContentName(id) : DETAIL_DESC_CONTENT, quest.recipes ? {} : { $desc_text: quest.descriptionKey })) },
+    { description_scroll: about(detailScroll(9, pictures || !routes?.related ? 332 : DESCRIPTION_WIDTH + 7,
+      pictures ? recipeContentName(id) : DETAIL_DESC_CONTENT, pictures ? {} : { $desc_text: quest.descriptionKey })) },
     ...own("entries", [
     ...quest.conditions.slice(0, DETAIL_LIMIT).flatMap((condition, i) => {
       const { x, y } = entryPosition(91, i, quest.conditions.length);
@@ -1313,6 +1320,11 @@ export function detailLanguage(quests: { id: string; quest: Quest; rivals?: Ques
           if (key) strings[key] = text;
         }
         strings[`${prefix}.condition.${i}`] = conditionWithWhen(text, entry, target ?? locale, itemNames, !!custom);
+      });
+      quest.structures?.forEach((part, i) => {
+        const own = (key?: string) => key && strings[key]?.trim() ? format(key, []) : undefined;
+        if (part.titleKey) strings[`${prefix}.structure.${i}.title`] = own(part.titleKey) ?? "";
+        strings[`${prefix}.structure.${i}.blocks`] = structureText(part, target ?? locale, blockId => (detailName(blockId, "item", itemNames)?.[index] ?? blockId).replace(/[\r\n]+/g, " "), own(part.textKey));
       });
       quest.recipes?.forEach((recipe, i) => {
         const name = (cell: RecipeCell) => {

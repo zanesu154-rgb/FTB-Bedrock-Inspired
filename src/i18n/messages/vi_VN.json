@@ -2927,5 +2927,21 @@
   "ui.guide.structure.import.size": "Không tính không khí xung quanh, công trình có kích thước {size} (rộng, cao, sâu). Mỗi cạnh tối đa {max} khối. Hãy xuất thành nhiều phần.",
   "ui.guide.structure.import.kinds": "Công trình dùng {count} loại khối, tối đa {max}.",
   "ui.guide.structure.import.missing": "Đã bỏ qua vì biểu tượng phẳng: {names}",
-  "ui.guide.structure.import.otherwise": "Đã xoay về phía khớp nhất. Các khối này vẫn khác hướng so với bản gốc: {names}"
+  "ui.guide.structure.import.otherwise": "Đã xoay về phía khớp nhất. Các khối này vẫn khác hướng so với bản gốc: {names}",
+  "ui.structures.short": "Hình khối",
+  "ui.structures.add": "Thêm hình khối",
+  "ui.structures.edit": "Sửa hình khối",
+  "ui.structures.number": "Hình khối {n}",
+  "ui.structures.displayOnly": "Chỉ hiển thị trong nhiệm vụ, không kiểm tra người chơi đã xây hay chưa.",
+  "ui.structures.titleHint": "Hiển thị phía trên hình. Có thể để trống.",
+  "ui.structures.textHint": "Để trống để tự liệt kê các khối và số lượng. Hiển thị tối đa hai dòng.",
+  "ui.structures.sizeHint": "Kích thước tự động không cần cuộn. Nếu tăng lên, người chơi có thể phải cuộn xuống.",
+  "ui.structures.auto": "Kích thước tự động",
+  "ui.structures.full": "Công thức và hình khối cộng lại tối đa {max}.",
+  "validation.structures.limit": "Nhiệm vụ {id} có tổng cộng {count} công thức và hình khối. Tối đa {max}.",
+  "validation.structures.kinds": "Các hình khối của nhiệm vụ {id} dùng tổng cộng {count} loại khối. Tối đa {max}.",
+  "validation.structures.empty": "Hình khối {n} của nhiệm vụ {id} chưa có khối nào.",
+  "validation.structures.heavy": "Các hình khối của nhiệm vụ {id} vẽ {count} khối, nhiều hơn {max}. Chi tiết có thể mở chậm.",
+  "validation.structures.slots": " Trong sách có nhiệm vụ hiển thị hình khối nên tốn thêm {slots} ô.",
+  "ui.structures.empty": "Hãy đặt khối ở bên dưới"
 }

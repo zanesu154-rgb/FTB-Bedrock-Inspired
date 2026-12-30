@@ -2927,5 +2927,21 @@
   "ui.guide.structure.import.size": "주변 공기를 뺀 크기는 {size}(너비, 높이, 깊이)입니다. 한 변은 최대 {max}칸입니다. 게임에서 나누어 내보내세요.",
   "ui.guide.structure.import.kinds": "이 건축물은 블록을 {count}종 사용합니다. 최대 {max}종입니다.",
   "ui.guide.structure.import.missing": "아이콘이 평면이라 뺐습니다: {names}",
-  "ui.guide.structure.import.otherwise": "방향이 가장 잘 맞는 쪽으로 돌렸습니다. 다음 블록은 방향이나 위아래가 원래와 다릅니다: {names}"
+  "ui.guide.structure.import.otherwise": "방향이 가장 잘 맞는 쪽으로 돌렸습니다. 다음 블록은 방향이나 위아래가 원래와 다릅니다: {names}",
+  "ui.structures.short": "블록 그림",
+  "ui.structures.add": "입체 블록 그림 추가",
+  "ui.structures.edit": "입체 블록 그림 편집",
+  "ui.structures.number": "블록 그림 {n}",
+  "ui.structures.displayOnly": "퀘스트에 보여 주기만 하며, 플레이어가 지었는지는 확인하지 않습니다.",
+  "ui.structures.titleHint": "그림 위에 표시됩니다. 비워 두어도 됩니다.",
+  "ui.structures.textHint": "비워 두면 블록과 개수를 자동으로 나열합니다. 최대 두 줄까지 표시됩니다.",
+  "ui.structures.sizeHint": "자동 크기는 스크롤 없이 볼 수 있습니다. 크게 하면 아래로 스크롤해야 할 수 있습니다.",
+  "ui.structures.auto": "자동 크기로",
+  "ui.structures.full": "조합법과 블록 그림은 합쳐서 최대 {max}개입니다.",
+  "validation.structures.limit": "퀘스트 {id}의 조합법과 블록 그림이 합쳐서 {count}개입니다. 최대 {max}개입니다.",
+  "validation.structures.kinds": "퀘스트 {id}의 블록 그림이 합쳐서 {count}종류의 블록을 사용합니다. 최대 {max}종류입니다.",
+  "validation.structures.empty": "퀘스트 {id}의 {n}번째 블록 그림에 블록이 없습니다.",
+  "validation.structures.heavy": "퀘스트 {id}의 블록 그림이 블록 {count}개를 그립니다. {max}개를 넘어 상세 정보가 느리게 열릴 수 있습니다.",
+  "validation.structures.slots": " 이 책에 블록 그림을 보여 주는 퀘스트가 있어 슬롯을 {slots}개 더 사용합니다.",
+  "ui.structures.empty": "아래에서 블록을 놓으세요"
 }

@@ -1,7 +1,8 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { readStructure } from "../../guide/mcstructure";
 import { GUIDE_LIMITS } from "../../guide/schema";
-import { cellOf, joins, painted, replaced, resized, turned, withLayer, withoutLayer, type Structure } from "../../guide/structure";
+import { cellOf, joins, painted, replaced, resized, turned, withLayer, withoutLayer } from "../../guide/structure";
+import type { BlockGrid } from "../../schema/structureShape";
 import { uiText as dictionaryText } from "../../i18n/messages";
 import { MiddleSelect } from "../../ui/MiddleSelect";
 import { uiText } from "../../ui/siteLanguage";
@@ -9,11 +10,11 @@ import { useItemDescription } from "../RecipePicture";
 import { ResourceArt, ResourcePicker } from "../ResourcePicker";
 
 /** Builds a block picture layer by layer, seen from above. The lower right corner of the grid is the front of the picture. */
-export function StructureEditor({ part, onChange }: { part: Structure; onChange: (part: Structure) => void }) {
+export function StructureEditor<T extends BlockGrid>({ part, onChange }: { part: T; onChange: (part: T) => void }) {
   const describe = useItemDescription();
   const [wantedLayer, setLayer] = useState(0), [chosen, setBrush] = useState<string | null | undefined>(), [picking, pick] = useState<"new" | "other">();
   /** What the finger has passed since it went down. It becomes one step to undo. */
-  const stroke = useRef<{ places: Set<number>; id?: string }>(undefined), [draft, setDraft] = useState<Structure>();
+  const stroke = useRef<{ places: Set<number>; id?: string }>(undefined), [draft, setDraft] = useState<T>();
   const file = useRef<HTMLInputElement>(null), [notes, setNotes] = useState<{ error?: true; text: string }[]>([]);
   const shown = draft ?? part, [width, height, depth] = part.size, layer = Math.min(wantedLayer, height - 1);
   // Null is the eraser. At first the brush holds the first block of the picture.
@@ -45,7 +46,8 @@ export function StructureEditor({ part, onChange }: { part: Structure; onChange:
     const found = readStructure(new Uint8Array(await chosen.arrayBuffer()));
     const names = (ids: string[]) => ids.map(name).join(uiText("validation.separator"));
     if ("code" in found) return setNotes([{ error: true, text: dictionaryText("ui.guide.structure.import." + found.code, { size: found.size?.join("×"), count: found.count, max: found.code === "size" ? GUIDE_LIMITS.structureSize : GUIDE_LIMITS.structureBlocks }) }]);
-    onChange({ ...found.part, ...(part.textKey ? { textKey: part.textKey } : {}) });
+    const { size, blockIds, cells } = found.part;
+    onChange({ ...part, iconSize: undefined, size, blockIds, cells });
     setLayer(0);
     setBrush(undefined);
     setNotes([...found.missing.length ? [{ text: dictionaryText("ui.guide.structure.import.missing", { names: names(found.missing) }) }] : [],
