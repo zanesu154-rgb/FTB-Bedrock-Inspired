@@ -84,6 +84,12 @@ const when = (tag: string, control: UiControl) => gate(tag, slots.marker, contro
 const heading = (key: string): UiControl => label(at(0, 4, "100%", 10), { text: "tzgq.guide." + key, text_alignment: "center" });
 const rule = (place: UiControl): UiControl => art("line", place);
 
+/** Large, or on up to two lines in the normal size when it is too long for that in some language. */
+const bookTitle = (): Group[] => [
+  { title: unless("|wide|", slots.marker, panel(at(0, 2, "100%", 16, 1), [{ text: slotLabel(slots.title, at(0, 0, ...full), { text_alignment: "center", font_scale_factor: 1.5 }) }])) },
+  { wide_title: when("|wide|", panel(at(0, 0, "100%", 20, 1), [{ text: slotLabel(slots.title, { anchor_from: "center", anchor_to: "center", size: ["100%", "default"], layer: 0 }, { text_alignment: "center" }) }])) },
+];
+
 function part(index: number, slot: number): UiControl {
   const text = (align: string): UiControl => panel(at(0, 0, "100%", "100%cm"), [{ text: slotLabel(slot, at(0, 0, "100%", "default"), { text_alignment: align }) }]);
   const kind = (code: string, control: UiControl) => gate(`|${index}${code}|`, slots.kinds, control);
@@ -98,7 +104,7 @@ function readingPage(side: "left" | "right"): UiControl {
     ...at(0, 0, "100%", "100%c"), type: "stack_panel", orientation: "vertical", controls: [
       // The name of the entry stands on its first page only.
       ...(side === "left" ? [{ heading: panel(at(0, 0, "100%", "100%cm"), [{ first: when("|first|", panel(at(0, 0, "100%", 28), [
-        { title: slotLabel(slots.title, at(0, 2, "100%", 16), { text_alignment: "center", font_scale_factor: 1.5 }) },
+        ...bookTitle(),
         { rule: rule(at(2, 20, "100% - 4px", 1)) },
       ])) }]) }] : []),
       ...Array.from({ length: GUIDE_LIMITS.parts }, (_, i) => ({ [`part_${i}`]: part(first + i, slots[side] + i) })),
@@ -111,7 +117,7 @@ export function buildGuideUi(root: string, title: string): Record<string, unknow
   const leftPage = at(22, 16, 126, "100% - 41px", 2), rightPage = at(172, 16, 126, "100% - 41px", 2);
   const caption = (tag: string, key: string) => ({ [key]: when(tag, panel(at(0, 0, "100%", 10), [{ text: label(at(0, 0, "100%", 10), { text: "tzgq.guide." + key, color: SOFT }) }])) });
   const intro = panel(at(0, 0, ...full), [
-    { title: slotLabel(slots.title, at(0, 2, "100%", 16, 1), { text_alignment: "center", font_scale_factor: 1.5 }) },
+    ...bookTitle(),
     { rule: rule(at(2, 20, "100% - 4px", 1, 1)) },
     { intro_port: { ...panel(at(0, 30, "100%", "100% - 58px", 1), [{ intro: slotLabel(slots.intro, at(0, 0, "100%", "default")) }]), clips_children: true } },
     { progress: panel({ size: ["100%", 22], anchor_from: "bottom_left", anchor_to: "bottom_left", layer: 1 }, [

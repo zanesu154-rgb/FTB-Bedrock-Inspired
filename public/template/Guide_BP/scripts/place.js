@@ -71,6 +71,7 @@ function contentsPage(out, place, read) {
     const topic = place.kind === "category" ? category : guide;
     const count = progress(place.kind === "category" ? entriesOf(category) : guide.entries, read);
     out.text[slots.title] = key(topic.title);
+    if (topic.wide) out.text[slots.marker] += "wide|";
     if (topic.intro) out.text[slots.intro] = key(topic.intro);
     out.text[slots.progress] = `§r${count.done} / ${count.all}`;
     out.text[slots.bar] = barTag(count);
@@ -98,7 +99,7 @@ function turn(out, place, last) {
 function entryPage(out, place) {
   const entry = byId.get(place.id), pages = entry.pages.slice(place.spread * 2, place.spread * 2 + 2);
   const more = (place.spread + 1) * 2 < entry.pages.length;
-  out.text[slots.marker] = `|entry|back|${place.spread ? "prev|" : "first|"}${more ? "next|" : ""}`;
+  out.text[slots.marker] = `|entry|back|${place.spread ? "prev|" : "first|"}${more ? "next|" : ""}${entry.wide ? "wide|" : ""}`;
   out.text[slots.title] = key(entry.title);
   let kinds = "";
   pages.forEach((parts, side) => parts.forEach((part, index) => {

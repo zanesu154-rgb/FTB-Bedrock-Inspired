@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { buildGuidePack } from "../../src/guide/pack";
 import { GUIDE_SLOTS as slots } from "../../src/guide/slots";
+import type { LangPack } from "../../src/schema/lang";
 import type { Guide } from "../../src/guide/schema";
 import { loadTemplate } from "../helpers";
 import { guideIdentity, sampleGuide, sampleTexts } from "./sample";
@@ -16,8 +17,8 @@ class ItemStack {
 }
 
 /** Runs the scripts of a real pack. */
-async function run(guide: Guide = sampleGuide()) {
-  const { files } = await buildGuidePack({ guide, lang: sampleTexts(), identity: guideIdentity("d4"), template: loadTemplate() });
+async function run(guide: Guide = sampleGuide(), lang: LangPack = sampleTexts()) {
+  const { files } = await buildGuidePack({ guide, lang, identity: guideIdentity("d4"), template: loadTemplate() });
   const code = (path: string) => new TextDecoder().decode(files.get("Guide_BP/scripts/" + path)).replace(/^import .*;$/gm, "").replace(/^export /gm, "");
   const handlers: Record<string, (event: Any) => void> = {}, players: Any[] = [], entities: Any[] = [];
   let tick = () => {};
@@ -175,6 +176,18 @@ describe("the book in the game", () => {
     expect(long.shown()[slots.marker]).toContain("|more|");
     expect(long.shown()[slots.unread + 1]).toBe("|n25||n26|");
     expect(long.placeOf({ kind: "home", spread: 7 })).toEqual({ kind: "home", spread: 1 });
+  });
+
+  it("marks names that are too long for large letters", async () => {
+    const guide = sampleGuide();
+    guide.entries[2].titleKey = guide.categories[1].titleKey = "g.long";
+    const long = await run(guide, { en_US: { ...sampleTexts().en_US, "g.long": "Generators and cables" } }), reader = long.join("p");
+    long.tick();
+    expect(long.shown()[slots.marker]).not.toContain("|wide|");
+    long.press(reader, slots.names + 30);
+    expect(long.shown()[slots.marker]).toContain("|wide|");
+    long.press(reader, slots.names + 25);
+    expect(long.shown()[slots.marker]).toMatch(/^\|entry\|.*\|wide\|$/);
   });
 
   it("lists the entries on the first page when there is one category", async () => {

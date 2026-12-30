@@ -3,7 +3,7 @@
  * public/template/Guide_BP/scripts/book.js reads this from the exported pack, so the numbers live only here.
  */
 export const GUIDE_SLOTS = {
-  /** Tags of the place that is shown: |contents| or |entry|, |first| for the first two pages, |half| when the right one is empty, |icons| or |list|, |prev| |next| |back| */
+  /** Tags of the place that is shown: |contents| or |entry|, |first| for the first two pages, |half| when the right one is empty, |icons| or |list|, |prev| |next| |back|, |wide| for a name on two lines */
   marker: 0, back: 1, prev: 2, next: 3, title: 4, intro: 5, progress: 6, bar: 7,
   /** A tag for every name that has something unread, one slot for each page. */
   unread: 8,

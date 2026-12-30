@@ -12,6 +12,7 @@ export function usedImportedResources(config: QuestConfig, resources?: ImportedR
     if (resource) used.set(key, resource);
   };
   const icon = (id: string) => { if (!uploads?.has(id)) add(releaseIdFor(id) ?? id); };
+  for (const { icon } of [...config.guide?.categories ?? [], ...config.guide?.entries ?? []]) add(icon);
   for (const campaign of config.campaigns) {
     campaign.chapters.forEach(chapter => icon(chapter.icon));
     for (const quest of campaign.quests) {

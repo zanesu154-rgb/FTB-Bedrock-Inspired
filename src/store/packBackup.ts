@@ -7,6 +7,7 @@ import { withoutRecipes } from "../schema/recipe";
 
 /** The backup inside an exported add-on (docs/spec/pack-backup.md). The behavior pack is never sent to other players. */
 export const PACK_BACKUP = "Quests_BP/btb_project.json";
+export const GUIDE_BACKUP = "Guide_BP/btb_project.json";
 /** Largest backup that is unpacked. */
 export const PACK_BACKUP_LIMIT = 100 * 1024 * 1024;
 

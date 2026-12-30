@@ -7,6 +7,7 @@ import { addonLabels, chapterRequirements, packKey, requiresAllAddons, type Chap
 import { resourceReferences } from "../editor/packReferences";
 import { challengeSize, soundBudget, soundLimit, soundRef, soundReferences } from "./sounds";
 import { message } from "../i18n/messages";
+import { guideIssues } from "../guide/issues";
 import { multilineKeys, resolveProjectText, translationGaps } from "./projectText";
 import { projectLabels, type SiteLocale } from "../i18n/registry";
 import { itemFamily } from "../skin/itemFamilies";
@@ -63,6 +64,8 @@ export type Issue = {
     boardId?: string;
     edgeIndex?: number;
     field?: string;
+    /** Where in a guide the issue is. Nothing but the page of an entry has a number. */
+    guide?: { kind: "home" | "category" | "entry"; id?: string; page?: number };
   };
 };
 
@@ -116,7 +119,19 @@ export function dependencyWarning(packs: PackReference[], site: SiteLocale) {
   }) : undefined;
 }
 
+function translationIssues(config: QuestConfig, { lang, siteLocale = "zh_CN" }: Pick<ValidateContext, "lang" | "siteLocale">): Issue[] {
+  return translationGaps(config, lang).map(({ locale, keys: missing }) => {
+    const shown = missing.slice(0, 3).map(key => {
+      const text = resolveProjectText(lang, siteLocale, key).value.replace(/§./g, "").replace(/\s+/g, " ").trim();
+      return "“" + (text.length > 24 ? text.slice(0, 24) + "…" : text) + "”";
+    });
+    return { severity: "warning", code: "lang.optional", message: message(siteLocale, "validation.missingTranslation",
+      { language: projectLabels[locale], count: missing.length, texts: shown.join(", ") + (missing.length > 3 ? " …" : "") }) };
+  });
+}
+
 export function validate(config: QuestConfig, ctx: ValidateContext): Issue[] {
+  if (config.guide) return [...guideIssues(config.guide, ctx.lang, ctx.siteLocale ?? "zh_CN"), ...translationIssues(config, ctx)];
   const issues = validateProject(config, ctx);
   if (ctx.skin.id === "journal") {
     for (const campaign of config.campaigns) for (const chapter of campaign.chapters) for (const page of chapter.pages) {
@@ -1050,14 +1065,7 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   const keys = referencedKeys(config, ctx.lang);
   if (!bountyDetails) keys.push(...(config.stations ?? []).map(station => station.titleKey));
   if (!bountyDetails && Object.values(ctx.lang).some(strings => strings["pack.name"]?.trim())) keys.push("pack.name");
-  if (!bountyDetails) for (const { locale, keys: missing } of translationGaps(config, ctx.lang)) {
-    const shown = missing.slice(0, 3).map(key => {
-      const text = resolveProjectText(ctx.lang, site, key).value.replace(/§./g, "").replace(/\s+/g, " ").trim();
-      return "“" + (text.length > 24 ? text.slice(0, 24) + "…" : text) + "”";
-    });
-    push({ severity: "warning", code: "lang.optional", message: message(site, "validation.missingTranslation",
-      { language: projectLabels[locale], count: missing.length, texts: shown.join(", ") + (missing.length > 3 ? " …" : "") }) });
-  }
+  if (!bountyDetails) translationIssues(config, ctx).forEach(push);
   const descriptionKeys = multilineKeys(config);
   for (const key of keys) {
     const base = resolveProjectText(ctx.lang, "en_US", key);

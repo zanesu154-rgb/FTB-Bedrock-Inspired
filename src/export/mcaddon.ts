@@ -1025,7 +1025,7 @@ export async function withPackVersion(pack: PackResult, version: ExportIdentity[
 }
 
 /** Adds one file to a finished pack. It is not part of the content that decides about a new version. */
-export async function withPackFile(pack: PackResult, path: string, text: string): Promise<PackResult> {
+export async function withPackFile<T extends Pick<PackResult, "files" | "bytes">>(pack: T, path: string, text: string): Promise<T> {
   const files = new Map(pack.files);
   putText(files, path, text);
   return { ...pack, files, bytes: await zipBytes(files) };

@@ -16,12 +16,19 @@ export async function verifyBuild(expected = CLIENT_BUILD): Promise<string> {
 }
 
 export async function loadTemplate(expectedBuild = CLIENT_BUILD, journal = true) {
+  // Guide books have scripts of their own (docs/spec/guide-book.md).
+  return loadFiles(expectedBuild, file => !file.startsWith("Guide_BP/") && (!file.startsWith(journalRoot) || (journal && journalInputs.has(file))));
+}
+
+/** What buildGuidePack takes from the template. */
+export const loadGuideTemplate = () => loadFiles(CLIENT_BUILD, file => file.startsWith("Guide_BP/") || file === "Quests_BP/pack_icon.png" ||
+  file.startsWith(journalRoot + "pat_") || /\/quest_book_view\.(?:entity\.|geo\.)?json$/.test(file));
+
+async function loadFiles(expectedBuild: string, wanted: (file: string) => boolean) {
   await verifyBuild(expectedBuild);
   const response = await fetch(publicUrl("template/manifest.json"), { cache: "no-cache" });
   if (!response.ok) throw new Error(uiText("error.loadTemplate.79"));
-  const list = await response.json() as string[];
-  // Guide books have scripts of their own (docs/spec/guide-book.md).
-  const assets = list.filter(file => !file.startsWith("Guide_BP/") && (!file.startsWith(journalRoot) || (journal && journalInputs.has(file))));
+  const assets = (await response.json() as string[]).filter(wanted);
   return new Map(await Promise.all(assets.map(async (file) => [file, await fetchAsset(`template/${file}`)] as const)));
 }
 

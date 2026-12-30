@@ -159,7 +159,8 @@ export async function decodeBackup(text: string, siteLocale?: ValidateContext["s
     if (isPng(bytes)) backgrounds.set(logicalId.slice("bg:".length), bytes);
   }
   const catalog = await readStoredCatalog(blobs.find(row => row.logicalId === MAIN_PACK_CATALOG)?.blob);
-  const errors = validate(document.config, {
+  // An unfinished guide can be backed up like any other. Its problems only stop the export.
+  const errors = document.config.guide ? [] : validate(document.config, {
     missingIconSeverity: "warning",
     itemNames: importedNames(catalog.resources), importedResources: catalog.resources,
     siteLocale,

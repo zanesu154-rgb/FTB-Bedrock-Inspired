@@ -35,6 +35,13 @@ import locales from "./i18n/locales.json";
 import { defaultText, message } from "./i18n/messages";
 import { ProjectTranslations } from "./editor/ProjectTranslations";
 import { downloadFile } from "./ui/download";
+import type { Guide } from "./guide/schema";
+import { GuideCenter } from "./editor/guide/GuideCenter";
+import { GuideExportDialog } from "./editor/guide/GuideExport";
+import { GuideSettings } from "./editor/guide/GuideSettings";
+import { GuideTree } from "./editor/guide/GuideTree";
+import { openGuideIssue } from "./editor/guide/place";
+import "./editor/guide/guide.css";
 import { formatLanguageCaption, languageCaption } from "./editor/languageCaption";
 import { newPageTitleKey, pageName, projectKeys, resolveProjectText } from "./schema/projectText";
 import { baseLocales, registered, isProjectLocale, projectLabels, siteLanguages, type SiteLocale } from "./i18n/registry";
@@ -169,7 +176,8 @@ export function App() {
     const onKey = (event: KeyboardEvent) => {
       if (demoFrame || useEditor.getState().corrupt) return;
       if (document.querySelector(".modal-root[open], .editor-context-menu, .tour-dialog[open]")) return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+      const reading = !!useEditor.getState().config.guide;
+      if (!reading && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
         event.preventDefault();
         setSearching(true);
         return;
@@ -192,7 +200,7 @@ export function App() {
         document.querySelector<HTMLButtonElement>(".backup-import")?.click();
         return;
       }
-      if (typing || (event.target instanceof Element && event.target.closest("[contenteditable=true]"))) return;
+      if (reading || typing || (event.target instanceof Element && event.target.closest("[contenteditable=true]"))) return;
       if (store.display === "graph" && event.key === "Tab" && store.selection?.kind === "quest"
         && !(event.target instanceof Element && event.target.closest("button, a, summary"))) {
         event.preventDefault();
@@ -273,6 +281,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   const navigatingIssue = useRef(false);
   const [advanced, setAdvanced] = useState(() => localStorage.getItem("tzgq.advanced") !== "false");
   const issues = useIssues();
+  const guide = useEditor(state => state.config.guide);
   const base = useLayout();
   const touch = useTouch();
   const { phone, keyboard, visible, full } = usePhoneLayout(touch);
@@ -287,7 +296,7 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
   };
   const propertiesMode = usePropertiesMode();
   // Drawers only exist in the wide layout; portrait and compact have their own panels (spec mobile §4.1).
-  const drawerMode = !demoFrame && layout === "wide" && propertiesMode === "drawer";
+  const drawerMode = !demoFrame && !guide && layout === "wide" && propertiesMode === "drawer";
   const treeDrawer = layout === "wide" && touch;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [treeOpen, setTreeOpen] = useState(false);
@@ -345,6 +354,12 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
     };
   }, [phone]);
   const jumpToIssue = (issue: Issue) => {
+    if (guide) {
+      openGuideIssue(issue);
+      setTab(issue.loc?.guide ? "quest" : "lang");
+      setPanel("details");
+      return;
+    }
     const bounty = issue.code.startsWith("bounty.");
     setBountyOpen(bounty);
     if (bounty) selectBounty(issue.loc?.questId ? { kind: "bounty", id: issue.loc.questId } : undefined, issue.loc?.boardId);
@@ -393,29 +408,29 @@ function Shell({ demoStep, epoch }: { demoStep?: string; epoch?: number }) {
       {!demoFrame && <GameEditsFromLink />}
       <ReleaseArtBanner />
       <nav className="mobile-panel-tabs" aria-label={uiText("ui.editorPanels")}>
-        <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}><MiddleText>{uiText("ui.projectChapters")}</MiddleText></button>
+        <button aria-controls="tree-panel" aria-expanded={panel === "tree"} onClick={() => toggle("tree")}><MiddleText>{uiText(guide ? "ui.guide.tree" : "ui.projectChapters")}</MiddleText></button>
         <button aria-controls="details-panel" aria-expanded={panel === "details"} onClick={() => toggle("details")}><MiddleText>{uiText("ui.propertiesValidation")}</MiddleText></button>
       </nav>
       <div className="workspace" data-properties={drawerMode ? "drawer" : "docked"} data-drawer-open={drawerMode && drawerOpen}
         data-tree={treeDrawer ? "drawer" : undefined} data-tree-open={treeDrawer ? treeOpen : undefined}>
-        <BottomPanel id="tree-panel" title={uiText("ui.projectChapters")} open={panel === "tree"} onClose={() => setPanel(null)}>
-          <Tree issues={issues} bountyOpen={bountyOpen} onBounty={properties => {
+        <BottomPanel id="tree-panel" title={uiText(guide ? "ui.guide.tree" : "ui.projectChapters")} open={panel === "tree"} onClose={() => setPanel(null)}>
+          {guide ? <GuideTree guide={guide} issues={issues} onOpen={() => { setTab("quest"); setTreeOpen(false); if (!phone) setPanel(null); }} /> : <Tree issues={issues} bountyOpen={bountyOpen} onBounty={properties => {
             setBountyOpen(true);
             // On a phone the list and the properties share one place: the list stays until the properties are asked for.
             if (phone && !properties) return;
             setTab("quest"); setPanel("details"); openDrawer(); setTreeOpen(false);
           }}
-            onNavigate={(inspect) => { setBountyOpen(false); setTab("quest"); setPanel(phone && useEditor.getState().selection?.kind !== "quest" ? "tree" : inspect ? "details" : null); }} />
+            onNavigate={(inspect) => { setBountyOpen(false); setTab("quest"); setPanel(phone && useEditor.getState().selection?.kind !== "quest" ? "tree" : inspect ? "details" : null); }} />}
         </BottomPanel>
         {phone && <nav className="phone-tabs" aria-label={uiText("ui.editorPanels")}>
-          <button aria-pressed={panel === "tree"} onClick={() => setPanel("tree")}><MiddleText>{uiText(phone === "portrait" ? "ui.phoneOverview" : "ui.overview")}</MiddleText></button>
-          {phone === "portrait" ? <button aria-pressed={panel === "details"} onClick={() => setPanel("details")}><MiddleText>{uiText("ui.phoneDetails")}</MiddleText></button> :
-            ([["quest","ui.properties"],["issues","ui.validation"],["lang","ui.language"],["skin","ui.appearance"]] as const).map(([key,label]) =>
+          <button aria-pressed={panel === "tree"} onClick={() => setPanel("tree")}><MiddleText>{uiText(guide ? "ui.guide.tree" : phone === "portrait" ? "ui.phoneOverview" : "ui.overview")}</MiddleText></button>
+          {phone === "portrait" ? <button aria-pressed={panel === "details"} onClick={() => setPanel("details")}><MiddleText>{uiText(guide ? "ui.properties" : "ui.phoneDetails")}</MiddleText></button> :
+            ([["quest","ui.properties"],["issues","ui.validation"],["lang","ui.language"],...guide ? [] : [["skin","ui.appearance"]] as const] as const).map(([key,label]) =>
               <button key={key} aria-pressed={panel === "details" && tab === key} onClick={() => { setTab(key); setPanel("details"); }}><MiddleText>{uiText(label)}</MiddleText></button>)}
         </nav>}
-        <Center fullHeight={full} liveOnly={!!demoStep && !needsTourPreview(demoStep)} phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} issues={issues} />
+        {guide ? <GuideCenter guide={guide} /> : <Center fullHeight={full} liveOnly={!!demoStep && !needsTourPreview(demoStep)} phone={phone} host={host} bountyOpen={bountyOpen} onBounty={setBountyOpen} issues={issues} />}
         <BottomPanel id="details-panel" title={uiText("ui.editorPanels")} open={panel === "details"} onClose={() => setPanel(null)}>
-          <Aside phone={!!phone} bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />
+          {guide ? <GuideAside guide={guide} tab={tab} setTab={setTab} issues={issues} onIssue={jumpToIssue} /> : <Aside phone={!!phone} bountyOpen={bountyOpen} onIssue={jumpToIssue} tab={tab} setTab={setTab} advanced={advanced} issues={issues} />}
         </BottomPanel>
         {drawerMode && <button type="button" className="properties-drawer-handle" aria-controls="details-panel"
           aria-expanded={drawerOpen} aria-label={uiText("ui.propertiesPanel")} title={uiText("ui.propertiesPanel")} onClick={() => setDrawerOpen(open => !open)}>
@@ -691,7 +706,8 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const [extra, setExtra] = useState<"sponsor" | "feedback" | null>(null);
   const sponsors = useSponsorMenu();
   const [newName, setNewName] = useState("");
-  const [template, setTemplate] = useState<"blank" | "sample">("blank");
+  const [template, setTemplate] = useState<"blank" | "sample" | "guide">("blank");
+  const { guide } = state.config;
   const blocking = issues.filter(issue => issue.severity === "error");
   const warningCount = issues.filter(issue => issue.severity === "warning").length;
   const hintsOnly = issues.length > 0 && !blocking.length && !warningCount;
@@ -715,23 +731,23 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setTemplate("sample"); setNewName(""); setSourceLocale(state.siteLocale); setCommunityTab(false); setCreating(true); }}>{uiText("ui.startFromATemplate")}</button>
             <button onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void transfer(state.duplicate()).catch(error => window.alert(errorMessage(error))); }}>{uiText("ui.duplicateThisProject")}</button>
           </div>
-          <div className="menu-group"><Backup epoch={epoch} />{!demoFrame && <GameEditsMenu />}{ACCOUNTS && (demoFrame ? <button type="button" data-tour="account-entry">{dictionaryText("account.menu")}</button> : <AccountMenu open={setAccountView} />)}</div>
-          <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} /><StationManagerButton className="tree-btn" /></div>
+          <div className="menu-group"><Backup epoch={epoch} />{!demoFrame && !guide && <GameEditsMenu />}{ACCOUNTS && (demoFrame ? <button type="button" data-tour="account-entry">{dictionaryText("account.menu")}</button> : <AccountMenu open={setAccountView} />)}</div>
+          <div className="menu-group"><MainPackImport onReference={onReference} key={state.projectId} step={demoStep} epoch={epoch} />{!guide && <StationManagerButton className="tree-btn" />}</div>
           <div className="menu-group">
-            <BookItemPanel />
+            {!guide && <BookItemPanel />}
             <button disabled={!!blocking.length} title={exportLabel} onClick={() => setExporting(true)}>{uiText("ui.exportAddOn")}</button>
           </div>
           <div className="menu-group"><p className="menu-label">{uiText("ui.view")}</p>
             {viewItems}
-            {!wide && <div className="menu-row"><span>{uiText("ui.editorMode")}</span>{editorLevel}</div>}
+            {!wide && !guide && <div className="menu-row"><span>{uiText("ui.editorMode")}</span>{editorLevel}</div>}
           </div>
           {!wide && <div className="menu-group">{siteLanguage}</div>}
           <div className="menu-group">
             {!demoFrame && <>
-              <button onClick={event => {
+              {!guide && <button onClick={event => {
                 event.currentTarget.closest("details")?.removeAttribute("open");
                 setPosting("submit");
-              }}>{communityText("submit")}</button>
+              }}>{communityText("submit")}</button>}
               <button onClick={() => window.open(publicUrl("community/"), "_blank", "noopener,noreferrer")}>{communityText("browse")}</button>
             </>}
             <TourEntry />
@@ -751,7 +767,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
     <button aria-pressed={!advanced} onClick={() => setAdvanced(false)}>{uiText("ui.simple")}</button>
     <button data-tour="advanced" aria-pressed={advanced} onClick={() => setAdvanced(true)}>{uiText("ui.advanced")}</button>
   </div>;
-  const viewItems = <><button onClick={event => { closeMenu(event); state.setDisplay("list"); }}>{uiText("ui.list")}</button>
+  const viewItems = guide ? <ThemeSettings /> : <><button onClick={event => { closeMenu(event); state.setDisplay("list"); }}>{uiText("ui.list")}</button>
     <StatusBarToggle /><PropertiesModeToggle /><ThemeSettings /></>;
   const header = useTopbarMenus(onMenu);
   const linkButtons = <SiteLinkButtons sponsor={sponsors.length > 0} onSponsor={() => setExtra("sponsor")} onFeedback={() => setExtra("feedback")} />;
@@ -792,7 +808,8 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
   const dialogs = <>
     {historyOpen && <WhatsNew close={() => setHistoryOpen(false)} />}
     {accountView && <AccountDialog start={accountView} close={() => setAccountView(null)} />}
-    {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+    {exporting && (guide ? <GuideExportDialog guide={guide} issues={issues} explain={errorMessage} backup={<EmbedBackup pictures={false} />} onClose={() => setExporting(false)} />
+      : <ExportDialog onClose={() => setExporting(false)} />)}
     {extra === "sponsor" && <SponsorDialog onClose={() => setExtra(null)} />}
     {extra === "feedback" && <FeedbackDialog onClose={() => setExtra(null)} />}
     {posting && <Submit historyOnly={posting === "history"} close={() => {
@@ -819,10 +836,12 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
       </div>}
       {communityTab ? <Catalog choose={item => { setCreating(false); setCommunitySource(item); }} /> : <>
         <label className="field">{uiText("ui.projectName")}<input data-tour="create-name" value={newName} onChange={event => setNewName(event.target.value)} /></label>
-        <label className="field">{uiText("ui.projectTemplate")}<MiddleSelect disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value === "sample" ? "sample" : "blank")}>
+        <label className="field">{uiText("ui.projectTemplate")}<MiddleSelect disabled={demoFrame} value={template} onChange={event => setTemplate(event.target.value as typeof template)}>
           <option value="blank">{uiText("ui.blank")}</option><option value="sample">{uiText("ui.sampleTemplate")}</option>
+          {/* Not announced before v2.1.0 (docs/spec/guide-book.md §9). */}
+          {new URLSearchParams(location.search).has("guide") && <option value="guide">{uiText("ui.guide")}</option>}
         </MiddleSelect></label>
-        {!demoFrame && template === "blank" && <label className="field">{uiText("csv.sourceLocale")}
+        {!demoFrame && template !== "sample" && <label className="field">{uiText("csv.sourceLocale")}
           <MiddleSelect value={sourceLocale} onChange={event => {
             if (isProjectLocale(event.target.value)) setSourceLocale(event.target.value);
           }}>{siteLanguages.map(({ id, label, notice }) => <option key={id} value={id}>
@@ -867,7 +886,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
       <ToolIcon label={uiText("ui.redo")} icon="redo" onClick={state.redo} />
       <span className="save-status" role="status">{saveText}</span>
       <span className="topbar-spacer project-current-name" title={state.name}>{state.name}</span>
-      {editorLevel}
+      {!guide && editorLevel}
       <div className="topbar-actions">
         <button data-tour="validation" className="issue-count" data-issues={issues.length > 0} data-severity={blocking.length ? "error" : hintsOnly ? "info" : "warning"} onClick={showIssues}>
           {blocking.length > 0 && uiText("ui.nToReview").replace("{n}", String(blocking.length))}
@@ -1528,6 +1547,20 @@ function IssueBadge({ issues, count = false }: { issues: Issue[]; count?: boolea
     {warnings > 0 && <i className="tree-warning" data-severity="warning" />}
     {count && <small>{errors + warnings}</small>}
   </span>;
+}
+
+function GuideAside({ guide, tab, setTab, issues, onIssue }: { guide: Guide; tab: DetailsTab; setTab: (tab: DetailsTab) => void; issues: Issue[]; onIssue: (issue: Issue) => void }) {
+  const errors = issues.filter(issue => issue.severity === "error").length;
+  const shown = tab === "skin" ? "quest" : tab;
+  return <aside className="prop-col">
+    <div className="prop-tabs">{([["quest", "ui.properties"], ["issues", "ui.validation"], ["lang", "ui.language"]] as const).map(([key, label]) =>
+      <button key={key} className={shown === key ? "on" : ""} onClick={() => setTab(key)}><MiddleText>{uiText(label)}</MiddleText>{key === "issues" && errors ? ` (${errors})` : ""}</button>)}</div>
+    <div className="prop" data-tab={shown}>
+      {shown === "quest" && <GuideSettings guide={guide} />}
+      {shown === "issues" && <Issues issues={issues} onIssue={onIssue} />}
+      {shown === "lang" && <LangEditor />}
+    </div>
+  </aside>;
 }
 
 function Aside({ phone, bountyOpen, tab, setTab, advanced, issues, onIssue }: { phone: boolean; bountyOpen: boolean; onIssue: (issue: Issue) => void; tab: DetailsTab; setTab: (tab: DetailsTab) => void; advanced: boolean; issues: Issue[] }) {

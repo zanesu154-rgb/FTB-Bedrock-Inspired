@@ -1,6 +1,7 @@
 import { baseLocales, fallback, isProjectLocale, type SiteLocale } from "../i18n/registry";
 import type { LangPack } from "./lang";
 import { isLangKey, type QuestConfig } from "./quest";
+import { guideParagraphs } from "../guide/schema";
 
 export function resolveProjectText(lang: LangPack, locale: string, key: string): { value: string; source?: SiteLocale } {
   for (const id of fallback(locale)) {
@@ -28,6 +29,7 @@ function references(config: QuestConfig) {
     }
   }
   visit(config);
+  if (config.guide) for (const key of guideParagraphs(config.guide)) { single.delete(key); descriptions.add(key); }
   return { single, descriptions };
 }
 
