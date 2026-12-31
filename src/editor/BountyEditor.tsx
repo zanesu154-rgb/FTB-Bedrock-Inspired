@@ -1,3 +1,5 @@
+import type { QuestStructure } from "../schema/structureShape";
+import { StructureList } from "./StructureDialog";
 import { Fragment } from "react";
 import { message } from "../i18n/messages";
 import { cardBoard } from "../export/bountyCards";
@@ -69,6 +71,7 @@ export function bountyActions(offer: Bounty) {
       ...(icon && { icon }), ...(conditions && { conditions }), ...(rewards && { rewards }),
     }),
     recipes: (recipes: Recipe[], strings: LangPack) => change({ recipes: recipes.length ? recipes : undefined }, strings),
+    structures: (structures: QuestStructure[], strings: LangPack) => change({ structures: structures.length ? structures : undefined }, strings),
     title: (value: string) => state.setLang(state.locale, offer.titleKey, value),
     conditionText: (id: string, value: string) => {
       const current = offer.conditions.find(condition => condition.id === id)!;
@@ -141,7 +144,7 @@ function OfferEditor({ board, offer, phone }: { board: BountyBoard; offer: Bount
   const journal = state.skinId === "journal", signs = hasSigns(state.skinId);
   const quest = bountyQuest(offer);
   const description = projectField(state.lang, state.locale, offer.descriptionKey);
-  const { change, entries, conditionText, namespace, recipes } = bountyActions(offer);
+  const { change, entries, conditionText, namespace, recipes, structures } = bountyActions(offer);
   const [icon, ...fields] = offerFields(board, offer, change);
   // Texts, goals and rewards are edited on the bounty itself. Phones keep them here too: the book is small there.
   const inPlace = !journal && !phone && state.display === "graph";
@@ -172,6 +175,8 @@ function OfferEditor({ board, offer, phone }: { board: BountyBoard; offer: Bount
     <Rewards quest={quest} advanced onChange={entries} namespace={namespace} />
     <h3>{uiText("ui.recipes")}</h3>
     <RecipeList owner={{ quest, namespace, save: recipes }} />
+    <h3>{uiText("ui.guide.structure")}</h3>
+    <StructureList owner={{ quest, namespace, save: structures }} />
     </>}
     {!only && <button type="button" className="danger" onClick={() => removeBounty(offer.id)}>{uiText("ui.removeBounty")}</button>}
   </div>;

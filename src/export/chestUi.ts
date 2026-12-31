@@ -5,11 +5,12 @@ import { recipeContentName, recipeDetailContent } from "./recipeUi";
 import { relatedControls, relatedStart } from "./relatedUi";
 import { RECIPE_WIDTH } from "./recipeText";
 import type { Stations } from "../schema/recipe";
+import { hasPictures } from "../schema/questStructures";
 import { journalDetails } from "./journalDetailUi";
 import { boardRowsName, journalUi, journalFlowPages, type JournalLines } from "./journalUi";
 import { pageHeadingKey, pageHintKey } from "./pageTitles";
 import { subtractAll } from "./uiExpression";
-import { pagePanelLayer } from "./uiLayers";
+import { compactLayers, pagePanelLayer } from "./uiLayers";
 import { uiText } from "../i18n/messages";
 import { carouselKey, questCarousel } from "../schema/anyOf";
 import { clipLayer, fullFixedLayer } from "./clipLayer";
@@ -451,7 +452,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
     [`tzgq_detail_${id}`]: questDetailUi(quest, id, page.detailStart!, language, releaseTextures, skin, detailViewport, iconStrips, usedAnims, false, timeIcons, { rivals, closable, related: !!related, editing }),
   })));
   const firstDetailPage = pages.find(page => page.details?.length);
-  const beside = journal ? [] : pages.flatMap(page => page.details ?? []).flatMap(({ quest, related }) => related && !quest.recipes ? [related] : []);
+  const beside = journal ? [] : pages.flatMap(page => page.details ?? []).flatMap(({ quest, related }) => related && !hasPictures(quest) ? [related] : []);
+  const blocksAt = modalStart - detailSlots + (pages[0]?.blockSlot ?? 0);
   const relatedSlot = relatedStart(modalStart - detailSlots, detailSlots);
   const sharedDetail = !journal && firstDetailPage && sharedDetailLayers(firstDetailPage.detailStart!, skin, detailViewport, beside.length ? relatedSlot : undefined, editing, timeIcons);
   const detailControls = sharedDetail ? [
@@ -484,8 +486,8 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollContents: Record<string, UiControl> = {};
   if (!journal) {
     const offers = boards.flatMap(board => board.pools.flatMap(pool => pool.bounties)).map(offer => ({ id: bountyDetailId(offer.id), quest: bountyQuest(offer), related: undefined }));
-    for (const { id, quest, related } of [...pages.flatMap(page => page.details ?? []), ...offers]) if (quest.recipes) {
-      scrollContents[recipeContentName(id)] = recipeDetailContent(quest, id, { stations, textures: releaseTextures, strips: iconStrips, animations: usedAnims },
+    for (const { id, quest, related } of [...pages.flatMap(page => page.details ?? []), ...offers]) if (hasPictures(quest)) {
+      scrollContents[recipeContentName(id)] = recipeDetailContent(quest, id, { blocksAt, stations, textures: releaseTextures, strips: iconStrips, animations: usedAnims },
         related && relatedControls(relatedSlot, related, RECIPE_WIDTH, "dark"), editing ? modalStart - detailSlots : undefined);
     }
     if (editing) scrollContents[EDITED_CONTENT] = editedAboutContent(modalStart - detailSlots);
@@ -528,6 +530,23 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollThumb: UiControl = darkSkin(skin)
     ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
     : { ...image("textures/tzgq/start_hover", [0, 0], [8, "100%"]), alpha: 0.45 };
+  let screen: Record<string, UiControl>[] = [
+    ...drawerControl,
+    ...pageControls,
+    ...scrollChrome,
+    ...sidebars,
+    ...detailControls,
+    ...bountyControls,
+    ...bountyDetails,
+    ...modalControls,
+    ...(editing ? [{ tzgq_codes: codesPage(skin) }] : []),
+  ];
+  // The game shows no blocks on high layers. Books without block pictures keep the layers they had.
+  if (factor && !journal && pages[0]?.blockSlot !== undefined) {
+    const compact = compactLayers(screen, scrollContents);
+    screen = compact.controls;
+    Object.assign(scrollContents, compact.contents);
+  }
   const flipAnimations = Object.fromEntries(
     [...usedAnims.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
@@ -560,17 +579,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       ],
       controls: [{ tzgq_data: {
         type: "collection_panel", collection_name: COLLECTION, size: darkSkin(skin) || journal ? FULL_SCREEN : CHEST_ROOT_SIZE,
-        controls: [
-          ...drawerControl,
-          ...pageControls,
-          ...scrollChrome,
-          ...sidebars,
-          ...detailControls,
-          ...bountyControls,
-          ...bountyDetails,
-          ...modalControls,
-          ...(editing ? [{ tzgq_codes: codesPage(skin) }] : []),
-        ],
+        controls: screen,
       } }],
     },
   };

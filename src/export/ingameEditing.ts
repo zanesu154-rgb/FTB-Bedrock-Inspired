@@ -1,6 +1,7 @@
 import { gameLocales } from "./gameLanguages";
 import type { ItemNames } from "../editor/mainPack";
 import type { SiteLocale } from "../i18n/registry";
+import { hasPictures } from "../schema/questStructures";
 import { conditionTargets } from "../schema/anyOf";
 import { parseLang, type LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
@@ -93,7 +94,7 @@ export async function editArtSource(config: QuestConfig, textures: ReadonlyMap<s
     return [locale, Object.fromEntries(TEMPLATES.map(key => [key, strings[`tzgq.ui.${key}`]]))];
   }));
   return `export const icons = ${JSON.stringify({ item, entity })};\nexport const entryIcons = ${JSON.stringify(entries)};\nexport const lines = ${JSON.stringify(lines)};\n` +
-    `export const recipeQuests = ${JSON.stringify(quests.filter(({ quest }) => quest.recipes).map(({ key }) => key))};\n`;
+    `export const recipeQuests = ${JSON.stringify(quests.filter(({ quest }) => hasPictures(quest)).map(({ key }) => key))};\n`;
 }
 
 /** What the lists of goals and rewards say. */

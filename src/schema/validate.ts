@@ -47,6 +47,9 @@ import { toolWarnings } from "./useOnBlock";
 import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type Quest, type QuestConfig, type Recipe } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { contentBox, STATION_INPUT_LIMIT, STATION_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, STATION_TANK_LIMIT, recipeImages, recipeOwners, stationImages } from "./station";
+import { blockSlotCount, PICTURE_LIMIT, pictureCount, structureRoom, structureTextKeys, usedBlocks } from "./questStructures";
+import { STRUCTURE_LIMITS } from "./structureShape";
+import { structureView } from "../guide/structure";
 import { missingCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeCells, recipeTextKeys, recipeWays, withoutRecipes } from "./recipe";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
 import { bountyArtConfig, boardSlots, BOARD_LIMIT, BOUNTY_DETAIL_LIMIT, BOUNTY_SLOT_LIMIT, bountyQuest } from "./bounty";
@@ -300,9 +303,10 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
   const wideNote = (slots: number) => {
     if (detailSlots <= DETAIL_SLOTS || slots - (detailSlots - DETAIL_SLOTS) > CONTAINER_SLOTS) return "";
     const related = config.campaigns.some(campaign => campaign.quests.some(quest => quest.related)) ? RELATED_SLOTS : 0;
-    const wide = detailSlots - DETAIL_SLOTS - related;
-    if (config.ingameEditing) return message(site, "validation.editing.slots", { slots: wide });
-    return (wide ? message(site, "validation.wideDetailSlots", { slots: wide }) : "") + (related ? message(site, "validation.related.slots", { slots: related }) : "");
+    const blocks = blockSlotCount(config), wide = detailSlots - DETAIL_SLOTS - related - blocks;
+    const blockNote = blocks ? message(site, "validation.structures.slots", { slots: blocks }) : "";
+    if (config.ingameEditing) return message(site, "validation.editing.slots", { slots: wide }) + blockNote;
+    return (wide ? message(site, "validation.wideDetailSlots", { slots: wide }) : "") + (related ? message(site, "validation.related.slots", { slots: related }) : "") + blockNote;
   };
   // A manually forced zoom can crop a valid project; report that in the simulator.
   const overflows = canvasOverflows(book).filter(({ scale }) => scale === 1);
@@ -536,6 +540,15 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       }
       if ((quest.recipes?.length ?? 0) > RECIPE_LIMIT) push({ severity: "error", code: "recipe.limit",
         message: message(site, "validation.recipe.limit", { id: quest.id, count: quest.recipes!.length, max: RECIPE_LIMIT }), loc: { ...qloc, field: "recipes" } });
+      if (quest.structures) {
+        const at = { ...qloc, field: "structures" }, kinds = usedBlocks(quest).length, count = pictureCount(quest);
+        if (count > PICTURE_LIMIT) push({ severity: "error", code: "structures.limit", message: message(site, "validation.structures.limit", { id: quest.id, count, max: PICTURE_LIMIT }), loc: at });
+        if (kinds > STRUCTURE_LIMITS.blocks) push({ severity: "error", code: "structures.kinds", message: message(site, "validation.structures.kinds", { id: quest.id, count: kinds, max: STRUCTURE_LIMITS.blocks }), loc: at });
+        for (const [index, part] of quest.structures.entries()) if (!part.cells.some(Boolean)) push({ severity: "error", code: "structures.empty", message: message(site, "validation.structures.empty", { id: quest.id, n: index + 1 }), loc: at });
+        const icons = quest.structures.reduce((sum, part) => sum + structureView(part, structureRoom(part, "dark")).cells.length, 0);
+        if (icons > STRUCTURE_LIMITS.icons) push({ severity: "warning", code: "structures.heavy", message: message(site, "validation.structures.heavy", { id: quest.id, count: icons, max: STRUCTURE_LIMITS.icons }), loc: at });
+        for (const id of usedBlocks(quest)) if (!detailName(id, "item", ctx.itemNames)) push({ severity: "warning", code: "detail.name", message: message(site, "validation.questP0HasNoDisplayNameForP1", { p0: quest.id, p1: id }), loc: at });
+      }
       recipeIssues(config, ctx, quest.recipes ?? [], quest.id, "validation.recipe.", index => ({ ...qloc, field: `recipes.${index}` })).forEach(push);
       for (const id of dupes((quest.recipes ?? []).map(recipe => recipe.id))) {
         push({ severity: "error", code: "id.duplicate", message: message(site, "validation.recipe.duplicate", { id }), loc: qloc });
@@ -1208,7 +1221,7 @@ function referencedKeys(config: QuestConfig, lang: LangPack): string[] {
       const { toast, failToast }: { toast?: QuestToast; failToast?: QuestToast } = quest;
       for (const key of [toast?.headingKey, toast?.nameKey, failToast?.headingKey, failToast?.nameKey]) if (key) keys.push(key);
       for (const condition of quest.conditions) if (condition.textKey) keys.push(condition.textKey);
-      keys.push(...recipeTextKeys(quest));
+      keys.push(...recipeTextKeys(quest), ...structureTextKeys(quest));
       for (const reward of quest.rewards) {
         if (reward.textKey) keys.push(reward.textKey);
         if (reward.type === "random") {

@@ -11,6 +11,8 @@ import { pageNodes, type PageNode } from "../schema/links";
 import { CANVAS_X, CANVAS_Y, frameSize, screenSize, SHELL_VERSION } from "../editor/geometry";
 import { normalizeShape, questShape, type Chapter, type ChapterGroup, type Page, type Quest, type QuestConfig } from "../schema/quest";
 import { DETAIL_SLOTS, detailSlotCount } from "./detailUi";
+import { blockSlotCount } from "../schema/questStructures";
+import { RELATED_SLOTS } from "../schema/related";
 import { BOUNTY_ACTION_SLOTS, BOUNTY_METADATA_SLOTS } from "../schema/bounty";
 import { CONTAINER_SLOTS, DETAIL_TOKEN, MODAL_SLOTS } from "./contract";
 
@@ -58,6 +60,8 @@ export type BuiltPage = {
   detailStart?: number;
   /** Set when a quest or bounty has more than six conditions or rewards; DETAIL_SLOTS otherwise. */
   detailSlots?: number;
+  /** Where the blocks of block pictures start among these slots, in books that have some. */
+  blockSlot?: number;
   /** `rivals` and `closable` exist only for "choose only one" quests and what follows them. */
   details?: { id: string; quest: Quest; rivals?: Quest[]; closable?: boolean; related?: RelatedRows }[];
   /** Quests whose details list other quests, for the script. */
@@ -168,6 +172,8 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
   // Journal rows are shared across the campaign. Reserve a pinned header + three
   // pins, and use the journal's paging buttons for books larger than one container.
   const detailSlots = detailSlotCount(config);
+  const blockSlots = blockSlotCount(config);
+  const blockSlot = detailSlots - blockSlots - (config.campaigns.some(campaign => campaign.quests.some(quest => quest.related)) ? RELATED_SLOTS : 0);
   const rowCapacity = CONTAINER_SLOTS - detailSlots - MODAL_SLOTS - (config.bounties?.length ? BOUNTY_METADATA_SLOTS : 0);
   const detailStart = Math.max(config.bounties?.length ? BOUNTY_ACTION_SLOTS + 1 : 1, journal
     ? Math.min(rowCapacity, JOURNAL_FIRST_ROW + Math.max(0, ...config.campaigns.map(c => c.chapters.length + c.quests.reduce((sum, quest) => sum + 1 + (quest.links?.length ?? 0), 0) + 4)))
@@ -183,6 +189,7 @@ export async function buildLayouts(config: QuestConfig, lang?: LangPack, journal
     const closable = closableQuests(campaign);
     page.detailStart = detailStart;
     if (detailSlots !== DETAIL_SLOTS) page.detailSlots = detailSlots;
+    if (blockSlots) page.blockSlot = blockSlot;
     page.details = page.actions.flatMap((action, index) => {
       if (action.kind !== "quest" || page.links?.some(node => node.id === action.id)) return [];
       const quest = campaign.quests.find(quest => quest.id === action.id)!;

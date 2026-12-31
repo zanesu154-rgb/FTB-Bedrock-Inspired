@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { relatedScript } from "../../src/export/mcaddon";
+import { blockScript, relatedScript } from "../../src/export/mcaddon";
 
 // Execute the actual exported runtime with Bedrock dependencies supplied by the test.
 export function loadRuntime<T>(path: string, exports: string[], dependencies: Record<string, unknown>, transform = (source: string) => relatedScript(source, false)): T {
@@ -29,7 +29,7 @@ export function loadRuntime<T>(path: string, exports: string[], dependencies: Re
     const anyOf = loadRuntime<Record<string, unknown>>("conditions/index.js", ["collectCount", "itemEventKeys", "eventPlace"], {});
     dependencies = { ...anyOf, ...dependencies };
   }
-  const source = transform(readFileSync(new URL(`../../public/template/Quests_BP/scripts/${path}`, import.meta.url), "utf8"))
+  const source = blockScript(transform(readFileSync(new URL(`../../public/template/Quests_BP/scripts/${path}`, import.meta.url), "utf8")), "blocks" in dependencies)
     .replace(/^import .*;$/gm, "").replace(/^export /gm, "");
   return new Function(...Object.keys(dependencies), `${source}\nreturn { ${exports.join(", ")} };`)(
     ...Object.values(dependencies),

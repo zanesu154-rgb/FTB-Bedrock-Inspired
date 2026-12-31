@@ -2927,5 +2927,21 @@
   "ui.guide.structure.import.size": "Sans l’air autour, la construction mesure {size} (largeur, hauteur, profondeur). Chaque côté est limité à {max} blocs. Exportez-la en plusieurs parties.",
   "ui.guide.structure.import.kinds": "Cette construction utilise {count} types de blocs, {max} au maximum.",
   "ui.guide.structure.import.missing": "Omis, car leur icône est plate : {names}",
-  "ui.guide.structure.import.otherwise": "Tourné du côté qui convient le mieux. Ces blocs restent orientés autrement que dans l’original : {names}"
+  "ui.guide.structure.import.otherwise": "Tourné du côté qui convient le mieux. Ces blocs restent orientés autrement que dans l’original : {names}",
+  "ui.structures.short": "Blocs",
+  "ui.structures.add": "Ajouter une image de blocs",
+  "ui.structures.edit": "Modifier les images de blocs",
+  "ui.structures.number": "Image de blocs {n}",
+  "ui.structures.displayOnly": "Affichée dans la quête seulement. Ne vérifie pas si les joueurs l’ont construite.",
+  "ui.structures.titleHint": "Affiché au-dessus de l’image. Peut rester vide.",
+  "ui.structures.textHint": "Laissez vide pour lister les blocs et leur nombre. Deux lignes au plus.",
+  "ui.structures.sizeHint": "La taille automatique évite de faire défiler. Plus grands, les blocs peuvent obliger les joueurs à faire défiler.",
+  "ui.structures.auto": "Taille automatique",
+  "ui.structures.full": "Recettes et images de blocs : {max} au plus en tout.",
+  "validation.structures.limit": "La quête {id} a {count} recettes et images de blocs en tout. La limite est de {max}.",
+  "validation.structures.kinds": "Les images de la quête {id} utilisent {count} sortes de blocs en tout. La limite est de {max}.",
+  "validation.structures.empty": "L’image de blocs {n} de la quête {id} est vide.",
+  "validation.structures.heavy": "Les images de la quête {id} dessinent {count} blocs, plus que {max}. Ses détails peuvent s’ouvrir lentement.",
+  "validation.structures.slots": " Une quête de ce livre montre des images de blocs, ce qui prend {slots} emplacements de plus.",
+  "ui.structures.empty": "Placez des blocs ci-dessous"
 }

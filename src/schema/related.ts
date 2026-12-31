@@ -1,3 +1,4 @@
+import { hasPictures } from "./questStructures";
 import type { LangPack } from "./lang";
 import { descriptionLinks } from "./questLinks";
 import type { Campaign, Quest, QuestVisibility } from "./quest";
@@ -14,7 +15,7 @@ export const relatedNeedKey = (campaignId: string, questId: string) => `tzgq.rel
 type Setting = NonNullable<Quest["related"]>;
 /** What the script needs: `quests` holds the author's picks and then the quests the description links to. */
 export type RelatedSetup = { deps?: true; quests?: string[]; hidden?: Setting["hidden"];
-  /** The section goes below the description, because recipes take the right column. */ below?: true };
+  /** The section goes below the description, because recipes and block pictures take the right column. */ below?: true };
 type Strings = { [locale: string]: Record<string, string> | undefined } | LangPack;
 
 /** Quests the description links to, in any language. */
@@ -35,7 +36,7 @@ export function relatedSetup(campaign: Pick<Campaign, "quests">, quest: Quest, l
   const quests = [...new Set([...quest.related.quests ?? [], ...linkedQuestIds(campaign, quest, lang)])]
     .filter(id => id !== quest.id && known.has(id) && !(deps && quest.deps.includes(id)));
   if (!deps && !quests.length) return undefined;
-  return { ...(deps ? { deps } : {}), ...(quests.length ? { quests } : {}), ...(quest.related.hidden ? { hidden: quest.related.hidden } : {}), ...(quest.recipes?.length ? { below: true } : {}) };
+  return { ...(deps ? { deps } : {}), ...(quests.length ? { quests } : {}), ...(quest.related.hidden ? { hidden: quest.related.hidden } : {}), ...(hasPictures(quest) ? { below: true } : {}) };
 }
 
 /** The most rows this quest can fill, headings included. */

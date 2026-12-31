@@ -18,6 +18,7 @@ import { useResourceNames } from "../useResourceNames";
 import { useCellName } from "../RecipePicture";
 import { partName } from "./GuideBlocks";
 import { GuideIcon } from "./GuideSpread";
+import { Slider } from "./Slider";
 import { StructureEditor } from "./StructureEditor";
 import { useGuideView, validPlace } from "./place";
 
@@ -64,14 +65,6 @@ function BlockName({ part }: { part: GuideBlock }) {
   return <>{partName(part)}{about && " · " + about}</>;
 }
 
-/** Moving it is one step to undo. */
-function Slider({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
-  const [moved, move] = useState<number>(), done = () => {
-    if (moved !== undefined && moved !== value) onChange(moved);
-    move(undefined);
-  };
-  return <label className="field">{label} {moved ?? value}<input type="range" min={min} max={max} value={moved ?? value} onChange={event => move(Number(event.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} /></label>;
-}
 /** How large a picture stands on the page. The shape is that of the file. */
 function PictureWidth({ part, onChange }: { part: Extract<GuidePart, { kind: "image" }>; onChange: (size: { width: number; height: number }) => void }) {
   const size = useEditor(state => state.backgroundSizes[part.assetId]) ?? [part.width, part.height], shape = size[1] / size[0];

@@ -2927,5 +2927,21 @@
   "ui.guide.structure.import.size": "Sem o ar ao redor, a construção mede {size} (largura, altura, profundidade). Cada lado pode ter até {max} blocos. Exporte em partes.",
   "ui.guide.structure.import.kinds": "A construção usa {count} tipos de blocos, o máximo é {max}.",
   "ui.guide.structure.import.missing": "Deixados de fora, pois têm ícone plano: {names}",
-  "ui.guide.structure.import.otherwise": "Girado para o lado que melhor combina. Estes blocos ainda aparecem em posição diferente da original: {names}"
+  "ui.guide.structure.import.otherwise": "Girado para o lado que melhor combina. Estes blocos ainda aparecem em posição diferente da original: {names}",
+  "ui.structures.short": "Blocos",
+  "ui.structures.add": "Adicionar imagem de blocos",
+  "ui.structures.edit": "Editar imagens de blocos",
+  "ui.structures.number": "Imagem de blocos {n}",
+  "ui.structures.displayOnly": "Aparece apenas na missão. Não verifica se os jogadores construíram.",
+  "ui.structures.titleHint": "Aparece acima da imagem. Pode ficar vazio.",
+  "ui.structures.textHint": "Deixe vazio para listar os blocos e as quantidades. No máximo duas linhas.",
+  "ui.structures.sizeHint": "O tamanho automático dispensa rolagem. Com blocos maiores, os jogadores podem precisar rolar.",
+  "ui.structures.auto": "Tamanho automático",
+  "ui.structures.full": "Receitas e imagens de blocos: no máximo {max} no total.",
+  "validation.structures.limit": "A missão {id} tem {count} receitas e imagens de blocos no total. O limite é {max}.",
+  "validation.structures.kinds": "As imagens da missão {id} usam {count} tipos de blocos no total. O limite é {max}.",
+  "validation.structures.empty": "A imagem de blocos {n} da missão {id} está sem blocos.",
+  "validation.structures.heavy": "As imagens da missão {id} desenham {count} blocos, mais que {max}. Os detalhes podem abrir devagar.",
+  "validation.structures.slots": " Uma missão deste livro mostra imagens de blocos, o que usa mais {slots} espaços.",
+  "ui.structures.empty": "Coloque blocos abaixo"
 }

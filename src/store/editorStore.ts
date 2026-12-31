@@ -47,6 +47,7 @@ import { isAt, linkAt, nodeAt, pageNodes, placeNode, pruneLinks, withLinks, type
 import { loadSampleConfig, sampleLang } from "../schema/sample";
 import { usesStructures, isConfigId, isResourceId, type Chapter, type Edge, type Quest, type QuestConfig, type Recipe, type RecipeCell, type Station } from "../schema/quest";
 import { mergeUi } from "../editor/stationSource";
+import type { QuestStructure } from "../schema/structureShape";
 import { mapRecipes, moveCells, type SlotMoves } from "../schema/station";
 import { db, type ProjectRow, type QuestNaming, type SessionRow } from "./db";
 import { backgroundFileError, backgroundTotalBytes, backgroundTotalError, usedBackgroundIds } from "../export/background";
@@ -232,6 +233,8 @@ type EditorState = {
   updateQuest: (id: string, patch: Partial<Quest>, initialResource?: boolean) => Promise<void>;
   /** Saves a quest's recipes together with their display names. */
   setRecipes: (id: string, recipes: Recipe[], strings: LangPack) => void;
+  /** The same for its block pictures. */
+  setStructures: (id: string, structures: QuestStructure[], strings: LangPack) => void;
   /** Adds or changes one of the project's own stations. Items follow the slots they are in. */
   saveStation: (station: Station, moves: SlotMoves, strings: LangPack) => void;
   deleteStation: (id: string) => void;
@@ -774,6 +777,8 @@ export const useEditor = create<EditorState>((set, get) => {
               ...(recipe.moreOutputs ? { moreOutputs: recipe.moreOutputs.map((entry, i) => cell(entry, `output${i + 1}`)) } : {}),
               ...(recipe.fluids ? { fluids: recipe.fluids.map((fluid, i) => fluid?.textKey ? { ...fluid, textKey: copyKey(fluid.textKey, `_recipe${index}_fluid${i}`) } : fluid) } : {}) };
           }) } : {}),
+          ...(node.structures ? { structures: node.structures.map((part, index) => ({ ...part,
+            ...(part.titleKey ? { titleKey: copyKey(part.titleKey, `_structure${index}_title`) } : {}), ...(part.textKey ? { textKey: copyKey(part.textKey, `_structure${index}_text`) } : {}) })) } : {}),
           rewards: node.rewards.map((entry, index) => {
             const suffix = `_r${index}`;
             const reward = copyReward(entry, suffix);
@@ -1502,7 +1507,7 @@ export const useEditor = create<EditorState>((set, get) => {
           return;
         }
       }
-      commit(config, patch.conditions || patch.rewards || "recipes" in patch ? removeUnusedText({ ...current, lang }, config) : lang, extra);
+      commit(config, patch.conditions || patch.rewards || "recipes" in patch || "structures" in patch ? removeUnusedText({ ...current, lang }, config) : lang, extra);
     },
     deleteSelection() {
       const state = get();
@@ -1567,6 +1572,15 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       const config = mapQuests(state.config, state.campaignId, ({ recipes: previous, ...quest }) =>
         quest.id !== id ? { ...quest, ...(previous ? { recipes: previous } : {}) } : { ...quest, ...(recipes.length ? { recipes } : {}) });
+      commit(config, mergeText(removeUnusedText(state, config), strings));
+    },
+    setStructures(id, structures, strings) {
+      const state = get();
+      const config = mapQuests(state.config, state.campaignId, quest => {
+        if (quest.id !== id) return quest;
+        const { structures: _previous, ...rest } = quest;
+        return { ...rest, ...(structures.length ? { structures } : {}) };
+      });
       commit(config, mergeText(removeUnusedText(state, config), strings));
     },
     async applyTranslations(expected, lang) {

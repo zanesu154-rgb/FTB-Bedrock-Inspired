@@ -131,7 +131,7 @@
 .guide-palette .resource-art { width: 30px; height: 30px; }
 /* A finger that paints does not scroll the panel. */
 .guide-structure-grid { display: grid; justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; }
-.shell .guide-structure-grid > button { min-width: 0; min-height: 0; aspect-ratio: 1; margin: 0 0 -1px -1px; padding: 2px; border: 1px solid var(--border); border-radius: 0; background: var(--input); touch-action: none; }
+.guide-structure .guide-structure-grid > button { min-width: 0; min-height: 0; aspect-ratio: 1; margin: 0 0 -1px -1px; padding: 2px; border: 1px solid var(--border); border-radius: 0; background: var(--input); touch-action: none; }
 .guide-structure-grid > button[data-below] > * { opacity: .28; }
 .guide-structure-grid img { pointer-events: none; }
 /* The book has no other tools in this row. */

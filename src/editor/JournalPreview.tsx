@@ -18,6 +18,9 @@ import { textWidth, TOOLTIP_MAX_WIDTH, wrapTooltipText } from "../export/tooltip
 import { lotteryAnimated } from "../export/lottery";
 import { tooltipBounds, rewardTooltipExtra } from "../export/detailUi";
 import { publicUrl } from "../publicUrl";
+import { structureView } from "../guide/structure";
+import { structureRoom } from "../schema/questStructures";
+import { StructureArt } from "./StructureArt";
 import { registered } from "../i18n/registry";
 import { defaultText } from "../i18n/messages";
 import { uiText } from "../ui/siteLanguage";
@@ -589,6 +592,16 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
           <RecipeCanvas recipe={recipe} />
           <p className="journal-recipe-materials"><McText text={line("materials")} /></p>
           {fields?.recipe(index)}
+        </div>;
+      })}
+      {quest.structures?.map((part, index) => {
+        const line = (name: string) => { const key = `tzgq.detail.${detailId}.structure.${index}.${name}`; const value = text(key); return value === key ? "" : value; };
+        const room = structureRoom(part, "journal"), { width, height } = structureView(part, room);
+        return <div key={index} className="journal-recipe" data-journal-structure={index}>
+          {part.titleKey && <p><McText text={line("title")} /></p>}
+          <div className="recipe-picture" style={{ width, height }}><StructureArt part={part} room={room} /></div>
+          <p className="journal-recipe-materials"><McText text={line("blocks")} /></p>
+          {fields?.structure(index)}
         </div>;
       })}
       {!!related.length && <div className="journal-related" data-journal-related="">

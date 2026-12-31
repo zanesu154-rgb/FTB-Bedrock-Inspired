@@ -392,7 +392,7 @@ export function journalDetails(
 
     // Between the description and the goals. Only the exported quest has these, also after it was changed in the game.
     const extras = (): Group[] => [
-        ...recipeRows(quest, id, BODY_WIDTH, { stations, textures, strips, animations }, ink),
+        ...recipeRows(quest, id, BODY_WIDTH, { blocksAt: d + (page.blockSlot ?? 0), stations, textures, strips, animations }, ink),
         ...(related ? [{ related_gap: { type: "panel", size: [full, 4] } as UiControl },
           ...relatedControls(relatedStart(d, page.detailSlots ?? DETAIL_SLOTS), related, BODY_WIDTH, "paper")] : []),
         // Gates need a collection panel as their direct parent, so each line sits in a panel of its own.

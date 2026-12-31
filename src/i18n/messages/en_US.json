@@ -2927,5 +2927,21 @@
   "ui.guide.structure.import.size": "Without the air around it this building measures {size} (width, height, depth). Each side can have {max} blocks at most. Export it in several pieces.",
   "ui.guide.structure.import.kinds": "This building uses {count} kinds of blocks, at most {max} are allowed.",
   "ui.guide.structure.import.missing": "Left out, because their icons are flat: {names}",
-  "ui.guide.structure.import.otherwise": "Turned to the side that fits best. These blocks still look another way than in your building: {names}"
+  "ui.guide.structure.import.otherwise": "Turned to the side that fits best. These blocks still look another way than in your building: {names}",
+  "ui.structures.short": "Blocks",
+  "ui.structures.add": "Add block picture",
+  "ui.structures.edit": "Edit block pictures",
+  "ui.structures.number": "Block picture {n}",
+  "ui.structures.displayOnly": "Shown in the quest only. It does not check whether players built it.",
+  "ui.structures.titleHint": "Shown above the picture. May stay empty.",
+  "ui.structures.textHint": "Leave empty to list the blocks and their numbers. At most two lines are shown.",
+  "ui.structures.sizeHint": "The automatic size needs no scrolling. With larger blocks players may have to scroll down.",
+  "ui.structures.auto": "Automatic size",
+  "ui.structures.full": "Recipes and block pictures together: {max} at most.",
+  "validation.structures.limit": "Quest {id} has {count} recipes and block pictures together. The limit is {max}.",
+  "validation.structures.kinds": "The block pictures of quest {id} use {count} kinds of blocks together. The limit is {max}.",
+  "validation.structures.empty": "Block picture {n} of quest {id} has no blocks.",
+  "validation.structures.heavy": "The block pictures of quest {id} draw {count} blocks, more than {max}. Its details may open slowly.",
+  "validation.structures.slots": " A quest in this book shows block pictures, which takes {slots} extra slots.",
+  "ui.structures.empty": "Place some blocks below"
 }

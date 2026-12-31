@@ -14,6 +14,9 @@ import { chestSlots, modalStatusSlot } from "./chestSlots.js";
 import { dependencyState } from "./graph.js";
 import { aimedQuest, bookHeld, bookPutAway, takeAimedQuest, useWhileSneaking } from "./bookUse.js";
 import { ui } from "./session.js";
+// @blocks-begin
+import { blocks, blockSlot } from "../generated/blocks.js";
+// @blocks-end
 // @journal-begin
 import { JOURNAL_SLOT_DEBUG, JOURNAL_WIDE } from "../generated/settings.js";
 // @journal-end
@@ -662,7 +665,33 @@ function clearButtons(player) {
   }
 }
 
+// @blocks-begin
+// Block pictures (docs/spec/quest-structures.md): real items in slots without buttons, which the page draws.
+/** Stands for a block whose add-on is missing. */
+const MISSING_BLOCK = "minecraft:barrier";
+const missingBlocks = new Set();
+const shownBlock = id => missingBlocks.has(id) ? MISSING_BLOCK : id;
+
+function placeBlocks(detail, id) {
+  blocks[id]?.forEach((block, i) => { detail.slots[blockSlot + i] = { block }; });
+}
+
+function syncBlock(container, index, id) {
+  if (container.getItem(index)?.typeId === shownBlock(id)) return false;
+  let stack;
+  try { stack = new ItemStack(shownBlock(id)); } catch {
+    missingBlocks.add(id);
+    stack = new ItemStack(MISSING_BLOCK);
+  }
+  container.setItem(index, stack);
+  return true;
+}
+
+// @blocks-end
 function syncSlot(container, index, entry) {
+// @blocks-begin
+  if (entry?.block) return syncBlock(container, index, entry.block);
+// @blocks-end
   const current = container.getItem(index);
   const amount = entry ? entry.action ? 2 : 1 : undefined;
   const typeId = entry ? BUTTON : undefined;
@@ -964,6 +993,9 @@ function updateDetail(view, snapshot = snapshotFor(view), knownState) {
 // @related-begin
   fillRelated(view, snapshot);
 // @related-end
+// @blocks-begin
+  placeBlocks(detail, campaign.id + "/" + detail.quest.id);
+// @blocks-end
   detail.slots.forEach((entry, i) => syncSlot(container, detail.start + i, entry));
   syncSlot(container, 0, { text: detailPageTag(view.slots[0].text, detail.id) });
 // @journal-begin
@@ -1070,6 +1102,9 @@ function pollDetail(view) {
   const dirty = container.getItem(0)?.nameTag !== detailPageTag(view.slots[0].text, detail.id) ||
     detail.slots.some((entry, i) => {
       const stack = container.getItem(detail.start + i);
+// @blocks-begin
+      if (entry?.block) return stack?.typeId !== shownBlock(entry.block);
+// @blocks-end
       return entry ? stack?.typeId !== BUTTON || stack.amount !== (entry.action ? 2 : 1) || stack.nameTag !== entry.text : Boolean(stack);
     });
 // @journal-begin
@@ -1498,6 +1533,9 @@ function drawBountyDetail(view, board, slot, offer, force = false) {
   }
 // @journal-end
   fillDetail(detail);
+// @blocks-begin
+  placeBlocks(detail, BOUNTY_CAMPAIGN + "/" + offer.quest.id);
+// @blocks-end
   detail.slots.forEach((entry, index) => syncSlot(container, detail.start + index, entry));
 // @journal-begin
   if (!def.journal)
