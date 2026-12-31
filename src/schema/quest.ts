@@ -10,7 +10,7 @@ import { z } from "zod";
 import { isConfigId, isLangKey, isResourceId } from "./ids";
 import { guideSchema } from "../guide/schema";
 import { recipe, recipeStations } from "./recipeShape";
-import { questStructure } from "./structureShape";
+import { cellsFit, questStructure, structureFields } from "./structureShape";
 import { bookItemSchema } from "./bookItem";
 import { COLOR, EDGE_COLORS, TEXT_COLORS } from "../skin/colors";
 export { isConfigId, isLangKey, isResourceId } from "./ids";
@@ -128,6 +128,15 @@ const conditionV2 = z.discriminatedUnion("type", [
     amount: positiveInt.refine(value => value <= MAX_ENERGY),
     radius: z.number().int().min(ENERGY_RADIUS.min).max(ENERGY_RADIUS.max).default(8), dimensionId: resourceId.optional(), textKey: langKey.optional(),
   }).strict(),
+  // Without a block any multiblock machine counts (docs/spec/structure-condition.md).
+  z.object({
+    id: configId, type: z.literal("active_multiblock"), blockId: resourceId.optional(), blockIds: z.array(resourceId).min(1).max(7).optional(),
+    radius: z.number().int().min(ENERGY_RADIUS.min).max(ENERGY_RADIUS.max).default(8), dimensionId: resourceId.optional(), textKey: langKey.optional(),
+  }).strict(),
+  z.object({
+    id: configId, type: z.literal("build_structure"), size: structureFields.size, blockIds: structureFields.blockIds, cells: structureFields.cells,
+    iconSize: structureFields.iconSize, picture: z.literal(true).optional(), dimensionId: resourceId.optional(), textKey: langKey.optional(),
+  }).strict(),
   z.object({ id: configId, type: z.literal("collect"), itemId: resourceId, ...itemAlts, sameItem: z.literal(true).optional(), count: positiveInt, consume: z.boolean().optional(), textKey: langKey.optional() }).strict(),
   z.object({ id: configId, type: z.literal("kill"), entityId: resourceId.optional(), entityIds: altIds, family: familyId.optional(), count: positiveInt, ...withWhen }).strict(),
   z.object({ id: configId, type: z.literal("tame"), entityId: resourceId.optional(), entityIds: z.array(resourceId).min(1).max(7).optional(), family: familyId.optional(), count: positiveInt, ...withWhen }).strict(),
@@ -159,6 +168,8 @@ const conditionV2 = z.discriminatedUnion("type", [
     if (hasFamily && value.entityIds?.length) {
       ctx.addIssue({ code: "custom", path: ["entityIds"], message: uiText("error.quest.109") });
     }
+  } else if (value.type === "build_structure") {
+    if (!cellsFit(value)) ctx.addIssue({ code: "custom", path: ["cells"], message: "cells" });
   } else if (value.type === "reach_area") {
     for (let axis = 0; axis < 3; axis++) {
       if (value.min[axis] > value.max[axis]) {

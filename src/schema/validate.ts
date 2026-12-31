@@ -47,8 +47,9 @@ import { toolWarnings } from "./useOnBlock";
 import { supportsHeld, usesStructures, bountyBoardSchema, isCommandText, isConfigId, isFamilyId, isItemRewardCount, isLangKey, isLootTablePath, isObjectiveText, isResourceId, isTagText, MAX_COOLDOWN_SEC, questShape, type BackgroundConfig, type Quest, type QuestConfig, type Recipe } from "./quest";
 import { samePlaceholders, type LangPack } from "./lang";
 import { contentBox, STATION_INPUT_LIMIT, STATION_LIMIT, STATION_OUTPUT_LIMIT, STATION_PART_LIMIT, STATION_SIZE, STATION_TANK_LIMIT, recipeImages, recipeOwners, stationImages } from "./station";
-import { blockSlotCount, PICTURE_LIMIT, pictureCount, structureRoom, structureTextKeys, usedBlocks } from "./questStructures";
-import { STRUCTURE_LIMITS } from "./structureShape";
+import { onlyCommon } from "../export/worldStructure";
+import { allStructures, blockSlotCount, PICTURE_LIMIT, pictureCount, structureRoom, structureTextKeys, usedBlocks } from "./questStructures";
+import { cellsFit, STRUCTURE_LIMITS } from "./structureShape";
 import { structureView } from "../guide/structure";
 import { missingCells, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeCells, recipeTextKeys, recipeWays, withoutRecipes } from "./recipe";
 import { requiredMainPacks, usedImportedResources } from "../export/importedIcons";
@@ -268,7 +269,7 @@ function addonHints(config: QuestConfig, ctx: ValidateContext, requirements: Cha
 }
 
 /** Conditions a player may already meet at the moment a quest unlocks. */
-const INSTANT_CONDITIONS = new Set<string>(["collect", "enchanted_item", "has_tag", "scoreboard", "reach_area", "reach_height", "reach_dimension", "reach_biome", "nearby_block", "nearby_energy", "enter_structure"]);
+const INSTANT_CONDITIONS = new Set<string>(["collect", "enchanted_item", "has_tag", "scoreboard", "reach_area", "reach_height", "reach_dimension", "reach_biome", "nearby_block", "nearby_energy", "build_structure", "active_multiblock", "enter_structure"]);
 
 function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetails = false): Issue[] {
   const issues: Issue[] = [];
@@ -540,12 +541,13 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
       }
       if ((quest.recipes?.length ?? 0) > RECIPE_LIMIT) push({ severity: "error", code: "recipe.limit",
         message: message(site, "validation.recipe.limit", { id: quest.id, count: quest.recipes!.length, max: RECIPE_LIMIT }), loc: { ...qloc, field: "recipes" } });
-      if (quest.structures) {
+      const structures = allStructures(quest);
+      if (structures.length) {
         const at = { ...qloc, field: "structures" }, kinds = usedBlocks(quest).length, count = pictureCount(quest);
         if (count > PICTURE_LIMIT) push({ severity: "error", code: "structures.limit", message: message(site, "validation.structures.limit", { id: quest.id, count, max: PICTURE_LIMIT }), loc: at });
         if (kinds > STRUCTURE_LIMITS.blocks) push({ severity: "error", code: "structures.kinds", message: message(site, "validation.structures.kinds", { id: quest.id, count: kinds, max: STRUCTURE_LIMITS.blocks }), loc: at });
-        for (const [index, part] of quest.structures.entries()) if (!part.cells.some(Boolean)) push({ severity: "error", code: "structures.empty", message: message(site, "validation.structures.empty", { id: quest.id, n: index + 1 }), loc: at });
-        const icons = quest.structures.reduce((sum, part) => sum + structureView(part, structureRoom(part, "dark")).cells.length, 0);
+        for (const [index, part] of (quest.structures ?? []).entries()) if (!part.cells.some(Boolean)) push({ severity: "error", code: "structures.empty", message: message(site, "validation.structures.empty", { id: quest.id, n: index + 1 }), loc: at });
+        const icons = structures.reduce((sum, part) => sum + structureView(part, structureRoom(part, "dark")).cells.length, 0);
         if (icons > STRUCTURE_LIMITS.icons) push({ severity: "warning", code: "structures.heavy", message: message(site, "validation.structures.heavy", { id: quest.id, count: icons, max: STRUCTURE_LIMITS.icons }), loc: at });
         for (const id of usedBlocks(quest)) if (!detailName(id, "item", ctx.itemNames)) push({ severity: "warning", code: "detail.name", message: message(site, "validation.questP0HasNoDisplayNameForP1", { p0: quest.id, p1: id }), loc: at });
       }
@@ -583,6 +585,21 @@ function validateProject(config: QuestConfig, ctx: ValidateContext, bountyDetail
           if (!hasEnergyPack(ctx.importedResources)) {
             push({ severity: "warning", code: "energy.pack", message: message(site, "ui.energy.pack"), loc: at("target") });
           }
+        }
+        if (condition.type === "active_multiblock") {
+          if (!Number.isInteger(condition.radius) || condition.radius < ENERGY_RADIUS.min || condition.radius > ENERGY_RADIUS.max) {
+            push({ severity: "error", code: "multiblock.radius", message: message(site, "ui.integerBounds", ENERGY_RADIUS), loc: at("radius") });
+          }
+          if (!hasEnergyPack(ctx.importedResources)) {
+            push({ severity: "warning", code: "multiblock.pack", message: message(site, "ui.energy.pack"), loc: at("blockId") });
+          }
+        }
+        if (condition.type === "build_structure") {
+          const blocks = condition.cells.filter(Boolean).length;
+          if (!cellsFit(condition)) push({ severity: "error", code: "build.cells", message: message(site, "ui.build.damaged"), loc: at("cells") });
+          else if (!blocks) push({ severity: "error", code: "build.empty", message: message(site, "ui.build.empty"), loc: at("cells") });
+          else if (blocks < 3) push({ severity: "warning", code: "build.few", message: message(site, "ui.build.few"), loc: at("cells") });
+          else if (onlyCommon(condition)) push({ severity: "warning", code: "build.common", message: message(site, "ui.build.common"), loc: at("cells") });
         }
         if (condition.type === "enchanted_item") {
           const warn = (code: string, key: string, args = {}) => push({ severity: "warning", code, message: message(site, key, args), loc: at("enchantments") });
@@ -1181,7 +1198,7 @@ function isPositiveInt(value: unknown): boolean {
 function knownCondition(type: string): boolean {
   return [
     "collect", "kill", "tame", "breed", "break_block", "place_block", "interact_entity", "use_item",
-    "reach_dimension", "reach_biome", "nearby_block", "nearby_energy", "enchanted_item", "reach_height", "enter_structure", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
+    "reach_dimension", "reach_biome", "nearby_block", "nearby_energy", "build_structure", "active_multiblock", "enchanted_item", "reach_height", "enter_structure", "reach_area", "has_tag", "scoreboard", "script_event", "checkmark",
   ].includes(type);
 }
 

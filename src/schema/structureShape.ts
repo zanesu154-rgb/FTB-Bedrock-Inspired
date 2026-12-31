@@ -18,6 +18,11 @@ export const structureFields = {
 export type BlockGrid = { size: [number, number, number]; blockIds: string[]; cells: number[]; iconSize?: number };
 /** Every place has a number, and every number a block. */
 export const cellsFit = ({ size, blockIds, cells }: BlockGrid) => cells.length === size[0] * size[1] * size[2] && cells.every(cell => cell <= blockIds.length);
+/** Which block of the list stands in the most places. */
+export const mainBlock = ({ blockIds, cells }: Pick<BlockGrid, "blockIds" | "cells">): string | undefined => {
+  const counts = blockIds.map((_, i) => cells.filter(cell => cell === i + 1).length);
+  return blockIds[counts.indexOf(Math.max(...counts))];
+};
 
 /** A block picture in the details of a quest (docs/spec/quest-structures.md). */
 export const questStructure = z.object({ ...structureFields, titleKey: langKey.optional() }).strict()

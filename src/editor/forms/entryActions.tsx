@@ -1,6 +1,7 @@
 import { DETAIL_LIMIT } from "../../export/detailUi";
 import { MiddleSelect } from "../../ui/MiddleSelect";
 import { useSiteNotice } from "../../ui/useSiteNotice";
+import { BuildDialog } from "./BuildFields";
 import { StructureDialog, structureMenu } from "./StructureFields";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -13,7 +14,7 @@ import { openContextMenu, useMenuLongPress } from "../ContextMenu";
 import { ResourcePicker } from "../ResourcePicker";
 import { entryTarget, withResource } from "../resourceCatalog";
 import { type AnyOfCondition } from "../../schema/anyOf";
-import { blankCondition, blankReward, conditionChoices, EntryTypeDialog, nextEntryId, rewardChoices } from "./EntryCards";
+import { blankCondition, blankReward, conditionChoices, EntryTypeDialog, nextEntryId, offered, rewardChoices } from "./EntryCards";
 import { EntryTypeIcon } from "./EntryTypeIcon";
 import { demoFrame, phoneDemo } from "../tour/demo";
 import { FamilyDialog } from "./FamilyDialog";
@@ -25,7 +26,7 @@ export type Group = "conditions" | "rewards";
 type Pending = { group: "conditions"; entry: Condition } | { group: "rewards"; entry: Reward };
 
 function needsPickerOrModal(entry: Condition | Reward): boolean {
-  return entry.type === "enter_structure" || Boolean(entryTarget(entry)) || entry.type === "xp" || (entry.type === "scoreboard" && "amount" in entry);
+  return entry.type === "enter_structure" || entry.type === "build_structure" || Boolean(entryTarget(entry)) || entry.type === "xp" || (entry.type === "scoreboard" && "amount" in entry);
 }
 
 /**
@@ -78,7 +79,7 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
     // The tour points at menu items, so its demo keeps the menu.
     if ((!demoFrame || phoneDemo) && matchMedia("(pointer: coarse)").matches) return setAdding(group);
     const choices = group === "conditions" ? conditionChoices : rewardChoices;
-    openContextMenu(x, y, Object.entries(choices).map(([type, [source, title]]) => ({
+    openContextMenu(x, y, Object.entries(choices).filter(([type]) => offered(type)).map(([type, [source, title]]) => ({
       tour: "detail-" + type, ...structureMenu(type, title), icon: <EntryTypeIcon source={source} />, run: () => pickType(group, type),
     })));
   };
@@ -160,6 +161,8 @@ export function useEntryActions({ quest, onChange, openEntry, onAdded, onMenu, q
     {adding && <EntryTypeDialog<string> options={adding === "conditions" ? conditionChoices : rewardChoices}
       onClose={() => setAdding(undefined)} onPick={type => { setAdding(undefined); pickType(adding, type); }} />}
     {pending?.entry.type === "enter_structure" && <StructureDialog initial={pending.entry}
+      onClose={() => setPending(undefined)} onCommit={entry => append({ group: "conditions", entry })} />}
+    {pending?.entry.type === "build_structure" && <BuildDialog quest={quest} initial={pending.entry}
       onClose={() => setPending(undefined)} onCommit={entry => append({ group: "conditions", entry })} />}
     {pending && pendingTarget && <ResourcePicker target={pendingTarget} onClose={() => setPending(undefined)} onCommit={(id, count, alternatives) => {
       if (pending.group === "conditions") append({ ...pending, entry: withResource(pending.entry, id, count, alternatives) });

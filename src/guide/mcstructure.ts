@@ -88,10 +88,10 @@ const listOf = (tag: Tag | undefined) => Array.isArray(tag) ? tag : undefined;
 
 /** Blocks that are no item under their own name. */
 const plain: Record<string, string> = { farmland: "dirt", daylight_detector_inverted: "daylight_detector", sticky_piston_arm_collision: "", piston_arm_collision: "" };
-function itemOf(name: string) {
+export function itemOf(name: string) {
   if (!name.startsWith("minecraft:")) return name;
   const own = name.slice(10);
-  return "minecraft:" + (plain[own] ?? (own === "lit_pumpkin" ? own : own.replace(/^lit_/, "").replace(/_double_slab$/, "_slab").replace(/_double_cut_copper/, "_cut_copper")));
+  return "minecraft:" + (plain[own] ?? (own === "lit_pumpkin" ? own : own.replace(/^lit_/, "").replace(/_double_slab$/, "_slab").replace(/(^|_)double_cut_copper/, "$1cut_copper")));
 }
 
 const AIR = new Set(["minecraft:air", "minecraft:structure_void", "minecraft:light_block"]);

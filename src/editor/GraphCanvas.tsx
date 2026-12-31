@@ -12,7 +12,7 @@ import { adminCommandMenu } from "./adminCommand";
 import { closeContextMenu, openContextMenu, useMenuLongPress } from "./ContextMenu";
 import { structureMenu } from "./forms/StructureFields";
 import { QuestCreation } from "./QuestCreation";
-import { blankCondition, conditionChoices } from "./forms/EntryCards";
+import { blankCondition, conditionChoices, offered } from "./forms/EntryCards";
 import { nodeAt, pageNodes } from "../schema/links";
 import { linkMenu } from "./QuestLinks";
 import { QuestSearch } from "./QuestSearch";
@@ -577,7 +577,7 @@ export function GraphCanvas({ pageOnly = false, view }: { pageOnly?: boolean; /*
     }
     const point = snapToAxes(pointOf({ clientX: x, clientY: y }), quests);
     openContextMenu(x, y, [
-      { label: uiText("ui.newQuest"), children: (Object.keys(conditionChoices) as Condition["type"][]).map(type => ({
+      { label: uiText("ui.newQuest"), children: (Object.keys(conditionChoices) as Condition["type"][]).filter(offered).map(type => ({
         ...structureMenu(type, conditionChoices[type][1]), icon: <EntryTypeIcon source={conditionChoices[type][0]} />, run: () => {
           const condition = blankCondition("confirm", type);
           const created = addQuest(point.x, point.y, condition);

@@ -26,6 +26,8 @@ const fallbackSymbols = {
   [BTB_CHECK]: "✓",
   "minecraft:experience_bottle": "✦",
   "minecraft:enchanted_book": "✧",
+  "minecraft:brick_block": "▥",
+  "minecraft:blast_furnace": "▦",
 } as const;
 
 const localBlockArt: Partial<Record<keyof typeof fallbackSymbols, string>> = {

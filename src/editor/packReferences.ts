@@ -22,7 +22,7 @@ export function resourceReferences(config: QuestConfig, missing: ReadonlySet<str
     } else if (Array.isArray(value)) value.forEach((entry, i) => walk(entry, loc, field ? `${field}.${i}` : String(i), entity));
     else if (value && typeof value === "object") {
       // Without a block the condition names no resource, yet it still needs the pack.
-      if ((value as { type?: string }).type === "nearby_energy") walk(ENERGY_ENTITY, loc, `${field}.entityId`, true);
+      if (["nearby_energy", "active_multiblock"].includes((value as { type?: string }).type ?? "")) walk(ENERGY_ENTITY, loc, `${field}.entityId`, true);
       for (const [key, entry] of Object.entries(value)) {
       const type = (value as { type?: string }).type;
       const entityField = key === "entityId" || key === "entityIds" || (key === "anyOf" && (type === "kill" || type === "interact_entity"));

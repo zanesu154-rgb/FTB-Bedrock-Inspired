@@ -8,7 +8,7 @@ import type { SiteLocale } from "../i18n/registry";
 import { isBuiltinFluid, recipeImages, moveCells, STATION_LIMIT, type SlotMoves } from "../schema/station";
 import { isPotion, potionTypes } from "../schema/potions";
 import { blankRecipe, cellAt, isBlank, recipeFluids, withFluid, itemKey, isOutput, layoutOf, sameStation, type StationRef, RECIPE_CELL_LIMIT, RECIPE_LIMIT, RECIPE_WAY_LIMIT, recipeWays, singleWay, stationLayouts, withCell, withWays, type CellSlot } from "../schema/recipe";
-import { PICTURE_LIMIT, pictureCount } from "../schema/questStructures";
+import { allStructures, PICTURE_LIMIT, pictureCount } from "../schema/questStructures";
 import { MiddleSelect } from "../ui/MiddleSelect";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
@@ -57,7 +57,7 @@ export function useFluidTexts() {
 export function RecipeDialog({ owner: { quest, namespace, save, guide }, start, onClose }: { owner: RecipeOwner; start: number | "new"; onClose: () => void }) {
   const { lang, locale, config: { stations }, backgroundUrls, saveBackground } = useEditor();
   // Block pictures share the column with the recipes.
-  const limit = guide?.limit ?? RECIPE_LIMIT - (quest.structures?.length ?? 0);
+  const limit = guide?.limit ?? RECIPE_LIMIT - allStructures(quest).length;
   const stationName = useStationName();
   const fluidTexts = useFluidTexts();
   const cellName = useCellName();
@@ -323,7 +323,7 @@ export function RecipeDialog({ owner: { quest, namespace, save, guide }, start, 
 export function RecipeList({ owner }: { owner: RecipeOwner }) {
   const recipes = owner.quest.recipes ?? [];
   /** Four recipes alone never needed a word about it. */
-  const full = !!owner.quest.structures && pictureCount(owner.quest) >= PICTURE_LIMIT;
+  const full = allStructures(owner.quest).length > 0 && pictureCount(owner.quest) >= PICTURE_LIMIT;
   const [open, setOpen] = useState<number | "new">();
   const cellName = useCellName();
   const stationName = useStationName();

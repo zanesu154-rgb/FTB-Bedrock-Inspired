@@ -34,7 +34,7 @@ import { JOURNAL_BOOK } from "./journal";
 import { editedDetail } from "./editedUi";
 import { recipeFluids } from "../schema/recipe";
 import { fluidText, recipeMaterialsText, recipeTitle, structureText } from "./recipeText";
-import { blockSlotCount, hasPictures } from "../schema/questStructures";
+import { allStructures, blockSlotCount, hasPictures } from "../schema/questStructures";
 import { STRUCTURE_LIMITS } from "../schema/structureShape";
 import { COLUMN, DESCRIPTION_WIDTH, recipeContentName } from "./recipeUi";
 import { RELATED_SLOTS } from "../schema/related";
@@ -1116,7 +1116,7 @@ export const vanillaItemNameIds = [...new Set([
 ])];
 
 const isEntityType = (type: string) => (type === "kill" || type === "tame" || type === "breed") || type === "interact_entity";
-const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "nearby_energy" || type === "enchanted_item" || type === "use_item";
+const isItemType = (type: string) => type === "item" || type === "collect" || type === "break_block" || type === "place_block" || type === "nearby_block" || type === "nearby_energy" || type === "active_multiblock" || type === "enchanted_item" || type === "use_item";
 
 export function detailName(id: string, type: string, itemNames?: ItemNames) {
   const imported = isEntityType(type) ? itemNames?.["entity:" + id] : isItemType(type) ? itemNames?.[id] :
@@ -1186,6 +1186,16 @@ export function energyText(entry: Extract<Condition, { type: "nearby_energy" }>,
   return dimension ? dimension + " · " + text : text;
 }
 
+export function multiblockText(entry: Extract<Condition, { type: "active_multiblock" }>, locale: SiteLocale, name?: string, dimension?: string) {
+  const text = message(locale, name ? "ui.multiblock.text" : "ui.multiblock.textAny", { ...(name ? { name } : {}), radius: entry.radius });
+  return dimension ? dimension + " · " + text : text;
+}
+
+export function builtText(entry: Extract<Condition, { type: "build_structure" }>, locale: SiteLocale, dimension?: string) {
+  const text = message(locale, entry.picture ? "ui.build.textPicture" : "ui.build.text");
+  return dimension ? dimension + " · " + text : text;
+}
+
 export function conditionWithWhen(text: string, entry: Condition, locale: SiteLocale, itemNames?: ItemNames, custom = false) {
   if (custom) return text;
   const use = entry.type === "use_item" && entry.when?.onBlock?.sneaking
@@ -1223,6 +1233,11 @@ export function defaultConditionText(entry: Condition, locale: SiteLocale, forma
   if (entry.type === "nearby_energy") {
     const dimension = entry.dimensionId && (detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId);
     return energyText(entry, targetLocale ?? locale, entry.blockId && anyOfName(entry, targetLocale ?? locale, itemNames), dimension);
+  }
+  if (entry.type === "active_multiblock" || entry.type === "build_structure") {
+    const dimension = entry.dimensionId && (detailName(entry.dimensionId, "reach_dimension", itemNames)?.[index] ?? entry.dimensionId);
+    return entry.type === "build_structure" ? builtText(entry, targetLocale ?? locale, dimension)
+      : multiblockText(entry, targetLocale ?? locale, entry.blockId && anyOfName(entry, targetLocale ?? locale, itemNames), dimension);
   }
   if (entry.type === "tame" || entry.type === "breed") {
     const language = targetLocale ?? locale;
@@ -1321,7 +1336,7 @@ export function detailLanguage(quests: { id: string; quest: Quest; rivals?: Ques
         }
         strings[`${prefix}.condition.${i}`] = conditionWithWhen(text, entry, target ?? locale, itemNames, !!custom);
       });
-      quest.structures?.forEach((part, i) => {
+      allStructures(quest).forEach((part, i) => {
         const own = (key?: string) => key && strings[key]?.trim() ? format(key, []) : undefined;
         if (part.titleKey) strings[`${prefix}.structure.${i}.title`] = own(part.titleKey) ?? "";
         strings[`${prefix}.structure.${i}.blocks`] = structureText(part, target ?? locale, blockId => (detailName(blockId, "item", itemNames)?.[index] ?? blockId).replace(/[\r\n]+/g, " "), own(part.textKey));

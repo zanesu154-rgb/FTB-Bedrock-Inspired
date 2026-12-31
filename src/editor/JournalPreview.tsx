@@ -19,7 +19,7 @@ import { lotteryAnimated } from "../export/lottery";
 import { tooltipBounds, rewardTooltipExtra } from "../export/detailUi";
 import { publicUrl } from "../publicUrl";
 import { structureView } from "../guide/structure";
-import { structureRoom } from "../schema/questStructures";
+import { allStructures, structureRoom } from "../schema/questStructures";
 import { StructureArt } from "./StructureArt";
 import { registered } from "../i18n/registry";
 import { defaultText } from "../i18n/messages";
@@ -594,7 +594,7 @@ function JournalDetail({ campaign, text, details, icon, conditionIcon, questFram
           {fields?.recipe(index)}
         </div>;
       })}
-      {quest.structures?.map((part, index) => {
+      {allStructures(quest).map((part, index) => {
         const line = (name: string) => { const key = `tzgq.detail.${detailId}.structure.${index}.${name}`; const value = text(key); return value === key ? "" : value; };
         const room = structureRoom(part, "journal"), { width, height } = structureView(part, room);
         return <div key={index} className="journal-recipe" data-journal-structure={index}>
