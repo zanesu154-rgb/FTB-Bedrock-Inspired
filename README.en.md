@@ -6,7 +6,7 @@ BTB is a browser-based quest editor for Minecraft Bedrock Edition, inspired by F
 
 **[Open the editor](https://beatthebedrock.com/)** · [Changelog](CHANGELOG.md)
 
-Current version: **v2.1.1**.
+Current version: **v2.2.0**.
 
 ## Features
 
@@ -15,6 +15,7 @@ Current version: **v2.1.1**.
 - **Rewards**: items, XP, commands, loot tables, random rewards (with a lottery animation) and choice rewards; choice and random rewards can hold item bundles (kits). Rewards can auto-claim, be excluded from Claim all, or be claimed all at once from the quest page.
 - **Animated icons**: pick several icons in the picker, or enter comma-separated IDs, and the quest icon cycles through them in game.
 - **Recipes and block pictures**: quest and bounty details can show recipes and 3D block pictures, with the blocks and their numbers listed below.
+- **Build a structure**: a condition that is met when players build what a block picture shows, in any of the four directions. With UtilityCraft imported, a condition can also check for an active multiblock machine nearby.
 - **Guides**: a project type of its own that exports a book with pages. Put in texts, recipes, images and 3D block pictures (also imported from `.mcstructure` files); the book remembers what each player has read.
 - **Bounty board**: solo bounties with configurable pools and refresh rules.
 - **In-game UI**: an FTB-style quest book built on the chest screen. Completion toasts adapt to WUPO, BedrockAdvancements or BTB's own HUD.

@@ -4,6 +4,15 @@
 
 ## [未发布]
 
+### 规划
+
+- **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
+- **之后**　「日志」版式：长描述翻页、置顶 HUD。
+- **以后**　投稿更新版本和评分；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
+- **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
+
+## [2.2.0] - 2026-12-31
+
 ### 新增
 
 - **条件「搭建结构」**　玩家照着方块图搭好就完成，四个方向都算。可以逐层放方块、导入 `.mcstructure`，或使用任务里已有的方块图；默认在详情里显示同一张图（[规范](docs/spec/structure-condition.md)）。
@@ -17,13 +26,6 @@
 
 - **导入结构文件**　认得双层的切制铜台阶。
 - **详情里的条件提示**　已经导入 UtilityCraft 时，不再误报没有导入。
-
-### 规划
-
-- **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
-- **之后**　「日志」版式：长描述翻页、置顶 HUD。
-- **以后**　投稿更新版本和评分；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
-- **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
 
 ## [2.1.1] - 2026-12-31
 
@@ -810,7 +812,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.1.1...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v1.17.6...v2.0.0

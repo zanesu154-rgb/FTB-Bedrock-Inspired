@@ -1,0 +1,62 @@
+{
+  "version": "2.2.0",
+  "date": "2026-12-31",
+  "items": {
+    "zh_CN": [
+      "新条件「搭建结构」：玩家照着方块图搭好就完成，四个方向都算。可以一层一层地放、导入 .mcstructure 文件，或直接使用任务里已有的方块图。",
+      "只比较方块种类，不看朝向。别人搭的和以前搭好的也算。默认在任务详情里显示同一张图，可以关掉。",
+      "新条件「启动多方块机器」：附近有一台已经启动的 UtilityCraft 多方块机器就完成，可以指定控制器。",
+      "「附近机器的存量」和「启动多方块机器」现在只在导入 UtilityCraft 后才出现在菜单里。任务里已有的不受影响。",
+      "修复：已经导入 UtilityCraft 时，详情里仍提示没有导入；导入结构文件时认不出双层的切制铜台阶。"
+    ],
+    "en_US": [
+      "New condition “Build a structure”: players build what a block picture shows, in any of the four directions. Place blocks layer by layer, import an .mcstructure file, or use a block picture the quest already has.",
+      "Only the kinds of blocks are compared, not the way they face. Structures built by others or built earlier count too. The same picture is shown in the quest details unless you turn it off.",
+      "New condition “Start a multiblock machine”: met when an active UtilityCraft multiblock machine is nearby. You can choose the controller.",
+      "“Nearby machine storage” and “Start a multiblock machine” are now in the menu only after you import UtilityCraft. Conditions you already have are not affected.",
+      "Fixed: the details said UtilityCraft was not imported when it was, and double cut copper slabs in structure files were not recognised."
+    ],
+    "ja_JP": [
+      "新しい条件「構造物を建てる」：立体図のとおりに建てると達成です。どの向きでもかまいません。1 段ずつ作るか、mcstructure ファイルを読み込むか、クエストにある立体図を使えます。",
+      "比べるのはブロックの種類だけで、向きは見ません。ほかの人が建てたものや前に建てたものも数えます。同じ図がクエストの詳細に表示され、非表示にもできます。",
+      "新しい条件「マルチブロック機械を起動」：起動中の UtilityCraft のマルチブロック機械が近くにあれば達成です。コントローラーも指定できます。",
+      "「近くの機械の貯蔵量」と「マルチブロック機械を起動」は、UtilityCraft を読み込んだときだけメニューに出ます。すでにある条件はそのままです。",
+      "修正：UtilityCraft を読み込んでいるのに、詳細で読み込んでいないと表示されていました。構造物ファイルの二重の切り込み入り銅のハーフブロックも認識します。"
+    ],
+    "ko_KR": [
+      "새 조건 '구조물 짓기': 블록 그림대로 지으면 완료되며 네 방향 모두 인정됩니다. 한 층씩 만들거나 .mcstructure 파일을 가져오거나 퀘스트에 이미 있는 블록 그림을 쓸 수 있습니다.",
+      "블록 종류만 비교하고 방향은 보지 않습니다. 다른 사람이 지었거나 전에 지은 것도 인정됩니다. 같은 그림이 퀘스트 상세 정보에 표시되며 끌 수 있습니다.",
+      "새 조건 '멀티블록 기계 가동': 가동 중인 UtilityCraft 멀티블록 기계가 근처에 있으면 완료됩니다. 컨트롤러를 지정할 수도 있습니다.",
+      "'근처 기계의 저장량'과 '멀티블록 기계 가동'은 이제 UtilityCraft를 가져온 뒤에만 메뉴에 나옵니다. 이미 있는 조건은 그대로입니다.",
+      "수정: UtilityCraft를 가져왔는데도 상세 정보에 가져오지 않았다고 표시되던 문제와 구조물 파일의 이중 깎인 구리 반 블록을 인식하지 못하던 문제를 고쳤습니다."
+    ],
+    "vi_VN": [
+      "Điều kiện mới “Xây công trình”: người chơi xây đúng theo hình khối, cả bốn hướng đều được tính. Bạn có thể xếp từng lớp, nhập tệp .mcstructure hoặc dùng hình khối đã có trong nhiệm vụ.",
+      "Chỉ so loại khối, không xét hướng. Công trình do người khác xây hoặc đã xây từ trước cũng được tính. Hình đó được hiển thị trong chi tiết nhiệm vụ, có thể tắt.",
+      "Điều kiện mới “Khởi động máy đa khối”: hoàn thành khi có máy đa khối UtilityCraft đang hoạt động ở gần. Có thể chọn bộ điều khiển.",
+      "“Lượng chứa của máy gần đó” và “Khởi động máy đa khối” giờ chỉ có trong menu sau khi nhập UtilityCraft. Các điều kiện đã có không bị ảnh hưởng.",
+      "Đã sửa: phần chi tiết báo chưa nhập UtilityCraft dù đã nhập, và tệp công trình không nhận ra phiến đồng cắt đôi."
+    ],
+    "ru_RU": [
+      "Новое условие «Построить сооружение»: игроки строят то, что показано на рисунке, в любом из четырёх направлений. Собирайте слой за слоем, импортируйте файл .mcstructure или возьмите рисунок, который уже есть в задании.",
+      "Сравниваются только виды блоков, поворот не важен. Чужие и более ранние постройки тоже считаются. Тот же рисунок виден в подробностях задания, его можно отключить.",
+      "Новое условие «Запустить многоблочную машину»: выполняется, если рядом работает многоблочная машина UtilityCraft. Можно выбрать контроллер.",
+      "«Запас ближайшей машины» и «Запустить многоблочную машину» теперь есть в меню только после импорта UtilityCraft. Уже добавленные условия не изменились.",
+      "Исправлено: в подробностях говорилось, что UtilityCraft не импортирован, хотя он был импортирован; двойные плиты из резной меди в файлах сооружений не распознавались."
+    ],
+    "fr_FR": [
+      "Nouvelle condition « Construire une structure » : les joueurs construisent ce que montre une image de blocs, dans l’une des quatre directions. Placez les blocs couche par couche, importez un fichier .mcstructure ou reprenez une image de la quête.",
+      "Seules les sortes de blocs sont comparées, pas leur orientation. Les structures des autres ou déjà construites comptent aussi. La même image s’affiche dans les détails, sauf si vous la désactivez.",
+      "Nouvelle condition « Démarrer une machine multibloc » : remplie quand une machine multibloc UtilityCraft active est à proximité. Vous pouvez choisir le contrôleur.",
+      "« Contenu d’une machine proche » et « Démarrer une machine multibloc » n’apparaissent dans le menu qu’après l’import d’UtilityCraft. Les conditions existantes ne changent pas.",
+      "Corrigé : les détails disaient qu’UtilityCraft n’était pas importé alors qu’il l’était, et les doubles dalles de cuivre taillé des fichiers de structure n’étaient pas reconnues."
+    ],
+    "pt_BR": [
+      "Nova condição “Construir uma estrutura”: os jogadores constroem o que a imagem de blocos mostra, em qualquer uma das quatro direções. Monte camada por camada, importe um arquivo .mcstructure ou use uma imagem que a missão já tem.",
+      "Só os tipos de blocos são comparados, não a direção. Estruturas feitas por outros ou construídas antes também contam. A mesma imagem aparece nos detalhes da missão, e você pode desativá-la.",
+      "Nova condição “Ligar uma máquina multibloco”: cumprida quando há uma máquina multibloco ativa do UtilityCraft por perto. Você pode escolher o controlador.",
+      "“Conteúdo de máquina próxima” e “Ligar uma máquina multibloco” agora só aparecem no menu depois de importar o UtilityCraft. As condições que você já tem não mudam.",
+      "Corrigido: os detalhes diziam que o UtilityCraft não estava importado quando estava, e lajes duplas de cobre cortado em arquivos de estrutura não eram reconhecidas."
+    ]
+  }
+}
