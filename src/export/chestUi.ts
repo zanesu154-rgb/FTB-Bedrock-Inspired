@@ -10,7 +10,7 @@ import { journalDetails } from "./journalDetailUi";
 import { boardRowsName, journalUi, journalFlowPages, type JournalLines } from "./journalUi";
 import { pageHeadingKey, pageHintKey } from "./pageTitles";
 import { subtractAll } from "./uiExpression";
-import { pagePanelLayer } from "./uiLayers";
+import { compactLayers, pagePanelLayer } from "./uiLayers";
 import { uiText } from "../i18n/messages";
 import { carouselKey, questCarousel } from "../schema/anyOf";
 import { clipLayer, fullFixedLayer } from "./clipLayer";
@@ -530,6 +530,23 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
   const scrollThumb: UiControl = darkSkin(skin)
     ? image(btbTexture("btn_default"), [0, 0], [8, "100%"])
     : { ...image("textures/tzgq/start_hover", [0, 0], [8, "100%"]), alpha: 0.45 };
+  let screen: Record<string, UiControl>[] = [
+    ...drawerControl,
+    ...pageControls,
+    ...scrollChrome,
+    ...sidebars,
+    ...detailControls,
+    ...bountyControls,
+    ...bountyDetails,
+    ...modalControls,
+    ...(editing ? [{ tzgq_codes: codesPage(skin) }] : []),
+  ];
+  // The game shows no blocks on high layers. Books without block pictures keep the layers they had.
+  if (factor && !journal && pages[0]?.blockSlot !== undefined) {
+    const compact = compactLayers(screen, scrollContents);
+    screen = compact.controls;
+    Object.assign(scrollContents, compact.contents);
+  }
   const flipAnimations = Object.fromEntries(
     [...usedAnims.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
@@ -562,17 +579,7 @@ export function buildChestUi(pages: BuiltPage[], uploadedIcons: ReadonlySet<stri
       ],
       controls: [{ tzgq_data: {
         type: "collection_panel", collection_name: COLLECTION, size: darkSkin(skin) || journal ? FULL_SCREEN : CHEST_ROOT_SIZE,
-        controls: [
-          ...drawerControl,
-          ...pageControls,
-          ...scrollChrome,
-          ...sidebars,
-          ...detailControls,
-          ...bountyControls,
-          ...bountyDetails,
-          ...modalControls,
-          ...(editing ? [{ tzgq_codes: codesPage(skin) }] : []),
-        ],
+        controls: screen,
       } }],
     },
   };

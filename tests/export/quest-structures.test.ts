@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import type { BookTarget } from "../../src/editor/canvasFit";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
 import { DETAIL_SLOTS } from "../../src/export/detailUi";
 import type { UiControl } from "../../src/export/jsonUi";
@@ -24,11 +25,11 @@ function sample(structures: QuestStructure[], recipes?: Recipe[]) {
   Object.assign(config.campaigns[0].quests[0], { structures, ...(recipes ? { recipes } : {}) });
   return config;
 }
-async function build(id: "adrift" | "btb" | "blueprint" | "journal", config: QuestConfig) {
+async function build(id: "adrift" | "btb" | "blueprint" | "journal", config: QuestConfig, bookTarget?: BookTarget) {
   const { lang, skin } = withLang(config);
   for (const locale of ["en_US", "zh_CN"]) Object.assign(lang[locale], { "own.title": "Kiln", "own.text": "Any wood" });
   const itemNames = { "minecraft:brick_block": ["Bricks", "砖块"], "minecraft:glass": ["Glass", "玻璃"], "minecraft:stone": ["Stone", "石头"], "addon:pipe": ["Pipe", "管道"] } as never;
-  const pack = await buildPackFiles({ config, lang, skin: { ...skin, id }, itemNames, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame });
+  const pack = await buildPackFiles({ config, lang, bookTarget, skin: { ...skin, id }, itemNames, identity: newIdentity(), template: loadTemplate(), loadFrame: loadPublicFrame });
   const read = (path: string) => new TextDecoder().decode(pack.files.get(path));
   return { files: pack.files, read, raw: expandChestTemplates(JSON.parse(read("Quests_RP/ui/chest_screen.json"))) as Record<string, UiControl> };
 }
@@ -131,4 +132,27 @@ it("reports what cannot be shown", () => {
 
 it("does not make their add-ons necessary", () => {
   expect(JSON.stringify(withoutRecipes(sample([hut])))).not.toContain("addon:pipe");
+});
+
+// Seen in the game: blocks show on layer 59 and not on 105 (docs/spec/quest-structures.md).
+it.each([["btb", false], ["btb", true], ["blueprint", false], ["blueprint", true], ["adrift", false], ["journal", false]] as const)("keeps the blocks of the %s skin on a low layer (full screen and edited in the game: %s)", async (id, more) => {
+  const config = sample([bricks]);
+  if (more) Object.assign(config, { ingameEditing: true });
+  const { raw } = await build(id, config, more ? { kind: "full" } : undefined);
+  const layers: number[] = [];
+  const visit = (key: string, control: UiControl, base: number) => {
+    const layer = base + (control.layer ?? 0), content = raw[String(control.$scrolling_content ?? "").replace("chest.", "")];
+    if (/^block_\d+@/.test(key)) layers.push(layer);
+    if (content) visit("", content, layer + 2);
+    for (const group of control.controls ?? []) for (const [name, child] of Object.entries(group)) visit(name, child, layer);
+  };
+  visit("", raw.tzgq_quest_book, 0);
+  expect(layers.length).toBeGreaterThan(0);
+  expect(Math.max(...layers)).toBeLessThanOrEqual(55);
+});
+
+it("leaves the layers of books without them alone", async () => {
+  const detail = (raw: Record<string, UiControl>) => all(raw, /^tzgq_shared_detail_underlay$/)[0][1].layer!;
+  expect(detail((await build("btb", loadSampleConfig())).raw)).toBe(420);
+  expect(detail((await build("btb", sample([bricks]))).raw)).toBeLessThan(50);
 });
