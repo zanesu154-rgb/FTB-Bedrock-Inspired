@@ -1,0 +1,54 @@
+{
+  "version": "2.1.1",
+  "date": "2026-12-31",
+  "items": {
+    "zh_CN": [
+      "任务和悬赏的详情里可以放立体方块图，告诉玩家要搭成什么样。在详情里点「+ 方块图」，一层一层地放，或导入 .mcstructure 文件，最大 9×9×9。",
+      "图下面会自动列出每种方块和数量，也可以换成自己写的文字。它只负责展示，不检查玩家有没有搭好。",
+      "「BTB 极简」皮肤的面板改成完全不透明，后面的图标不再透出来。重新导出后生效。",
+      "修复：在窗口里选文件时点取消，会把整个窗口一起关掉。"
+    ],
+    "en_US": [
+      "Quest and bounty details can now show 3D block pictures, so players see what to build. Press “+ Blocks” in the details, then place blocks layer by layer or import an .mcstructure file, up to 9×9×9.",
+      "The blocks and their numbers are listed under the picture, or you can write your own text. It is a picture only and does not check whether players built it.",
+      "The panels of the BTB Minimal skin are now fully opaque, so icons no longer show through. Export again to get this.",
+      "Fixed: cancelling the file chooser in a window closed the whole window."
+    ],
+    "ja_JP": [
+      "クエストと懸賞の詳細にブロックの立体図を置けるようになりました。何を建てるかをプレイヤーに見せられます。詳細の「+ 立体図」から 1 段ずつ作るか、mcstructure ファイルを読み込みます。最大 9×9×9 です。",
+      "図の下にはブロックと個数が自動で並びます。自分で書いた文にもできます。表示するだけで、建てたかどうかは確認しません。",
+      "「BTB ミニマル」スキンのパネルが完全に不透明になり、後ろのアイコンが透けなくなりました。書き出し直すと反映されます。",
+      "修正：ウィンドウ内のファイル選択をキャンセルすると、ウィンドウごと閉じていました。"
+    ],
+    "ko_KR": [
+      "퀘스트와 현상금 상세 정보에 입체 블록 그림을 넣어 무엇을 지을지 보여 줄 수 있습니다. 상세 정보에서 '+ 블록 그림'을 누르고 한 층씩 만들거나 .mcstructure 파일을 가져오세요. 최대 9×9×9입니다.",
+      "그림 아래에 블록과 개수가 자동으로 표시되며, 직접 쓴 글로 바꿀 수도 있습니다. 보여 주기만 하고 플레이어가 지었는지는 확인하지 않습니다.",
+      "BTB 미니멀 스킨의 패널이 완전히 불투명해져 뒤의 아이콘이 비치지 않습니다. 다시 내보내면 적용됩니다.",
+      "수정: 창에서 파일 선택을 취소하면 창 전체가 닫히던 문제를 고쳤습니다."
+    ],
+    "vi_VN": [
+      "Chi tiết nhiệm vụ và nhiệm vụ thưởng giờ có thể hiện hình khối 3D để người chơi biết cần xây gì. Bấm “+ Hình khối” trong phần chi tiết, xếp từng lớp hoặc nhập tệp .mcstructure, tối đa 9×9×9.",
+      "Các khối và số lượng được tự động liệt kê dưới hình, hoặc bạn có thể tự viết. Đây chỉ là hình minh họa, không kiểm tra người chơi đã xây hay chưa.",
+      "Các bảng của giao diện BTB tối giản giờ hoàn toàn không trong suốt, biểu tượng phía sau không còn lộ ra. Hãy xuất lại để áp dụng.",
+      "Đã sửa: hủy chọn tệp trong một cửa sổ làm đóng luôn cả cửa sổ đó."
+    ],
+    "ru_RU": [
+      "В подробностях заданий и контрактов теперь можно показать объёмный рисунок из блоков: игроки увидят, что построить. Нажмите «+ Блоки» в подробностях и собирайте слой за слоем или импортируйте файл .mcstructure. Размер до 9×9×9.",
+      "Под рисунком сами перечисляются блоки и их количество, но можно написать свой текст. Это только рисунок: построил ли игрок, не проверяется.",
+      "Панели скина «BTB Минимализм» теперь полностью непрозрачны, и значки сквозь них не видны. Экспортируйте книгу заново.",
+      "Исправлено: отмена выбора файла закрывала всё окно."
+    ],
+    "fr_FR": [
+      "Les détails des quêtes et des primes peuvent montrer des images de blocs en 3D, pour indiquer quoi construire. Appuyez sur « + Blocs » dans les détails, puis placez les blocs couche par couche ou importez un fichier .mcstructure, jusqu’à 9×9×9.",
+      "Les blocs et leur nombre s’affichent sous l’image, ou bien votre propre texte. C’est une simple image : elle ne vérifie pas la construction.",
+      "Les panneaux du thème BTB minimaliste sont désormais entièrement opaques : les icônes ne transparaissent plus. Exportez à nouveau pour en profiter.",
+      "Corrigé : annuler le choix d’un fichier dans une fenêtre fermait toute la fenêtre."
+    ],
+    "pt_BR": [
+      "Os detalhes de missões e contratos agora podem mostrar imagens de blocos em 3D, para indicar o que construir. Toque em “+ Blocos” nos detalhes e monte camada por camada ou importe um arquivo .mcstructure, de até 9×9×9.",
+      "Os blocos e as quantidades aparecem abaixo da imagem, ou você pode escrever seu próprio texto. É só uma imagem: não verifica se os jogadores construíram.",
+      "Os painéis do visual BTB minimalista agora são totalmente opacos, e os ícones não aparecem mais através deles. Exporte de novo para aplicar.",
+      "Corrigido: cancelar a escolha de arquivo em uma janela fechava a janela inteira."
+    ]
+  }
+}
