@@ -1,10 +1,11 @@
 import { expect, it } from "vitest";
 import type { BookTarget } from "../../src/editor/canvasFit";
 import { expandChestTemplates } from "../../src/export/chestTemplates";
-import { DETAIL_SLOTS } from "../../src/export/detailUi";
+import { DETAIL_SLOTS, detailName } from "../../src/export/detailUi";
 import type { UiControl } from "../../src/export/jsonUi";
 import { buildPackFiles } from "../../src/export/mcaddon";
 import { structureText } from "../../src/export/recipeText";
+import guideBlocks from "../../src/guide/blocks.json";
 import { structureView } from "../../src/guide/structure";
 import { RELATED_SLOTS } from "../../src/schema/related";
 import { questConfigSchema, type QuestConfig, type Recipe } from "../../src/schema/quest";
@@ -155,4 +156,9 @@ it("leaves the layers of books without them alone", async () => {
   const detail = (raw: Record<string, UiControl>) => all(raw, /^tzgq_shared_detail_underlay$/)[0][1].layer!;
   expect(detail((await build("btb", loadSampleConfig())).raw)).toBe(420);
   expect(detail((await build("btb", sample([bricks]))).raw)).toBeLessThan(50);
+});
+
+it("names every block that a picture can show", () => {
+  const ids = [...guideBlocks.solid, ...guideBlocks.shaped, "stone_block_slab"];
+  expect(ids.filter(id => !detailName(`minecraft:${id}`, "item"))).toEqual([]);
 });

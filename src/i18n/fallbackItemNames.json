@@ -46,5 +46,21 @@
   "minecraft:nether_star": [
     "Nether Star",
     "下界之星"
+  ],
+  "minecraft:silver_glazed_terracotta": [
+    "Light Gray Glazed Terracotta",
+    "淡灰色带釉陶瓦"
+  ],
+  "minecraft:undyed_shulker_box": [
+    "Shulker Box",
+    "潜影盒"
+  ],
+  "minecraft:petrified_oak_slab": [
+    "Wooden Slab",
+    "木台阶"
+  ],
+  "minecraft:stone_block_slab": [
+    "Smooth Stone Slab",
+    "平滑石台阶"
   ]
 }
