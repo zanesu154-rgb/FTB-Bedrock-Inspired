@@ -10,7 +10,7 @@ import { useEditor } from "../store/editorStore";
 import { uiText } from "../ui/siteLanguage";
 import { Conditions, Rewards } from "./forms/EntryCards";
 import { useEntryActions, type Group } from "./forms/entryActions";
-import { hasPictures, PICTURE_LIMIT, pictureCount } from "../schema/questStructures";
+import { allStructures, hasPictures, PICTURE_LIMIT, pictureCount, pictured } from "../schema/questStructures";
 import { StructureDialog, useQuestStructures, type SaveStructures } from "./StructureDialog";
 import { RecipeDialog, useQuestRecipes, type SaveRecipes } from "./RecipeDialog";
 import { FieldIssues } from "./forms/FieldIssues";
@@ -82,9 +82,9 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   const questStructures = useQuestStructures(quest);
   const structureOwner = target ? { quest, namespace: target.namespace, save: target.structures } : questStructures;
   const release = useReleaseArt();
-  const issues = useMemo(() => validate(config, { missingIconSeverity: "warning", siteLocale: state.siteLocale, lang, itemNames, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)) })
+  const issues = useMemo(() => validate(config, { missingIconSeverity: "warning", siteLocale: state.siteLocale, lang, itemNames, importedResources: state.importedResources, skin: skinView(skinId, Object.keys(iconUrls), releaseItemIconIds(release)) })
     .filter(issue => issue.loc?.questId === quest.id && (target ? issue.code.startsWith("bounty.") : issue.loc.campaignId === campaignId)),
-  [config, state.siteLocale, lang, itemNames, skinId, iconUrls, campaignId, quest.id, release, !target]);
+  [config, state.siteLocale, lang, itemNames, state.importedResources, skinId, iconUrls, campaignId, quest.id, release, !target]);
   const onChange = (patch: Partial<Quest>) => { if (target) target.entries(patch); else void state.updateQuest(quest.id, patch); };
   const anchorOf = (group: Group, id: string) => layer.current?.querySelector(`[data-detail-entry="${CSS.escape(`${group}/${id}`)}"]`)?.getBoundingClientRect();
   const fallbackAnchor = () => layer.current?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, innerHeight / 3, 0, 0);
@@ -234,9 +234,15 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
   const content = popoverBody();
 
   const openRecipe = (index: number | "new") => { setPopover(undefined); setRecipe(index); };
-  const openStructure = (index: number | "new") => { setPopover(undefined); setStructure(index); };
+  const openStructure = (index: number | "new") => {
+    // The pictures of conditions come after those of the quest.
+    const built = index === "new" ? undefined : pictured(quest)[index - (quest.structures?.length ?? 0)];
+    if (built) return openEntry("conditions", built.id);
+    setPopover(undefined);
+    setStructure(index);
+  };
   const picturesFull = pictureCount(quest) >= PICTURE_LIMIT, fullNote = uiText("ui.structures.full").replace("{max}", String(PICTURE_LIMIT));
-  const hasRecipes = hasPictures(quest);
+  const structures = allStructures(quest), hasRecipes = hasPictures(quest);
   // With recipes or block pictures the description keeps to the left half (recipeUi.ts).
   const campaign = config.campaigns.find(entry => entry.id === campaignId);
   // Switched on without anything to list, the section is not there: the description keeps the full width.
@@ -333,8 +339,8 @@ export function DetailEditor({ quest, coveredByModal, onClose, phone, journal, t
             const rect = document.querySelector(`.package-shell [data-ui-control="${name}_${i}"]`)?.getBoundingClientRect();
             return rect && event.clientY <= rect.bottom;
           });
-          const recipeAt = pressed("recipe", quest.recipes), structureAt = pressed("structure", quest.structures);
-          if (quest.structures && recipeAt < 0) openStructure(structureAt < 0 ? quest.structures.length - 1 : structureAt);
+          const recipeAt = pressed("recipe", quest.recipes), structureAt = pressed("structure", structures);
+          if (structures.length && recipeAt < 0) openStructure(structureAt < 0 ? structures.length - 1 : structureAt);
           else openRecipe(Math.max(0, recipeAt));
         }} />}
       {hasRelated && !hasRecipes && <button type="button" className="detail-hotspot" data-detail-related="" aria-label={uiText("ui.related.edit")} title={uiText("ui.related.edit")}

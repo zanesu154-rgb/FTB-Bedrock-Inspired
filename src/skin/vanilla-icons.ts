@@ -49,6 +49,8 @@ const COMMON_VANILLA_ICONS: Record<string, string> = {
   "minecraft:dirt": "textures/blocks/dirt",
   "minecraft:oak_log": "textures/blocks/log_oak",
   "minecraft:crafting_table": "textures/blocks/crafting_table_front",
+  "minecraft:brick_block": "textures/blocks/brick",
+  "minecraft:blast_furnace": "textures/blocks/blast_furnace_front_off",
   "minecraft:furnace": "textures/blocks/furnace_front_off",
   "minecraft:chest": "textures/blocks/chest_front",
   "minecraft:glass": "textures/blocks/glass",

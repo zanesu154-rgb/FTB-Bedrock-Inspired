@@ -7,6 +7,7 @@ import { normalizeCommand, normalizeLootTable, questDepMode, questShape, type Co
 import { exclusiveLockedProgress, exclusivePeers } from "../schema/exclusive";
 import { chosenLockedProgress } from "../schema/lockedProgress";
 import { whenIsActive } from "./whenText";
+import { worldStructure } from "./worldStructure";
 
 export function configSource(config: QuestConfig, structures?: Record<string, import("../editor/structureCatalog").Placement>, requirements?: ChapterRequirements, bountyRequirements?: ChapterRequirements[string], lang?: LangPack): string {
   const source = JSON.stringify({ ...canonicalize(config, requirements, lang), structures, bountyRequirements }, null, 2);
@@ -125,6 +126,13 @@ function canonCondition(condition: Condition): unknown {
     else base.target = condition.target;
     base.amount = condition.amount;
     base.radius = condition.radius;
+    if (condition.dimensionId) base.dimensionId = condition.dimensionId;
+  } else if (condition.type === "active_multiblock") {
+    if (condition.blockId) base.blockId = condition.blockId;
+    base.radius = condition.radius;
+    if (condition.dimensionId) base.dimensionId = condition.dimensionId;
+  } else if (condition.type === "build_structure") {
+    Object.assign(base, worldStructure(condition));
     if (condition.dimensionId) base.dimensionId = condition.dimensionId;
   } else if (condition.type === "interact_entity") {
     base.entityId = condition.entityId;

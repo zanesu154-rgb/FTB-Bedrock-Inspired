@@ -23,8 +23,9 @@ import { AnyOfFields } from "./AnyOfFields";
 import { conditionTargets, isAnyOf, supportsAnyOf } from "../../schema/anyOf";
 import { Caption, Field, IntegerField, projectField } from "./Field";
 import { useFieldIssues } from "./FieldIssues";
-import { defaultAmount, defaultBlock, ENERGY_RADIUS, formatBuckets, formatEnergy, parseBuckets, parseEnergy, storedResources, targetsFor, type EnergyKind, type StoredResource } from "../../schema/energy";
+import { defaultAmount, defaultBlock, ENERGY_RADIUS, formatBuckets, formatEnergy, hasEnergyPack, parseBuckets, parseEnergy, storedResources, targetsFor, type EnergyKind, type StoredResource } from "../../schema/energy";
 import { contentName, storageTarget } from "../../export/detailUi";
+import { BuildFields } from "./BuildFields";
 import { EnchantedItemFields, EnchantmentFields } from "./EnchantFields";
 import { ContentDialog } from "./ContentDialog";
 import { whenIsActive } from "../../export/whenText";
@@ -47,7 +48,9 @@ export const conditionChoices = {
   reach_dimension: ["minecraft:netherrack", "ui.reachDimension", "ui.checksWhetherThePlayerEntersTheTargetDimension"],
   reach_biome: ["minecraft:grass_block", "ui.reachBiome", "ui.checksWhetherThePlayerEntersTheTargetBiome"],
   nearby_block: ["minecraft:grass_block", "ui.nearbyBlock", "ui.nearbyCheck"],
+  build_structure: ["minecraft:brick_block", "ui.build.title", "ui.build.help"],
   nearby_energy: ["minecraft:redstone", "ui.energy.title", "ui.energy.help"],
+  active_multiblock: ["minecraft:blast_furnace", "ui.multiblock.title", "ui.multiblock.help"],
   reach_height: ["minecraft:elytra", "ui.reachHeight", "ui.checkIfThePlayerReachesATargetY"],
   enter_structure: ["minecraft:compass", "ui.structure.title", "ui.structure.distance"],
   reach_area: ["minecraft:compass", "ui.reachArea", "ui.checkIfThePlayerEntersACoordinateBox"],
@@ -112,6 +115,10 @@ export const rewardChoices = {
   random: ["textures/ui/random_dice", "ui.randomReward", "ui.pickOneRewardFromAWeightedPool"],
   choice: ["textures/ui/icon_blackfriday", "ui.choiceReward", "ui.letThePlayerChoose1Of24"],
 } as const;
+/** These only work with UtilityCraft, so they are offered only when it is imported. A condition that is there already stays. */
+const PACK_CONDITIONS = new Set<string>(["nearby_energy", "active_multiblock"] satisfies Condition["type"][]);
+export const offered = (type: string) => !PACK_CONDITIONS.has(type) || hasEnergyPack(useEditor.getState().importedResources);
+
 type Choice = readonly [EntryTypeIconSource, string, string];
 type EntryProps = {
   onlyId?: string; quest: Quest; advanced: boolean; onChange: (patch: Partial<Quest>) => void; limit?: number;
@@ -146,7 +153,7 @@ export function EntryTypeDialog<T extends string>({ options, kind, onPick, onClo
   options: Record<T, Choice>; kind?: T; onPick: (value: T) => void; onClose: () => void;
 }) {
   return <Modal title={uiText("ui.chooseType")} onClose={onClose} onSubmit={onClose} footer={null}>
-    <div className="entry-type-options">{(Object.keys(options) as T[]).map(value => {
+    <div className="entry-type-options">{(Object.keys(options) as T[]).filter(value => value === kind || offered(value)).map(value => {
       const [source, label, help] = options[value];
       const unavailable = value === "enter_structure" && !firstStructure();
       return <button disabled={unavailable} type="button" key={value} data-tour={"entry-" + value} aria-pressed={kind && value === kind}
@@ -182,6 +189,7 @@ function useContextForSummary() {
 function conditionTargetKey(entry: Condition): string {
   if (entry.type === "kill" || entry.type === "tame" || entry.type === "breed") return entry.family !== undefined ? `${entry.type}:family:${entry.family}` : `${entry.type}:entity:${entry.entityId ?? ""}`;
   if ("itemId" in entry) return `${entry.type}:${entry.itemId}`;
+  if (entry.type === "build_structure") return [entry.type, entry.size.join("x"), entry.blockIds.join(), entry.cells.join("")].join(":");
   if ("blockId" in entry) return `${entry.type}:${entry.blockId}`;
   if ("entityId" in entry) return `${entry.type}:${entry.entityId}`;
   if ("biomeId" in entry) return `${entry.type}:${entry.biomeId}`;
@@ -212,7 +220,7 @@ function CopySnippet({ label, code }: { label: string; code: string }) {
 
 function anyOfField(entry: Condition): string {
   if (entry.type === "collect" || entry.type === "use_item" || entry.type === "enchanted_item") return "itemIds";
-  if (entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block" || entry.type === "nearby_energy") return "blockIds";
+  if (entry.type === "break_block" || entry.type === "place_block" || entry.type === "nearby_block" || entry.type === "nearby_energy" || entry.type === "active_multiblock") return "blockIds";
   return "entityIds";
 }
 
@@ -297,6 +305,16 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
           </label>
           {entry.target === "battery" && <Caption text="ui.energy.creative" />}
         </>}
+        {entry.type === "build_structure" && <BuildFields quest={quest} entry={entry} field={`conditions.${index}`} onChange={replace} />}
+        {entry.type === "active_multiblock" && <label className="field">{uiText("ui.energy.target")}
+          <MiddleSelect value={entry.blockId === undefined ? "any" : "block"} onChange={event => {
+            const { blockId: _block, blockIds: _blocks, ...rest } = entry;
+            replace(event.target.value === "block" ? { ...rest, blockId: DEFAULT_CONTROLLER } : rest);
+          }}>
+            <option value="any">{uiText("ui.multiblock.any")}</option>
+            <option value="block">{uiText("ui.multiblock.controller")}</option>
+          </MiddleSelect>
+        </label>}
         {entry.type === "enchanted_item" && <EnchantedItemFields entry={entry} onChange={replace} />}
         {target && <ResourceField advanced={advanced} target={target}
           field={`conditions.${index}.${conditionResourceField(entry)}`}
@@ -334,6 +352,16 @@ export function Conditions({ quest, advanced, onChange, onlyId, onConditionText,
             onCommit={id => replace({ ...entry, dimensionId: id || undefined })} />
           <button type="button" className="ghost" disabled={!entry.dimensionId}
             onClick={() => replace({ ...entry, dimensionId: undefined })}>{uiText("ui.nearbyAnyDimension")}</button>
+        </>}
+        {entry.type === "active_multiblock" && <IntegerField {...ENERGY_RADIUS} field={`conditions.${index}.radius`} label={uiText("ui.energy.radius")} value={String(entry.radius)}
+          onCommit={value => replace({ ...entry, radius: value })} />}
+        {(entry.type === "active_multiblock" || entry.type === "build_structure") && <>
+          <ResourceField advanced={advanced} field={`conditions.${index}.dimensionId`}
+            target={{ kind: "dimension", id: entry.dimensionId ?? "" }}
+            onCommit={id => replace({ ...entry, dimensionId: id || undefined })} />
+          <button type="button" className="ghost" disabled={!entry.dimensionId}
+            onClick={() => replace({ ...entry, dimensionId: undefined })}>{uiText("ui.nearbyAnyDimension")}</button>
+          {quest.repeatable && <Caption text="ui.build.repeat" />}
         </>}
         {entry.type === "reach_height" && <>
           <IntegerField field={`conditions.${index}.y`} label={uiText("ui.targetY")} value={String(entry.y)}
@@ -647,6 +675,8 @@ function ContentField({ resource, value, onChange }: { resource: StoredResource;
   </div>;
 }
 
+const DEFAULT_CONTROLLER = "utilitycraft:power_condenser_controller";
+
 export function blankCondition(id: string, type: Condition["type"]): Condition {
   if (type === "collect") return { id, type, itemId: "minecraft:oak_planks", count: 1 };
   if (type === "breed") return { id, type, entityId: "minecraft:cow", count: 1 };
@@ -661,6 +691,8 @@ export function blankCondition(id: string, type: Condition["type"]): Condition {
   if (type === "nearby_block") return { id, type, blockId: "minecraft:trial_spawner", count: 1, radius: 6 };
   if (type === "enchanted_item") return { id, type, target: "weapon", enchantments: [{ id: "minecraft:sharpness", level: 1 }], count: 1 };
   if (type === "nearby_energy") return { id, type, target: "any", amount: 64000, radius: 8 };
+  if (type === "active_multiblock") return { id, type, radius: 8 };
+  if (type === "build_structure") return { id, type, size: [3, 3, 3], blockIds: [], cells: Array(27).fill(0), picture: true };
   if (type === "reach_height") return { id, type, y: 200, direction: "above" };
   if (type === "enter_structure") return { id, type, structureId: firstStructure() ?? "", radius: 32 };
   if (type === "reach_area") return { id, type, dimensionId: "minecraft:overworld", min: [0, 60, 0], max: [10, 80, 10] };

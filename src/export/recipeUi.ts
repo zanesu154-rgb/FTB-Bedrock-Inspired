@@ -1,7 +1,7 @@
 import type { Quest, Recipe, Station } from "../schema/quest";
 import { carouselKey } from "../schema/anyOf";
 import { structureView } from "../guide/structure";
-import { shownBlocks, structureRoom, type PictureStyle } from "../schema/questStructures";
+import { allStructures, shownBlocks, structureRoom, type PictureStyle } from "../schema/questStructures";
 import type { QuestStructure } from "../schema/structureShape";
 import { cellAt, isOutput, layoutOf, layoutSlots, recipeArt, recipeWays, slotCarousel, type CellSlot, type Stations } from "../schema/recipe";
 import { gate, itemTexture, unless } from "./detailUi";
@@ -104,7 +104,7 @@ export function recipeRows(quest: Quest, id: string, width: number, art: Art, in
   return [...(quest.recipes ?? []).flatMap((recipe, i) => [
     { [`recipe_gap_${i}`]: { type: "panel", size: [width, GAP] } as UiControl },
     { [`recipe_${i}`]: recipePanel(recipe, recipeKey(id, i), width, art, ink) },
-  ]), ...(quest.structures ?? []).flatMap((part, i) => [
+  ]), ...allStructures(quest).flatMap((part, i) => [
     { [`structure_gap_${i}`]: { type: "panel", size: [width, GAP] } as UiControl },
     { [`structure_${i}`]: structurePanel(part, structureKey(id, i), width, "journal", blocks, art.blocksAt, ink) },
   ])];
@@ -120,7 +120,7 @@ export function recipeDetailContent(quest: Quest, id: string, art: Art, related?
     return { [`recipe_${i}`]: row };
   });
   const blocks = shownBlocks(quest);
-  for (const [i, part] of (quest.structures ?? []).entries()) {
+  for (const [i, part] of allStructures(quest).entries()) {
     rows.push({ [`structure_${i}`]: { ...structurePanel(part, structureKey(id, i), RECIPE_WIDTH, "dark", blocks, art.blocksAt), offset: [0, y] } });
     y += structureHeight(part, "dark") + GAP;
   }

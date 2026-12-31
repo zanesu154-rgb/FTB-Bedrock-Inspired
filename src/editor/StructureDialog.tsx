@@ -5,7 +5,7 @@ import type { SiteLocale } from "../i18n/registry";
 import type { LangPack } from "../schema/lang";
 import { resolveProjectText } from "../schema/projectText";
 import type { Quest } from "../schema/quest";
-import { PICTURE_LIMIT, structureRoom } from "../schema/questStructures";
+import { PICTURE_LIMIT, pictureCount, pictured, structureRoom } from "../schema/questStructures";
 import { STRUCTURE_LIMITS, type QuestStructure } from "../schema/structureShape";
 import { useEditor } from "../store/editorStore";
 import { Modal } from "../ui/Modal";
@@ -18,7 +18,7 @@ import { useFitScale } from "./useFitScale";
 import "./guide/guide.css";
 
 export type SaveStructures = (structures: QuestStructure[], strings: LangPack) => void;
-export type StructureOwner = { quest: Pick<Quest, "id" | "recipes" | "structures">; namespace: string; save: SaveStructures };
+export type StructureOwner = { quest: Pick<Quest, "id" | "recipes" | "structures" | "conditions">; namespace: string; save: SaveStructures };
 
 export function useQuestStructures(quest: Quest): StructureOwner {
   const { campaignId, setStructures } = useEditor();
@@ -29,7 +29,7 @@ const blank = (): QuestStructure => ({ size: [3, 3, 3], blockIds: [], cells: Arr
 const COLUMN = structureRoom({}, "dark");
 
 /** How large the blocks are. By themselves they fit into the page without scrolling. */
-function BlockSize({ part, onChange }: { part: QuestStructure; onChange: (part: QuestStructure) => void }) {
+export function BlockSize({ part, onChange }: { part: QuestStructure; onChange: (part: QuestStructure) => void }) {
   const { iconSize, ...whole } = part, [least, largest] = STRUCTURE_LIMITS.iconSizes;
   const most = structureIcon({ ...whole, iconSize: largest }, { ...COLUMN, height: Infinity }), own = structureIcon(whole, COLUMN);
   return <><Slider label={uiText("ui.guide.structure.scale")} value={Math.min(most, iconSize ?? Math.max(least, own))} min={least} max={most} onChange={value => onChange({ ...whole, iconSize: value })} />
@@ -40,7 +40,7 @@ function BlockSize({ part, onChange }: { part: QuestStructure; onChange: (part: 
 /** All block pictures of one quest. Nothing is saved until it is confirmed, so the whole edit is one step to undo. */
 export function StructureDialog({ owner: { quest, namespace, save }, start, onClose }: { owner: StructureOwner; start: number | "new"; onClose: () => void }) {
   const { lang, locale } = useEditor(), describe = useItemDescription();
-  const limit = PICTURE_LIMIT - (quest.recipes?.length ?? 0);
+  const limit = PICTURE_LIMIT - (quest.recipes?.length ?? 0) - pictured(quest).length;
   const [parts, setParts] = useState<QuestStructure[]>(() => {
     const current = quest.structures ?? [];
     return !current.length || start === "new" && current.length < limit ? [...current, blank()] : current;
@@ -121,7 +121,7 @@ export function StructureDialog({ owner: { quest, namespace, save }, start, onCl
 /** The block pictures in the properties panel, for quests and bounties. */
 export function StructureList({ owner }: { owner: StructureOwner }) {
   const { lang, locale } = useEditor(), describe = useItemDescription();
-  const parts = owner.quest.structures ?? [], full = parts.length + (owner.quest.recipes?.length ?? 0) >= PICTURE_LIMIT;
+  const parts = owner.quest.structures ?? [], full = pictureCount(owner.quest) >= PICTURE_LIMIT;
   const [open, setOpen] = useState<number | "new">();
   const save = (next: QuestStructure[]) => owner.save(next, {} as LangPack);
   const move = (index: number, by: number) => {

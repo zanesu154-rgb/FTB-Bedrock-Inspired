@@ -43,7 +43,7 @@ it.each(["adrift", "btb", "blueprint", "journal"] as const)("draws blocks from s
   const pictures = all(raw, /^structure_art$/).map(([, control]) => control), slots = read("Quests_BP/scripts/generated/blocks.js");
   const start = Number(/"detailStart\\":(\d+)/.exec(read("Quests_BP/scripts/generated/layout.js"))![1]) + DETAIL_SLOTS;
   expect(pictures.length).toBeGreaterThanOrEqual(2);
-  const ids = shownBlocks({ structures: [bricks, hut] });
+  const ids = shownBlocks({ structures: [bricks, hut], conditions: [] });
   expect(slots).toContain(`export const blockSlot = ${DETAIL_SLOTS};`);
   expect(slots).toContain(JSON.stringify(ids));
   for (const [i, part] of [bricks, hut].entries()) {

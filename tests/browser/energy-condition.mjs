@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
 import { skipStartupDialogs } from "./helpers/startup.mjs";
+import { importUtilityCraft } from "./helpers/utilitycraft.mjs";
 
 // The UtilityCraft energy condition: adding, target, amount shorthand and summary (docs/spec/energy-condition.md).
 const { base } = await resolveConfig({}, "build");
@@ -14,6 +15,8 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   await skipStartupDialogs(page);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}${base}`);
+  await page.locator('[data-quest="ready"] svg').first().waitFor();
+  await importUtilityCraft(page);
   await page.locator('[data-quest="ready"] svg').first().click();
   const toolbar = page.locator(".entry-toolbar");
   await toolbar.getByRole("button", { name: "添加条件" }).click();
@@ -61,7 +64,6 @@ try {
   await target.selectOption("block");
   await conditions.getByText(/utilitycraft:basic_gas_tank存有至少 32 桶Argon/).first().waitFor();
   await page.getByRole("button", { name: "校验", exact: true }).click();
-  await page.getByText(/没有导入 UtilityCraft/).first().waitFor();
   await page.getByText(/超过了选中罐子的容量/).first().waitFor();
   assert.deepEqual(errors, []);
 } finally { await browser.close(); await server.close(); }

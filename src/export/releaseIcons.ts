@@ -2,7 +2,7 @@ import { enchantIcon } from "../schema/enchant";
 import { storedIcon } from "../schema/energy";
 import entityArtVariants from "../editor/entityArtVariants.json";
 import { releaseIdFor } from "../skin/vanilla-icons";
-import { biomeItem, dimensionItem } from "../schema/conditionArt";
+import { biomeItem, conditionIconItem, dimensionItem } from "../schema/conditionArt";
 import type { LeafReward, QuestConfig } from "../schema/quest";
 import { lotteryAnimated } from "./lottery";
 import { isPng } from "../skin/uploads";
@@ -61,6 +61,7 @@ export function usedVanillaIcons(config: QuestConfig, uploadedIds?: ReadonlySet<
         if (condition.type === "has_tag") add("minecraft:name_tag");
         if (condition.type === "scoreboard") add("minecraft:oak_sign");
         if (condition.type === "enchanted_item") add(enchantIcon(condition));
+        if (condition.type === "active_multiblock" || condition.type === "build_structure") add(conditionIconItem(condition)!);
         if (condition.type === "nearby_energy") add(condition.blockId ?? storedIcon(condition));
         if (condition.type === "script_event") add("minecraft:command_block");
       }

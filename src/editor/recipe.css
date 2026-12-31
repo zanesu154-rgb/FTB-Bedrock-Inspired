@@ -127,3 +127,6 @@
 .journal-related > .detail-hotspot { padding: 0; }
 .preview-column { position: absolute; }
 .preview-column > .json-ui-control { position: relative !important; left: 0 !important; top: 0 !important; }
+.build-copies { display: flex; flex-wrap: wrap; gap: 6px; }
+.build-field { display: grid; gap: 8px; }
+.build-field > .recipe-open { width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; }

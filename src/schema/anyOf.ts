@@ -4,13 +4,13 @@ import { releaseIdFor } from "../skin/vanilla-icons";
 
 export type AnyOfKind = "item" | "block" | "entity";
 
-export type AnyOfCondition = Extract<Condition, { type: "collect" | "use_item" | "enchanted_item" | "break_block" | "place_block" | "nearby_block" | "nearby_energy" | "kill" | "tame" | "breed" | "interact_entity" }>;
+export type AnyOfCondition = Extract<Condition, { type: "collect" | "use_item" | "enchanted_item" | "break_block" | "place_block" | "nearby_block" | "nearby_energy" | "active_multiblock" | "kill" | "tame" | "breed" | "interact_entity" }>;
 
 export const MAX_ALTERNATIVES = 32;
 
 /** Rewrites the primary id and the alternatives; clears group / tag unless given. */
 export function withTargets(entry: AnyOfCondition, primary: string, alternatives: string[], group?: { id: string; tag?: string }): AnyOfCondition {
-  const alts = [...new Set(alternatives.filter(id => id && id !== primary))].slice(0, entry.type === "tame" || entry.type === "breed" || entry.type === "nearby_energy" ? 7 : MAX_ALTERNATIVES);
+  const alts = [...new Set(alternatives.filter(id => id && id !== primary))].slice(0, entry.type === "tame" || entry.type === "breed" || entry.type === "nearby_energy" || entry.type === "active_multiblock" ? 7 : MAX_ALTERNATIVES);
   const list = alts.length ? alts : undefined;
   if (entry.type === "collect" || entry.type === "use_item") {
     const { itemIds: _ids, itemTag: _tag, group: _group, ...rest } = entry;
@@ -25,7 +25,7 @@ export function withTargets(entry: AnyOfCondition, primary: string, alternatives
     const { itemIds: _ids, itemTag: _tag, group: _group, ...rest } = entry;
     return { ...rest, itemId: primary, ...(list ? { itemIds: list } : {}), ...(group?.tag ? { itemTag: group.tag } : {}), ...(group ? { group: group.id } : {}) };
   }
-  if (entry.type === "nearby_energy") {
+  if (entry.type === "nearby_energy" || entry.type === "active_multiblock") {
     const { blockIds: _ids, ...rest } = entry;
     return { ...rest, blockId: primary, ...(list ? { blockIds: list } : {}) };
   }
@@ -35,18 +35,18 @@ export function withTargets(entry: AnyOfCondition, primary: string, alternatives
 
 export function supportsAnyOf(entry: Condition | Reward | LeafReward): entry is AnyOfCondition {
   if (entry.type === "kill" || entry.type === "tame" || entry.type === "breed") return entry.family === undefined && !!entry.entityId;
-  if (entry.type === "nearby_energy") return !!entry.blockId;
+  if (entry.type === "nearby_energy" || entry.type === "active_multiblock") return !!entry.blockId;
   if (entry.type === "enchanted_item") return !!entry.itemId;
   return anyOfKind(entry) !== undefined;
 }
 
 function isTargeted(condition: Condition): condition is AnyOfCondition {
-  return ["collect", "use_item", "enchanted_item", "break_block", "place_block", "nearby_block", "nearby_energy", "kill", "tame", "breed", "interact_entity"].includes(condition.type);
+  return ["collect", "use_item", "enchanted_item", "break_block", "place_block", "nearby_block", "nearby_energy", "active_multiblock", "kill", "tame", "breed", "interact_entity"].includes(condition.type);
 }
 
 export function anyOfKind(condition: Condition | Reward | LeafReward): AnyOfKind | undefined {
   if (condition.type === "collect" || condition.type === "use_item" || condition.type === "enchanted_item" && condition.itemId) return "item";
-  if (condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block" || condition.type === "nearby_energy" && condition.blockId) return "block";
+  if (condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block" || (condition.type === "nearby_energy" || condition.type === "active_multiblock") && condition.blockId) return "block";
   if ((condition.type === "kill" || condition.type === "tame" || condition.type === "breed") || condition.type === "interact_entity") return "entity";
   return undefined;
 }
@@ -56,7 +56,7 @@ export function conditionTargets(condition: Condition): string[] {
   if (!isTargeted(condition)) return [];
   const list: (string | undefined)[] =
     condition.type === "collect" || condition.type === "use_item" || condition.type === "enchanted_item" ? [condition.itemId, ...(condition.itemIds ?? [])]
-    : condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block" || condition.type === "nearby_energy" ? [condition.blockId, ...(condition.blockIds ?? [])]
+    : condition.type === "break_block" || condition.type === "place_block" || condition.type === "nearby_block" || condition.type === "nearby_energy" || condition.type === "active_multiblock" ? [condition.blockId, ...(condition.blockIds ?? [])]
     : [condition.entityId, ...(condition.entityIds ?? [])];
   return [...new Set(list.filter((id): id is string => Boolean(id)))];
 }

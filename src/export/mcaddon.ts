@@ -55,7 +55,7 @@ import { cardBoard } from "./bountyCards";
 import { signAssets, signBoard } from "./bountySigns";
 import { isBuiltinFluid, tankOverlay, type StationLayer } from "../schema/station";
 import { FRONT, fluidTexture, imageTexture } from "./recipeUi";
-import { hasBlockPictures, shownBlocks } from "../schema/questStructures";
+import { allStructures, hasBlockPictures, shownBlocks } from "../schema/questStructures";
 import { cellAt, type CellSlot, layoutOf, questSlotCarousels, withoutRecipes } from "../schema/recipe";
 import { exclusiveGroups } from "../schema/exclusive";
 import { hasLinks, linkedNode, pageNodes } from "../schema/links";
@@ -242,7 +242,6 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
     "when" in entry && (entry.when?.held || entry.when?.onBlock))));
   const tame = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "tame")));
   const breed = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "breed")));
-  const hasNearby = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_block")));
   const reveal = input.config.campaigns.some(c => c.quests.some(q => q.reveal));
   const journal = input.skin.id === "journal";
   const cards = cardBoard(input.skin.id) && !!input.config.bounties?.length;
@@ -253,9 +252,10 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   const decorative = input.config.campaigns.some(c => c.chapters.some(ch => ch.pages.some(p => p.edges?.some(e => e.decorative))));
   const sameItem = artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry =>
     entry.type === "collect" && entry.sameItem && isAnyOf(entry))));
-  const pollers = pollerPlan(hasNearby, hasStructures,
-    artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "nearby_energy"))),
-    artConfig.campaigns.some(c => c.quests.some(q => q.conditions.some(entry => entry.type === "enchanted_item"))));
+  const polled = new Set<string>(artConfig.campaigns.flatMap(c => c.quests.flatMap(q => q.conditions.map(entry => entry.type))));
+  // Without a structure from a pack there is nothing to look for.
+  if (!hasStructures) polled.delete("enter_structure");
+  const pollers = pollerPlan(polled);
   for (const [source, bytes] of input.template) {
     const path = pollers.outputPath(source);
     if (!path) continue;
@@ -352,7 +352,7 @@ export async function buildPackFiles(input: PackInput, forPreview = false) {
   putText(files, "Quests_BP/scripts/config/quests_config.js", configSource(input.config, hasStructures ? structures : undefined, requirements, bountyRequirements, input.lang));
   putText(files, "Quests_BP/scripts/generated/layout.js", built.source);
   if (pictures) {
-    const lists = artConfig.campaigns.flatMap(campaign => campaign.quests.flatMap(quest => quest.structures ? [[`${campaign.id}/${quest.id}`, shownBlocks(quest)]] : []));
+    const lists = artConfig.campaigns.flatMap(campaign => campaign.quests.flatMap(quest => allStructures(quest).length ? [[`${campaign.id}/${quest.id}`, shownBlocks(quest)]] : []));
     putText(files, "Quests_BP/scripts/generated/blocks.js", `export const blockSlot = ${built.pages[0].blockSlot};\nexport const blocks = ${JSON.stringify(Object.fromEntries(lists))};\n`);
   }
   putText(files, "Quests_BP/scripts/generated/chestTitles.js", `export const chestTitle = ${JSON.stringify(CHEST_TITLE)};\n`);
