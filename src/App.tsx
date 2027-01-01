@@ -841,7 +841,7 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
           <option value="blank">{uiText("ui.blank")}</option><option value="sample">{uiText("ui.sampleTemplate")}</option>
           <option value="guide">{uiText("ui.guide")}</option><option value="guideSample">{uiText("ui.guide.sample")}</option>
         </MiddleSelect></label>
-        {!demoFrame && template !== "sample" && template !== "guideSample" && <label className="field">{uiText("csv.sourceLocale")}
+        {!demoFrame && template !== "sample" && template !== "guideSample" && <label className="field">{dictionaryText("csv.sourceLocale")}
           <MiddleSelect value={sourceLocale} onChange={event => {
             if (isProjectLocale(event.target.value)) setSourceLocale(event.target.value);
           }}>{siteLanguages.map(({ id, label, notice }) => <option key={id} value={id}>

@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { MANUAL_INPUT, manualPages } from "./src/manual/build";
 
 function resolveBuildId(): string {
   if (process.env.BTB_BUILD_ID) return process.env.BTB_BUILD_ID;
@@ -84,7 +85,7 @@ export default defineConfig(({ command, mode }) => {
     define: {
       __BTB_BUILD__: JSON.stringify(buildId),
     },
-    build: { rollupOptions: { input: { index: path.resolve("index.html"), community: path.resolve("community/index.html"), privacy: path.resolve("privacy/index.html") } } },
-    plugins: [react(), tailwindcss(), templateBuildInfo(buildId), excludePublicAssets()],
+    build: { rollupOptions: { input: { index: path.resolve("index.html"), community: path.resolve("community/index.html"), privacy: path.resolve("privacy/index.html"), manual: MANUAL_INPUT } } },
+    plugins: [react(), tailwindcss(), templateBuildInfo(buildId), excludePublicAssets(), manualPages()],
   };
 });

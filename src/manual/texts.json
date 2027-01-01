@@ -1,0 +1,46 @@
+{
+  "zh_CN": {
+    "language": "中文",
+    "name": "BTB 使用手册",
+    "intro": "按主题查看 BTB 任务编辑器的用法。第一次使用，从「入门」开始。",
+    "contents": "目录",
+    "onPage": "本页内容",
+    "search": "搜索手册",
+    "results": "搜索结果",
+    "none": "没有找到。换一个词试试。",
+    "failed": "搜索没有加载成功。请检查网络后再试。",
+    "editor": "打开编辑器",
+    "previous": "上一篇",
+    "next": "下一篇",
+    "feedback": "这一篇有问题或没讲清楚？",
+    "github": "在 GitHub 反馈",
+    "discord": "到 Discord 提问",
+    "skip": "跳到正文"
+  },
+  "en_US": {
+    "language": "English",
+    "name": "BTB Manual",
+    "intro": "How to use the BTB quest editor, topic by topic. New here? Begin with Getting started.",
+    "contents": "Contents",
+    "onPage": "On this page",
+    "search": "Search the manual",
+    "results": "Search results",
+    "none": "Nothing found. Try another word.",
+    "failed": "The search could not be loaded. Check your connection and try again.",
+    "editor": "Open the editor",
+    "previous": "Previous",
+    "next": "Next",
+    "feedback": "Is something wrong or unclear here?",
+    "github": "Report on GitHub",
+    "discord": "Ask on Discord",
+    "skip": "Skip to content"
+  },
+  "untranslated": {
+    "ja_JP": "このマニュアルはまだ日本語に翻訳されていません。英語版を表示しています。",
+    "ko_KR": "이 설명서는 아직 한국어로 번역되지 않아 영어로 표시합니다.",
+    "vi_VN": "Hướng dẫn này chưa được dịch sang tiếng Việt nên đang hiển thị bản tiếng Anh.",
+    "ru_RU": "Руководство пока не переведено на русский, показана английская версия.",
+    "fr_FR": "Ce manuel n’est pas encore traduit en français. Voici la version anglaise.",
+    "pt_BR": "Este manual ainda não foi traduzido para o português. Esta é a versão em inglês."
+  }
+}
