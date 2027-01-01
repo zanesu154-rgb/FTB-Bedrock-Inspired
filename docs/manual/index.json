@@ -3,5 +3,10 @@
     "zh_CN": "入门",
     "en_US": "Getting started",
     "articles": ["first-book", "install", "phone"]
+  },
+  {
+    "zh_CN": "任务",
+    "en_US": "Quests",
+    "articles": ["quest-map", "unlocking", "conditions", "condition-options", "rewards", "details"]
   }
 ]
