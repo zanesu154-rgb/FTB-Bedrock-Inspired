@@ -14,6 +14,82 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const names = JSON.parse(readFileSync("scripts/manual-shots.json", "utf8"));
 const files = [];
 
+/** What a picture of one section needs: its summary opened and everything else closed. */
+async function section(page, label) {
+  const part = page.locator(".inspector-quest details").filter({ has: page.locator("summary", { hasText: label }) }).first();
+  await page.locator(".inspector-quest").evaluate(panel => panel.querySelectorAll(":scope details[open]").forEach(row => { row.open = false; }));
+  await part.evaluate(row => { row.open = true; });
+  await part.scrollIntoViewIfNeeded();
+  return part;
+}
+
+/** Pictures of the sample project: a page with many quests, prerequisites and the details of entries. */
+async function sample(page, t, shot) {
+  await page.getByText("layout_demo").first().click();
+  await page.waitForTimeout(800);
+  await shot("map");
+  await page.getByText("route", { exact: true }).first().click();
+  const node = page.locator('[data-quest="ready"] svg').first();
+  await node.click({ button: "right" });
+  await shot("quest-menu", { of: page.getByRole("menu").first() });
+  await page.keyboard.press("Escape");
+  await page.locator("[data-quest]").nth(1).locator("svg").first().click();
+  await shot("dependencies", { of: await section(page, t("ui.dependencies")) });
+
+  const add = async (kind, name) => {
+    await page.locator(".entry-toolbar").getByRole("button", { name: t(kind) }).click();
+    await page.getByRole("menuitem", { name: t(name) }).first().click();
+  };
+  await add("ui.addCondition", "ui.defeat");
+  await page.locator('[data-tour="resource-search"]').fill("minecraft:zombie");
+  await page.locator('[data-tour="pick-minecraft:zombie"]').click();
+  await page.locator('[data-tour="amount"]').fill("5");
+  await page.locator('[data-tour="resource-confirm"]').click();
+  await page.locator(".modal-panel").waitFor({ state: "hidden" });
+  const card = page.locator('[data-entry-key^="conditions/"]').last();
+  await page.waitForTimeout(400);
+  await card.locator("details", { hasText: t("ui.whereAndWhen") }).first().evaluate(row => { row.open = true; });
+  await card.locator(".segments button", { hasText: t("ui.night") }).click();
+  // The panel scrolls, so a long card needs a tall window.
+  const tall = async (name, of) => {
+    await page.setViewportSize({ width: 1280, height: 2400 });
+    await shot(name, { of });
+    await page.setViewportSize({ width: 1280, height: 760 });
+  };
+  await tall("condition", card);
+  await add("ui.addReward", "ui.randomReward");
+  await page.waitForTimeout(400);
+  const confirm = page.locator('.modal-panel .primary');
+  if (await confirm.count()) await confirm.click();
+  await tall("random", page.locator('[data-entry-key^="rewards/"]').last());
+
+  await page.locator(".inspector-quest [data-recipe-new]").evaluate(button => button.click());
+  const dialog = page.locator("[data-recipe-dialog]");
+  const put = async (place, id, count) => {
+    await dialog.locator(`[data-recipe-slot="${place}"]`).click();
+    await page.locator('[data-tour="resource-search"]').fill("minecraft:" + id);
+    await page.locator(`[data-tour="pick-minecraft:${id}"]`).click();
+    if (count) await page.locator('[data-tour="amount"]').fill(count);
+    await page.locator('[data-tour="resource-confirm"]').click();
+  };
+  await put(1, "coal");
+  // One pick would go on filling slots.
+  await dialog.getByRole("button", { name: t("ui.recipe.stop"), exact: true }).click();
+  await put(4, "stick");
+  await put("output", "torch", "4");
+  await shot("recipe", { of: page.locator(".modal-panel").last() });
+  await page.locator(".modal-panel").last().locator(".primary").click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.evaluate(() => window.dispatchEvent(new Event("tzgq:edit-detail")));
+  await page.waitForTimeout(800);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.waitForTimeout(800);
+  const book = await page.locator(".package-shell").first().boundingBox();
+  await shot("details", { clip: { x: book.x + book.width * .2, y: book.y + book.height * .15, width: book.width * .6, height: book.height * .7 } });
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await page.keyboard.press("Escape");
+}
+
 async function run(locale, phone) {
   const words = JSON.parse(readFileSync(`src/i18n/messages/${locale}.json`, "utf8")), t = key => words[key], own = names[locale];
   const context = await browser.newContext({ locale: locale.replace("_", "-"), colorScheme: "light", ...phone
@@ -31,6 +107,7 @@ async function run(locale, phone) {
     files.push(path);
   };
   await page.locator('[data-quest="ready"] svg').first().waitFor();
+  if (!phone) await sample(page, t, shot);
   await press(page.locator('[data-tour="file-toggle"]').first());
   await press(page.locator('[data-tour="new-project"]'));
   await page.locator('[data-tour="create-name"]').fill(own.book);
