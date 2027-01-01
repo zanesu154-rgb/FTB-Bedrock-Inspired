@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
+import { importUtilityCraft } from "../tests/browser/helpers/utilitycraft.mjs";
 import { skipStartupDialogs } from "../tests/browser/helpers/startup.mjs";
 
 if (!existsSync("dist/editor-art/index.json")) throw Error("dist/editor-art is missing: the pictures would show no items");
@@ -90,6 +91,62 @@ async function sample(page, t, shot) {
   await page.keyboard.press("Escape");
 }
 
+/** Skins, the backdrop, the toast, the book item and imported packs. Changes the sample project, so it has a page of its own. */
+async function looks(page, t, shot) {
+  // Wide enough for pictures of the whole book.
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await page.getByText("route", { exact: true }).first().click();
+  await page.locator('[data-tour="tab-skin"]').click();
+  await page.getByRole("button", { name: t("ui.playerView"), exact: true }).first().click();
+  const book = async name => {
+    await page.waitForTimeout(1200);
+    await page.mouse.move(5, 750);
+    await shot(name, { of: page.locator(".package-viewport:not([inert]) .package-shell").first() });
+  };
+  const skin = id => page.locator('[data-tour="skin"]').selectOption(id);
+  await skin("journal");
+  await book("skin-journal");
+  await page.getByText("layout_demo").first().click();
+  await page.locator('[data-tour="tab-skin"]').click();
+  for (const [id, name] of [["btb", "minimal"], ["blueprint", "blueprint"], ["adrift", "default"]]) {
+    await skin(id);
+    await book("skin-" + name);
+  }
+  await page.locator("[data-backdrop]").getByRole("button", { name: t("ui.choose") }).click();
+  await page.locator(".modal-panel input").first().fill("stonebrick");
+  await page.locator('[data-block="stonebrick"]').click();
+  await book("backdrop");
+
+  await page.locator('[data-tour="file-toggle"]').first().click();
+  await page.locator(".main-menu [data-book-item-open]").click();
+  await shot("book-item", { of: page.locator(".modal-panel") });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 760 });
+
+  await page.getByRole("button", { name: t("ui.edit"), exact: true }).first().click();
+  await importUtilityCraft(page);
+  if (!await page.locator(".pack-catalog-import").isVisible()) await page.locator('[data-tour="file-toggle"]').first().click();
+  await page.waitForTimeout(600);
+  await shot("import-packs", { of: page.locator(".pack-catalog-import").locator("xpath=..") });
+  await page.keyboard.press("Escape");
+  if (await page.locator(".pack-catalog-import").isVisible()) await page.locator('[data-tour="file-toggle"]').first().click();
+
+  await page.locator(".prop-tabs button").first().click();
+  await page.getByText("route", { exact: true }).first().click();
+  await page.locator('[data-quest="ready"] svg').first().click();
+  await page.locator(".entry-toolbar").getByRole("button", { name: t("ui.addCondition") }).click();
+  await page.getByRole("menuitem", { name: t("ui.energy.title") }).first().click();
+  const card = page.locator('[data-entry-key^="conditions/"]').last();
+  await card.locator('[data-stored="liquid"]').click();
+  await card.locator("[data-content-field]").click();
+  await page.locator('[data-content="diesel"]').click();
+  await page.setViewportSize({ width: 1280, height: 2000 });
+  await shot("storage", { of: card });
+  await page.setViewportSize({ width: 1280, height: 760 });
+  const toast = await section(page, t("ui.toast.title"));
+  await shot("toast", { of: toast });
+}
+
 async function run(locale, phone) {
   const words = JSON.parse(readFileSync(`src/i18n/messages/${locale}.json`, "utf8")), t = key => words[key], own = names[locale];
   const context = await browser.newContext({ locale: locale.replace("_", "-"), colorScheme: "light", ...phone
@@ -107,6 +164,7 @@ async function run(locale, phone) {
     files.push(path);
   };
   await page.locator('[data-quest="ready"] svg').first().waitFor();
+  if (phone === undefined) { await looks(page, t, shot); await context.close(); return; }
   if (!phone) await sample(page, t, shot);
   await press(page.locator('[data-tour="file-toggle"]').first());
   await press(page.locator('[data-tour="new-project"]'));
@@ -172,7 +230,7 @@ async function run(locale, phone) {
 }
 
 try {
-  for (const locale of ["zh_CN", "en_US"]) for (const phone of [false, true]) await run(locale, phone);
+  for (const locale of ["zh_CN", "en_US"]) for (const phone of [false, true, undefined]) await run(locale, phone);
   const small = spawnSync("python3", ["-c", "import sys\nfrom PIL import Image\nfor f in sys.argv[1:]:\n  Image.open(f).convert('RGB').quantize(128, dither=0).save(f, optimize=True)", ...files], { stdio: "inherit" });
   if (small.status) throw Error("The pictures could not be made smaller");
   console.log(files.length + " pictures");

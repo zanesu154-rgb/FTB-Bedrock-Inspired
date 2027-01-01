@@ -8,5 +8,15 @@
     "zh_CN": "任务",
     "en_US": "Quests",
     "articles": ["quest-map", "unlocking", "conditions", "condition-options", "rewards", "details"]
+  },
+  {
+    "zh_CN": "外观",
+    "en_US": "Looks",
+    "articles": ["skins", "backgrounds-and-sounds", "book-item"]
+  },
+  {
+    "zh_CN": "附属包",
+    "en_US": "Add-ons",
+    "articles": ["addons", "utilitycraft"]
   }
 ]
