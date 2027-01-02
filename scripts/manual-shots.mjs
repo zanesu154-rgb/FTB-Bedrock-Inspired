@@ -3,10 +3,12 @@
 // CHROMIUM_PATH chooses the browser. Needs Python with Pillow to make the files small.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { strFromU8, unzipSync } from "fflate";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
 import { importUtilityCraft } from "../tests/browser/helpers/utilitycraft.mjs";
 import { skipStartupDialogs } from "../tests/browser/helpers/startup.mjs";
+import { dynamicProperties, table, world } from "../tests/world-fixture.mjs";
 
 if (!existsSync("dist/editor-art/index.json")) throw Error("dist/editor-art is missing: the pictures would show no items");
 const { base } = await resolveConfig({}, "build");
@@ -147,8 +149,74 @@ async function looks(page, t, shot) {
   await shot("toast", { of: toast });
 }
 
+/** Bounties, guides, languages, backups and changes made in the game. Leaves another project open, so it has a page of its own. */
+async function more(page, t, shot, own) {
+  const menu = () => page.locator('[data-tour="file-toggle"]').first().click();
+  const dialog = page.locator("dialog[open]").last();
+  await page.locator('[data-tour="bounty"]').first().click();
+  await page.waitForTimeout(600);
+  const enable = page.getByRole("button", { name: t("ui.enableBountyBoard") });
+  if (await enable.count()) await enable.first().click();
+  await page.locator("[data-board-list]").first().waitFor();
+  for (const level of ["uncommon", "rare", "epic"]) {
+    await page.locator(".board-add").click();
+    await page.keyboard.press("Escape");
+    await page.locator(".bounty-tree [data-bounty]").last().click();
+    await page.keyboard.press("Escape");
+    await page.locator(".prop-col").getByLabel(t("ui.rarity")).first().selectOption(level);
+  }
+  await page.waitForTimeout(1000);
+  await shot("bounty-board");
+  await page.getByText("route", { exact: true }).first().click();
+  await page.locator(".prop-tabs button").nth(2).click();
+  await shot("languages", { of: page.locator(".prop-col") });
+
+  await page.locator("[data-tour=open-export]").first().click();
+  await dialog.locator("[data-ingame-editing]").check();
+  await page.waitForTimeout(1500);
+  const option = text => dialog.locator("label.modal-check", { hasText: text }).boundingBox();
+  await dialog.locator(".game-edit-steps").evaluate(row => { row.open = true; row.scrollIntoView({ block: "end" }); });
+  await page.setViewportSize({ width: 1280, height: 1500 });
+  await page.waitForTimeout(300);
+  const box = await dialog.locator(".modal-panel").or(page.locator(".modal-panel")).first().boundingBox();
+  const top = Math.min((await option(t("ui.embed.title"))).y, (await option(t("ui.game.option"))).y) - 6;
+  const steps = await dialog.locator(".game-edit-steps").boundingBox();
+  await shot("export-options", { clip: { x: box.x, y: top, width: box.width, height: Math.max(steps.y + steps.height, (await option(t("ui.embed.title"))).y + 90) - top + 14 } });
+  await page.setViewportSize({ width: 1280, height: 760 });
+  const confirm = dialog.getByRole("checkbox", { name: t("ui.confirmExportWithWarnings") });
+  if (await confirm.count() && !await confirm.isChecked()) await confirm.check();
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: t("ui.download"), exact: true }).click()]);
+  const pack = unzipSync(new Uint8Array(readFileSync(await download.path())));
+  await dialog.getByRole("button", { name: t("ui.cancel"), exact: true }).click();
+  const text = name => strFromU8(pack["Quests_BP/" + name]);
+  const prints = JSON.parse(/questPrints = (.*);/.exec(text("scripts/generated/edit.js"))[1]);
+  const [campaign] = Object.keys(prints);
+  const [first] = Object.keys(prints[campaign]);
+  const edited = JSON.stringify({ v: 1, build: "b", base: prints[campaign][first], title: own.first, titleIn: own.locale, optional: true });
+  const changes = world({
+    "db/000005.ldb": table([["DynamicProperties", dynamicProperties({ [JSON.parse(text("manifest.json")).header.uuid]: { [`tzgq:e1:${campaign}:${first}`]: edited } })]], 5),
+    "behavior_packs/quests/manifest.json": pack["Quests_BP/manifest.json"],
+    "behavior_packs/quests/btb_project.json": pack["Quests_BP/btb_project.json"],
+  });
+  await menu();
+  await page.locator("[data-game-edits-open]").click();
+  await dialog.locator('input[type="file"]').setInputFiles({ name: "world.mcworld", mimeType: "application/octet-stream", buffer: Buffer.from(changes) });
+  await page.waitForTimeout(1500);
+  await shot("game-edits", { of: page.locator(".modal-panel") });
+  await page.keyboard.press("Escape");
+
+  await menu();
+  await page.locator('[data-tour="new-project"]').click();
+  await dialog.locator("select").first().selectOption("guideSample");
+  await page.locator('[data-tour="create-submit"]').click();
+  await page.locator("[data-guide-place]").waitFor();
+  await page.locator(".guide-tree").getByText(own.recipes, { exact: true }).click();
+  await page.waitForTimeout(2500);
+  await shot("guide");
+}
+
 async function run(locale, phone) {
-  const words = JSON.parse(readFileSync(`src/i18n/messages/${locale}.json`, "utf8")), t = key => words[key], own = names[locale];
+  const words = JSON.parse(readFileSync(`src/i18n/messages/${locale}.json`, "utf8")), t = key => words[key], own = { ...names[locale], locale };
   const context = await browser.newContext({ locale: locale.replace("_", "-"), colorScheme: "light", ...phone
     ? { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
     : { viewport: { width: 1280, height: 760 }, deviceScaleFactor: 1.5 } });
@@ -165,6 +233,7 @@ async function run(locale, phone) {
   };
   await page.locator('[data-quest="ready"] svg').first().waitFor();
   if (phone === undefined) { await looks(page, t, shot); await context.close(); return; }
+  if (phone === null) { await more(page, t, shot, own); await context.close(); return; }
   if (!phone) await sample(page, t, shot);
   await press(page.locator('[data-tour="file-toggle"]').first());
   await press(page.locator('[data-tour="new-project"]'));
@@ -230,7 +299,7 @@ async function run(locale, phone) {
 }
 
 try {
-  for (const locale of ["zh_CN", "en_US"]) for (const phone of [false, true, undefined]) await run(locale, phone);
+  for (const locale of ["zh_CN", "en_US"]) for (const phone of [false, true, undefined, null]) await run(locale, phone);
   const small = spawnSync("python3", ["-c", "import sys\nfrom PIL import Image\nfor f in sys.argv[1:]:\n  Image.open(f).convert('RGB').quantize(128, dither=0).save(f, optimize=True)", ...files], { stdio: "inherit" });
   if (small.status) throw Error("The pictures could not be made smaller");
   console.log(files.length + " pictures");

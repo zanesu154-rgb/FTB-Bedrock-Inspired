@@ -18,5 +18,15 @@
     "zh_CN": "附属包",
     "en_US": "Add-ons",
     "articles": ["addons", "utilitycraft"]
+  },
+  {
+    "zh_CN": "更多功能",
+    "en_US": "More features",
+    "articles": ["bounties", "guides", "ingame-editing"]
+  },
+  {
+    "zh_CN": "发布和维护",
+    "en_US": "Publish and maintain",
+    "articles": ["backups", "translations", "community", "commands", "faq"]
   }
 ]

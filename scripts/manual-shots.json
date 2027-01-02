@@ -1,4 +1,4 @@
 {
-  "zh_CN": { "book": "我的任务书", "first": "收集木头", "second": "工作台" },
-  "en_US": { "book": "My quest book", "first": "Gather wood", "second": "Crafting table" }
+  "zh_CN": { "book": "我的任务书", "first": "收集木头", "second": "工作台", "recipes": "配方" },
+  "en_US": { "book": "My quest book", "first": "Gather wood", "second": "Crafting table", "recipes": "Recipes" }
 }
