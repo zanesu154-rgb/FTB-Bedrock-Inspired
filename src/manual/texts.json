@@ -15,7 +15,9 @@
     "feedback": "这一篇有问题或没讲清楚？",
     "github": "在 GitHub 反馈",
     "discord": "到 Discord 提问",
-    "skip": "跳到正文"
+    "skip": "跳到正文",
+    "wiki": "本页由使用手册自动生成，在这里修改会被覆盖。",
+    "wikiRead": "在网站上看，还能搜索"
   },
   "en_US": {
     "language": "English",
@@ -33,7 +35,9 @@
     "feedback": "Is something wrong or unclear here?",
     "github": "Report on GitHub",
     "discord": "Ask on Discord",
-    "skip": "Skip to content"
+    "skip": "Skip to content",
+    "wiki": "This page is made from the manual by itself. Changes made here are overwritten.",
+    "wikiRead": "Read and search it on the website"
   },
   "untranslated": {
     "ja_JP": "このマニュアルはまだ日本語に翻訳されていません。英語版を表示しています。",

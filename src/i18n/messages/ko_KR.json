@@ -2963,5 +2963,6 @@
   "ui.multiblock.any": "모든 멀티블록 기계",
   "ui.multiblock.controller": "컨트롤러 지정",
   "ui.multiblock.textAny": "{radius}블록 안에 가동 중인 멀티블록 기계가 있음",
-  "ui.multiblock.text": "{radius}블록 안에 가동 중인 {name}이(가) 있음"
+  "ui.multiblock.text": "{radius}블록 안에 가동 중인 {name}이(가) 있음",
+  "ui.openManual": "사용 설명서"
 }

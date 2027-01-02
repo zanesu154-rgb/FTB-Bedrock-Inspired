@@ -2964,3 +2964,4 @@
 "ui.multiblock.controller","ui","Chosen controller","Bộ điều khiển được chọn","pending","","","","","指定控制器","sha256:d8492298470bc07f4d72325a0045561b54dce95c021425e6f294dff0e4f55342"
 "ui.multiblock.textAny","ui","An active multiblock machine within {radius} blocks","Có máy đa khối đang hoạt động trong {radius} khối","pending","","","","","{radius} 格内有已经启动的多方块机器","sha256:8c8dc3c2b7025639807750a599d4b7c3125fa5aed6b3e541c6fb5db58f7ccb7c"
 "ui.multiblock.text","ui","Active {name} within {radius} blocks","Có {name} đang hoạt động trong {radius} khối","pending","","","","","{radius} 格内有已经启动的 {name}","sha256:506759bc2a949d967706367369f3476092e71db1fbd3c54ef0570bc4d256ab8b"
+"ui.openManual","ui","Manual","Hướng dẫn sử dụng","pending","","","","","使用手册","sha256:10a32b8e237efec0d95c535b4b4ad2848010ab02b41960bfd2f9e4d60b3af4a1"

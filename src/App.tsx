@@ -127,6 +127,7 @@ import { Tour, TourEntry } from "./editor/tour/Tour";
 import { Workshop } from "./editor/tour/workshop";
 import { newPracticeProject, resetEvent, supplyFile } from "./editor/tour/session";
 import { demoFrame, loadDemo } from "./editor/tour/demo";
+import { LANGUAGES as MANUAL_LANGUAGES } from "./manual/languages";
 
 const PREVIEW: { id: PreviewMode; label: string }[] = [
   { id: "derived", label: "ui.byDependency" },
@@ -721,6 +722,9 @@ function TopBar({ layout, phone, setHost, issues, advanced, setAdvanced, showIss
       <details key="menu" className="main-menu project-picker" data-dim={!wide || undefined}>
         <summary data-tour="file-toggle" role="button" aria-label={uiText("ui.menu")} title={uiText("ui.menu")}>☰</summary>
         <div className="main-drawer" data-tour="file" tabIndex={-1}>
+          {!demoFrame && <div className="menu-group">
+            <button data-manual onClick={() => window.open(publicUrl(`manual/${MANUAL_LANGUAGES[state.siteLocale === "zh_CN" ? "zh_CN" : "en_US"].path}/`), "_blank", "noopener,noreferrer")}>{uiText("ui.openManual")}</button>
+          </div>}
           <div className="menu-group">
             <p className="menu-label">{uiText("ui.myProjects")}
               {!wide && <small data-save={save ?? "saved"} role="status">{saveText}</small>}</p>

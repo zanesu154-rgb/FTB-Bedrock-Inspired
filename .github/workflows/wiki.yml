@@ -1,0 +1,44 @@
+name: Update the wiki
+
+# The wiki is a copy of docs/manual (docs/spec/user-manual.md).
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/manual/**
+      - src/manual/**
+      - src/i18n/messages/zh_CN.json
+      - src/i18n/messages/en_US.json
+      - scripts/manual-wiki.ts
+      - .github/workflows/wiki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  wiki:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}.wiki
+          ref: master
+          path: wiki
+      - run: node --import tsx scripts/manual-wiki.ts wiki
+      - working-directory: wiki
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Update from $GITHUB_SHA"
+          git push -q

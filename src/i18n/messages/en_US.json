@@ -2963,5 +2963,6 @@
   "ui.multiblock.any": "Any multiblock machine",
   "ui.multiblock.controller": "Chosen controller",
   "ui.multiblock.textAny": "An active multiblock machine within {radius} blocks",
-  "ui.multiblock.text": "Active {name} within {radius} blocks"
+  "ui.multiblock.text": "Active {name} within {radius} blocks",
+  "ui.openManual": "Manual"
 }

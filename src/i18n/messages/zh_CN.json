@@ -2963,5 +2963,6 @@
   "ui.multiblock.any": "任意多方块机器",
   "ui.multiblock.controller": "指定控制器",
   "ui.multiblock.textAny": "{radius} 格内有已经启动的多方块机器",
-  "ui.multiblock.text": "{radius} 格内有已经启动的 {name}"
+  "ui.multiblock.text": "{radius} 格内有已经启动的 {name}",
+  "ui.openManual": "使用手册"
 }

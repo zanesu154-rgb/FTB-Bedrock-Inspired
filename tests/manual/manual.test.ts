@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, it } from "vitest";
 import { manualFiles, order, readArticle, slugOf, sourceOf, withButtons } from "../../src/manual/build";
 import type { Locale } from "../../src/manual/languages";
+import { MARK, wikiFiles } from "../../src/manual/wiki";
 
 // docs/spec/user-manual.md, section 3
 const locales: Locale[] = ["zh_CN", "en_US"];
@@ -52,4 +53,15 @@ it("makes a page for each article that works without scripts, and shows HTML as 
   expect([...files.keys()].filter(name => name.endsWith("index.html"))).toHaveLength(order.length * 2 + 3);
   const search = JSON.parse(String(files.get("manual/zh/search.json")));
   expect(search.map((row: { id: string }) => row.id)).toEqual(order);
+});
+
+it("makes wiki pages in both languages whose links lead to other pages of the wiki", () => {
+  const files = wikiFiles(), pages = new Set([...files.keys()].map(name => name.slice(0, -3)));
+  expect(files.size).toBe(order.length * 2 + 2);
+  for (const [name, text] of files) {
+    expect(text.startsWith(MARK), name).toBe(true);
+    expect(text, name).not.toMatch(/\]\([\w-]+\.md|\.\.\/images|\{[a-z]+\.\w/);
+    for (const [, page] of text.matchAll(/FTB-Bedrock-Inspired\/wiki\/([^)#]+)/g)) expect(pages.has(decodeURIComponent(page)), `${name} -> ${page}`).toBe(true);
+  }
+  expect([...pages].filter(name => name.startsWith("UtilityCraft"))).toHaveLength(2);
 });

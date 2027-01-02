@@ -4,16 +4,23 @@
 
 ## [未发布]
 
-### 修复
-
-- **新建项目**　「原文语言」一栏以前显示成代码 `csv.sourceLocale`，已改回文字。
-
 ### 规划
 
 - **访问统计**　暂缓。以后改用按页面路径统计，或换用能区分站点的服务。
 - **之后**　「日志」版式：长描述翻页、置顶 HUD。
 - **以后**　投稿更新版本和评分；社区第二期（附属包适配数据）与第三期（翻译建议、素材）。
 - **以后评估**　可配置的技能树模式（复用节点编辑器与任务书界面），视社区需求决定。
+
+## [2.3.0] - 2027-01-02
+
+### 新增
+
+- **使用手册**　22 篇文章，讲解从新建项目到发布的全部功能，有中文和英文，可以搜索。菜单第一项「使用手册」打开，其他语言显示英文版（[规范](docs/spec/user-manual.md)）。
+- **GitHub 维基**　手册更新后，自动同步到仓库的[维基](https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/wiki)。
+
+### 修复
+
+- **新建项目**　「原文语言」一栏以前显示成代码 `csv.sourceLocale`，已改回文字。
 
 ## [2.2.0] - 2026-12-31
 
@@ -816,7 +823,8 @@
 - 手机端暂不支持触摸穿透（#111 已搁置）。
 - 新手引导目前只有电脑端版本。
 
-[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.2.0...HEAD
+[未发布]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/zanesu154-rgb/FTB-Bedrock-Inspired/compare/v2.0.0...v2.1.0
