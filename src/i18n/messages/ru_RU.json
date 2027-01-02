@@ -2963,5 +2963,6 @@
   "ui.multiblock.any": "Любая многоблочная машина",
   "ui.multiblock.controller": "Выбранный контроллер",
   "ui.multiblock.textAny": "Работающая многоблочная машина в пределах {radius} блоков",
-  "ui.multiblock.text": "Работает {name} в пределах {radius} блоков"
+  "ui.multiblock.text": "Работает {name} в пределах {radius} блоков",
+  "ui.openManual": "Справка"
 }

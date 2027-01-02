@@ -2963,5 +2963,6 @@
   "ui.multiblock.any": "N’importe quelle machine multibloc",
   "ui.multiblock.controller": "Contrôleur choisi",
   "ui.multiblock.textAny": "Une machine multibloc active à moins de {radius} blocs",
-  "ui.multiblock.text": "{name} en marche à moins de {radius} blocs"
+  "ui.multiblock.text": "{name} en marche à moins de {radius} blocs",
+  "ui.openManual": "Manuel"
 }

@@ -1,0 +1,54 @@
+{
+  "version": "2.3.0",
+  "date": "2027-01-02",
+  "items": {
+    "zh_CN": [
+      "新增「使用手册」：22 篇文章，讲解从新建项目到发布的全部功能。点菜单第一项就能打开，在电脑和手机上都能看。",
+      "手册可以搜索，遇到不懂的地方，输入按钮或功能的名称就能找到。",
+      "修复：新建项目时，「原文语言」一栏显示成代码。",
+      "这次没有改动游戏里的内容，不需要重新导出。"
+    ],
+    "en_US": [
+      "New manual: 22 articles about everything from your first project to publishing. Open it with the first entry of the menu, on a computer or a phone.",
+      "The manual has a search. Type the name of a button or feature to find it.",
+      "Fixed: the source language in the new project window was shown as code.",
+      "Nothing changed in the game, so you do not need to export again."
+    ],
+    "ja_JP": [
+      "使い方のページができました。最初のプロジェクトから公開まで、22 本の記事で説明しています。メニューの一番上から開けます。今は英語と中国語だけです。",
+      "検索もできます。ボタンや機能の名前を英語で入れると見つかります。",
+      "修正：新規プロジェクトの画面で、元の言語の欄がコードのまま表示されていました。",
+      "ゲーム内の変更はないので、書き出し直す必要はありません。"
+    ],
+    "ko_KR": [
+      "사용 설명서가 생겼습니다. 첫 프로젝트부터 공개까지 22편의 글로 설명합니다. 메뉴 맨 위에서 열 수 있으며 지금은 영어와 중국어로만 제공됩니다.",
+      "검색도 됩니다. 버튼이나 기능의 이름을 영어로 입력하면 찾을 수 있습니다.",
+      "수정: 새 프로젝트 창에서 원문 언어 칸이 코드로 표시되던 문제를 고쳤습니다.",
+      "게임 안에서 바뀐 것은 없으므로 다시 내보내지 않아도 됩니다."
+    ],
+    "vi_VN": [
+      "Có hướng dẫn sử dụng mới: 22 bài viết, từ dự án đầu tiên đến khi phát hành. Mở bằng mục đầu tiên trong menu. Hiện chỉ có tiếng Anh và tiếng Trung.",
+      "Hướng dẫn có ô tìm kiếm. Nhập tên nút hoặc tính năng bằng tiếng Anh để tìm.",
+      "Đã sửa: ô ngôn ngữ gốc trong cửa sổ dự án mới hiển thị dưới dạng mã.",
+      "Trong game không có gì thay đổi nên bạn không cần xuất lại."
+    ],
+    "ru_RU": [
+      "Появилась справка: 22 статьи обо всём, от первого проекта до публикации. Она открывается первым пунктом меню. Пока только на английском и китайском.",
+      "В справке есть поиск. Введите название кнопки или функции на английском.",
+      "Исправлено: в окне нового проекта язык оригинала показывался как код.",
+      "В игре ничего не изменилось, экспортировать заново не нужно."
+    ],
+    "fr_FR": [
+      "Nouveau manuel : 22 articles, du premier projet à la publication. Ouvrez-le avec la première entrée du menu. Il existe pour l’instant en anglais et en chinois.",
+      "Le manuel a une recherche. Tapez en anglais le nom d’un bouton ou d’une fonction.",
+      "Corrigé : la langue source s’affichait sous forme de code dans la fenêtre de nouveau projet.",
+      "Rien ne change dans le jeu, inutile d’exporter à nouveau."
+    ],
+    "pt_BR": [
+      "Novo manual: 22 artigos, do primeiro projeto à publicação. Abra pelo primeiro item do menu. Por enquanto, só em inglês e chinês.",
+      "O manual tem busca. Digite em inglês o nome de um botão ou recurso.",
+      "Corrigido: o idioma de origem aparecia como código na janela de novo projeto.",
+      "Nada mudou no jogo, então não é preciso exportar de novo."
+    ]
+  }
+}

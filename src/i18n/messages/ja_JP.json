@@ -2963,5 +2963,6 @@
   "ui.multiblock.any": "すべてのマルチブロック機械",
   "ui.multiblock.controller": "コントローラーを指定",
   "ui.multiblock.textAny": "{radius} ブロック以内に起動中のマルチブロック機械がある",
-  "ui.multiblock.text": "{radius} ブロック以内に起動中の {name} がある"
+  "ui.multiblock.text": "{radius} ブロック以内に起動中の {name} がある",
+  "ui.openManual": "使い方"
 }

@@ -2963,5 +2963,6 @@
   "ui.multiblock.any": "Bất kỳ máy đa khối nào",
   "ui.multiblock.controller": "Bộ điều khiển được chọn",
   "ui.multiblock.textAny": "Có máy đa khối đang hoạt động trong {radius} khối",
-  "ui.multiblock.text": "Có {name} đang hoạt động trong {radius} khối"
+  "ui.multiblock.text": "Có {name} đang hoạt động trong {radius} khối",
+  "ui.openManual": "Hướng dẫn sử dụng"
 }

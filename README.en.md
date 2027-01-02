@@ -4,9 +4,9 @@ English · [简体中文](README.md)
 
 BTB is a browser-based quest editor for Minecraft Bedrock Edition, inspired by FTB Quests on Java Edition. Build chapter-based quest trees, set up dependencies and rewards, check the quest book in a player view, and export an `.mcaddon` that contains the behavior pack, resource pack and runtime scripts. Nothing to install: open the page and start building.
 
-**[Open the editor](https://beatthebedrock.com/)** · [Changelog](CHANGELOG.md)
+**[Open the editor](https://beatthebedrock.com/)** · [Manual](https://beatthebedrock.com/manual/en/) · [Changelog](CHANGELOG.md)
 
-Current version: **v2.2.0**.
+Current version: **v2.3.0**.
 
 ## Features
 
@@ -22,6 +22,7 @@ Current version: **v2.2.0**.
 - **In-game editing**: an export option, off by default, for Minecraft 26.50 or newer. Administrators change quests in the game and players get them at once; bring the changes back to the website with an exported world or screenshots of QR codes.
 - **Backgrounds and sounds**: layered backgrounds at book, chapter and page level, plus quest-complete, chapter-complete and reward-claim sounds (vanilla, built-in or your own OGG).
 - **8 languages**: the editor and the exported pack support Simplified Chinese, English, Vietnamese, Japanese, Korean, Russian, French and Brazilian Portuguese. Quest content can be written in several languages and handed to translators as CSV.
+- **Manual**: [22 articles](https://beatthebedrock.com/manual/en/) in English and Chinese with a search. It is the first entry of the menu.
 - **Guided tour**: on desktop, the first visit offers a tour with a demo cursor and hands-on practice. You can replay it from the menu at any time.
 - **Quest book item and pack icon**: customize the book's name (8 languages), texture, enchant glint, crafting recipe and unlock condition; upload a pack icon or generate one from the book texture.
 - **Community**: browse and download quest books on the [community page](https://beatthebedrock.com/community/), or start from someone else's shared template. Submit your own work or template from **File → Submit to community**; it goes public after review.

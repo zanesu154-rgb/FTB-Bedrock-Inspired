@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview, resolveConfig } from "vite";
+import { skipStartupDialogs } from "./helpers/startup.mjs";
 
 // The manual: contents, search, languages, colours and reading without scripts (docs/spec/user-manual.md).
 const { base } = await resolveConfig({}, "build");
@@ -54,6 +55,21 @@ try {
     assert.ok(await page.locator(".untranslated").isVisible());
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
     assert.deepEqual(errors, []);
+    await context.close();
+  }
+  // The first entry of the editor's menu, in the language of the site.
+  for (const [locale, name, path] of [["zh-CN", "使用手册", "zh"], ["ja-JP", "使い方", "en"]]) {
+    const context = await browser.newContext({ locale, viewport: { width: 1280, height: 860 } }), page = await context.newPage();
+    await skipStartupDialogs(page);
+    await page.goto(root.replace(/manual\/$/, ""));
+    await page.locator('[data-quest="ready"] svg').first().waitFor();
+    await page.locator('[data-tour="file-toggle"]').first().click();
+    const entry = page.locator(".main-drawer button").first();
+    assert.equal(await entry.innerText(), name);
+    if (process.env.BOARD_SHOTS) await page.waitForTimeout(500);
+    await shot(page, "menu-" + path);
+    const [opened] = await Promise.all([context.waitForEvent("page"), entry.click()]);
+    await opened.waitForURL(`**/manual/${path}/`);
     await context.close();
   }
   const plain = await browser.newPage({ javaScriptEnabled: false });

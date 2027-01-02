@@ -33,7 +33,7 @@ export function withButtons(source: string, locale: Locale) {
 export const slugOf = (heading: string) => heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
 
 /** Width and height of a PNG, so that the page does not jump while it loads. */
-function pngSize(file: string) {
+export function pngSize(file: string) {
   const bytes = fs.readFileSync(file);
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
